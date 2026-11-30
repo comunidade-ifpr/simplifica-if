@@ -882,6 +882,7 @@ describe("recortes guiados pela estrutura", () => {
         basicas: ["AUTOR, A. Livro um. 2020.", "AUTOR, B. Livro dois. 2021."],
         complementares: ["AUTOR, C. Livro três. 2019."],
         linhas: [1, 2, 3, 4, 5, 6, 7, 8],
+        separado: true,
       },
       {
         nome: "Noções de Farmacologia",
@@ -889,6 +890,7 @@ describe("recortes guiados pela estrutura", () => {
         basicas: ["AUTOR, D. Livro quatro. 2018."],
         complementares: [],
         linhas: [9, 10, 11],
+        separado: true,
       },
     ]);
     expect(indiceDoEmentario(ementario)).toContain("Noções de Farmacologia\t(sem ementa)\t1\t0");
@@ -973,6 +975,7 @@ describe("ajustes da segunda execução real", () => {
         basicas: [],
         complementares: [],
         linhas: [1],
+        separado: true,
       },
     ]);
   });
@@ -994,6 +997,7 @@ describe("ajustes da segunda execução real", () => {
         basicas: ["AUTOR, A. Livro um. 2006.", "AUTOR, B. Livro dois. 2013."],
         complementares: ["AUTOR, C. Livro três. 2012.", "AUTOR, D. Livro quatro. 2011."],
         linhas: [1, 2, 3, 4, 5, 6],
+        separado: true,
       },
     ]);
   });
@@ -1155,6 +1159,46 @@ describe("o ementário inteiro, componente a componente", () => {
     expect(naSecaoDoComum(outra, { achou: false, texto: "" }, comum).secaoNoComum).toBeUndefined();
   });
 
+  test("a leitura dos formatos da base: rótulo no meio da linha, negrito antes dos dois-pontos, cabeçalho do cartão, células mescladas e continuações", () => {
+    const c = componentesDoEmentario(
+      [
+        "|**Componente Curricular**: Análises de solos||",
+        "|**Ementa**: Solo: conceitos e formação.||",
+        "|**Bibliografia Básica:**||",
+        "| LEPSCH, Igo F. Lições de pedologia. São Paulo: Oficina de Textos, 2011. 456 p. |  |",
+        "| SILVA, Fábio Cesar da. Manual de análises químicas de solos, plantas e |  |",
+        "| fertilizantes. Brasília: Embrapa, 2009. |  |",
+        "| RICHTER, Carlos A. Água: métodos e tecnologia de tratamento. Blucher, 2009. |  |",
+        "| ISBN 9788521217244. |  |",
+        "|**Curso:**Técnico em Química|**Eixo Tecnológico:**Produção industrial|",
+        "| Campus Cascavel do IFPR |",
+        "Curso: Técnico em Química Eixo Tecnológico: Produção Componente Curricular: Artes I Carga Horária: 80",
+        "**Ementa**<br>: Arte primitiva.",
+        "**Componente Curricular**<br>: Biologia I",
+        "Ementa: Seres vivos.",
+        "Ementa: Outra ementa, de um componente que o código não separou.",
+      ].join("\n"),
+    );
+    expect(c.map((x) => [x.nome, x.ementa, x.separado])).toEqual([
+      ["Análises de solos", "Solo: conceitos e formação.", true],
+      ["Artes I", "Arte primitiva.", true],
+      ["Biologia I", "Seres vivos. Outra ementa, de um componente que o código não separou.", false],
+    ]);
+    expect(c[0]!.basicas).toEqual([
+      "LEPSCH, Igo F. Lições de pedologia. São Paulo: Oficina de Textos, 2011. 456 p.",
+      "SILVA, Fábio Cesar da. Manual de análises químicas de solos, plantas e fertilizantes. Brasília: Embrapa, 2009.",
+      "RICHTER, Carlos A. Água: métodos e tecnologia de tratamento. Blucher, 2009. ISBN 9788521217244.",
+    ]);
+    // A borda da célula mesclada não fica no fim: a paginação final ainda se corta.
+    expect(referenciaEnxuta(c[0]!.basicas[0]!)).toBe(
+      "LEPSCH, Igo F. Lições de pedologia. São Paulo: Oficina de Textos, 2011.",
+    );
+    // O componente que não se separou não vai no ementário inteiro.
+    expect(ementarioInteiro(c).texto).toContain(
+      "não conseguiu separar dos vizinhos (estão no PPC, mas não vieram aqui): Biologia I.",
+    );
+  });
+
   test("o rótulo das referências no meio do parágrafo abre a lista", () => {
     const c = componentesDoEmentario(
       "**Componente Curricular:** Arte I **Carga Horária (hora-aula):** 80 **Ementa:** Arte primitiva e moderna. **Bibliografia Básica:** AMARAL, A. Arte para quê? São Paulo: Nobel, 1987. **Bibliografia Complementar:** BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",
@@ -1168,6 +1212,7 @@ describe("o ementário inteiro, componente a componente", () => {
           "BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",
         ],
         linhas: [1],
+        separado: true,
       },
     ]);
   });

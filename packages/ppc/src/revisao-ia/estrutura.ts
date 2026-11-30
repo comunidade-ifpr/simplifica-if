@@ -111,12 +111,27 @@ export function componentesDaMatriz(secoes: readonly (SecaoTexto & { tipo: strin
   return [...nomes];
 }
 
-const COMPONENTE = /^[|#*\s_]*(?:componente curricular|unidade curricular|disciplina)\s*:\s*(.+)$/i;
+/** O rótulo do componente, inclusive com o negrito fechado antes dos dois-pontos ("**Componente Curricular**:"). */
+const COMPONENTE = /^[|#*\s_]*(?:componente curricular|unidade curricular|disciplina)[*_\s]*:\s*(.+)$/i;
+/** O rótulo do componente sem o nome, em qualquer lugar do texto: o componente que o tem não se separou. */
+const COMPONENTE_NO_TEXTO = /componente curricular[*_\s]*:/i;
 const EMENTA = /^[|#*\s_]*ementa\b/i;
+const ROTULO_EMENTA = /^[|#*\s_]*ementa[*_\s]*:?/i;
 const BASICA = /^[|#*\s_]*bibliografia b[aá]sica/i;
 const COMPLEMENTAR = /^[|#*\s_]*bibliografia complementar/i;
 /** Metadados do componente, que a matriz já traz: não encerram a ementa, e a linha sai dos recortes. */
 const METADADO = /^[|#*\s_]*(carga hor|per[ií]odo|m[oó]dulo|semestre|ano)\b/i;
+/**
+ * O cabeçalho do cartão de um componente ("Curso:", "Eixo Tecnológico:", "Área:"): encerra a parte em
+ * curso (a lista de referências do componente anterior), e a linha sai dos recortes.
+ */
+const CABECALHO_DO_CARTAO =
+  /^[|#*\s_]*(?:curso|eixo(?: tecnol[oó]gico)?|[aá]rea(?: do conhecimento)?|n[ií]vel|forma de oferta|modalidade)[*_\s]*:/i;
+/**
+ * O cabeçalho do câmpus ("Campus Avançado Arapongas do IFPR"), no cartão ou no alto da página do PDF:
+ * não é referência, mas também não encerra a lista (no PDF, ela continua depois da quebra de página).
+ */
+const CABECALHO_DO_CAMPUS = /^[|#*\s_]*(?:c[aâ]mpus\b[^.:]{0,80}\bifpr\b|instituto federal do paran[aá])/i;
 /** Outros rótulos curtos ("Pré-requisito: nenhum"): não encerram a ementa, e a linha fica nos recortes. */
 const OUTRO_ROTULO = /^[|#*\s_]*(objetivo|pr[eé]-requisito)\b/i;
 /**
@@ -130,7 +145,10 @@ export type ComponenteDoEmentario = {
   nome: string;
   /** A ementa inteira, com as linhas juntas por espaço; vazia quando o código não a achou. */
   ementa: string;
-  /** As referências, uma por linha do PPC (ou por `<br>` da célula), sem a marca de lista. */
+  /**
+   * As referências, uma por item do PPC (a linha ou o `<br>` da célula), sem a marca de lista; a linha
+   * que continua a anterior (o resto do título, o ISBN) vai junto dela.
+   */
   basicas: string[];
   complementares: string[];
   /**
@@ -139,20 +157,52 @@ export type ComponenteDoEmentario = {
    * comum do bloco, os recortes as deixam de fora; as de objetivos e outras partes ficam.
    */
   linhas: number[];
+  /**
+   * `false` quando a leitura achou sinal de que o componente engoliu outro (um segundo rótulo de ementa,
+   * o rótulo de componente no meio do texto): ele não vai no ementário inteiro.
+   */
+  separado: boolean;
 };
 
+/** O `<br>` antes dos dois-pontos do rótulo ("**Componente Curricular**<br>: X") não separa o rótulo do nome. */
+const BR_ANTES_DOS_DOIS_PONTOS = /<br\s*\/?>(?=[*_\s]*:)/gi;
+const BR = /<br\s*\/?>/i;
+/** O rótulo das referências no meio do parágrafo ("… Ementa: … **Bibliografia Básica:** AUTOR…"), comum no PDF convertido. */
+const ANTES_DA_BIBLIOGRAFIA = /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*bibliografia (?:b[aá]sica|complementar)[*_\s]*:)/i;
 /**
- * As quebras dentro de uma linha do Markdown: o `<br>` da célula do DOCX convertido e o rótulo das
- * referências no meio do parágrafo ("… Ementa: … **Bibliografia Básica:** AUTOR…"), comum nos PPCs
- * convertidos de PDF.
+ * O rótulo do componente no meio da linha ("Curso: … Eixo Tecnológico: … Componente Curricular: X"), no
+ * PDF convertido. Só com maiúscula: "conforme o componente curricular: …" no meio de uma frase não abre
+ * componente (e marca o atual como não separado).
  */
-const QUEBRA = /<br\s*\/?>|(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*bibliografia (?:b[aá]sica|complementar)[*_\s]*:)/i;
+const ANTES_DO_COMPONENTE =
+  /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*(?:C(?:omponente|OMPONENTE) [Cc](?:urricular|URRICULAR)|U(?:nidade|NIDADE) [Cc](?:urricular|URRICULAR))[*_\s]*:)/;
+
+/** Os pedaços de uma linha do Markdown: cada `<br>` da célula do DOCX e cada rótulo no meio do parágrafo. */
+const pedacos = (linha: string) =>
+  linha
+    .replace(BR_ANTES_DOS_DOIS_PONTOS, " ")
+    .split(BR)
+    .flatMap((p) => p.split(ANTES_DA_BIBLIOGRAFIA))
+    .flatMap((p) => p.split(ANTES_DO_COMPONENTE));
+
 const temTexto = (s: string) => /[a-z]{3}/i.test(s);
+/** A célula sem as bordas: as células mescladas do DOCX deixam `| texto |  |`. */
 const semBorda = (s: string) =>
   limparCelula(s)
-    .replace(/^\|\s*/, "")
-    .replace(/\s*\|$/, "");
+    .replace(/^[|\s]+/, "")
+    .replace(/[|\s]+$/, "");
 const referencia = (s: string) => semBorda(s).replace(/^(?:[-*•]|\d{1,2}[.)])\s+/, "");
+/** O começo de uma referência: o sobrenome (ou a entidade) em maiúsculas, seguido de pontuação. */
+const INICIO_DE_REFERENCIA = /^[*_]*[A-ZÀ-Ý][A-ZÀ-Ý'’ -]{1,}[,.;]/;
+/**
+ * A linha continua a referência anterior (e não começa outra): começa em minúscula, pelo ISBN, pelo endereço, pela edição ou
+ * pelas páginas, ou a anterior terminou em vírgula, ponto e vírgula ou dois-pontos.
+ */
+const continuaReferencia = (anterior: string, linha: string) =>
+  !INICIO_DE_REFERENCIA.test(linha) &&
+  (/^[a-zà-ú]/.test(linha) ||
+    /^(?:isbn|issn|doi|dispon[ií]vel|acesso|in:|p\.|v\.|n\.|ed\.|\(|\d)/i.test(linha) ||
+    /[,;:–-]$/.test(anterior));
 
 /**
  * O ementário, componente a componente (o rótulo "Componente curricular:" abre cada um): a ementa e as
@@ -166,29 +216,37 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
   let atual: ComponenteDoEmentario | null = null;
   let aberto = false;
   let parte: "ementa" | "basica" | "complementar" | null = null;
+  let rotulosDeEmenta = 0;
   const linhasDoArquivo = markdown.split("\n");
   for (let indice = 0; indice < linhasDoArquivo.length; indice++) {
     const doArquivo = linhasDoArquivo[indice]!;
     // A linha sai dos recortes só se tudo nela está no que o código extraiu.
     let inteira = true;
-    for (const bruta of doArquivo.split(QUEBRA)) {
+    for (const bruta of pedacos(doArquivo)) {
       const linha = bruta.trim();
       const componente = COMPONENTE.exec(linha);
       if (componente) {
         // O rótulo da carga horária ou a ementa podem vir na mesma linha do nome (comum no DOCX convertido).
         const resto = limparCelula(componente[1]!).replace(/\|.*$/, "");
-        const ementaNaLinha = /\bementa\s*:?\s*(.*)$/i.exec(resto);
-        const nome = resto.replace(/\s+(carga hor[aá]ria|ementa|c[oó]digo|per[ií]odo|m[oó]dulo)\b.*$/i, "").trim();
-        atual = { nome, ementa: ementaNaLinha?.[1] ?? "", basicas: [], complementares: [], linhas: [] };
+        const ementaNaLinha = /\bementa[*_\s]*:?\s*(.*)$/i.exec(resto);
+        const nome = resto
+          .replace(/^[*_:\s]+/, "")
+          .replace(/\s+(carga hor[aá]ria|ementa|c[oó]digo|per[ií]odo|m[oó]dulo)\b.*$/i, "")
+          .trim();
+        const ementa = (ementaNaLinha?.[1] ?? "").replace(/^[:\s]+/, "");
+        atual = { nome, ementa, basicas: [], complementares: [], linhas: [], separado: true };
         saida.push(atual);
         aberto = true;
         parte = ementaNaLinha ? "ementa" : null;
+        rotulosDeEmenta = ementaNaLinha ? 1 : 0;
         continue;
       }
       if (!atual || !linha || ehSeparador(linha) || !semBorda(linha)) continue;
       if (EMENTA.test(linha)) {
         parte = "ementa";
-        const resto = semBorda(linha.replace(/^[|#*\s_]*ementa\s*:?/i, ""));
+        rotulosDeEmenta += 1;
+        if (rotulosDeEmenta > 1) atual.separado = false;
+        const resto = semBorda(linha.replace(ROTULO_EMENTA, "")).replace(/^[:\s]+/, "");
         if (resto) atual.ementa += ` ${resto}`;
         continue;
       }
@@ -206,6 +264,11 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         inteira = false;
         continue;
       }
+      if (CABECALHO_DO_CARTAO.test(linha)) {
+        parte = null;
+        continue;
+      }
+      if (CABECALHO_DO_CAMPUS.test(linha)) continue;
       const metadado = METADADO.test(linha);
       if (metadado || OUTRO_ROTULO.test(linha)) {
         if (parte !== "ementa") parte = null;
@@ -218,14 +281,28 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         inteira = false;
         continue;
       }
+      if (parte !== null && COMPONENTE_NO_TEXTO.test(linha)) atual.separado = false;
       if (parte === "ementa") atual.ementa += ` ${semBorda(linha)}`;
-      else if (parte === "basica" && temTexto(linha)) atual.basicas.push(referencia(linha));
-      else if (parte === "complementar" && temTexto(linha)) atual.complementares.push(referencia(linha));
-      else if (parte === null) inteira = false;
+      else if ((parte === "basica" || parte === "complementar") && temTexto(linha)) {
+        const lista = atual[parte === "basica" ? "basicas" : "complementares"];
+        const nova = referencia(linha);
+        const anterior = lista.at(-1);
+        if (anterior !== undefined && continuaReferencia(anterior, nova))
+          lista[lista.length - 1] = `${anterior} ${nova}`;
+        else lista.push(nova);
+      } else if (parte === null) inteira = false;
     }
     if (atual && aberto && inteira && doArquivo.trim()) atual.linhas.push(indice + 1);
   }
-  return saida.filter((c) => c.nome.length >= 3).map((c) => ({ ...c, ementa: c.ementa.replace(/\s+/g, " ").trim() }));
+  return saida
+    .filter((c) => c.nome.length >= 3)
+    .map((c) => ({
+      ...c,
+      ementa: c.ementa
+        .replace(/\s+/g, " ")
+        .replace(/^[:\s]+/, "")
+        .trim(),
+    }));
 }
 
 /**
@@ -323,7 +400,11 @@ export function ementarioInteiro(
       : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
   let tamanho = 0;
   for (const c of componentes) {
-    if (c.basicas.length + c.complementares.length > MAXIMO_REFERENCIAS || c.ementa.length > MAXIMO_EMENTA) {
+    if (
+      !c.separado ||
+      c.basicas.length + c.complementares.length > MAXIMO_REFERENCIAS ||
+      c.ementa.length > MAXIMO_EMENTA
+    ) {
       naoSeparados.push(c.nome);
       continue;
     }
