@@ -9,6 +9,7 @@
  * O contexto normativo vai em texto corrido, não em JSON (B mediu 1,4 caractere por token com JSON
  * acentuado, contra 2,0 em texto).
  */
+import { TOPICO_EMENTARIO } from "./estrutura.ts";
 import type { Bloco, FichaIa } from "./plano.ts";
 
 /** Um dispositivo de norma já buscado na base, com o texto. */
@@ -170,7 +171,7 @@ const DECISAO: Record<CriterioInconclusivo, string> = {
     '- nao_atende com `tipo_achado` "ausencia_em_secao_presente": a seção onde o item devia estar está no conteúdo entregue e não o traz. Cite em `evidencias` um trecho literal dessa seção (a prova de que você a leu) e diga em `lacunas` o que falta. O trecho tem de ser do recorte deste critério (ou das seções do tema), não do quadro de identificação nem da matriz que vêm antes. A ausência numa seção lida é o achado: não a rebaixe para a_conferir por cautela.',
     '- nao_atende com `tipo_achado` "contradicao": o PPC afirma algo que contraria o critério, uma norma do contexto ou outro ponto do próprio PPC; cite o trecho.',
     '- nao_atende com `tipo_achado` "merito": o problema é de qualidade ou suficiência, claramente aquém da rubrica; cite o trecho.',
-    "- a_conferir: só quando a decisão é juízo de mérito que pede leitura humana (adequação, suficiência ou coerência sem regra objetiva na rubrica), ou quando o conteúdo entregue não traz a seção onde o item estaria; nesse caso, diga em `lacunas` qual seção faltou.",
+    "- a_conferir: só quando a decisão é juízo de mérito que pede leitura humana (adequação, suficiência ou coerência sem regra objetiva na rubrica), ou quando o conteúdo entregue não traz a seção onde o item estaria; nesse caso, diga em `nao_recebido` qual seção não veio (`lacunas` é só o que falta no PPC).",
   ].join("\n"),
 };
 
@@ -198,7 +199,10 @@ const CONTRATO = (bloco: Bloco, fichas: readonly FichaIa[], criterio: CriterioIn
     "Exemplo mínimo de resposta válida (critério e trecho fictícios, só a forma):",
     exemploResposta(bloco, criterio),
     "",
-    "O que você escreve fala só do PPC: `titulo`, `justificativa`, `lacunas` e `o_que_fazer` nunca mencionam recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado. O que você não recebeu vai em `nao_recebido`; se a decisão depende do que não veio, o estado é a_conferir, com `nao_recebido` preenchido.",
+    "Os campos `titulo`, `justificativa`, `lacunas` e `o_que_fazer` vão para a coordenação do curso e falam só do PPC: neles, nunca mencione recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado (são nomes deste pedido, não do PPC). O que você não recebeu vai em `nao_recebido`; se a decisão depende do que não veio, o estado é a_conferir, com `nao_recebido` preenchido.",
+    fichas.some((f) => f.topicos.includes(TOPICO_EMENTARIO))
+      ? "Ementário parcial: quando o ementário entregue lista no fim componentes que não vieram, julgue pelos componentes entregues se eles bastam para decidir (um problema achado num componente entregue já é achado; um padrão claro em quase todos eles basta para concluir) e liste os outros em `nao_recebido`. Não rebaixe para a_conferir só porque parte do ementário não veio."
+      : null,
     "",
     "atende e nao_atende exigem ao menos uma evidência conferível.",
     "As evidências mostram o problema (ou, em atende, o que o critério pede). Quando a conclusão vale para a seção inteira e nenhum trecho isolado a mostra, não escolha um trecho representativo: deixe `evidencias` vazia, o que só vale em a_conferir. Em nao_atende, cite os trechos dos componentes ou itens concretos que têm o problema.",

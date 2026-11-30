@@ -215,8 +215,9 @@ describe("pedido", () => {
     // O que a IA não recebeu tem campo próprio, e o texto da pendência fala só do PPC.
     for (const p of [pedido, ausencia]) {
       expect(p).toContain('"nao_recebido": até 3 frases de até 200');
+      // A proibição vale para os campos que a coordenação lê, não para o pedido, que fala de recortes.
       expect(p).toContain(
-        "nunca mencionam recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado",
+        "Os campos `titulo`, `justificativa`, `lacunas` e `o_que_fazer` vão para a coordenação do curso e falam só do PPC: neles, nunca mencione recorte",
       );
       expect(p).toContain('"nao_recebido":["as ementas dos componentes do 3º semestre"]');
       // Julgamento sobre a seção inteira: sem trecho representativo.
@@ -225,6 +226,19 @@ describe("pedido", () => {
       );
     }
     expect(pedido).not.toContain("tipo_achado");
+    // Na ausência, a seção que não veio vai em `nao_recebido`, não em `lacunas`.
+    expect(ausencia).toContain("diga em `nao_recebido` qual seção não veio");
+    expect(ausencia).not.toContain("diga em `lacunas` qual seção faltou");
+    // O ementário parcial: só no pedido das fichas do ementário.
+    expect(pedido).not.toContain("Ementário parcial");
+    const ementario = pedidoS(
+      { ...bloco, fichas: ["CT-TRANS-03"] },
+      [porId.get("CT-TRANS-03")!],
+      new Map([["CT-TRANS-03", { achou: true, texto: "texto" }]]),
+      contexto,
+      "abc123",
+    );
+    expect(ementario).toContain("Não rebaixe para a_conferir só porque parte do ementário não veio.");
     expect(ausencia).not.toContain("Na dúvida");
     expect(ausencia).toContain('"tipo_achado":"ausencia_em_secao_presente"');
     expect([...fontesPermitidas(contexto)].sort()).toEqual([
