@@ -26,6 +26,7 @@ import {
   estruturaDoPpc,
   indiceDoEmentario,
   matrizEmTsv,
+  naSecaoDoComum,
   opcoesDoRecorte,
   quadroDeIdentificacao,
   referenciaEnxuta,
@@ -78,6 +79,15 @@ describe("plano dos blocos", () => {
     expect(blocos.at(-1)!.fichas.every((id) => porId.get(id)!.modo === "transversal")).toBe(true);
     const ordens = blocos.map((b) => b.ordemTema);
     expect(ordens).toEqual([...ordens].sort((a, b) => a - b));
+  });
+
+  test("a coerência entre ementas e bibliografias vai no bloco do ementário, nos dois modos", () => {
+    for (const modo of ["rapido", "completo"] as const) {
+      const bloco = planejarBlocos(fichas, modo).find((b) => b.fichas.includes("CT-TRANS-03"))!;
+      expect(bloco.tipo).toBe("focal");
+      expect(bloco.tema).toBe("Ementário e referências");
+      expect(bloco.fichas).toEqual(expect.arrayContaining(["CT-CURR-05", "CT-CURR-06", "CT-TRANS-03"]));
+    }
   });
 
   test("ficha hibrido escalada entra no bloco focal do tema dela e leva nota fixa sem texto do PPC", () => {
@@ -1016,6 +1026,30 @@ describe("o ementário inteiro, componente a componente", () => {
     expect(forma.texto).toContain("Acesso em: 3 mar. 2025.");
     // Outros blocos não levam o ementário.
     expect(comumDoBloco([porId.get("CT-IDENT-16")!], e).texto).not.toContain("### Ementário");
+  });
+
+  test("a ficha cuja seção veio toda no comum não recebe recorte vazio, e a prova de leitura acha o ementário", () => {
+    const e = estruturaDoPpc(radiologia, [secaoEmentario]);
+    const ficha = porId.get("CT-TRANS-03")!;
+    const comum = comumDoBloco([ficha], e);
+    // A seção de um componente só, que o comum traz inteira.
+    const anatomia = {
+      ...secaoEmentario,
+      linhaInicio: 3,
+      linhaFim: 9,
+      texto: radiologia.split("\n").slice(3, 9).join("\n"),
+    };
+    const r = naSecaoDoComum(ficha, recorteDaFicha(ficha, [anatomia], opcoesDoRecorte(ficha, comum)), comum);
+    expect(r.texto).toBe("");
+    const recortes = new Map<string, RecorteFicha>([[ficha.id, r]]);
+    expect(trechosPorRecorte([ficha], recortes, comum.texto)).toContain(
+      "## Recorte para CT-TRANS-03\n(a seção deste critério veio inteira nas partes extraídas pelo código, acima)",
+    );
+    const alvos = alvosPorRecorte([ficha], recortes, comum.texto);
+    expect(alvos[ficha.id]!.secao).toContain("NETTER, F. H. Atlas de anatomia humana.");
+    // Fora do ementário, nada muda.
+    const outra = porId.get("CT-IDENT-16")!;
+    expect(naSecaoDoComum(outra, { achou: false, texto: "" }, comum).secaoNoComum).toBeUndefined();
   });
 
   test("o rótulo das referências no meio do parágrafo abre a lista", () => {

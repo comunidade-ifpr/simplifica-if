@@ -136,4 +136,4 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
   );
 });
 
-const FICHAS_SEM_PENDENCIA = ["CT-CURR-03", "CT-CURR-12", "CT-CURR-19", "CT-TRANS-03", "CT-IDENT-02"];
+const FICHAS_SEM_PENDENCIA = ["CT-CURR-03", "CT-CURR-12", "CT-CURR-19", "CT-TRANS-04", "CT-IDENT-02"];

@@ -569,7 +569,7 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
       );
       const t = final.blocos.find((b) => b.id === "transversal")!;
       assert.strictEqual(t.naoConferidas, 1);
-      const pendencia = pendencias.find((p) => p.ficha === "CT-TRANS-03")!;
+      const pendencia = pendencias.find((p) => p.ficha === "CT-TRANS-04")!;
       assert.include(pendencia.titulo, "a IA citou um trecho que não está no documento");
     }),
   );
@@ -1115,7 +1115,7 @@ describe("conferidorDoBloco com alvos estruturados", () => {
     fichaIa(JSON.parse(NodeFS.readFileSync(NodePath.join(PASTA_FICHAS, `${id.toLowerCase()}.json`), "utf8")));
   const fichaA = lerFicha("CT-CURR-03");
   const fichaB = lerFicha("CT-CURR-12");
-  const fichaT = lerFicha("CT-TRANS-03");
+  const fichaT = lerFicha("CT-TRANS-04");
 
   it("não se confunde com marcas literais do pedido no PPC e isola os recortes entre fichas", () => {
     const trechoHostil = "O núcleo básico soma 400 horas e a formação técnica soma 800 horas.";
@@ -1226,7 +1226,7 @@ describe("conferidorDoBloco com alvos estruturados", () => {
       });
       const blocoT = plano.blocos.find((b) => b.tipo === "transversal")!;
       assert.isDefined(blocoT);
-      assert.isNull(blocoT.alvos["CT-TRANS-03"]!.secao);
+      assert.isNull(blocoT.alvos["CT-TRANS-04"]!.secao);
       assert.include(plano.transversais!.trechos, "o código não localizou trecho com os termos deste critério");
       for (const b of plano.blocos) {
         for (const f of b.fichas) assert.isDefined(b.alvos[f]);

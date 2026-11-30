@@ -4,13 +4,11 @@
   "dominio": "transversal",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "transversal",
-    "justificativa": "Julgamento transversal sobre os resumos dos temas: coerência entre ementas e bibliografias."
+    "modo": "focal",
+    "justificativa": "Julgamento sobre o ementário inteiro, entregue componente a componente pelo código (a ementa e as referências de cada componente); a IA julga se as referências de cada componente dialogam com a ementa dele."
   },
   "topicos_tematicos": [
-    "ementario_bibliografias",
-    "matriz_curricular",
-    "sintese_transversal_revisao"
+    "ementario_bibliografias"
   ],
   "ancoras_semanticas": [
     "Coerência interna entre ementas e bibliografias do currículo",
@@ -25,33 +23,7 @@
     "bibliografia básica",
     "bibliografia complementar",
     "acervo",
-    "livros",
-    "Matriz curricular, integralização e componentes",
-    "organização curricular",
-    "matriz curricular",
-    "estrutura curricular",
-    "itinerário formativo",
-    "integralização curricular",
-    "matriz",
-    "componentes curriculares",
-    "carga horária",
-    "integralização",
-    "período",
-    "semestre",
-    "ano",
-    "atividade curricular",
-    "Síntese transversal e riscos para a revisão",
-    "síntese transversal",
-    "conclusão da revisão",
-    "conclusão da análise",
-    "recomendação final",
-    "riscos do PPC",
-    "coerência transversal",
-    "risco",
-    "recomendação",
-    "achados",
-    "síntese",
-    "pendências"
+    "livros"
   ],
   "consultas": [
     "bibliografia",
@@ -61,10 +33,10 @@
   ],
   "referencias_normativas": [],
   "pergunta": "Existe coerência mínima entre as ementas, os objetivos dos componentes e as bibliografias indicadas no próprio ementário?",
-  "rubrica": "Avaliar se as bibliografias básicas e complementares indicadas para os componentes dialogam com os temas, objetivos e conteúdos descritos nas ementas. Não comparar as bibliografias dos componentes com a seção final de referências do PPC, pois possuem finalidades distintas.",
-  "boa_evidencia": "Bibliografias por componente relacionadas aos conteúdos e objetivos das ementas, com repertório técnico e formativo compatível com a matriz curricular.",
+  "rubrica": "Avaliar se as bibliografias básicas e complementares indicadas para cada componente dialogam com os temas, objetivos e conteúdos descritos na ementa do mesmo componente. Não comparar as bibliografias dos componentes com a seção final de referências do PPC, pois possuem finalidades distintas. Não avaliar aqui a quantidade de referências por componente (CT-CURR-06) nem a forma das referências segundo a ABNT (CT-SUP-13).",
+  "boa_evidencia": "Bibliografias por componente relacionadas aos conteúdos e objetivos das ementas, com repertório técnico e formativo compatível com o componente.",
   "ma_evidencia": "Bibliografias genéricas, desconectadas dos conteúdos do componente, repetidas de forma acrítica ou insuficientes para sustentar os temas e objetivos previstos.",
-  "escalonar_quando": "Escalonar se a coerência depender de amostragem insuficiente, se o ementário estiver parcialmente extraído ou se houver indícios relevantes de bibliografias incompatíveis com os componentes.",
+  "escalonar_quando": "Escalonar se o ementário estiver parcialmente extraído (componentes que não vieram ou que o código não separou) ou se a incompatibilidade entre as referências e a ementa de um componente depender de conhecimento especializado da área para ser afirmada.",
   "evidencia_minima": 3,
   "estados_permitidos": [
     "atende",

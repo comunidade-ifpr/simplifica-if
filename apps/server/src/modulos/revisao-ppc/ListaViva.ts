@@ -741,7 +741,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
             ficha: ctx.ficha,
             origem: "ia",
             recorte: ctx.recorte,
-            secao: ctx.proprio.texto,
+            secao: [ctx.proprio.texto, ctx.proprio.secaoNoComum ?? ""].filter(Boolean).join("\n\n"),
             fontes: new Set(ctx.fontes),
             trechoApontado: p.pendencia.trecho,
           });

@@ -193,7 +193,21 @@ const CONTRATO = (bloco: Bloco, fichas: readonly FichaIa[], criterio: CriterioIn
     .join("\n");
 
 /** Um recorte de ficha retornado por `recorteDaFicha`. */
-export type RecorteFicha = { readonly achou: boolean; readonly texto: string };
+export type RecorteFicha = {
+  readonly achou: boolean;
+  readonly texto: string;
+  /**
+   * A parte do comum do bloco que é a seção deste critério (o ementário inteiro, nas fichas do
+   * ementário): não se repete no recorte, mas conta como a seção dele (`secaoDoRecorte`).
+   */
+  readonly secaoNoComum?: string | undefined;
+};
+
+/** A seção do critério: o recorte, quando o código achou a seção, e o que o comum traz dela. `null` sem nenhum. */
+export function secaoDoRecorte(r: RecorteFicha | undefined): string | null {
+  const partes = [r?.achou && r.texto.trim() ? r.texto : "", r?.secaoNoComum ?? ""].filter(Boolean);
+  return partes.length ? partes.join("\n\n") : null;
+}
 
 /** O conteúdo do PPC entregue a uma ficha (alvo dos trechos) e a seção dela (prova de leitura de ausência). */
 export type AlvoFicha = {
@@ -218,6 +232,8 @@ export function trechosPorRecorte(
   const recortesTexto = fichas
     .map((f) => {
       const r = recortes.get(f.id);
+      if (r?.secaoNoComum && !(r.achou && r.texto.trim()))
+        return `## Recorte para ${f.id}\n(a seção deste critério veio inteira nas partes extraídas pelo código, acima)`;
       const aviso = r?.achou
         ? ""
         : "(o código não localizou trecho com os termos deste critério; abaixo, o começo da seção mais provável)\n";
@@ -230,7 +246,8 @@ export function trechosPorRecorte(
 /**
  * Os alvos estruturados de cada ficha num bloco com recortes individuais (`S`, `revisarDeNovo` e
  * transversais): o `alvo` é o comum do bloco + o recorte da ficha (sem os recortes das outras e sem
- * os resumos da IA); a `secao` é o recorte da ficha só quando `achou` é verdadeiro.
+ * os resumos da IA); a `secao` é o recorte da ficha só quando `achou` é verdadeiro, mais o que o comum
+ * traz da seção dela (`secaoDoRecorte`).
  */
 export function alvosPorRecorte(
   fichas: readonly Pick<FichaIa, "id">[],
@@ -241,22 +258,25 @@ export function alvosPorRecorte(
   for (const f of fichas) {
     const r = recortes.get(f.id);
     const texto = r?.texto ?? "";
-    alvos[f.id] = {
-      alvo: [comum, texto].filter(Boolean).join("\n\n"),
-      secao: r?.achou && texto.trim().length > 0 ? texto : null,
-    };
+    alvos[f.id] = { alvo: [comum, texto].filter(Boolean).join("\n\n"), secao: secaoDoRecorte(r) };
   }
   return alvos;
 }
 
 /**
  * Os alvos estruturados de cada ficha num tema `J`: todas compartilham o comum do bloco + as seções
- * do tema como `alvo`, e as seções do tema como `secao` (ou `null` quando não há seções classificadas).
+ * do tema como `alvo`, e as seções do tema (com o que o comum traz delas, o ementário) como `secao`
+ * (ou `null` quando não há nenhuma).
  */
-export function alvosDoTema(fichas: readonly Pick<FichaIa, "id">[], secoes: string, comum = ""): AlvosDoBloco {
+export function alvosDoTema(
+  fichas: readonly Pick<FichaIa, "id">[],
+  secoes: string,
+  comum = "",
+  secaoNoComum = "",
+): AlvosDoBloco {
   const temSecoes = secoes.trim().length > 0;
   const alvo = [comum, temSecoes ? secoes : ""].filter(Boolean).join("\n\n");
-  const secao = temSecoes ? secoes : null;
+  const secao = [temSecoes ? secoes : "", secaoNoComum].filter(Boolean).join("\n\n") || null;
   const alvos: Record<string, AlvoFicha> = {};
   for (const f of fichas) alvos[f.id] = { alvo, secao };
   return alvos;

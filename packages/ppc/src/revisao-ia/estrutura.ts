@@ -7,6 +7,7 @@
  * recorte por termos não as pegava; a matriz chegava cortada; o ementário, só com três componentes.
  * Tudo aqui é "derivado pelo código": o pedido diz isso, e a IA confere no texto.
  */
+import type { RecorteFicha } from "./pedido.ts";
 import { dobrar, type SecaoTexto } from "./plano.ts";
 
 /** Tipos de seção do quadro de identificação (taxonomia `tecnico` do `kb`). */
@@ -402,6 +403,8 @@ export type ComumDoBloco = {
   semTabelaEm: ReadonlySet<string>;
   /** Linhas do Markdown que o comum traz (as do ementário inteiro). */
   semLinhas: ReadonlySet<number>;
+  /** O ementário inteiro, quando vai no comum: a seção das fichas do ementário (`naSecaoDoComum`). */
+  ementario: string;
 };
 
 const AVISO_EMENTARIO = [
@@ -431,13 +434,17 @@ export function comumDoBloco(
   if (e.ementario && comEmentario)
     partes.push(`### Índice do ementário (contagens feitas pelo código; confira no texto)\n${e.ementario}`);
   const comInteiro = Boolean(e.ementarioInteiro) && comEmentario;
-  if (comInteiro) partes.push(`### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`);
+  const ementario = comInteiro
+    ? `### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`
+    : "";
+  if (ementario) partes.push(ementario);
   if (e.referencias && termos.has("abnt")) partes.push(`### Referências do PPC (começo da seção)\n${e.referencias}`);
   return {
     texto: partes.length ? `## Partes do PPC extraídas pelo código\n\n${partes.join("\n\n")}` : "",
     excluirLinhas: new Set(e.quadro ? e.quadroInteiras : []),
     semTabelaEm: comMatriz ? TIPOS_MATRIZ : new Set(),
     semLinhas: new Set(comInteiro ? e.ementarioLinhas : []),
+    ementario,
   };
 }
 
@@ -448,3 +455,14 @@ export function comumDoBloco(
  */
 export const opcoesDoRecorte = (ficha: { readonly termos: readonly string[] }, comum: ComumDoBloco): ComumDoBloco =>
   ficha.termos.some((t) => dobrar(t).includes("abnt")) ? { ...comum, semLinhas: new Set() } : comum;
+
+/**
+ * O recorte de uma ficha do ementário com o ementário inteiro do comum como a seção dela: o pedido não
+ * o repete, mas a prova de leitura (a conferência da ausência, a contestação) o encontra.
+ */
+export const naSecaoDoComum = (
+  ficha: { readonly topicos: readonly string[] },
+  recorte: RecorteFicha,
+  comum: Pick<ComumDoBloco, "ementario">,
+): RecorteFicha =>
+  comum.ementario && ficha.topicos.includes(TOPICO_EMENTARIO) ? { ...recorte, secaoNoComum: comum.ementario } : recorte;
