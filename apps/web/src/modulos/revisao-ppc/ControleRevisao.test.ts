@@ -38,6 +38,7 @@ function criarPendencia(chave: string, extra: Partial<PendenciaViva> = {}): Pend
       titulo: `Pendência ${chave}`,
       explicacao: "Explicação",
       faltas: [],
+      naoVisto: [],
       oQueFazer: "Corrigir.",
       trecho: "Trecho",
       secao: "1",

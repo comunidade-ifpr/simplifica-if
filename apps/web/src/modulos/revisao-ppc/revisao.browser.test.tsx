@@ -113,6 +113,7 @@ const viva: PendenciaViva = {
     titulo: TITULO,
     explicacao: EXPLICACAO,
     faltas: ["a norma que a substituiu", "a data da vigência"],
+    naoVisto: [],
     oQueFazer: "Substitua a norma revogada pela vigente.",
     trecho: "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
     secao: "7 REFERÊNCIAS",
@@ -181,6 +182,39 @@ it("a linha recolhida mostra só o título, em até duas linhas; aberta, a expli
   // "Ver no PPC" abre o documento inteiro no painel, no trecho da pendência.
   await page.getByRole("button", { name: "Ver no PPC" }).click();
   expect(abertos).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"]);
+});
+
+it("o que a IA não recebeu fica numa nota discreta, fora de 'O que falta'", async () => {
+  const revisao = new ControleRevisao({} as Api, {
+    inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
+  });
+  const naoViu: PendenciaViva = {
+    ...viva,
+    chave: "CT-CURR-05:def",
+    pendencia: {
+      ...viva.pendencia,
+      ficha: "CT-CURR-05",
+      titulo: "Ementas do 2º semestre a conferir",
+      explicacao: null,
+      faltas: [],
+      naoVisto: ["as ementas dos componentes do 2º semestre", "a matriz"],
+      origem: "ia",
+    },
+  };
+  montar(
+    <LinhaPendencia
+      id="pendencia-nao-viu"
+      viva={naoViu}
+      aoAbrirLink={() => undefined}
+      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:def"
+    />,
+    revisao,
+  );
+  await page.getByRole("button", { name: /Ementas do 2º semestre/ }).click();
+  const nota = page.getByText("A revisão não viu: as ementas dos componentes do 2º semestre; a matriz.");
+  await expect.element(nota).toBeVisible();
+  expect(nota.element().className).toContain("text-muted-foreground");
+  await expect.element(page.getByText("O que falta")).not.toBeInTheDocument();
 });
 
 const bloco = (

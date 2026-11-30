@@ -134,6 +134,19 @@ const exemploResposta = (bloco: Bloco, criterio: CriterioInconclusivo) =>
         o_que_fazer: "Incluir a reserva de vagas na seção de requisitos e formas de acesso.",
         fontes: [],
       },
+      {
+        ficha_id: "CT-EXEMPLO-02",
+        estado: "a_conferir",
+        confianca: 0.5,
+        titulo: "Ementas do 3º semestre a conferir quanto à segurança do trabalho",
+        justificativa:
+          "As ementas do 1º e do 2º semestre tratam de segurança do trabalho; a decisão depende das do 3º semestre.",
+        evidencias: [],
+        lacunas: [],
+        o_que_fazer: "Conferir se as ementas do 3º semestre tratam de segurança do trabalho.",
+        fontes: [],
+        nao_recebido: ["as ementas dos componentes do 3º semestre"],
+      },
     ],
     ...(bloco.tipo === "tematico"
       ? { resumo: "O PPC descreve o ingresso por processo seletivo anual de 40 vagas." }
@@ -176,13 +189,16 @@ const CONTRATO = (bloco: Bloco, fichas: readonly FichaIa[], criterio: CriterioIn
     '- "justificativa": até 600, uma ou duas frases para a coordenação do curso, sem siglas de sistema nem códigos de ficha;',
     '- "evidencias": até 5 itens { "trecho": "..." }, cada trecho literal de 25 a 200 (veja a regra abaixo);',
     '- "lacunas": até 5 frases de até 200, o que falta; "o_que_fazer": até 300, o ajuste no PPC em uma frase (vazio se atende);',
-    '- "fontes": até 10 IDs exatos de fonte do contexto acima, como br/cne-cp/res/2026/2#art29-par2, a norma sem # ou cnct; sem fonte adequada, lista vazia.',
+    '- "fontes": até 10 IDs exatos de fonte do contexto acima, como br/cne-cp/res/2026/2#art29-par2, a norma sem # ou cnct; sem fonte adequada, lista vazia;',
+    '- "nao_recebido": até 3 frases de até 200, as partes do PPC que a decisão exigiria e que não vieram no conteúdo entregue (componentes listados como não entregues, seção ausente do recorte, trecho encurtado); lista vazia quando nada faltou.',
     bloco.tipo === "tematico"
       ? 'No objeto, além de "bloco" e "resultados": "resumo", até 600, o que o PPC diz neste tema, para a coerência do conjunto.'
       : null,
     "",
     "Exemplo mínimo de resposta válida (critério e trecho fictícios, só a forma):",
     exemploResposta(bloco, criterio),
+    "",
+    "O que você escreve fala só do PPC: `titulo`, `justificativa`, `lacunas` e `o_que_fazer` nunca mencionam recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado. O que você não recebeu vai em `nao_recebido`; se a decisão depende do que não veio, o estado é a_conferir, com `nao_recebido` preenchido.",
     "",
     "atende e nao_atende exigem ao menos uma evidência conferível.",
     REGRA_TRECHO,

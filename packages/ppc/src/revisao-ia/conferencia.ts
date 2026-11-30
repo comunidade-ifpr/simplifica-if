@@ -44,6 +44,9 @@ export const LIMITES_RESPOSTA = {
   oQueFazer: 300,
   fontes: 10,
   resumo: 800,
+  /** O que a decisão exigiria e não veio no conteúdo entregue (`nao_recebido`). */
+  naoRecebidos: 3,
+  naoRecebido: 200,
 } as const;
 
 const L = LIMITES_RESPOSTA;
@@ -66,6 +69,11 @@ export const ResultadoIa = Schema.Struct({
   fontes: Schema.optionalKey(Schema.Array(ate(120)).check(Schema.isMaxLength(L.fontes))),
   /** Só no critério `ausencia`: o tipo do NAO_ATENDE. */
   tipo_achado: Schema.optionalKey(Schema.Literals(TIPOS_ACHADO)),
+  /**
+   * As partes do PPC que a decisão exigiria e que não vieram no conteúdo entregue: o limite do que a IA
+   * viu, não um problema do PPC (vai à pendência, não ao comentário no Word).
+   */
+  nao_recebido: Schema.optionalKey(Schema.Array(ate(L.naoRecebido)).check(Schema.isMaxLength(L.naoRecebidos))),
 });
 export type ResultadoIa = typeof ResultadoIa.Type;
 
@@ -210,7 +218,7 @@ export function conferirResposta(
       adicionar(
         problemas,
         fichaId,
-        "fora do contrato: confira os campos, os estados e os limites (justificativa até 600 caracteres, até 5 lacunas de 200 e 5 evidências)",
+        "fora do contrato: confira os campos, os estados e os limites (justificativa até 600 caracteres, até 5 lacunas de 200, 5 evidências e 3 itens de nao_recebido de 200)",
       );
       continue;
     }

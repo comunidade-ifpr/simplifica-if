@@ -4,7 +4,8 @@
  * ou "Retirado" quando couber. Aberta: o código do critério, que abre a ficha dele no painel ("CT-SUP-17 ·
  * O que este critério confere"; o cabeçalho é o botão da linha e não leva outro controle), a explicação em texto comum, o que falta como lista (o servidor
  * manda as três partes separadas), o que fazer, o trecho do PPC (na serifada, com
- * o filete da cor da gravidade, o rótulo "Trecho no PPC" e "Copiar trecho"), as fontes pelo nome (o link `ifpr://` abre o painel de leitura) e as ações: "Feito"
+ * o filete da cor da gravidade, o rótulo "Trecho no PPC" e "Copiar trecho"), o que a IA disse não ter
+ * recebido ("A revisão não viu: …", discreto: é o limite da leitura, não falta do PPC), as fontes pelo nome (o link `ifpr://` abre o painel de leitura) e as ações: "Feito"
  * (ou "Desfazer"), "Sugerir texto", "Conversar sobre esta pendência" (a conversa da pendência, no painel:
  * a que já nasceu dela ou o rascunho de uma nova, com o PPC, a pendência e o documento aberto no Ler como
  * fichas) e, no ⋯, "Discordar", "Reconferir
@@ -74,6 +75,7 @@ export function LinhaPendencia({
   const retirada = viva.situacao === "contestada_aceita";
   const onde = localizacao(p);
   const faltas = p.faltas.map((falta) => falta.trim()).filter(Boolean);
+  const naoVisto = p.naoVisto.map((parte) => parte.trim()).filter(Boolean);
   const [painelEscolhido, setPainel] = useState<Painel>("nenhum");
 
   const aberta = estado.aberta === viva.chave;
@@ -202,6 +204,12 @@ export function LinhaPendencia({
             aoVerNoPpc={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))}
           />
         )}
+        {naoVisto.length ? (
+          // O limite da leitura, não um problema do PPC: discreto, longe de "O que falta".
+          <p className="max-w-[68ch] text-muted-foreground text-small" data-nao-visto>
+            A revisão não viu: {naoVisto.join("; ")}.
+          </p>
+        ) : null}
         {p.fontes.length ? (
           <div className="flex max-w-[68ch] flex-col gap-1.5">
             <Rotulo>{p.fontes.length === 1 ? "Fonte" : "Fontes"}</Rotulo>

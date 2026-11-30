@@ -158,6 +158,7 @@ const paraResultado = (r: ResultadoIa, revisaoHumana: boolean): ResultadoFichaIa
   fontes: [...(r.fontes ?? [])],
   revisaoHumana,
   ...(r.tipo_achado ? { tipoAchado: r.tipo_achado } : {}),
+  ...(r.nao_recebido?.some((n) => n.trim()) ? { naoVisto: r.nao_recebido.filter((n) => n.trim()) } : {}),
 });
 
 const falhou = (ficha: string, motivo: string): ResultadoFichaIa => ({

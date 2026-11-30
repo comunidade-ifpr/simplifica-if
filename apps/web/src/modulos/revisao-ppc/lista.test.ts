@@ -48,6 +48,7 @@ const pendencia = (
   titulo: `título ${ficha}`,
   explicacao: null,
   faltas: [],
+  naoVisto: [],
   oQueFazer: "fazer",
   trecho: null,
   secao: null,

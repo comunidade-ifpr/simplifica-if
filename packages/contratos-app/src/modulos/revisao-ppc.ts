@@ -21,6 +21,7 @@ import { Ancora } from "@simplifica-if/mcp/grupo-leitura";
 import { FalhaProvider } from "@simplifica-if/motor/erros";
 import { NivelEsforco } from "@simplifica-if/motor/estados-provider";
 import { Provider } from "@simplifica-if/motor/eventos";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { FalhaPasta } from "../pasta.ts";
@@ -69,6 +70,11 @@ export const PendenciaRevisao = Schema.Struct({
   explicacao: Schema.NullOr(Schema.String),
   /** O que falta no PPC, item a item; vazio quando a pendência não é de ausência. */
   faltas: Schema.Array(Schema.String),
+  /**
+   * O que a IA disse não ter recebido e de que a decisão dependia (o limite da leitura, não do PPC):
+   * uma nota à parte na tela, nunca no comentário do Word. Ausente nas pendências gravadas antes dele.
+   */
+  naoVisto: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   oQueFazer: Schema.String,
   trecho: Schema.NullOr(Schema.String),
   secao: Schema.NullOr(Schema.String),

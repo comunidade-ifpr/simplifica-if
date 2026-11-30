@@ -115,6 +115,8 @@ export type ResultadoFichaIa = {
    * `ausencia_em_secao_presente`, `contradicao` ou `merito`.
    */
   tipoAchado?: "ausencia_em_secao_presente" | "contradicao" | "merito" | undefined;
+  /** As partes do PPC que a decisão exigiria e que a IA não recebeu (`nao_recebido` da resposta). */
+  naoVisto?: string[] | undefined;
 };
 
 /** O que a revisão com IA acrescenta: os resultados conferidos e as fichas que ficaram de fora. */
@@ -177,6 +179,11 @@ export type PendenciaRevisao = {
   explicacao: string | null;
   /** O que falta no PPC, item a item (as lacunas da IA); vazio quando a pendência não é de ausência. */
   faltas: readonly string[];
+  /**
+   * O que a IA disse não ter recebido e de que a decisão dependia: o limite da leitura, não um problema
+   * do PPC. Vai à tela, nunca ao comentário no Word nem à chave da pendência.
+   */
+  naoVisto: readonly string[];
   oQueFazer: string;
   /** Trecho do PPC como está no documento (o primeiro), quando há. */
   trecho: string | null;
@@ -518,6 +525,7 @@ function itensDaIa(
             titulo: `Não foi possível conferir este critério com a IA (${r.motivoFalha ?? "resposta fora do formato"}).`,
             explicacao: `Confira na leitura: ${tituloDaFicha(r.ficha, base)}.`,
             faltas: [],
+            naoVisto: [],
           }
         : {
             ...(tituloDaIa === ""
@@ -525,6 +533,7 @@ function itensDaIa(
               : { titulo: ponto(tituloDaIa), explicacao: ponto(r.justificativa) }),
             // sem aparar nem tirar a vazia: o texto reunido é o da mensagem antiga, e a chave não muda
             faltas: r.lacunas.map((l) => l.replace(/[.;]\s*$/, "")),
+            naoVisto: (r.naoVisto ?? []).map((n) => n.trim().replace(/[.;]\s*$/, "")).filter(Boolean),
           };
     const literal = r.trechos.find((t) => comoNoDocumento(t));
     const trechos = r.trechos.map(comoNoDocumento).filter(Boolean);
@@ -592,6 +601,7 @@ function itensDaPreConferencia(resultado: PreConferencia, registro: Registro, ba
     // A ação vai em "O que fazer"; a mensagem da triagem a repetia.
     ...tituloEExplicacao(achado.mensagem.replace(/ Remova antes de submeter\.$/, "")),
     faltas: [],
+    naoVisto: [],
     oQueFazer: O_QUE_FAZER[achado.regra]!,
     trecho: achado.trechos[0] ? comoNoDocumento(achado.trechos[0].texto) : null,
     secao: achado.trechos[0]?.secao ?? null,
@@ -607,6 +617,7 @@ function itensDaPreConferencia(resultado: PreConferencia, registro: Registro, ba
       estado: item.estado,
       ...tituloEExplicacao(legivel(item.mensagem)),
       faltas: [],
+      naoVisto: [],
       trecho: item.trechos[0] ?? null,
       secao: item.secao,
       trechos: item.trechos,
@@ -627,6 +638,7 @@ function itensDaPreConferencia(resultado: PreConferencia, registro: Registro, ba
         estado: ficha.estado,
         ...tituloEExplicacao(legivel(ficha.mensagem)),
         faltas: [],
+        naoVisto: [],
         trecho: null,
         secao: null,
         trechos: [],

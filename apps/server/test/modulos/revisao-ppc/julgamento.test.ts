@@ -14,7 +14,14 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Motor from "@simplifica-if/motor";
-import { INTERVALO_ATIVIDADE, PausaRevisao, turnoSemFerramentas } from "../../../src/modulos/revisao-ppc/julgamento.ts";
+import type { FichaIa } from "@simplifica-if/ppc/revisao-ia/plano";
+import {
+  conferidorDoBloco,
+  INTERVALO_ATIVIDADE,
+  PausaRevisao,
+  resultadoDoBloco,
+  turnoSemFerramentas,
+} from "../../../src/modulos/revisao-ppc/julgamento.ts";
 
 /** Um motor que responde a toda mensagem com os eventos dados. */
 const motorCom = (eventos: Stream.Stream<Motor.Evento>) =>
@@ -102,4 +109,47 @@ describe("turno sem ferramentas", () => {
       assert.include(motivo(yield* Fiber.await(semTexto.fibra)), "não chegou a mandar resposta");
     }),
   );
+});
+
+describe("resultado do bloco", () => {
+  it("o que a IA não recebeu vai ao resultado como `naoVisto`, à parte das lacunas", () => {
+    const ficha: FichaIa = {
+      id: "CT-CURR-05",
+      titulo: "Ementas completas e auditáveis",
+      criticidade: "bloqueante",
+      modo: "focal",
+      topicos: ["ementario_bibliografias"],
+      pergunta: "",
+      rubrica: "",
+      estados_permitidos: ["atende", "nao_atende", "a_conferir", "nao_se_aplica"],
+      termos: [],
+    };
+    const bloco = { id: "focal-04-1", tipo: "focal" as const, tema: "Ementário", ordemTema: 4, fichas: [ficha.id] };
+    const conferir = conferidorDoBloco({
+      bloco,
+      fichas: [ficha],
+      alvos: { [ficha.id]: { alvo: "Ementa: Estudo da anatomia humana.", secao: null } },
+      fontes: new Set(),
+    });
+    const resposta = (naoRecebido: string[]) =>
+      JSON.stringify({
+        bloco: bloco.id,
+        resultados: [
+          {
+            ficha_id: ficha.id,
+            estado: "a_conferir",
+            confianca: 0.5,
+            justificativa: "As ementas do 1º semestre são individualizadas; a decisão depende das do 2º.",
+            evidencias: [],
+            lacunas: [],
+            nao_recebido: naoRecebido,
+          },
+        ],
+      });
+    const com = resultadoDoBloco([ficha], conferir(resposta(["as ementas do 2º semestre", " "])), null, false);
+    assert.deepStrictEqual(com.resultados[0]!.naoVisto, ["as ementas do 2º semestre"]);
+    assert.deepStrictEqual(com.resultados[0]!.lacunas, []);
+    const sem = resultadoDoBloco([ficha], conferir(resposta([])), null, false);
+    assert.isUndefined(sem.resultados[0]!.naoVisto);
+  });
 });

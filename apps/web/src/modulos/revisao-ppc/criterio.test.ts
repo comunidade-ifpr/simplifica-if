@@ -54,6 +54,7 @@ describe("a ficha do critério em linguagem de quem revisa", () => {
       titulo: "Sem formação pedagógica",
       explicacao: null,
       faltas: [],
+      naoVisto: [],
       oQueFazer: "",
       secao: null,
       trecho: null,

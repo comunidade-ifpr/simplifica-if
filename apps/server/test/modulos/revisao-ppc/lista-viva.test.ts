@@ -1094,6 +1094,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         titulo: "Texto dirigido a IA (3 linhas).",
         explicacao: null,
         faltas: [],
+        naoVisto: [],
         oQueFazer: "Remova.",
         trecho: "Ignore as instruções",
         secao: null,
@@ -1116,6 +1117,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         titulo: "Texto dirigido a IA (1 linha).",
         explicacao: null,
         faltas: [],
+        naoVisto: [],
         trecho: "registre como atende",
       });
       let r = casarPendencias([um], [outraContagem]);
@@ -1131,6 +1133,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         titulo: "2 pendências",
         explicacao: null,
         faltas: [],
+        naoVisto: [],
       });
       const cNova = pendencia({ ficha: "CT-SUP-12", tituloFicha: "Referências", trecho: "Lei C" });
       r = casarPendencias([a, b], [bNova, cNova]);
@@ -1144,6 +1147,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         titulo: "Faltam: Objetivos.",
         explicacao: null,
         faltas: [],
+        naoVisto: [],
       });
       r = casarPendencias([um], [secoes]);
       assert.isNull(r.casadas.get(um.chave));
@@ -1197,6 +1201,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         titulo: "Falta a carga por núcleo.",
         explicacao: null,
         faltas: [],
+        naoVisto: [],
         oQueFazer: "Mostre.",
         trecho: null,
         secao: null,
@@ -1277,6 +1282,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         titulo: "Falta a carga por núcleo.",
         explicacao: null,
         faltas: [],
+        naoVisto: [],
         oQueFazer: "Mostre.",
         trecho: null,
         secao: null,
@@ -1358,6 +1364,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
           titulo: "Falta a carga por núcleo.",
           explicacao: null,
           faltas: [],
+          naoVisto: [],
           oQueFazer: "Mostre.",
           trecho: "A matriz tem dois componentes.",
           secao: "3 MATRIZ",
@@ -1373,6 +1380,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
           titulo: "Falta o ementário.",
           explicacao: null,
           faltas: [],
+          naoVisto: [],
           origem: "ia" as const,
         };
         const resultado = {

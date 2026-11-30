@@ -54,6 +54,7 @@ const pendencia = {
   titulo: "A seção de acesso não trata da reserva de vagas.",
   explicacao: null,
   faltas: [],
+  naoVisto: [],
   oQueFazer: "Incluir a reserva de vagas.",
   trecho: null,
   origem: "ia" as const,

@@ -40,6 +40,7 @@ const lista = (id: string, titulo: string): ListaPendencias =>
           titulo,
           explicacao: null,
           faltas: [],
+          naoVisto: [],
           oQueFazer: "",
           secao: null,
           trecho: null,

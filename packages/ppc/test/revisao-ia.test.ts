@@ -200,6 +200,14 @@ describe("pedido", () => {
       expect(p).not.toMatch(/^```/m);
     }
     expect(pedido).toContain("Na dúvida, use a_conferir");
+    // O que a IA não recebeu tem campo próprio, e o texto da pendência fala só do PPC.
+    for (const p of [pedido, ausencia]) {
+      expect(p).toContain('"nao_recebido": até 3 frases de até 200');
+      expect(p).toContain(
+        "nunca mencionam recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado",
+      );
+      expect(p).toContain('"nao_recebido":["as ementas dos componentes do 3º semestre"]');
+    }
     expect(pedido).not.toContain("tipo_achado");
     expect(ausencia).not.toContain("Na dúvida");
     expect(ausencia).toContain('"tipo_achado":"ausencia_em_secao_presente"');
@@ -395,6 +403,21 @@ describe("conferência da resposta", () => {
       { ...entrada, criterio: "ausencia" },
     );
     expect(inconclusivo.validos.get("CT-CURR-03")!.tipo_achado).toBeUndefined();
+  });
+
+  test("o que a IA não recebeu: até 3 frases de até 200 caracteres", () => {
+    const com = (naoRecebido: string[]) =>
+      conferirResposta(
+        resposta(resultado("CT-CURR-03", { estado: "a_conferir", nao_recebido: naoRecebido }), resultado("CT-CURR-10")),
+        bloco,
+        doBloco,
+        entrada,
+      );
+    const tres = com(["as ementas do 3º semestre", "a matriz do 2º ano", "o anexo de estágio"]);
+    expect(tres.problemas.size).toBe(0);
+    expect(tres.validos.get("CT-CURR-03")!.nao_recebido).toHaveLength(3);
+    expect(com(["a", "b", "c", "d"]).problemas.get("CT-CURR-03")![0]).toContain("3 itens de nao_recebido");
+    expect(com(["x".repeat(201)]).problemas.get("CT-CURR-03")![0]).toContain("fora do contrato");
   });
 
   test("limites de tamanho por campo e da resposta inteira", () => {
@@ -637,6 +660,23 @@ describe("os resultados da IA no DOCX comentado", () => {
     expect(comTituloLongo.titulo).toBe(perfil.titulo);
     // a chave é a mesma com ou sem título longo, e a de antes do campo: o texto reunido não mudou
     expect(chavePendencia(comTituloLongo)).toBe(chavePendencia(perfil));
+    // o que a IA não recebeu vai à pendência, mas não ao Word nem à chave
+    const naoViu = revisarDocx(ppcSintetico(), "ppc.docx", base, {
+      agora: new Date("2026-11-16T12:00:00Z"),
+      ia: {
+        ...iaDoTeste,
+        resultados: iaDoTeste.resultados.map((r) =>
+          r.ficha === "CT-IDENT-12" ? { ...r, naoVisto: ["a seção de estágio, que não veio."] } : r,
+        ),
+      },
+    });
+    const comNaoVisto = naoViu.pendencias.find((p) => p.ficha === "CT-IDENT-12")!;
+    expect(comNaoVisto.naoVisto).toEqual(["a seção de estágio, que não veio"]);
+    expect(perfil.naoVisto).toEqual([]);
+    expect(chavePendencia(comNaoVisto)).toBe(chavePendencia(perfil));
+    const comentariosNaoViu = strFromU8(unzipSync(naoViu.docx)["word/comments.xml"]!);
+    expect(comentariosNaoViu).not.toContain("seção de estágio");
+    expect(naoViu.aviso).not.toContain("seção de estágio");
     expect(perfil.fontes[0]!.rotulo).toContain("Catálogo Nacional de Cursos Técnicos");
     expect(comentarios).toContain("avaliação da IA conferida pelo app");
     // A seção do trecho citado pela IA, como nas pendências do código.

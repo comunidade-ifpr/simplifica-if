@@ -23,7 +23,7 @@ Cada ficha declara `execucao: { modo, justificativa }`. A justificativa diz o qu
 
 Os verificadores, o estado `a_conferir` de tudo o que depende de extração e a precisão medida nos PPCs técnicos da base estão no [README do `packages/ppc`](../../packages/ppc/README.md#pré-conferência-sem-ia-fichas-d). Passar uma ficha para D é uma mudança versionada: o verificador, o registro e os casos de teste entram no mesmo commit.
 
-O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-ia/`): `ficha_id`, `estado` entre os `estados_permitidos` da ficha, `confianca`, `justificativa`, `evidencias[].trecho`, `lacunas`, `o_que_fazer` e `fontes` com os IDs canônicos. Por isso, editar `pergunta`, `rubrica`, `boa_evidencia`, `ma_evidencia`, `escalonar_quando`, `consultas`, `ancoras_semanticas` ou `topicos_tematicos` de uma ficha S ou J muda o que a IA recebe no app. Mudar o `modo` muda o bloco em que a ficha vai.
+O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-ia/`): `ficha_id`, `estado` entre os `estados_permitidos` da ficha, `confianca`, `justificativa`, `evidencias[].trecho`, `lacunas`, `o_que_fazer`, `fontes` com os IDs canônicos e `nao_recebido` (o que a decisão exigiria e não veio no conteúdo entregue: vai à tela, como "A revisão não viu", e nunca ao comentário no Word; o texto da pendência fala só do PPC). Por isso, editar `pergunta`, `rubrica`, `boa_evidencia`, `ma_evidencia`, `escalonar_quando`, `consultas`, `ancoras_semanticas` ou `topicos_tematicos` de uma ficha S ou J muda o que a IA recebe no app. Mudar o `modo` muda o bloco em que a ficha vai.
 
 ### Coerência entre seções
 
