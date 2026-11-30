@@ -181,7 +181,7 @@ const LIMITE_PARAGRAFO = 2500;
 /**
  * Minúsculas, sem acento e sem marcação, com espaços simples. O `<br>` da célula é espaço; o negrito e o
  * itálico somem sem deixar espaço ("**JavaScript**:" é "javascript:", como no Word); a barra da tabela,
- * o título e a citação viram espaço.
+ * o título, a citação e o sublinhado de dentro de um nome viram espaço.
  */
 export const dobrar = (texto: string) =>
   texto
@@ -189,8 +189,10 @@ export const dobrar = (texto: string) =>
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/[*_`]/g, "")
-    .replace(/[|#>]/g, " ")
+    .replace(/[*`]/g, "")
+    // O sublinhado do itálico ("_Web_") some; o de dentro de um nome ("carga_horaria_total") é espaço.
+    .replace(/(?<![\p{L}\d])_+|_+(?![\p{L}\d])/gu, "")
+    .replace(/[_|#>]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
