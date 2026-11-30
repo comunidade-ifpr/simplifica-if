@@ -113,7 +113,9 @@ export const SessaoIniciada = Schema.Struct({
 /**
  * De onde a conversa nasceu, quando não foi da caixa do Início nem de um cartão (a conversa ao lado de
  * uma revisão de PPC): o rótulo da lista de conversas e a rota opaca para onde ele leva; sem rota, a
- * origem deixou de existir (a revisão foi apagada).
+ * origem deixou de existir (a revisão foi apagada). A interface abre a conversa na origem acrescentando à
+ * rota o parâmetro de busca `conversa=<id da conversa>`: a tela da origem abre essa conversa no painel e
+ * tira o parâmetro da URL; a rota gravada não o leva.
  */
 export const OrigemConversa = Schema.Struct({ rotulo: Schema.String, rota: Schema.NullOr(Schema.String) });
 export type OrigemConversa = typeof OrigemConversa.Type;

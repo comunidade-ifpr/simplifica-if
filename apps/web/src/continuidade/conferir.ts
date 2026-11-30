@@ -12,6 +12,7 @@
  */
 import { type Continuidade, MAXIMO_TEXTO_CONTINUIDADE, type PainelGuardado } from "@simplifica-if/contratos-app";
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
+import { BUSCA_CONVERSA } from "../conversa/origem.ts";
 
 /** O que um módulo diz do que é dele; `undefined` quando a rota, o link ou a origem não é dele. */
 export interface ConferenciaModulo {
@@ -31,9 +32,12 @@ export interface Existentes {
   readonly modulos: ReadonlyArray<ConferenciaModulo>;
 }
 
-/** A rota como se guarda: sem o `compacto=1` (a janela reaberta não está no modo compacto). */
+/**
+ * A rota como se guarda: sem o `compacto=1` (a janela reaberta não está no modo compacto) nem o pedido de
+ * abrir uma conversa na origem (`conversa`, que a tela tira depois de abri-la).
+ */
 export function rotaParaGuardar(pathname: string, busca: Readonly<Record<string, unknown>>): string {
-  const { compacto: _compacto, ...resto } = busca;
+  const { compacto: _compacto, [BUSCA_CONVERSA]: _conversa, ...resto } = busca;
   return `${pathname}${defaultStringifySearch(resto)}`;
 }
 

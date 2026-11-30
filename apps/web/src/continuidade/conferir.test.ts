@@ -49,6 +49,11 @@ describe("o que volta ao reabrir", () => {
     assert.strictEqual(rotaParaGuardar("/revisao-ppc", { id: "viva", compacto: 1 }), "/revisao-ppc?id=viva");
   });
 
+  it("nunca o pedido de abrir uma conversa na origem", () => {
+    assert.strictEqual(conferir("/revisao-ppc?id=viva&conversa=c1").rota, "/revisao-ppc?id=viva");
+    assert.strictEqual(rotaParaGuardar("/revisao-ppc", { id: "viva", conversa: "c1" }), "/revisao-ppc?id=viva");
+  });
+
   it("a revisão apagada sai da rota, da trilha, dos marcados e da origem da conversa, com o aviso dela", () => {
     const conferida = conferir("/revisao-ppc?id=apagada");
     assert.strictEqual(conferida.rota, "/");

@@ -2,7 +2,7 @@
  * Início do Modo Servidor (M1.9): a linha do perfil ("Função · Campus", M1.8) e a data da base, a pergunta
  * "O que você precisa hoje?" com a caixa de pedido (`CaixaPedido`, com anexo e a escolha da IA),
  * "Continuar de onde parou" (o que roda, o que terminou sem ser visto, o que ficou aberto no painel e a
- * última revisão de PPC) e as conversas recentes. No primeiro uso (aviso não aceito ou boas-vindas por ver),
+ * as últimas revisões de PPC) e as conversas recentes. No primeiro uso (aviso não aceito ou boas-vindas por ver),
  * leva às boas-vindas; ao reabrir o app, espera a continuidade decidir para onde voltar, sem piscar.
  *
  * As novidades da base aparecem no aviso "Base atualizada" (`configuracoes/AvisoBaseAtualizada.tsx`),
@@ -33,7 +33,7 @@ import { classeColuna } from "../components/Pagina.tsx";
 import { dataCurta } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
 // Composição: o módulo `revisao-ppc`.
-import { UltimaRevisao } from "../modulos/revisao-ppc/UltimaRevisao.tsx";
+import { UltimasRevisoes } from "../modulos/revisao-ppc/UltimasRevisoes.tsx";
 
 export const Route = createFileRoute("/")({
   component: Inicio,
@@ -207,8 +207,8 @@ function Inicio() {
         </div>
         {conexao.fase === "sem-servidor" ? null : (
           <>
-            {/* Composição: a última revisão de PPC, do módulo `revisao-ppc`. */}
-            <ContinuarDeOndeParou extras={<UltimaRevisao />} />
+            {/* Composição: as últimas revisões de PPC, do módulo `revisao-ppc`. */}
+            <ContinuarDeOndeParou extras={<UltimasRevisoes />} />
             <section aria-labelledby="titulo-recentes" className="flex flex-col gap-2">
               <h2 id="titulo-recentes" className="text-title">
                 Conversas recentes

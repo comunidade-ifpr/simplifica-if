@@ -2,26 +2,28 @@
  * As conversas gravadas no servidor (`conversa.listar`), da mais recente para a mais antiga: o título
  * (a primeira mensagem), a IA, a data e, quando importa, o estado da sessão. Cada uma abre a conversa
  * em `/conversa?id=…`, e o ⋯ ao lado apaga (`ApagarConversas`). A conversa que nasceu de outra tela (a
- * conversa ao lado de uma revisão de PPC) mostra a origem ("da
- * revisão do PPC de Enfermagem"; "revisão apagada" depois), e o ⋯ leva até ela enquanto ela existe. "Selecionar" troca os links por caixas de
- * marcar, para apagar várias de uma vez. Recarrega quando `atualizar` muda (a conversa corrente, o fim de
- * um turno), quando as atividades das conversas mudam (outra começa a responder, pede permissão, termina)
- * e depois de apagar; o selo de cada uma vem da atividade dela ("Resposta pronta", "Pede permissão").
+ * conversa ao lado de uma revisão de PPC) mostra a origem ("da revisão do PPC de Enfermagem"; "revisão
+ * apagada" depois) e, enquanto a origem existe, abre nela, com a conversa no painel (`rotaDaOrigem`); o ⋯
+ * dela oferece "Abrir em tela cheia". "Selecionar" troca os links por caixas de marcar, para apagar várias
+ * de uma vez. Recarrega quando `atualizar` muda (a conversa corrente, o fim de um turno), quando as
+ * atividades das conversas mudam (outra começa a responder, pede permissão, termina) e depois de apagar; o
+ * selo de cada uma vem da atividade dela ("Resposta pronta", "Pede permissão").
  */
 import type { Atividade, EstadoConversa, ResumoConversa } from "@simplifica-if/contratos-app";
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { EllipsisIcon, MessageSquareTextIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { conversaDaAtividade } from "../atividades/ControleAtividades.ts";
 import { useApi, useAtividades, useEstadoConexao } from "../contexto.tsx";
+import { rotaDaOrigem } from "../conversa/origem.ts";
 import { dataHora } from "../lib/formato.ts";
-import { abrirEmNovaJanela, cliqueDeJanela } from "../painel/abrirLink.ts";
 import { cn } from "../lib/utils.ts";
 import { DESCRICOES } from "../providers.ts";
 import { ApagarConversas, type ConversaParaApagar } from "../apagar/ApagarConversas.tsx";
 import { BarraSelecao, useSelecao } from "../apagar/Selecao.tsx";
 import { AvisoErro } from "./AvisoErro.tsx";
+import { LinkDaRota } from "./LinkDaRota.tsx";
 import { Badge } from "./ui/badge.tsx";
 import { Button } from "./ui/button.tsx";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu.tsx";
@@ -62,6 +64,7 @@ export function ListaConversas({
   atual,
   atualizar,
   limite,
+  aoCarregar,
 }: {
   /** O id da conversa aberta, destacada na lista. */
   readonly atual?: string | undefined;
@@ -69,6 +72,8 @@ export function ListaConversas({
   readonly atualizar?: string;
   /** Quantas mostrar (todas, sem ele). */
   readonly limite?: number;
+  /** A lista inteira, a cada carga (a tela da conversa tira dela a origem da conversa aberta). */
+  readonly aoCarregar?: (conversas: ReadonlyArray<ResumoConversa>) => void;
 }) {
   const api = useApi();
   const navegar = useNavigate();
@@ -111,6 +116,10 @@ export function ListaConversas({
     // turno acabou, uma conversa saiu ou mudou de situação): o corpo não os lê.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [api, conectado, atualizar, apagadas, gatilhoAtividades]);
+
+  useEffect(() => {
+    if (lista.fase === "pronta") aoCarregar?.(lista.conversas);
+  }, [lista, aoCarregar]);
 
   // Em toda forma da lista: a recarga depois de apagar (vazia, com falha) não desmonta o diálogo, que ainda
   // mostra a nota e leva ao destino quando fecha.
@@ -164,6 +173,9 @@ export function ListaConversas({
         {conversas.map((conversa) => {
           const selo = seloDe(conversa, atividadesPorConversa.get(conversa.id));
           const titulo = conversa.titulo || "Conversa sem mensagens";
+          const naOrigem = rotaDaOrigem(conversa);
+          // Na origem, com a conversa no painel; sem ela, na tela cheia.
+          const destino = naOrigem ?? roteador.buildLocation({ to: "/conversa", search: { id: conversa.id } }).href;
           return (
             <li
               key={conversa.id}
@@ -196,15 +208,8 @@ export function ListaConversas({
                   </span>
                 </label>
               ) : (
-                <Link
-                  to="/conversa"
-                  search={{ id: conversa.id }}
-                  // ⇧⌘-clique (Ctrl+Shift+clique): a conversa numa janela nova, no desktop.
-                  onClick={(evento) => {
-                    if (evento.button !== 0 || !cliqueDeJanela(evento)) return;
-                    const rota = roteador.buildLocation({ to: "/conversa", search: { id: conversa.id } }).href;
-                    if (abrirEmNovaJanela(rota)) evento.preventDefault();
-                  }}
+                <LinkDaRota
+                  href={destino}
                   aria-current={conversa.id === atual ? "page" : undefined}
                   className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-2 py-1.5 text-sm"
                 >
@@ -228,7 +233,7 @@ export function ListaConversas({
                       {conversa.origem.rotulo}
                     </span>
                   )}
-                </Link>
+                </LinkDaRota>
               )}
 
               {selecao.ativa ? null : (
@@ -249,9 +254,9 @@ export function ListaConversas({
                     <EllipsisIcon />
                   </MenuTrigger>
                   <MenuPopup>
-                    {conversa.origem?.rota == null ? null : (
-                      <MenuItem onClick={() => void navegar({ href: conversa.origem!.rota! })}>
-                        Ir para a origem
+                    {naOrigem === undefined ? null : (
+                      <MenuItem onClick={() => void navegar({ to: "/conversa", search: { id: conversa.id } })}>
+                        Abrir em tela cheia
                       </MenuItem>
                     )}
                     <MenuItem

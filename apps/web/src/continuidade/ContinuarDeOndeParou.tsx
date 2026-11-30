@@ -1,7 +1,7 @@
 /**
  * "Continuar de onde parou", no Início (`docs/plans/multitarefa.md`, "Continuidade"): o que está rodando e o
  * que terminou sem ser visto (as atividades, `atividades/ControleAtividades.ts`), o que ficou aberto no
- * painel (o documento do Ler e a conversa ao lado) e o que cada módulo põe aqui (`extras`: a última revisão
+ * painel (o documento do Ler e a conversa ao lado) e o que cada módulo põe aqui (`extras`: as últimas revisões
  * de PPC, que o Início compõe). A seção some quando não há nada.
  */
 import { useNavigate } from "@tanstack/react-router";

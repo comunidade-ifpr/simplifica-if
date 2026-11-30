@@ -12,11 +12,13 @@
  * (`/conversa?id=…`). A tela pega o controle dela no `GerenteConversas` (o mesmo da aba Conversar, se a
  * conversa está no painel: "⤢" a traz para cá) e o solta ao sair, sem encerrar a sessão do provider. Ao
  * recarregar a tela ou reabrir o app numa conversa, ela volta com o histórico e, se a IA estava
- * respondendo, com o resto da resposta.
+ * respondendo, com o resto da resposta. A conversa que nasceu de outra tela (a revisão de PPC) mostra a
+ * origem ao lado do título, com o link que volta a ela com a conversa no painel. "Novo pedido" vai ao Início.
  *
  * No limite da assinatura, "Continuar com…" abre aqui a conversa nova, com a caixa que a continuação traz:
  * as fichas (o histórico e as da última mensagem), removíveis, e a última pergunta escrita.
  */
+import type { OrigemConversa, ResumoConversa } from "@simplifica-if/contratos-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EllipsisIcon, FolderIcon, FolderOpenIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -24,6 +26,7 @@ import { ApagarConversas, type ConversaParaApagar } from "../apagar/ApagarConver
 import { AvisoErro } from "../components/AvisoErro.tsx";
 import { AvisoUsoPendente } from "../components/AvisoUso.tsx";
 import { CaixaPedido } from "../components/CaixaPedido.tsx";
+import { LinkDaRota } from "../components/LinkDaRota.tsx";
 import { ListaConversas } from "../components/ListaConversas.tsx";
 import { classeColuna } from "../components/Pagina.tsx";
 import { Button } from "../components/ui/button.tsx";
@@ -35,6 +38,7 @@ import { rascunhoDaContinuacao } from "../conversa/continuacao.ts";
 import type { ControleConversa } from "../conversa/ControleConversa.ts";
 import type { AoContinuar } from "../conversa/controleDaVista.ts";
 import { FichasNaCaixa, useFocoDasFichas } from "../conversa/FichasContexto.tsx";
+import { rotaDaOrigem } from "../conversa/origem.ts";
 import { VistaConversa } from "../conversa/VistaConversa.tsx";
 import { cn } from "../lib/utils.ts";
 import { useAbrirLink } from "../painel/abrirLink.ts";
@@ -201,7 +205,40 @@ function RascunhoNoPainel({ sessao }: { readonly sessao: string | undefined }) {
   );
 }
 
-function Conversa({ controle }: { readonly controle: ControleConversa }) {
+/**
+ * A origem da conversa na linha do título: o rótulo, que leva à origem com esta conversa no painel
+ * (`rotaDaOrigem`, como na lista de conversas); a origem que deixou de existir ("revisão apagada"), em texto.
+ * O título se encurta antes dela; ela só se encurta quando o título já não tem de onde tirar.
+ */
+function Origem({ sessao, origem }: { readonly sessao: string; readonly origem: OrigemConversa }) {
+  const rota = rotaDaOrigem({ id: sessao, origem });
+  return (
+    <>
+      <span className="shrink-0 whitespace-pre text-muted-foreground"> · </span>
+      {rota === undefined ? (
+        <span data-origem className="min-w-0 shrink-[0.01] truncate text-muted-foreground">
+          {origem.rotulo}
+        </span>
+      ) : (
+        <LinkDaRota
+          href={rota}
+          data-origem
+          className="min-w-0 shrink-[0.01] truncate rounded-sm text-muted-foreground underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {origem.rotulo}
+        </LinkDaRota>
+      )}
+    </>
+  );
+}
+
+function Conversa({
+  controle,
+  gravadas,
+}: {
+  readonly controle: ControleConversa;
+  readonly gravadas: ReadonlyArray<ResumoConversa> | undefined;
+}) {
   const estado = useEstadoConversa(controle);
   const aoAbrirLink = useAbrirLink();
   const catalogo = useCatalogo();
@@ -217,20 +254,29 @@ function Conversa({ controle }: { readonly controle: ControleConversa }) {
   const tituloTarefa =
     catalogo.fase === "pronto" && estado.tarefa !== undefined ? tituloDaTarefa(catalogo, estado.tarefa) : undefined;
   const [apagando, setApagando] = useState<ConversaParaApagar | null>(null);
+  // A origem vem da lista de conversas da barra, que a traz atualizada (a conversa que nasceu no painel não a
+  // tem no estado, e a revisão apagada ou refeita com outro curso a muda) e se recarrega com a conversa.
+  const origem = gravadas?.find((c) => c.id === estado.sessao)?.origem;
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-border border-b px-4 py-2 text-sm">
-        <p className="min-w-0 truncate">
-          <span className="font-semibold" data-conteudo={tituloTarefa === undefined && estado.titulo ? "" : undefined}>
+        <p className="flex min-w-0 items-baseline">
+          <span
+            className="min-w-0 truncate font-semibold"
+            data-conteudo={tituloTarefa === undefined && estado.titulo ? "" : undefined}
+          >
             {tituloTarefa ?? estado.titulo ?? "Conversa"}
           </span>
-          <span className="text-muted-foreground"> · {DESCRICOES[estado.provider].nome}</span>
+          <span className="shrink-0 whitespace-pre text-muted-foreground"> · {DESCRICOES[estado.provider].nome}</span>
+          {estado.sessao === undefined || origem === undefined ? null : (
+            <Origem sessao={estado.sessao} origem={origem} />
+          )}
         </p>
         <div className="ml-auto flex gap-2">
           <BotaoPasta sessao={estado.sessao} />
           <Button variant="outline" size="sm" onClick={() => void navegar({ to: "/" })}>
-            <PlusIcon /> Nova tarefa
+            <PlusIcon /> Novo pedido
           </Button>
           {estado.sessao === undefined ? null : (
             <Menu>
@@ -272,8 +318,17 @@ function Conversa({ controle }: { readonly controle: ControleConversa }) {
   );
 }
 
-/** A barra lateral: as conversas gravadas. */
-function BarraConversas({ controle }: { readonly controle: ControleConversa | undefined }) {
+/**
+ * A barra lateral: as conversas gravadas. Montada também quando a largura a esconde, porque a carga dela dá
+ * a origem ao cabeçalho (`aoCarregar`).
+ */
+function BarraConversas({
+  controle,
+  aoCarregar,
+}: {
+  readonly controle: ControleConversa | undefined;
+  readonly aoCarregar: (conversas: ReadonlyArray<ResumoConversa>) => void;
+}) {
   const estado = useSyncExternalStore(controle?.observar ?? semObservar, () =>
     controle === undefined ? undefined : controle.obter(),
   );
@@ -283,7 +338,11 @@ function BarraConversas({ controle }: { readonly controle: ControleConversa | un
       className="hidden h-full w-64 shrink-0 flex-col gap-3 overflow-y-auto border-border border-r p-3 @3xl/tela:flex"
     >
       <h2 className="px-2 font-semibold text-muted-foreground text-small">Conversas</h2>
-      <ListaConversas atual={estado?.sessao} atualizar={`${estado?.sessao ?? ""}:${estado?.fase ?? ""}`} />
+      <ListaConversas
+        atual={estado?.sessao}
+        atualizar={`${estado?.sessao ?? ""}:${estado?.fase ?? ""}`}
+        aoCarregar={aoCarregar}
+      />
     </nav>
   );
 }
@@ -294,6 +353,8 @@ function TelaConversa() {
   const { id } = Route.useSearch();
   const navegar = useNavigate({ from: "/conversa" });
   const controle = useControleConversa(id);
+  // As conversas gravadas que a barra carregou: o cabeçalho tira delas a origem da conversa aberta.
+  const [gravadas, setGravadas] = useState<ReadonlyArray<ResumoConversa>>();
   // Os links abrem no painel do app, e a conversa fica na tela.
   useTelaDeTrabalho();
 
@@ -304,8 +365,8 @@ function TelaConversa() {
 
   return (
     <div className="flex h-full">
-      <BarraConversas controle={controle} />
-      {controle === undefined ? <Abrindo /> : <ConteudoConversa controle={controle} />}
+      <BarraConversas controle={controle} aoCarregar={setGravadas} />
+      {controle === undefined ? <Abrindo /> : <ConteudoConversa controle={controle} gravadas={gravadas} />}
     </div>
   );
 }
@@ -318,7 +379,13 @@ function Abrindo() {
   );
 }
 
-function ConteudoConversa({ controle }: { readonly controle: ControleConversa }) {
+function ConteudoConversa({
+  controle,
+  gravadas,
+}: {
+  readonly controle: ControleConversa;
+  readonly gravadas: ReadonlyArray<ResumoConversa> | undefined;
+}) {
   const estado = useEstadoConversa(controle);
   let conteudo: ReactNode;
   if (estado.fase === "carregando" || estado.fase === "iniciando") {
@@ -331,7 +398,7 @@ function ConteudoConversa({ controle }: { readonly controle: ControleConversa })
         </div>
       );
   } else {
-    conteudo = <Conversa controle={controle} />;
+    conteudo = <Conversa controle={controle} gravadas={gravadas} />;
   }
   return conteudo;
 }

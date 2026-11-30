@@ -300,7 +300,7 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   const primeira = app.roteador.state.location.search;
 
   // Outra conversa: o painel é do app e continua aberto, com a mesma norma.
-  await page.getByRole("button", { name: "Nova tarefa" }).click();
+  await page.getByRole("button", { name: "Novo pedido" }).click();
   await page.getByRole("textbox", { name: "O que você precisa hoje?" }).fill("Quais normas tratam do estágio?");
   await page.getByRole("button", { name: "Enviar" }).click();
   await expect

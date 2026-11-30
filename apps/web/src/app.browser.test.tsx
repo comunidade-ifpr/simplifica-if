@@ -146,7 +146,7 @@ it("Conversa: aprovação, link ifpr:// no painel, interromper e nova conversa",
   await expect.element(page.getByText(/You've hit your usage limit/)).toBeVisible();
   semIngles();
 
-  await page.getByRole("button", { name: "Nova tarefa" }).click();
+  await page.getByRole("button", { name: "Novo pedido" }).click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
 
   // A conversa ficou gravada: a lista do Início a reabre, com o histórico.
@@ -318,7 +318,7 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   semIngles();
 
   // A avaliação ficou no servidor: reabrir a conversa a mostra.
-  await page.getByRole("button", { name: "Nova tarefa" }).click();
+  await page.getByRole("button", { name: "Novo pedido" }).click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
   await page
     .getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ })

@@ -146,7 +146,7 @@ O domínio da revisão já estava separado (`packages/ppc`, `packages/docx`). O 
 | Camada | Onde a revisão é citada pelo nome |
 |---|---|
 | Catálogo | `catalogo/tarefas/revisar-ppc.yaml`; o nome do módulo em `MODULOS` (`packages/mcp/src/modulos.ts`) e a rota dele em `ROTAS_MODULO` (`apps/web/src/tarefas/abrir.ts`). Antes da etapa 1, `TAREFAS_NATIVAS` |
-| Início e boas-vindas | `UltimaRevisao` chama `revisaoPpc.listas` (`apps/web/src/routes/index.tsx`); o exemplo do módulo `revisao-ppc` (`MODULO_EXEMPLO` em `apps/web/src/tarefas/exemplo.ts`, que também fixa a skill do exemplo de conversa) |
+| Início e boas-vindas | `UltimasRevisoes` chama `revisaoPpc.listas` (`apps/web/src/routes/index.tsx`); o exemplo do módulo `revisao-ppc` (`MODULO_EXEMPLO` em `apps/web/src/tarefas/exemplo.ts`, que também fixa a skill do exemplo de conversa) |
 | Estado da interface | o `ControleRevisao` criado na partida e posto no contexto global (`apps/web/src/inicializar.ts`, `contexto.tsx`) |
 | Apagar | nada, desde a etapa 4: os textos da revisão ficam em `apps/web/src/revisao/apagar.ts` e chegam ao `DialogoApagar` como `TextosApagar`; `plural` e `nomeDoArquivo` foram para `apps/web/src/lib/texto.ts`. Antes, `apps/web/src/apagar/textos.ts` importava `../revisao/lista.ts` |
 | Leitor | `LeitorRevisao`, para `ifpr://revisao/…` (`apps/web/src/leitor/Leitor.tsx`); o caso `"revisao"` em `apps/web/src/tarefas/textos.ts` |
@@ -181,7 +181,7 @@ As fichas de `base-conhecimento/revisao-ppc/` ficam na base: o MCP (`pacote_cont
 | Camada | Código | Testes |
 |---|---|---|
 | Servidor | `apps/server/src/modulos/revisao-ppc/`: os serviços (`RevisorPpc`, `RevisaoIa`, `ListaViva` e as funções deles), `persistencia/` (`RevisoesPpc`, `CopiasComentadas`, `tabelas.ts`), `handlers.ts` (o `GrupoRevisaoPpc`) e `modulo.ts` (as layers sobre o banco das conversas e as fontes de ocupação) | `apps/server/test/modulos/revisao-ppc/`, com o `apoio.ts` do módulo sobre o comum; os scripts em `apps/server/scripts/modulos/revisao-ppc/` |
-| Interface | `apps/web/src/modulos/revisao-ppc/`: as telas (`Tela.tsx`, que a casca da rota usa), o `ControleRevisao` e o `useRevisao` (`contexto.ts`), o `LeitorRevisao`, o `UltimaRevisao` e os textos | ao lado (`*.test.ts`, `*.browser.test.tsx`, com o fluxo pelo servidor de teste em `fluxo.browser.test.tsx`) |
+| Interface | `apps/web/src/modulos/revisao-ppc/`: as telas (`Tela.tsx`, que a casca da rota usa), o `ControleRevisao` e o `useRevisao` (`contexto.ts`), o `LeitorRevisao`, o `UltimasRevisoes` e os textos | ao lado (`*.test.ts`, `*.browser.test.tsx`, com o fluxo pelo servidor de teste em `fluxo.browser.test.tsx`) |
 | Desktop | `apps/desktop/src/modulos/revisao-ppc/`: `ipc.ts` (os quatro canais), `preload.ts` (a parte em `window.simplifica`) e `seguranca.ts` (`docxEscolhido`, `copiaComentadaPermitida`, a mesma regra) | `apps/desktop/test/modulos/revisao-ppc/` |
 | Contratos | `packages/contratos-app/src/modulos/revisao-ppc.ts`, exportado como `@simplifica-if/contratos-app/modulos/revisao-ppc`; a raiz do pacote não o reexporta | `packages/contratos-app/test/modulos/revisao-ppc.test.ts` |
 | Banco | as tabelas `revisao_ppc_revisoes_ia`, `_blocos_ia`, `_tentativas_ia`, `_listas_pendencias`, `_pendencias_vivas`, `_eventos_pendencia`, `_acoes_ia` e `_copias_comentadas`, com os índices de mesmo prefixo, criadas por `tabelas.ts` | `tabelas.test.ts` |
@@ -200,7 +200,7 @@ As fichas de `base-conhecimento/revisao-ppc/` ficam na base: o MCP (`pacote_cont
 | `apps/web/src/routes/revisao-ppc.tsx` | o arquivo (6 linhas de código) | a casca da rota do TanStack |
 | `apps/web/src/inicializar.ts` | 4 | o import, o `new ControleRevisao`, o campo no contexto e o `encerrar`; e o registro do tipo de link `revisao-ppc` (`leitor/linksDeModulo.ts`), pelo qual o leitor despacha `ifpr://revisao-ppc/…` sem importar o módulo |
 | `apps/web/src/contexto.tsx` | 2 | o tipo e o campo `revisao` do `ContextoApp` |
-| `apps/web/src/routes/index.tsx` | 2 | o import e o `<UltimaRevisao />` |
+| `apps/web/src/routes/index.tsx` | 2 | o import e o `<UltimasRevisoes />` |
 | `apps/web/src/tarefas/abrir.ts` | 1 | a rota em `ROTAS_MODULO` (sem import) |
 | `apps/desktop/src/ipc.ts` | 2 | o import e o `registrarIpcRevisaoPpc` |
 | `apps/desktop/src/preload.ts` | 2 | o import e o `...ponteRevisaoPpc` |
