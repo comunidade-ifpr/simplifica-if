@@ -178,6 +178,41 @@ describe("segmentação", () => {
   });
 });
 
+describe("título do ementário", () => {
+  const ppc = [
+    "---",
+    "id: ppc:a/b",
+    "---",
+    "## 1. JUSTIFICATIVA",
+    "Texto da justificativa do curso, com mais de quarenta caracteres.",
+    "## 13. EMENTAS",
+    "Cada componente tem o cartão abaixo.",
+    "## 2 – EMENTA",
+    "Ementa do primeiro componente.",
+    "## BIBLIOGRAFIA BÁSICA",
+    "- Livro.",
+    "**EMENTAS**",
+    "Rótulo sem número dentro do cartão.",
+    "## 14. REFERÊNCIAS",
+    "- Obra.",
+  ].join("\n");
+  const resumo = segmentarPpc(ppc, "geral").map((s) => [s.linhaInicio, s.tipo, s.titulo]);
+
+  test('"N. EMENTAS" abre a seção; "EMENTA" e "EMENTAS" sem número seguem rótulos do cartão', () => {
+    expect(resumo).toEqual([
+      [4, "justificativa", "1. JUSTIFICATIVA"],
+      [6, "ementas", "13. EMENTAS"],
+      [14, "referencias", "14. REFERÊNCIAS"],
+    ]);
+  });
+
+  test('"Plano(s) de Ensino" é ementário, não matriz curricular', () => {
+    expect(
+      classificarTitulo("16.1 Plano(s) de Ensino dos Componentes Curriculares elencados na Matriz Curricular", "geral"),
+    ).toBe("ementas");
+  });
+});
+
 describe("texto integral pelas linhas", () => {
   const md = "---\nid: ppc:a/b\n---\n## 1 Objetivos\n\nLinha um.\nLinha dois.\n\n## 2 Ementário\n";
   test("devolve o corpo, com ou sem o título, e recusa linhas inválidas", () => {

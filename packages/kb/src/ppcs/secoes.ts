@@ -328,7 +328,7 @@ const REGRAS: Array<[string, RegExp]> = [
   ],
   [
     "ementas",
-    /ementa|ementario|^componente curricular|^componentes? curriculares?:|^disciplina\b|^unidade curricular|planos? de ensino|programas? (dos|das) (componentes|disciplinas)/,
+    /ementa|ementario|^componente curricular|^componentes? curriculares?:|^disciplina\b|^unidade curricular|planos?(\(s\))? de ensino|programas? (dos|das) (componentes|disciplinas)/,
   ],
   ["matriz_curricular", /matriz|grade curricular|quadro (de componentes|resumo)|desdobramento/],
   [
@@ -455,8 +455,11 @@ export function segmentarPpc(
     }
     if (ehCabecalhoDePagina(titulo, palavrasCampi)) continue;
     const normalizado = normalizarTitulo(titulo);
-    if (RE_ROTULO.test(normalizado)) continue;
     const { numeracao } = numeracaoDoTitulo(titulo);
+    // "13. EMENTAS" (plural, numerado) abre a seção do ementário; "EMENTA" e "**EMENTAS**" sem número
+    // são rótulos do cartão de um componente.
+    const ementarioNumerado = numeracao !== null && normalizado === "ementas";
+    if (RE_ROTULO.test(normalizado) && !ementarioNumerado) continue;
     const regra = classificarTitulo(titulo, taxonomia);
     candidatos.push({ linha: i, titulo, normalizado, numeracao, regra, componente: false });
   }
