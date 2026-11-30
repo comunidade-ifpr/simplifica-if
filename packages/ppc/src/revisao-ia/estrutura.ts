@@ -732,12 +732,91 @@ export function secaoDoEmentario<
   return contidos * 2 > inicios.length ? melhor : null;
 }
 
-function indiceDosComponentes(componentes: readonly ComponenteDoEmentario[]): string {
-  const linhas = ["componente\tementa (começo)\tref. básicas\tref. complementares"];
+/** Nenhum componente com referência própria: a bibliografia pode estar agrupada fora deles. */
+const semReferenciaPorComponente = (componentes: readonly ComponenteDoEmentario[]): boolean =>
+  componentes.length >= MINIMO_POR_TITULOS &&
+  componentes.every((c) => c.basicas.length + c.complementares.length === 0);
+
+/**
+ * A bibliografia que o PPC agrupa por área ou eixo, fora dos cartões dos componentes (os técnicos de
+ * Jacarezinho, de 2017 e 2019), ou `null` quando ela vem por componente. Só conta quando nenhum
+ * componente tem referência própria e há bloco de bibliografia fora deles: contar zero por componente
+ * levaria a IA a apontar componente sem bibliografia.
+ */
+export function bibliografiaAgrupada(
+  markdown: string,
+  componentes: readonly ComponenteDoEmentario[],
+): { texto: string; linhas: number[] } | null {
+  if (!semReferenciaPorComponente(componentes)) return null;
+  const fora = bibliografiaForaDosComponentes(markdown, componentes);
+  return fora.texto ? fora : null;
+}
+
+/** Teto da bibliografia agrupada no comum do bloco (a de Jacarezinho tem de 6 a 14 mil caracteres). */
+export const LIMITE_BIBLIOGRAFIA_AGRUPADA = 20_000;
+
+/**
+ * A bibliografia que o PPC agrupa fora dos componentes (`bibliografiaAgrupada`): cada bloco que começa
+ * num rótulo de bibliografia básica ou complementar e vai até o título, o componente ou a ementa
+ * seguinte, com o título que o antecede (a área). Fora as linhas dos componentes. `linhas` são as linhas
+ * do Markdown (desde 1) que o texto traz, para os recortes não as repetirem.
+ */
+export function bibliografiaForaDosComponentes(
+  markdown: string,
+  componentes: readonly ComponenteDoEmentario[],
+  limite = LIMITE_BIBLIOGRAFIA_AGRUPADA,
+): { texto: string; linhas: number[] } {
+  const dosComponentes = new Set(componentes.flatMap((c) => c.linhas));
+  const blocos: string[] = [];
+  const linhas: number[] = [];
+  let titulo: string | null = null;
+  let dentro = false;
+  let tamanho = 0;
+  let encurtado = false;
+  markdown.split("\n").forEach((bruta, i) => {
+    if (encurtado) return;
+    const numero = i + 1;
+    const linha = bruta.trim();
+    const rotulo = BASICA.test(linha) || COMPLEMENTAR.test(linha);
+    if (!rotulo && /^#{1,6}\s/.test(linha)) {
+      titulo = linha;
+      dentro = false;
+      return;
+    }
+    if (!rotulo && (COMPONENTE.test(linha) || EMENTA.test(linha))) {
+      dentro = false;
+      return;
+    }
+    if (rotulo && !dentro && titulo !== null) {
+      blocos.push(titulo);
+      titulo = null;
+    }
+    dentro ||= rotulo;
+    if (!dentro || !linha || dosComponentes.has(numero)) return;
+    if (tamanho + linha.length > limite) {
+      blocos.push("[… bibliografia encurtada pelo Simplifica IF …]");
+      encurtado = true;
+      return;
+    }
+    blocos.push(linha);
+    linhas.push(numero);
+    tamanho += linha.length + 1;
+  });
+  return linhas.length ? { texto: blocos.join("\n"), linhas } : { texto: "", linhas: [] };
+}
+
+function indiceDosComponentes(componentes: readonly ComponenteDoEmentario[], agrupada = false): string {
+  const linhas = [
+    agrupada
+      ? "componente\tementa (começo)\t(a bibliografia não vem por componente: o PPC a agrupa fora dos componentes)"
+      : "componente\tementa (começo)\tref. básicas\tref. complementares",
+  ];
   let tamanho = linhas[0]!.length;
   for (const c of componentes) {
     const ementa = c.ementa ? `${c.ementa.slice(0, 90)}${c.ementa.length > 90 ? "…" : ""}` : "(sem ementa)";
-    const linha = `${c.nome}\t${ementa}\t${c.basicas.length}\t${c.complementares.length}`;
+    const linha = agrupada
+      ? `${c.nome}\t${ementa}`
+      : `${c.nome}\t${ementa}\t${c.basicas.length}\t${c.complementares.length}`;
     if (tamanho + linha.length > LIMITE_EMENTARIO) {
       linhas.push("[… índice encurtado pelo Simplifica IF …]");
       break;
@@ -749,7 +828,10 @@ function indiceDosComponentes(componentes: readonly ComponenteDoEmentario[]): st
 }
 
 /** O índice do ementário em TSV: componente, começo da ementa, nº de referências básicas e complementares. */
-export const indiceDoEmentario = (markdown: string): string => indiceDosComponentes(componentesDoEmentario(markdown));
+export function indiceDoEmentario(markdown: string): string {
+  const componentes = componentesDoEmentario(markdown);
+  return indiceDosComponentes(componentes, bibliografiaAgrupada(markdown, componentes) !== null);
+}
 
 /**
  * Teto do ementário inteiro no comum do bloco. Nos 67 PPCs técnicos da base com ementário reconhecido
@@ -845,6 +927,7 @@ export function ementarioInteiro(
   componentes: readonly ComponenteDoEmentario[],
   limite = LIMITE_EMENTARIO_INTEIRO,
   esperados = componentes.length,
+  agrupada = false,
 ): { texto: string; doPpc: string; linhas: number[]; incluidos: number } {
   const blocos: string[] = [];
   const doPpc: string[] = [];
@@ -852,9 +935,11 @@ export function ementarioInteiro(
   const naoSeparados: string[] = [];
   const foraDoTeto: string[] = [];
   const referencias = (rotulo: string, lista: readonly string[]) =>
-    lista.length
-      ? [`${rotulo}:`, ...lista.map((r) => `- ${referenciaEnxuta(r)}`)]
-      : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
+    agrupada
+      ? []
+      : lista.length
+        ? [`${rotulo}:`, ...lista.map((r) => `- ${referenciaEnxuta(r)}`)]
+        : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
   let tamanho = 0;
   for (const c of componentes) {
     if (!componenteSeparado(c)) {
@@ -879,6 +964,7 @@ export function ementarioInteiro(
     tamanho += bloco.length + 2;
   }
   if (!blocos.length) return { texto: "", doPpc: "", linhas: [], incluidos: 0 };
+  if (agrupada) blocos.push(NOTA_BIBLIOGRAFIA_AGRUPADA);
   if (esperados > componentes.length)
     blocos.push(
       `[O código reconheceu ${componentes.length} de cerca de ${esperados} componentes no ementário: os outros estão no PPC, mas não vieram aqui.]`,
@@ -898,6 +984,9 @@ export function ementarioInteiro(
     incluidos: componentes.length - foraDoTeto.length - naoSeparados.length,
   };
 }
+
+const NOTA_BIBLIOGRAFIA_AGRUPADA =
+  '[Neste PPC a bibliografia não vem por componente: o PPC a agrupa por área ou eixo, na parte "Bibliografia fora dos componentes". É escolha do curso, não falta: não aponte componente sem bibliografia por isso.]';
 
 /** A presença de cada nome no texto (ignorando acento, caixa e marcação). */
 export function fracaoPresente(nomes: readonly string[], texto: string): number {
@@ -927,6 +1016,10 @@ export type EstruturaPpc = {
   ementarioLinhas: number[];
   /** O PPC tem a seção do ementário (`secaoDoEmentario`): as fichas só do ementário podem julgá-la inteira. */
   temSecaoDoEmentario: boolean;
+  /** A bibliografia que o PPC agrupa fora dos componentes (`bibliografiaForaDosComponentes`), ou vazio. */
+  bibliografiaAgrupada: string;
+  /** As linhas do Markdown que ela traz (os recortes não as repetem). */
+  bibliografiaAgrupadaLinhas: number[];
   referencias: string;
 };
 
@@ -940,19 +1033,22 @@ export function estruturaDoPpc(
   const quadro = quadroDeIdentificacao(secoes, fatos);
   const componentes = componentesDoEmentario(markdown);
   const cobertura = coberturaDoEmentario(markdown, componentes);
+  const agrupada = bibliografiaAgrupada(markdown, componentes);
   const inteiro =
     cobertura.separados >= COBERTURA_MINIMA * cobertura.esperados
-      ? ementarioInteiro(componentes, LIMITE_EMENTARIO_INTEIRO, cobertura.esperados)
+      ? ementarioInteiro(componentes, LIMITE_EMENTARIO_INTEIRO, cobertura.esperados, agrupada !== null)
       : { texto: "", doPpc: "", linhas: [] };
   return {
     quadro: quadro.texto,
     quadroInteiras: [...quadro.inteiras],
     matriz: matrizEmTsv(secoes),
-    ementario: indiceDosComponentes(componentes),
+    ementario: indiceDosComponentes(componentes, agrupada !== null),
     ementarioInteiro: inteiro.texto,
     ementarioDoPpc: inteiro.doPpc,
     ementarioLinhas: inteiro.linhas,
     temSecaoDoEmentario: secaoDoEmentario(markdown, secoes) !== null,
+    bibliografiaAgrupada: agrupada?.texto ?? "",
+    bibliografiaAgrupadaLinhas: agrupada?.linhas ?? [],
     referencias: referencias
       ? `${referencias.texto.slice(0, LIMITE_REFERENCIAS)}${referencias.texto.length > LIMITE_REFERENCIAS ? "\n[… seção encurtada …]" : ""}`
       : "",
@@ -1023,14 +1119,24 @@ export function comumDoBloco(
     partes.push(`### Índice do ementário (contagens feitas pelo código; confira no texto)\n${e.ementario}`);
   const comInteiro = Boolean(e.ementarioInteiro) && comEmentario;
   if (comInteiro) partes.push(`### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`);
+  const comAgrupada = Boolean(e.bibliografiaAgrupada) && comEmentario;
+  if (comAgrupada)
+    partes.push(
+      `### Bibliografia fora dos componentes (o PPC a agrupa por área ou eixo, não por componente)\n${e.bibliografiaAgrupada}`,
+    );
   if (e.referencias && termos.has("abnt")) partes.push(`### Referências do PPC (começo da seção)\n${e.referencias}`);
   return {
     texto: partes.length ? `## Partes do PPC extraídas pelo código\n\n${partes.join("\n\n")}` : "",
     excluirLinhas: new Set(e.quadro ? e.quadroInteiras : []),
     semTabelaEm: comMatriz ? TIPOS_MATRIZ : new Set(),
-    semLinhas: new Set(comInteiro ? e.ementarioLinhas : []),
+    semLinhas: new Set([
+      ...(comInteiro ? e.ementarioLinhas : []),
+      ...(comAgrupada ? e.bibliografiaAgrupadaLinhas : []),
+    ]),
     // Só o texto do PPC: o aviso, as notas e os rótulos do código não valem como prova de leitura.
-    ementario: comInteiro ? e.ementarioDoPpc : "",
+    ementario: [comInteiro ? e.ementarioDoPpc : "", comAgrupada ? e.bibliografiaAgrupada : ""]
+      .filter(Boolean)
+      .join("\n\n"),
   };
 }
 

@@ -20,6 +20,7 @@ import {
   trechoExiste,
 } from "../src/revisao-ia/conferencia.ts";
 import {
+  bibliografiaAgrupada,
   componentesDaMatriz,
   componentesDoEmentario,
   coberturaDoEmentario,
@@ -2096,5 +2097,56 @@ describe("modo híbrido: escalonamento, substituição segura e proteção contr
     });
     expect(comIa.conferidos).toBe(semIa.conferidos - 1);
     expect(comIa.conferidosIa).toBe(1);
+  });
+});
+
+describe("a bibliografia agrupada por área, fora dos componentes (Jacarezinho)", () => {
+  const ppc = [
+    "## 6 EMENTAS POR ÁREA DO CONHECIMENTO",
+    "",
+    "**Bibliografia Básica:** AUN, E. **English for All**. Saraiva, v.1, 2010. BOSI, A. **Reflexões sobre a arte.** São Paulo: Ática, 1991.",
+    "",
+    "**Bibliografia Complementar:** FRAYLING, C. **Tudo sobre cinema**. Sextante: São Paulo, 2011.",
+    "",
+    "### 6.2 – Ementas das UC´s do Núcleo Técnico",
+    "",
+    ...[
+      "Tecnologia dos Materiais",
+      "Desenho Técnico",
+      "Segurança do Trabalho",
+      "Eletricidade Básica",
+      "Informática",
+    ].flatMap((nome) => [`## ${nome}`, "", `Ementa: Fundamentos de ${nome.toLowerCase()} aplicados ao curso.`, ""]),
+    "## 7. ESTÁGIO",
+    "",
+    "O Estágio Não Obrigatório seguirá o Regulamento de Estágio do IFPR.",
+  ].join("\n");
+
+  test("o índice não conta zero por componente, e o ementário avisa que a bibliografia vem agrupada", () => {
+    const componentes = componentesDoEmentario(ppc);
+    expect(componentes).toHaveLength(5);
+    const agrupada = bibliografiaAgrupada(ppc, componentes)!;
+    expect(agrupada.texto).toContain("## 6 EMENTAS POR ÁREA DO CONHECIMENTO");
+    expect(agrupada.texto).toContain("FRAYLING, C. **Tudo sobre cinema**");
+    expect(agrupada.texto).not.toContain("Ementa:");
+    const indice = indiceDoEmentario(ppc);
+    expect(indice.split("\n")[0]).toContain("a bibliografia não vem por componente");
+    expect(indice).not.toMatch(/\t0\t0/);
+    const e = estruturaDoPpc(ppc, []);
+    expect(e.ementarioInteiro).toContain("não aponte componente sem bibliografia por isso");
+    expect(e.ementarioInteiro).not.toContain("nenhuma referência reconhecida");
+    const comum = comumDoBloco([porId.get("CT-CURR-06")!], e);
+    expect(comum.texto).toContain("### Bibliografia fora dos componentes");
+    expect(comum.texto).toContain("BOSI, A. **Reflexões sobre a arte.**");
+    // As linhas da bibliografia agrupada não se repetem nos recortes.
+    expect([...comum.semLinhas]).toEqual(expect.arrayContaining([3, 5]));
+  });
+
+  test("componente sem referência e sem bibliografia fora dele segue com a contagem, como antes", () => {
+    const semBibliografia = ppc.split("\n").slice(6).join("\n");
+    const componentes = componentesDoEmentario(semBibliografia);
+    expect(componentes).toHaveLength(5);
+    expect(bibliografiaAgrupada(semBibliografia, componentes)).toBeNull();
+    expect(indiceDoEmentario(semBibliografia)).toContain("ref. básicas");
   });
 });
