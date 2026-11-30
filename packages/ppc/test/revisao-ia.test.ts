@@ -1197,6 +1197,13 @@ describe("o ementário inteiro, componente a componente", () => {
         "BRASIL. Guia de vigilância em saúde. Brasília: Ministério da Saúde, 2024. Disponível em: https://www.gov.br/saude/guia. Acesso em: 3 mar. 2025.",
       ),
     ).toBe("BRASIL. Guia de vigilância em saúde. Brasília: Ministério da Saúde, 2024.");
+    // "Acesso em" no título não é a cauda; com os dois-pontos, é.
+    expect(referenciaEnxuta("SILVA, A. Políticas de acesso em saúde no Brasil. São Paulo: Hucitec, 2015.")).toBe(
+      "SILVA, A. Políticas de acesso em saúde no Brasil. São Paulo: Hucitec, 2015.",
+    );
+    expect(referenciaEnxuta("BRASIL. Guia de vigilância em saúde. Brasília: MS, 2024. Acesso em: 3 mar. 2025.")).toBe(
+      "BRASIL. Guia de vigilância em saúde. Brasília: MS, 2024.",
+    );
     // Num parágrafo com várias referências, o "Disponível em" do meio não corta as seguintes.
     const varias = `AUTOR, A. Livro um. 2020. Disponível em: https://exemplo.org/a. ${"AUTOR, B. Livro com título longo. São Paulo: Editora, 2019. ".repeat(5)}`;
     expect(referenciaEnxuta(varias)).toBe(varias.trim());

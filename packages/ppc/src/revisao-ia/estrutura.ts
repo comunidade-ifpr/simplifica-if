@@ -434,8 +434,11 @@ export const LIMITE_EMENTARIO_INTEIRO = 80_000;
 const MAXIMO_REFERENCIAS = 40;
 const MAXIMO_EMENTA = 4000;
 
-/** O que vem depois do essencial da referência: o endereço eletrônico, a data de acesso e o ISBN. */
-const CAUDA_DA_REFERENCIA = /\s*(?:\bdispon[ií]vel em\b|\bacess(?:o|ado) em\b|\bisbn\b|<?\bhttps?:\/\/).*$/i;
+/**
+ * O que vem depois do essencial da referência: o endereço eletrônico, a data de acesso e o ISBN. "Acesso em"
+ * só com os dois-pontos: no título ("Políticas de acesso em saúde"), não é a cauda.
+ */
+const CAUDA_DA_REFERENCIA = /\s*(?:\bdispon[ií]vel em\b|\bacess(?:o|ado) em\s*:|\bisbn\b|<?\bhttps?:\/\/).*$/i;
 /** A paginação no fim ("263 p.", "p. 45-67."). */
 const PAGINACAO_FINAL = /\s+(?:\d+\s*p\.?|p\.\s*\d+(?:\s*-\s*\d+)?\.?)$/i;
 /** Mais que isto depois do "Disponível em" não é a cauda de uma referência, é o parágrafo com várias. */
