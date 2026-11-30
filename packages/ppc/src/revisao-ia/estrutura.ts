@@ -112,7 +112,8 @@ export function componentesDaMatriz(secoes: readonly (SecaoTexto & { tipo: strin
 }
 
 /** O rótulo do componente, inclusive com o negrito fechado antes dos dois-pontos ("**Componente Curricular**:"). */
-const COMPONENTE = /^[|#*\s_]*(?:componente[*_\s]+curricular|unidade[*_\s]+curricular|disciplina)[*_\s]*:\s*(.+)$/i;
+const COMPONENTE =
+  /^[|#*\s_]*(?:componente[*_\s]+(?:curricular|obrigat[oó]ri[oa]|optativ[oa])|unidade[*_\s]+curricular|eixo[*_\s]+curricular|disciplina)[*_\s]*:\s*(.+)$/i;
 /** O rótulo do componente sem o nome, em qualquer lugar do texto: o componente que o tem não se separou. Não vale "Objetivos do Componente Curricular:". */
 const COMPONENTE_NO_TEXTO = /(?<!\b[Dd][Oo][*_\s]+)componente[*_\s]+curricular[*_\s]*:/i;
 const EMENTA = /^[|#*\s_]*ementa\b/i;
@@ -126,7 +127,10 @@ const METADADO = /^[|#*\s_]*(carga hor|per[ií]odo|m[oó]dulo|semestre|ano)\b/i;
  * curso (a lista de referências do componente anterior), e a linha sai dos recortes.
  */
 const CABECALHO_DO_CARTAO =
-  /^[|#*\s_]*(?:curso|eixo(?: tecnol[oó]gico)?|[aá]rea(?: do conhecimento)?|n[ií]vel|forma de oferta|modalidade)[*_\s]*:/i;
+  /^[|#*\s_]*(?:(?:curso|eixo(?: tecnol[oó]gico)?|[aá]rea(?: do conhecimento)?|n[ií]vel|forma de oferta|modalidade)[*_\s]*:|\*\*curso\*\*\s*\|)/i;
+/** "**Curso** Tecnologia em …": o título do cartão em parágrafo (com maiúscula: "**Curso** de Direito" é uma referência). */
+const CURSO_EM_NEGRITO = /^[|#*\s_]*\*\*Curso\*\*\s*[A-ZÀ-Ý]/;
+const ehCabecalhoDoCartao = (linha: string) => CABECALHO_DO_CARTAO.test(linha) || CURSO_EM_NEGRITO.test(linha);
 /**
  * O cabeçalho do câmpus ("Campus Avançado Arapongas do IFPR"), no cartão ou no alto da página do PDF:
  * não é referência, mas também não encerra a lista (no PDF, ela continua depois da quebra de página).
@@ -169,6 +173,8 @@ export type ComponenteDoEmentario = {
    * o rótulo de componente no meio do texto): ele não vai no ementário inteiro.
    */
   separado: boolean;
+  /** `true` quando o nome é o título que antecede a ementa, sem rótulo de componente (a leitura por títulos). */
+  deTitulo?: true;
 };
 
 /** O `<br>` antes dos dois-pontos do rótulo ("**Componente Curricular**<br>: X") não separa o rótulo do nome. */
@@ -176,6 +182,8 @@ const BR_ANTES_DOS_DOIS_PONTOS = /<br\s*\/?>(?=[*_\s]*:)/gi;
 /** Nem o `<br>` depois deles ("**COMPONENTE CURRICULAR**:<br>Arte I"). */
 const BR_DEPOIS_DO_ROTULO = /((?:componente curricular|unidade curricular|disciplina)[*_\s]*:[*_\s]*)<br\s*\/?>/gi;
 const BR = /<br\s*\/?>/i;
+/** O rótulo das referências partido pela célula ("**Bibliografia**<br>**Complementar**", "|**Bibliografia**|**Básica**|"). */
+const BR_NO_ROTULO_DA_BIBLIOGRAFIA = /(bibliografia)[*_\s]*(?:<br\s*\/?>|\|)[*_\s]*(b[aá]sica|complementar)/gi;
 /** O rótulo do componente sozinho na linha ("## COMPONENTE CURRICULAR:"): o nome vem na linha seguinte. */
 const ROTULO_SOLTO = /^[#*\s_]*(?:componente[*_\s]+curricular|unidade[*_\s]+curricular|disciplina)[*_\s]*:[*_\s]*$/i;
 
@@ -195,16 +203,232 @@ const EMENTA_ANTES_DO_COMPONENTE = /^[|#*\s_]*ementa[*_\s]*(?=(?:componente|unid
 const EMENTA_SOLTA = /^[|#*\s_]*ementa[*_\s:]*\|?\s*$/i;
 const ABRE_COMPONENTE = /^[|#*\s_]*(?:componente|unidade)[*_\s]+curricular/i;
 
+/** O rótulo na célula (ou na linha), sem dois-pontos e com o nome depois dele, se houver: "COMPONENTE CURRICULAR QUÍMICA GERAL I". */
+const ROTULO_SEM_DOIS_PONTOS = /^(?:componente|unidade)\s*curricular(?:\s+(\S.*))?$/i;
+/** O qualificador entre o rótulo e os dois-pontos ("Componente Curricular Optativo (Possibilidades de oferta): Nome"). */
+const QUALIFICADOR = /^((?:\(|optativ[oa]|obrigat[oó]ri[oa]|eletiv[oa])[^:]{0,60}):\s*(\S.*)$/i;
+const semQualificador = (nome: string) => QUALIFICADOR.exec(nome)?.[2] ?? nome;
+/** O que o nome achado depois do rótulo não pode ser: o cabeçalho de uma tabela ("Carga horária", "Período"). */
+const NAO_E_NOME =
+  /^(?:carga|per[ií]odo|h\/a|ch\b|sem\b|total|c[oó]digo|aulas?\b|n[ºo°]|pr[eé]-requisito|ementa|bibliografia)/i;
+const CONECTIVO_NO_FIM = /\s(?:d[aeo]s?|e|em|para|a|o|à|com|por)$/i;
+/** Quantas linhas depois do rótulo a "Ementa" do cartão pode vir. */
+const JANELA_DA_EMENTA = 14;
+
+/**
+ * A "Ementa" do cartão vem logo depois do rótulo sem dois-pontos, antes de outro rótulo de componente: o que o
+ * distingue do cabeçalho de uma tabela ("Componente Curricular | H/A | CH") e do cartão de extensão, que não têm ementa.
+ */
+function ementaAdiante(linhas: readonly string[], i: number): boolean {
+  let primeira = true;
+  for (let j = i + 1; j < Math.min(linhas.length, i + 1 + JANELA_DA_EMENTA); j++) {
+    const l = linhas[j]!;
+    // O título logo depois do rótulo sozinho é o nome ("## COMPONENTE CURRICULAR" e "## PROJETO DE EXTENSÃO I").
+    const eraPrimeira = primeira && Boolean(l.trim());
+    if (eraPrimeira) primeira = false;
+    if (
+      ABRE_COMPONENTE.test(l) ||
+      COMPONENTE_NO_TEXTO.test(l) ||
+      ROTULO_SEM_DOIS_PONTOS.test(celulas(l).find(Boolean) ?? "")
+    )
+      return false;
+    if (EMENTA.test(l)) return true;
+    // O título de outra seção ("## 12. EMENTAS") encerra o cartão; só os títulos dos dados do cartão ("## Carga horária em extensão") não.
+    if (
+      !eraPrimeira &&
+      /^#{1,6}\s/.test(l) &&
+      !METADADO.test(l.replace(/^#+\s*/, "")) &&
+      !/carga hor|aulas|pr[eé]-requisit/i.test(l)
+    )
+      return false;
+  }
+  return false;
+}
+
+/**
+ * O rótulo do componente sem dois-pontos numa tabela, com o nome na célula seguinte ("|**Unidade
+ * Curricular**|**Nome**||"), depois de `<br>` na mesma célula ou duplicado ("|**Componente
+ * Curricular**|**Componente Curricular**|Anatomia I|Anatomia I||"): a linha reescrita com o rótulo e os dois-pontos.
+ */
+function rotuloEmCelulasSemDoisPontos(
+  linhas: readonly string[],
+  i: number,
+): { texto: string; absorvida?: number } | null {
+  const linha = linhas[i]!;
+  if (!linha.trimStart().startsWith("|")) return null;
+  const cs = celulas(linha);
+  const k = cs.findIndex(Boolean);
+  const partido = /^(?:componente|unidade)$/i.test(cs[k] ?? "") ? celulas(linhas[i + 1] ?? "") : [];
+  if (partido.findIndex(Boolean) >= 0 && /^curricular$/i.test(partido.find(Boolean)!)) {
+    // O rótulo partido em duas linhas da tabela ("|**COMPONENTE**|**FUNDAMENTOS DE CÁLCULO E**|" e "|**CURRICULAR**|**ÁLGEBRA**|").
+    const pecas = [...cs.slice(k + 1), ...partido.slice(partido.findIndex(Boolean) + 1)].filter(Boolean);
+    const nome = [...new Set(pecas)].join(" ");
+    if (!nome || nome.length > 140 || !temTexto(nome) || NAO_E_NOME.test(nome)) return null;
+    return { texto: `Componente Curricular: ${nome}`, absorvida: i + 1 };
+  }
+  const m = ROTULO_SEM_DOIS_PONTOS.exec(cs[k] ?? "");
+  if (!m) return null;
+  let nome = m[1] === undefined ? undefined : semQualificador(m[1]);
+  if (!nome) {
+    const pecas: string[] = [];
+    for (const c of cs.slice(k + 1)) {
+      if (!c) {
+        if (pecas.length) break;
+        continue;
+      }
+      if (ROTULO_SEM_DOIS_PONTOS.test(c) && !ROTULO_SEM_DOIS_PONTOS.exec(c)?.[1]) continue;
+      if (pecas.at(-1) !== c) pecas.push(c);
+    }
+    nome = pecas.length > 1 && CONECTIVO_NO_FIM.test(pecas[0]!) ? `${pecas[0]} ${pecas[1]}` : pecas[0];
+    if (!nome) {
+      // O rótulo sozinho na linha, e o nome na primeira célula com texto da linha seguinte ("||Corpo, Gênero e o Cuidado||").
+      let j = i + 1;
+      while (j < linhas.length && (!linhas[j]!.trim() || ehSeparador(linhas[j]!))) j++;
+      const proxima = celulas(linhas[j] ?? "").find(Boolean);
+      if (!proxima || j - i > 2 || proxima.length > 140 || !temTexto(proxima) || NAO_E_NOME.test(proxima)) return null;
+      return { texto: `Componente Curricular: ${proxima}`, absorvida: j };
+    }
+  }
+  if (!nome || nome.length > 140 || !temTexto(nome) || NAO_E_NOME.test(nome)) return null;
+  return { texto: `Componente Curricular: ${nome}` };
+}
+
+/** O rótulo em negrito no parágrafo, sem dois-pontos ("**Componente Curricular** **Nome** **Aulas/semana:** 2 … **Ementa** Texto"). */
+const ROTULO_NO_PARAGRAFO = /^[#>\s]*(\*\*)?\s*(?:componente|unidade)\s+curricular\b[*_\s]*(?![:*_\s]|$)(.*)$/i;
+/** Sem negrito, o rótulo só vale com os dados do cartão na linha ("Componente Curricular Língua Portuguesa<br>Aulas/semana: 4<br>…"). */
+const DADOS_DO_CARTAO = /\baulas\/semanal?\b|\bcarga hor[aá]ria\b/i;
+const FIM_DO_NOME = /\s+(?:aulas\/semanal?|carga hor[aá]ria|per[ií]odo|c[oó]digo|pr[eé]-requisito|ementa)\b.*$/i;
+
+const PERIODO_SOZINHO = /^[*_\s]*(?:\S+\s+)?(?:per[ií]odo|semestre|ano)[*_\s]*$/i;
+
+function rotuloNoParagrafo(linha: string): string | null {
+  if (linha.trimStart().startsWith("|")) return null;
+  const partes = linha.split(BR);
+  const normal = (p: string) => p.replace(/\s+/g, " ").trim();
+  const k = partes.findIndex((p) => ROTULO_NO_PARAGRAFO.test(normal(p)));
+  if (k < 0) return null;
+  const m = ROTULO_NO_PARAGRAFO.exec(normal(partes[k]!))!;
+  if (!m[1] && !DADOS_DO_CARTAO.test(linha)) return null;
+  const resto = m[2]!
+    .replace(/\*\*|__/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const nome = semQualificador(resto.replace(FIM_DO_NOME, "").trim());
+  if (!nome || !/^[\p{L}\d(]/u.test(nome) || nome.length > 140 || !temTexto(nome) || NAO_E_NOME.test(nome)) return null;
+  const ementa = partes.length === 1 ? /\bementa[\s:]+(\S.*)$/i.exec(resto)?.[1] : undefined;
+  const rotulo = `Componente Curricular: ${nome}${ementa ? ` Ementa: ${ementa}` : ""}`;
+  // O título do período colado antes do rótulo ("TERCEIRO PERÍODO<br>Componente Curricular …") não é referência do componente anterior.
+  const antes = partes.slice(0, k).filter((p) => !PERIODO_SOZINHO.test(p));
+  return [...antes, rotulo, ...partes.slice(k + 1)].join("<br>");
+}
+
+const ROTULO_SOLTO_SEM_DOIS_PONTOS = /^[#>*_\s]*(?:componente|unidade)\s*curricular[*_\s]*$/i;
+
+/** O cartão do curso e da área seguido do nome do componente em itálico, sozinho ("|_Arquitetura e Organização de Computadores_||"). */
+const NOME_EM_ITALICO = /^\|(?:\s*\|)*\s*_([^_|]*[^_|\s][^_|]*)_\s*(?:\|\s*)*$/;
+const CURSO_DO_CARTAO = /\*\*\s*curso\s*:/i;
+/** O mesmo cartão em parágrafo ("**Curso:** X **Área do Conhecimento:** Y _Algoritmos_ **Carga Horária:** 67h"). */
+const NOME_EM_ITALICO_NO_PARAGRAFO =
+  /(\*\*\s*curso\s*:.*?\*\*\s*[aá]rea do conhecimento\s*:\s*\*\*[^_]*?)_([^_]*[^_\s][^_]*)_(?=\s*\*\*\s*carga hor)/i;
+
+/** O título de seção que abre o ementário ("6.2 – Ementas das UC´s"). */
+const TITULO_QUE_ABRE = /^#{1,6}\s+.*\bement/i;
+const TITULO_NUMERADO = /^#{1,6}\s+\d+(?:\.\d+)*(?:[.\s–-]|$)/;
+const TITULO = /^#{1,6}\s+(\S.*)$/;
+const NAO_E_TITULO_DE_COMPONENTE =
+  /^(?:ementas?|bibliografias?|refer[eê]ncias|objetivos?|conte[uú]dos?|anexos?|meta|metodologia|avalia[cç][aã]o|justificativa|apresenta[cç][aã]o|introdu[cç][aã]o|carga hor)/i;
+/** O texto que o título leva: o que vem logo abaixo é a ementa (com ou sem o rótulo "Ementa:"). */
+const LIMITE_DO_TITULO = 100;
+
+/**
+ * Leitura por títulos: sem rótulo de componente, o título que antecede a ementa é o nome dele ("## Tecnologia
+ * dos Materiais" e, logo abaixo, "Ementa: …"). Só vale na seção que se anuncia como ementário (o título dela
+ * fala de ementa; a seguinte numerada a encerra), e o título precisa levar um parágrafo logo abaixo. O título
+ * vira "Componente Curricular: Nome", e o parágrafo sem o rótulo "Ementa:" ganha o rótulo.
+ */
+function rotularTitulos(linhas: string[]): void {
+  let naSecao = false;
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i]!;
+    if (!TITULO.test(l)) continue;
+    if (TITULO_QUE_ABRE.test(l) && !TITULO.exec(l)![1]!.match(NAO_E_TITULO_DE_COMPONENTE)) {
+      naSecao = true;
+      continue;
+    }
+    if (!naSecao) continue;
+    const titulo = TITULO.exec(l)![1]!
+      .replace(/[*_]/g, "")
+      .replace(/\s*:\s*$/, "")
+      .trim();
+    // "Curso: Técnico em Alimentos" e "Eixo Tecnológico: …" são o cabeçalho do cartão, não o nome do componente.
+    if (TITULO_NUMERADO.test(l) || NAO_E_TITULO_DE_COMPONENTE.test(titulo) || titulo.includes(":")) {
+      if (TITULO_NUMERADO.test(l)) naSecao = false;
+      continue;
+    }
+    let j = i + 1;
+    while (j < linhas.length && !linhas[j]!.trim()) j++;
+    const corpo = linhas[j]?.trim() ?? "";
+    if (j - i > 3 || !corpo || /^[#|>-]/.test(corpo) || titulo.length > LIMITE_DO_TITULO || !temTexto(titulo)) continue;
+    if (!EMENTA.test(corpo) && corpo.length < 40) continue;
+    linhas[i] = `Componente Curricular: ${titulo}`;
+    if (!EMENTA.test(corpo)) linhas[j] = `Ementa: ${corpo}`;
+  }
+}
+
 /**
  * As linhas do Markdown para a leitura do ementário: o rótulo do componente que está sozinho numa linha
  * ("## COMPONENTE CURRICULAR:") leva o nome da próxima linha com texto, que o PDF convertido põe depois
  * de uma linha em branco. A linha do nome fica vazia e é `absorvida`: continua sendo do componente nos recortes.
  * O "Componente:" do cartão de câmpus e curso vale como "Componente Curricular:".
  */
-function linhasDoEmentario(markdown: string): { linhas: string[]; absorvidas: Set<number> } {
+function linhasDoEmentario(markdown: string, porTitulos = false): { linhas: string[]; absorvidas: Set<number> } {
   const linhas = markdown.split("\n");
   const absorvidas = new Set<number>();
+  if (porTitulos) rotularTitulos(linhas);
   for (let i = 0; i < linhas.length; i++) {
+    const emCelulas = rotuloEmCelulasSemDoisPontos(linhas, i);
+    const noParagrafo = emCelulas ? null : rotuloNoParagrafo(linhas[i]!);
+    const ementaNaLinha =
+      noParagrafo !== null && (noParagrafo.includes(" Ementa: ") || noParagrafo.split(BR).some((p) => EMENTA.test(p)));
+    const rotulo = emCelulas?.texto ?? noParagrafo;
+    if (rotulo && (ementaNaLinha || ementaAdiante(linhas, i))) {
+      linhas[i] = rotulo;
+      if (emCelulas?.absorvida !== undefined) {
+        linhas[emCelulas.absorvida] = "";
+        absorvidas.add(emCelulas.absorvida + 1);
+      }
+      continue;
+    }
+    if (NOME_EM_ITALICO.test(linhas[i]!)) {
+      let k = i - 1;
+      while (k >= 0 && !linhas[k]!.trim()) k--;
+      if (k >= 0 && k >= i - 2 && CURSO_DO_CARTAO.test(linhas[k]!)) {
+        linhas[i] = `Componente Curricular: ${NOME_EM_ITALICO.exec(linhas[i]!)![1]!.trim()}`;
+        continue;
+      }
+    }
+    linhas[i] = linhas[i]!.replace(NOME_EM_ITALICO_NO_PARAGRAFO, "$1Componente Curricular: $2");
+    if (ROTULO_SOLTO_SEM_DOIS_PONTOS.test(linhas[i]!) && ementaAdiante(linhas, i)) {
+      // O rótulo sozinho, sem dois-pontos, no título ou em negrito: o nome é a próxima linha com texto, mesmo que seja um título.
+      let j = i + 1;
+      while (j < linhas.length && !linhas[j]!.trim()) j++;
+      const nome = (linhas[j] ?? "").replace(/^[#>*_\s]+|[*_\s]+$/g, "");
+      if (
+        j - i <= 3 &&
+        nome &&
+        !/^[|]/.test(nome) &&
+        !EMENTA.test(nome) &&
+        !BASICA.test(nome) &&
+        !COMPLEMENTAR.test(nome) &&
+        !METADADO.test(nome) &&
+        temTexto(nome)
+      ) {
+        linhas[i] = `Componente Curricular: ${nome}`;
+        linhas[j] = "";
+        absorvidas.add(j + 1);
+        continue;
+      }
+    }
     if (ROTULO_EM_CELULAS.test(linhas[i]!)) {
       let k = i + 1;
       while (k < linhas.length && !linhas[k]!.trim()) k++;
@@ -249,7 +473,7 @@ function linhasDoEmentario(markdown: string): { linhas: string[]; absorvidas: Se
 }
 /** O rótulo das referências no meio do parágrafo ("… Ementa: … **Bibliografia Básica:** AUTOR…"), comum no PDF convertido. */
 const ANTES_DA_BIBLIOGRAFIA =
-  /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*bibliografia (?:b[aá]sica|complementar)(?:[*_\s]*:|\*\*|__))/i;
+  /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*(?:bibliografia (?:b[aá]sica|complementar)(?:[*_\s]*:|\*\*|__)|(?-i:BIBLIOGRAFIA (?:BÁSICA|COMPLEMENTAR))\b|(?-i:Bibliografia (?:Básica|Complementar))(?=\s+[A-ZÀ-Ý]{2,}\b)))/i;
 /**
  * O rótulo do componente no meio da linha ("Curso: … Eixo Tecnológico: … Componente Curricular: X"), no
  * PDF convertido. Só com maiúscula: "conforme o componente curricular: …" no meio de uma frase não abre
@@ -257,7 +481,7 @@ const ANTES_DA_BIBLIOGRAFIA =
  * que o cartão traz entre os dados do componente.
  */
 const ANTES_DO_COMPONENTE =
-  /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?<!\b[Dd][Oo][*_\s]+)(?=[*_]*(?:C(?:omponente|OMPONENTE) [Cc](?:urricular|URRICULAR)|U(?:nidade|NIDADE) [Cc](?:urricular|URRICULAR))[*_\s]*:)/;
+  /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?<!\b[Dd][Oo][*_\s]+)(?=[*_]*(?:C(?:omponente|OMPONENTE) [Cc](?:urricular|URRICULAR)|U(?:nidade|NIDADE) [Cc](?:urricular|URRICULAR)|E(?:ixo|IXO) [Cc](?:urricular|URRICULAR))[*_\s]*:)/;
 
 /** "Objetivos do Componente Curricular:" no meio do parágrafo, depois da ementa: encerra a ementa, e o componente continua o mesmo. */
 const ANTES_DOS_OBJETIVOS = /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*Objetivos do Componente Curricular)/;
@@ -271,6 +495,7 @@ const CELULA_DO_COMPONENTE = /(?<=\|)(?=[*_\s]*(?:componente|unidade)[*_\s]+curr
 /** Os pedaços de uma linha do Markdown: cada `<br>` da célula do DOCX e cada rótulo no meio do parágrafo. */
 const pedacos = (linha: string) =>
   linha
+    .replace(BR_NO_ROTULO_DA_BIBLIOGRAFIA, "$1 $2")
     .replace(BR_ANTES_DOS_DOIS_PONTOS, " ")
     .replace(BR_DEPOIS_DO_ROTULO, "$1 ")
     .split(BR)
@@ -318,13 +543,23 @@ function ementaRepetida(ementa: string, texto: string, doComeco = true): boolean
  * dele (`linhas`), mas não a contagem, como antes.
  */
 export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[] {
+  const lidos = lerComponentes(markdown, false);
+  if (lidos.length) return lidos;
+  // Sem nenhum rótulo, só vale a leitura por títulos que acha vários: um ou dois ("META:") são o acaso.
+  const porTitulos = lerComponentes(markdown, true);
+  return porTitulos.length >= MINIMO_POR_TITULOS ? porTitulos : [];
+}
+
+const MINIMO_POR_TITULOS = 5;
+
+function lerComponentes(markdown: string, porTitulos: boolean): ComponenteDoEmentario[] {
   const saida: ComponenteDoEmentario[] = [];
   let atual: ComponenteDoEmentario | null = null;
   let aberto = false;
   let parte: "ementa" | "basica" | "complementar" | null = null;
   let rotulosDeEmenta = 0;
   let ementaDuplicada = false;
-  const { linhas: linhasDoArquivo, absorvidas } = linhasDoEmentario(markdown);
+  const { linhas: linhasDoArquivo, absorvidas } = linhasDoEmentario(markdown, porTitulos);
   for (let indice = 0; indice < linhasDoArquivo.length; indice++) {
     const doArquivo = linhasDoArquivo[indice]!;
     // A linha sai dos recortes só se tudo nela está no que o código extraiu.
@@ -353,6 +588,7 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
           linhas: [],
           linha: indice + 1,
           separado: true,
+          ...(porTitulos ? { deTitulo: true as const } : {}),
         };
         saida.push(atual);
         aberto = true;
@@ -380,6 +616,14 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
       const basica = BASICA.exec(linha);
       const complementar = basica ? null : COMPLEMENTAR.exec(linha);
       if (basica || complementar) {
+        // Na leitura por títulos a bibliografia é da área, não do componente: nenhum componente a recebe.
+        if (porTitulos) {
+          parte = null;
+          aberto = false;
+          inteira = false;
+          atual = null;
+          continue;
+        }
         parte = basica ? "basica" : "complementar";
         // A primeira referência pode vir na linha do rótulo ("Bibliografia básica: AUTOR. Título…").
         const resto = referencia(linha.slice((basica ?? complementar)![0].length).replace(/^[*_\s]*:?/, ""));
@@ -391,11 +635,16 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         inteira = false;
         continue;
       }
-      if (CABECALHO_DO_CARTAO.test(linha)) {
+      if (ehCabecalhoDoCartao(linha)) {
         parte = null;
         continue;
       }
       if (CABECALHO_DO_CAMPUS.test(linha)) continue;
+      // A linha-cabeçalho de um cartão que não é componente ("|**Componente Curricular**|**Bases Biológicas**|", sem ementa) encerra as referências.
+      if (ROTULO_SEM_DOIS_PONTOS.test(celulas(linha).find(Boolean) ?? "") && linha.startsWith("|")) {
+        parte = null;
+        continue;
+      }
       const metadado = METADADO.test(linha);
       if (metadado || OUTRO_ROTULO.test(linha)) {
         if (parte !== "ementa") parte = null;
@@ -456,8 +705,7 @@ export function secaoDoEmentario<
   const candidatas = secoes.filter((s) => {
     // O cartão de um componente (rótulo, cabeçalho, carga horária, "Ementa:") não é o título do ementário.
     if (COMPONENTE.test(s.titulo) || /^[|#*\s_]*componente curricular/i.test(s.titulo)) return false;
-    if (CABECALHO_DO_CAMPUS.test(s.titulo) || CABECALHO_DO_CARTAO.test(s.titulo) || METADADO.test(s.titulo))
-      return false;
+    if (CABECALHO_DO_CAMPUS.test(s.titulo) || ehCabecalhoDoCartao(s.titulo) || METADADO.test(s.titulo)) return false;
     const titulo = dobrar(s.titulo);
     if (/\bementa\s*:|^ementa$/.test(titulo)) return false;
     return (
@@ -566,7 +814,10 @@ export function coberturaDoEmentario(
   let rotulos = 0;
   const ementas = new Set<string>();
   let semTexto = 0;
-  for (const linha of linhasDoEmentario(markdown).linhas)
+  for (const linha of linhasDoEmentario(
+    markdown,
+    componentes.some((c) => c.deTitulo),
+  ).linhas)
     for (const bruta of pedacos(linha)) {
       const pedaco = bruta.trim();
       if (COMPONENTE.test(pedaco)) rotulos += 1;

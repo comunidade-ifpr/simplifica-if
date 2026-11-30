@@ -1601,6 +1601,389 @@ describe("o ementário inteiro, componente a componente", () => {
       expect(c).toHaveLength(1);
       expect(c[0]!.basicas).toEqual(["BORTONI, S. Formação do professor. São Paulo: Contexto, 2010."]);
     });
+
+    describe("rótulo sem dois-pontos e outros formatos de cartão", () => {
+      const resumoCompleto = (md: string) =>
+        componentesDoEmentario(md).map((c) => ({
+          nome: c.nome,
+          ementa: c.ementa,
+          basicas: c.basicas.length,
+          complementares: c.complementares.length,
+          separado: c.separado,
+        }));
+
+      test("o rótulo sem dois-pontos com o nome na célula seguinte, e a bibliografia partida em duas linhas da célula", () => {
+        const md = [
+          "|**Curso**|Tecnologia em Análise e Desenvolvimento de Sistemas||||",
+          "|---|---|---|---|---|",
+          "|**Unidade Curricular**|**Fundamentos Matemáticos para Computação I (FMC1)**||||",
+          "|**Período**|1ºAno||**C/H Semanal**|02 aulas|",
+          "|**Ementa**|Teoria  dos  Conjuntos.  Relações  e  Funções.<br>Contagem.|||",
+          "|**Bibliografia Básica**|ALENCAR FILHO, Edgard. Iniciação à Lógica Matemática. Nobel.<br>BIANCHINI, Edwaldo. Matemática Básica. Moderna, 2003|||",
+          "|**Bibliografia**<br>**Complementar**|COPI, I.M. Introdução à Lógica. São Paulo: Mestre Jou, 1978.|||",
+          "",
+          "|**Curso**|Tecnologia em Análise e Desenvolvimento de Sistemas||||",
+          "|---|---|---|---|---|",
+          "|**Unidade Curricular**|**Linguagem de Programação I (LP1)**||||",
+          "|**Ementa**|Introdução à programação.|||",
+        ].join("\n");
+        expect(resumoCompleto(md)).toEqual([
+          {
+            nome: "Fundamentos Matemáticos para Computação I (FMC1)",
+            ementa: "Teoria dos Conjuntos. Relações e Funções. Contagem.",
+            basicas: 2,
+            complementares: 1,
+            separado: true,
+          },
+          {
+            nome: "Linguagem de Programação I (LP1)",
+            ementa: "Introdução à programação.",
+            basicas: 0,
+            complementares: 0,
+            separado: true,
+          },
+        ]);
+        // O cabeçalho "Curso" do cartão seguinte não é uma referência do anterior.
+        expect(componentesDoEmentario(md)[0]!.complementares.join(" ")).not.toMatch(/Tecnologia em Análise/);
+      });
+
+      test("o rótulo sem dois-pontos em tabela só vale com a Ementa adiante: o cabeçalho da matriz e o cartão de extensão não abrem componente", () => {
+        const md = [
+          "|Componente Curricular|H/A sem.|CH (T)|CH (P)|",
+          "|---|---|---|---|",
+          "|Anatomia I|4|60|20|",
+          "|**COMPONENTE CURRICULAR**|Prática Integradora I||",
+          "|**PERÍODO DE OFERTA**|1º Período||",
+          "|**ATIVIDADE/AÇÃO**|Educação em saúde.||",
+          "",
+          "## 12. EMENTAS",
+          "",
+          "|**Componente Curricular**|**Anatomia I**||||",
+          "|**Ementa**|||||",
+          "|Estudo da anatomia humana.|||||",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa])).toEqual([
+          ["Anatomia I", "Estudo da anatomia humana."],
+        ]);
+      });
+
+      test("o rótulo duplicado na tabela vale uma vez, e o nome partido em duas células se junta", () => {
+        const md = [
+          "|**Componente Curricular**|**Componente Curricular**|Anatomia I|Anatomia I||",
+          "|---|---|---|---|---|",
+          "|**Ementa:**||||",
+          "|O estudo da anatomia.||||",
+          "|**Componente Curricular**|**Arquitetura e Organização de**|**Arquitetura e Organização de**|**Computadores**|**Computadores**|",
+          "|**Ementa**|||||",
+          "|Conceitos básicos.|||||",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => c.nome)).toEqual([
+          "Anatomia I",
+          "Arquitetura e Organização de Computadores",
+        ]);
+      });
+
+      test("o nome na mesma célula do rótulo, depois de <br>, na célula vizinha ou na linha de baixo", () => {
+        const md = [
+          "|||",
+          "|---|---|",
+          "|**COMPONENTE CURRICULAR**<br>**QUÍMICA GERAL I**||",
+          "|PRÉ-REQUISITO: --||",
+          "|EMENTA||",
+          "|Estrutura atômica. Tabela periódica.||",
+          "|BIBLIOGRAFIA BÁSICA||",
+          "|ATKINS, P.; JONES, L. Princípios de Química. 1. ed. Porto Alegre. Bookman. 2001.||",
+          "",
+          "||**COMPONENTE CURRICULAR**|**FUNDAMENTOS DE CÁLCULO**|",
+          "|---|---|---|",
+          "|||PRÉ-REQUISITO: --|",
+          "|||EMENTA|",
+          "||Potenciação. Radiciação.||",
+          "",
+          "|**Componente Curricular**|||",
+          "|---|---|---|",
+          "||Corpo, Gênero e o Cuidado em Saúde||",
+          "|**Aulas/semana:**|**2**||",
+          "||**Ementa**||",
+          "|Identidades de gêneros.|||",
+          "",
+          "|**COMPONENTE**|**FUNDAMENTOS DE CINÉTICA QUÍMICA E**||",
+          "|**CURRICULAR**|**CATÁLISE**||",
+          "|||EMENTA|",
+          "|Equação de Arrhenius.|||",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa, c.basicas])).toEqual([
+          ["QUÍMICA GERAL I", "Estrutura atômica. Tabela periódica.", 1],
+          ["FUNDAMENTOS DE CÁLCULO", "Potenciação. Radiciação.", 0],
+          ["Corpo, Gênero e o Cuidado em Saúde", "Identidades de gêneros.", 0],
+          ["FUNDAMENTOS DE CINÉTICA QUÍMICA E CATÁLISE", "Equação de Arrhenius.", 0],
+        ]);
+      });
+
+      test("o rótulo em parágrafo sem dois-pontos: nome em negrito, rótulo sozinho, título e <br> do cartão", () => {
+        const md = [
+          "**Componente Curricular** **Algoritmos e Lógica de Programação**",
+          "",
+          "**Aulas/semana:** **6**",
+          "",
+          "**Ementa**",
+          "",
+          "Estudo das formas para representação do pensamento lógico.",
+          "",
+          "**Componente Curricular**",
+          "",
+          "**Introdução a Tecnologia de Informação**",
+          "",
+          "|**Aulas/semana:**|**2**|",
+          "|**Ementa**|Ambientes computacionais.|",
+          "",
+          "**Componente Curricular Estruturas Organizacionais (O) Aulas/semana: 2 Carga horária em extensão 0 Ementa** Conceito de estrutura organizacional.",
+          "",
+          "## Bibliografia Básica",
+          "",
+          "CARREIRA, Dorival. Organização, sistemas e métodos. 2.ed. São Paulo: Saraiva, 2010.",
+          "",
+          "TERCEIRO PERÍODO<br>Componente Curricular Banco de Dados I<br>Aulas/semana: 4<br>Ementa<br>Modelo relacional.",
+          "",
+          "## COMPONENTE CURRICULAR",
+          "",
+          "## PROJETO INTERDISCIPLINAR DE EXTENSÃO I",
+          "",
+          "## EMENTA",
+          "",
+          "Atividades curriculares de extensão.",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa, c.basicas])).toEqual([
+          ["Algoritmos e Lógica de Programação", "Estudo das formas para representação do pensamento lógico.", 0],
+          ["Introdução a Tecnologia de Informação", "Ambientes computacionais.", 0],
+          ["Estruturas Organizacionais (O)", "Conceito de estrutura organizacional.", 1],
+          ["Banco de Dados I", "Modelo relacional.", 0],
+          ["PROJETO INTERDISCIPLINAR DE EXTENSÃO I", "Atividades curriculares de extensão.", 0],
+        ]);
+        // Prosa que começa com "Componente curricular" não é rótulo.
+        expect(
+          componentesDoEmentario("Componente curricular obrigatório para todos os cursos.\n\n## Ementa\n\nTexto."),
+        ).toEqual([]);
+      });
+
+      test("o qualificador entre o rótulo e os dois-pontos não entra no nome", () => {
+        const md = [
+          "**COMPONENTE CURRICULAR OPTATIVO (Possibilidades de oferta):** Musicalização na Educação Básica",
+          "",
+          "**Ementa:** Educação auditiva.",
+          "",
+          "|**Componente Curricular (Específico de Extensão)**: Formação Docente|||",
+          "|**Ementa:**|||",
+          "|A realidade plurilíngue.|||",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa])).toEqual([
+          ["Musicalização na Educação Básica", "Educação auditiva."],
+          ["Formação Docente", "A realidade plurilíngue."],
+        ]);
+      });
+
+      test('"COMPONENTE OBRIGATÓRIA:" e "COMPONENTE OPTATIVA:" abrem o componente; o quadro de oferta não', () => {
+        const md = [
+          "## 9. OFERTA",
+          "",
+          "|Componente Curricular|Carga horária|Créditos|",
+          "|---|---|---|",
+          "|Metodologia Científica|30|2|",
+          "",
+          "## 13. EMENTAS",
+          "",
+          "COMPONENTE OPTATIVA: **Física Aplicada ao Ensino**",
+          "",
+          "## EMENTA",
+          "",
+          "Princípios físicos.",
+          "",
+          "## BIBLIOGRAFIA BÁSICA",
+          "",
+          "HEWITT, P. G. **Física conceitual**. 9. ed. Porto Alegre: Bookman, 2002.",
+          "",
+          "## COMPONENTE OBRIGATÓRIA: Metodologia Científica",
+          "",
+          "## EMENTA",
+          "",
+          "Reflexões sobre ciência.",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa, c.basicas])).toEqual([
+          ["Física Aplicada ao Ensino", "Princípios físicos.", 1],
+          ["Metodologia Científica", "Reflexões sobre ciência.", 0],
+        ]);
+      });
+
+      test("o cartão com o nome em itálico, sem rótulo, depois do curso e da área, em tabela e em parágrafo", () => {
+        const md = [
+          "Campus Ivaiporã do IFPR **Curso:** Sistemas de Informação **Área do Conhecimento:** Ciências Exatas _Algoritmos_ **Carga Horária:** 67h **Período letivo:** 1º Semestre **Ementa:** Estudo das formas.",
+          "",
+          "|||",
+          "|---|---|",
+          "|<br>**Curso:** Sistemas de Informação|<br>**Área do Conhecimento:** Ciências Exatas|",
+          "|_Arquitetura e Organização de Computadores_||",
+          "|<br>**Carga Horária: **67h|<br>**Período letivo: **1ºSemestre|",
+          "|**Ementa:**<br>Aritmética Binária e Decimal.|",
+          "|<br>**Bibliografia Básica:**<br>STALLINGS, William. Arquitetura e organização de computadores. 8. ed. São Paulo: Pearson, 2010.|",
+          "",
+          "|||||",
+          "|---|---|---|---|",
+          "|**Curso:** Sistemas de Informação|||**Área do Conhecimento:** Ciências Exatas|",
+          "||_Linguagem de Programação I_|||",
+          "|**Carga Horária:**67h|||**Período letivo:**2ºSemestre|",
+          "",
+          "## Ementa:",
+          "",
+          "Uso de uma linguagem de programação.",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa, c.basicas])).toEqual([
+          ["Algoritmos", "Estudo das formas.", 0],
+          ["Arquitetura e Organização de Computadores", "Aritmética Binária e Decimal.", 1],
+          ["Linguagem de Programação I", "Uso de uma linguagem de programação.", 0],
+        ]);
+        // O nome em itálico sem o cartão do curso antes não é componente.
+        expect(componentesDoEmentario("|_Um título em itálico_||\n|**Ementa:**|Texto.|")).toEqual([]);
+      });
+
+      test('o "Eixo Curricular:" é a unidade do cartão', () => {
+        const md = [
+          "|**Curso: Teatro**||**Eixo Tecnológico: Produção Cultural e Design**|",
+          "|**Eixo Curricular: Arte e Contexto(I, II, III e IV)**|||",
+          "|**Carga Horária(hora-aula): 60h**|**Período Letivo: Semestres I, II, III e IV**||",
+          "|**Ementa:**|||",
+          "|A noção de aprendizagem do intérprete.|||",
+          "|**Bibliografia Básica:**|||",
+          "|GIL, Antonio Carlos. Como elaborar projetos de pesquisa. 5. ed. São Paulo: Atlas, 2010.|||",
+        ].join("\n");
+        expect(resumoCompleto(md).map((c) => [c.nome, c.ementa, c.basicas])).toEqual([
+          ["Arte e Contexto(I, II, III e IV)", "A noção de aprendizagem do intérprete.", 1],
+        ]);
+      });
+
+      test("o rótulo das referências no meio do parágrafo, em maiúsculas ou com a primeira palavra do sobrenome, abre a lista", () => {
+        const md = [
+          "COMPONENTE CURRICULAR: Cálculo I CARGA HORÁRIA: 80 EMENTA: Limites e derivadas. BIBLIOGRAFIA BÁSICA LEITHOLD, L. O Cálculo com Geometria Analítica. São Paulo. Harbra, 1994. BIBLIOGRAFIA COMPLEMENTAR STEWART, J. Cálculo. São Paulo. Thomson, 2006.",
+          "COMPONENTE CURRICULAR: Física CARGA HORÁRIA: 80 EMENTA: Cinemática. Bibliografia Básica HALLIDAY, D. Fundamentos de Física. Rio de Janeiro: LTC, 2009.",
+        ].join("\n");
+        expect(resumoCompleto(md)).toEqual([
+          { nome: "Cálculo I", ementa: "Limites e derivadas.", basicas: 1, complementares: 1, separado: true },
+          { nome: "Física", ementa: "Cinemática.", basicas: 1, complementares: 0, separado: true },
+        ]);
+      });
+    });
+
+    describe("o título é o nome do componente (sem rótulo)", () => {
+      const resumoTitulos = (md: string) =>
+        componentesDoEmentario(md).map((c) => ({
+          nome: c.nome,
+          ementa: c.ementa,
+          basicas: c.basicas.length,
+          complementares: c.complementares.length,
+        }));
+      const ementario = [
+        "### 6.2 – Ementas das UC´s do Núcleo Técnico",
+        "",
+        "## Tecnologia dos Materiais",
+        "",
+        "Ementa: Introdução a ciências dos materiais; Estruturas cristalinas.",
+        "",
+        "## Desenho Técnico",
+        "",
+        "Ementa: Compreender os conceitos de Desenho Técnico.",
+        "",
+        "## Segurança do Trabalho",
+        "",
+        "Ementa: Fundamentos da segurança do trabalho.",
+        "",
+        "## Informática:",
+        "",
+        "Conceitos de Informática; Sistemas Operacionais; Editor de textos; Editor de planilhas.",
+        "",
+        "## Eletricidade Básica",
+        "",
+        "Ementa: Princípios da eletrostática.",
+        "",
+        "## Bibliografia Básica:",
+        "",
+        "ASSIS, Luana de. Alimentos seguros: ferramentas para gestão e controle. 2. ed. Rio de Janeiro: Senac, 2011.",
+        "",
+        "## 7. ESTÁGIO",
+        "",
+        "O Estágio Não Obrigatório seguirá o Regulamento de Estágio do IFPR, em consonância com a lei.",
+      ].join("\n");
+
+      test("o título seguido de um parágrafo, na seção que se anuncia como ementário, é o componente", () => {
+        expect(resumoTitulos(ementario)).toEqual([
+          {
+            nome: "Tecnologia dos Materiais",
+            ementa: "Introdução a ciências dos materiais; Estruturas cristalinas.",
+            basicas: 0,
+            complementares: 0,
+          },
+          {
+            nome: "Desenho Técnico",
+            ementa: "Compreender os conceitos de Desenho Técnico.",
+            basicas: 0,
+            complementares: 0,
+          },
+          {
+            nome: "Segurança do Trabalho",
+            ementa: "Fundamentos da segurança do trabalho.",
+            basicas: 0,
+            complementares: 0,
+          },
+          {
+            nome: "Informática",
+            ementa: "Conceitos de Informática; Sistemas Operacionais; Editor de textos; Editor de planilhas.",
+            basicas: 0,
+            complementares: 0,
+          },
+          { nome: "Eletricidade Básica", ementa: "Princípios da eletrostática.", basicas: 0, complementares: 0 },
+        ]);
+      });
+
+      test("a bibliografia agrupada não é de nenhum componente, e a seção seguinte não vira componente", () => {
+        const c = componentesDoEmentario(ementario);
+        expect(c.every((x) => x.basicas.length === 0 && x.complementares.length === 0)).toBe(true);
+        expect(c.map((x) => x.nome)).not.toContain("7. ESTÁGIO");
+        expect(c.at(-1)!.ementa).not.toMatch(/ASSIS|Estágio/);
+        expect(coberturaDoEmentario(ementario, c)).toEqual({ separados: 5, esperados: 5 });
+      });
+
+      test("sem o título que anuncia o ementário, ou com poucos títulos, ou com rótulos, não lê por títulos", () => {
+        const semAnuncio = ementario.replace("### 6.2 – Ementas das UC´s do Núcleo Técnico", "### 6.2 – Unidades");
+        expect(componentesDoEmentario(semAnuncio)).toEqual([]);
+        const poucos = [
+          "### 4.2 EMENTÁRIO",
+          "",
+          "## META:",
+          "",
+          "Capacitar os licenciandos para uma atuação educativa crítica e contextualizada na Educação do Campo.",
+          "",
+          "## META:",
+          "",
+          "Estabelecer uma dinâmica contínua de integração entre ensino, pesquisa e extensão no curso.",
+        ].join("\n");
+        expect(componentesDoEmentario(poucos)).toEqual([]);
+        // Com um rótulo de componente no documento, a leitura por rótulos manda e os títulos não entram.
+        const comRotulo = `${ementario}\n\nComponente Curricular: Arte\n\nEmenta: Pintura.`;
+        expect(componentesDoEmentario(comRotulo).map((c) => c.nome)).toEqual(["Arte"]);
+      });
+
+      test('o cabeçalho "Curso: …" e "Eixo Tecnológico: …" não é componente', () => {
+        const md = ementario.replace(
+          "## Tecnologia dos Materiais",
+          "## Curso: Técnico em Eletromecânica\n\n**Eixo Tecnológico: Controle e Processos Industriais**\n\n## Tecnologia dos Materiais",
+        );
+        expect(componentesDoEmentario(md).map((c) => c.nome)).toEqual([
+          "Tecnologia dos Materiais",
+          "Desenho Técnico",
+          "Segurança do Trabalho",
+          "Informática",
+          "Eletricidade Básica",
+        ]);
+      });
+    });
   });
 });
 
