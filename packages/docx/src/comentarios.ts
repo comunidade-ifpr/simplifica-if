@@ -99,7 +99,20 @@ const paragrafoInteiro = (paragrafo: ParagrafoLido): { inicio: Local; fim: Local
  * apagaria a referência e deixaria o comentário órfão.
  */
 type RunLido = { elemento: Element; texto: string; simples: boolean; envoltorio: Element | null };
-type ParagrafoLido = { elemento: Element; runs: RunLido[]; texto: string };
+/**
+ * `naTabela`: o parágrafo está numa célula (o sumário em tabela, um quadro); `titulo`: tem estilo de título
+ * ou nível de tópico. A ancoragem pelo título da seção os usa para escolher entre parágrafos iguais.
+ */
+type ParagrafoLido = { elemento: Element; runs: RunLido[]; texto: string; naTabela: boolean; titulo: boolean };
+
+/** Estilo de título (`Heading2`, `Ttulo1` no Word em português, `Title`) ou nível de tópico no parágrafo. */
+function ehTitulo(paragrafo: Element): boolean {
+  const propriedades = filho(paragrafo, "w:pPr");
+  if (!propriedades) return false;
+  if (filho(propriedades, "w:outlineLvl")) return true;
+  const estilo = filho(propriedades, "w:pStyle");
+  return /^(?:heading|t[ií]?tulo|title)/i.test((estilo && atributo(estilo, "w:val")) ?? "");
+}
 
 const IGNORADOS = new Set(["w:del", "w:moveFrom", "mc:Fallback", "w:txbxContent"]);
 
@@ -137,16 +150,22 @@ function paragrafosDoCorpo(raiz: Element): ParagrafoLido[] {
   const corpo = filho(raiz, "w:body");
   if (!corpo) throw new ErroDocx({ motivo: "comentarios-sem-corpo" });
   const saida: ParagrafoLido[] = [];
-  const visitar = (no: Element) => {
+  const visitar = (no: Element, naTabela: boolean) => {
     for (const item of filhosElementos(no)) {
       if (IGNORADOS.has(item.name)) continue;
       if (item.name === "w:p") {
         const runs = runsDoParagrafo(item);
-        saida.push({ elemento: item, runs, texto: runs.map((run) => run.texto).join("") });
-      } else if (item.name !== "w:r") visitar(item);
+        saida.push({
+          elemento: item,
+          runs,
+          texto: runs.map((run) => run.texto).join(""),
+          naTabela,
+          titulo: ehTitulo(item),
+        });
+      } else if (item.name !== "w:r") visitar(item, naTabela || item.name === "w:tbl");
     }
   };
-  visitar(corpo);
+  visitar(corpo, false);
   return saida;
 }
 
@@ -314,10 +333,22 @@ export function comentarDocx(
       // O título como está (com a numeração) e, sem ele, o título sem a numeração que o Word gera.
       const exato = normalizar(anotacao.titulo);
       const titulo = semNumeracao(anotacao.titulo);
-      const comRuns = paragrafos.filter((paragrafo) => paragrafo.runs.length);
+      // Entre parágrafos iguais, o título fora de tabela, depois o parágrafo fora de tabela, por último a
+      // célula (o sumário em tabela, um quadro que repete o título).
+      // Em cada grupo, o título exato antes do título sem a numeração.
+      const ordem = (p: ParagrafoLido) => (p.naTabela ? 2 : p.titulo ? 0 : 1);
       const doTitulo = titulo
-        ? (comRuns.find((paragrafo) => normalizar(paragrafo.texto) === exato) ??
-          comRuns.find((paragrafo) => semNumeracao(paragrafo.texto) === titulo))
+        ? paragrafos
+            .map((paragrafo, indice) => ({
+              paragrafo,
+              indice,
+              exato: normalizar(paragrafo.texto) === exato,
+            }))
+            .filter((x) => x.paragrafo.runs.length && (x.exato || semNumeracao(x.paragrafo.texto) === titulo))
+            .sort(
+              (a, b) =>
+                ordem(a.paragrafo) - ordem(b.paragrafo) || Number(b.exato) - Number(a.exato) || a.indice - b.indice,
+            )[0]?.paragrafo
         : undefined;
       if (doTitulo) achado = { paragrafo: doTitulo, ...paragrafoInteiro(doTitulo) };
     }

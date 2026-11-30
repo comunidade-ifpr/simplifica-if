@@ -154,6 +154,20 @@ describe("comentarDocx", () => {
     ]);
     const { documento } = conferir(comentado);
     expect(marcado(documento, "0")).toBe("4.2 EMENTÁRIO");
+    // O sumário em tabela e o quadro repetem o título: vale o parágrafo com estilo de título, fora da tabela,
+    // mesmo sem a numeração (gerada pelo Word).
+    const comSumario = montarDocx({
+      corpo: [
+        tabelaDeTextos([["4.2 EMENTÁRIO"]]),
+        par("EMENTÁRIO"),
+        tabelaDeTextos([["4.2 EMENTÁRIO"]]),
+        par("EMENTÁRIO", { estilo: "Heading2" }),
+        par("Componente curricular: Produção vegetal"),
+      ].join(""),
+    });
+    const noTitulo = comentarDocx(comSumario, [{ trechos: [], titulo: "4.2 EMENTÁRIO", texto: "x" }], OPCOES);
+    const { documento: doc } = conferir(noTitulo.docx);
+    expect(doc.indexOf("commentRangeStart")).toBeGreaterThan(doc.indexOf('w:val="Heading2"'));
     // O ordinal é parte do título: "1º Semestre" não é "Semestre" numerado.
     const semestre = montarDocx({ corpo: [par("Semestre"), par("1º Semestre")].join("") });
     expect(comentarDocx(semestre, [{ trechos: [], titulo: "1º Semestre", texto: "x" }], OPCOES).ancoradas).toEqual([
