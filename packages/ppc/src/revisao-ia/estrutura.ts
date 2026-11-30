@@ -121,12 +121,19 @@ export type ComponenteDoEmentario = { nome: string; ementa: string; basicas: num
 /**
  * O ementário, componente a componente (o rótulo "Componente curricular:" abre cada um): o começo da
  * ementa e quantas referências básicas e complementares há (linhas não vazias depois de cada rótulo).
+ * O DOCX convertido põe o rótulo e as referências numa célula só, separadas por `<br>`: cada `<br>`
+ * conta como quebra de linha.
  */
 export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[] {
   const saida: ComponenteDoEmentario[] = [];
   let atual: ComponenteDoEmentario | null = null;
   let parte: "ementa" | "basica" | "complementar" | null = null;
-  for (const bruta of markdown.split("\n")) {
+  const temTexto = (s: string) => /[a-z]{3}/i.test(s);
+  const semBorda = (s: string) =>
+    limparCelula(s)
+      .replace(/^\|\s*/, "")
+      .replace(/\s*\|$/, "");
+  for (const bruta of markdown.split("\n").flatMap((l) => l.split(/<br\s*\/?>/i))) {
     const linha = bruta.trim();
     const componente = COMPONENTE.exec(linha);
     if (componente) {
@@ -146,21 +153,22 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
       if (resto) atual.ementa += `${resto} `;
       continue;
     }
-    if (BASICA.test(linha)) {
-      parte = "basica";
-      continue;
-    }
-    if (COMPLEMENTAR.test(linha)) {
-      parte = "complementar";
+    const basica = BASICA.exec(linha);
+    const complementar = basica ? null : COMPLEMENTAR.exec(linha);
+    if (basica || complementar) {
+      parte = basica ? "basica" : "complementar";
+      // A primeira referência pode vir na linha do rótulo ("Bibliografia básica: AUTOR. Título…").
+      const resto = semBorda(linha.slice((basica ?? complementar)![0].length).replace(/^[*_\s]*:?/, ""));
+      if (temTexto(resto) && resto.length >= 20) atual[parte === "basica" ? "basicas" : "complementares"] += 1;
       continue;
     }
     if (OUTRO_ROTULO.test(linha) || /^#{1,6}\s/.test(linha)) {
       if (parte !== "ementa" || /^#{1,6}\s/.test(linha)) parte = null;
       continue;
     }
-    if (parte === "ementa" && atual.ementa.length < 300) atual.ementa += `${limparCelula(linha)} `;
-    else if (parte === "basica" && /[a-z]{3}/i.test(linha)) atual.basicas += 1;
-    else if (parte === "complementar" && /[a-z]{3}/i.test(linha)) atual.complementares += 1;
+    if (parte === "ementa" && atual.ementa.length < 300) atual.ementa += `${semBorda(linha)} `;
+    else if (parte === "basica" && temTexto(linha)) atual.basicas += 1;
+    else if (parte === "complementar" && temTexto(linha)) atual.complementares += 1;
   }
   return saida.filter((c) => c.nome.length >= 3);
 }

@@ -846,6 +846,26 @@ describe("ajustes da segunda execução real", () => {
       },
     ]);
   });
+  test("no ementário em tabela do DOCX, cada <br> da célula é uma referência", () => {
+    const c = componentesDoEmentario(
+      [
+        "| COMPONENTE CURRICULAR: Saúde Pública |",
+        "|---|",
+        "| Carga horária total do componente: 40 horas-aula |",
+        "| EMENTA<br>Políticas de saúde no Brasil e organização do SUS. |",
+        "| BIBLIOGRAFIA BÁSICA:<br>AUTOR, A. Livro um. 2006.<br>AUTOR, B. Livro dois. 2013. |",
+        "| BIBLIOGRAFIA COMPLEMENTAR: AUTOR, C. Livro três. 2012.<br>AUTOR, D. Livro quatro. 2011. |",
+      ].join("\n"),
+    );
+    expect(c).toEqual([
+      {
+        nome: "Saúde Pública",
+        ementa: "Políticas de saúde no Brasil e organização do SUS. ",
+        basicas: 2,
+        complementares: 2,
+      },
+    ]);
+  });
   test("subtítulo vazio não entra com a nota de figura", () => {
     const vazio = {
       titulo: "3º SEMESTRE",
