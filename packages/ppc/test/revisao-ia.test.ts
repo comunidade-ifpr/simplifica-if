@@ -1432,6 +1432,176 @@ describe("o ementário inteiro, componente a componente", () => {
       },
     ]);
   });
+
+  describe("formatos do rótulo do componente", () => {
+    const resumo = (md: string) =>
+      componentesDoEmentario(md).map((c) => ({
+        nome: c.nome,
+        ementa: c.ementa,
+        basicas: c.basicas.length,
+        separado: c.separado,
+      }));
+
+    test("o rótulo sozinho na linha leva o nome da próxima linha com texto", () => {
+      const md = [
+        "## COMPONENTE CURRICULAR:",
+        "",
+        "Língua Portuguesa **CARGA HORÁRIA:** 80 Hora/aula",
+        "",
+        "## EMENTA:",
+        "",
+        "Linguagem e língua. Variedade linguística.",
+        "",
+        "## BIBLIOGRAFIA BÁSICA:",
+        "",
+        "FIORIN, José Luiz. **Para entender o texto**: leitura e redação. São Paulo: Ática, 2007.",
+        "",
+        "**COMPONENTE CURRICULAR:**",
+        "**Comunicação e Expressão Escrita**",
+        "",
+        "CARGA HORÁRIA: 60 aulas",
+        "",
+        "EMENTA: Linguagem, interação e produção de sentidos.",
+      ].join("\n");
+      expect(resumo(md)).toEqual([
+        { nome: "Língua Portuguesa", ementa: "Linguagem e língua. Variedade linguística.", basicas: 1, separado: true },
+        {
+          nome: "Comunicação e Expressão Escrita",
+          ementa: "Linguagem, interação e produção de sentidos.",
+          basicas: 0,
+          separado: true,
+        },
+      ]);
+      const c = componentesDoEmentario(md);
+      // A linha do nome é do componente, para os recortes não a repetirem.
+      expect(c[0]!.linha).toBe(1);
+      expect(c[0]!.linhas).toContain(3);
+      expect(coberturaDoEmentario(md, c)).toEqual({ separados: 2, esperados: 2 });
+    });
+
+    test("o rótulo sozinho não leva o período, a ementa nem um título como nome", () => {
+      const md = [
+        "## COMPONENTE CURRICULAR:",
+        "",
+        "1 º ANO LETIVO",
+        "",
+        "## COMPONENTE CURRICULAR:",
+        "",
+        "## EMENTA:",
+        "",
+        "Texto.",
+      ].join("\n");
+      expect(componentesDoEmentario(md)).toEqual([]);
+    });
+
+    test('"Componente:" depois do "Curso:" do cartão do câmpus é o rótulo, em cada cartão da linha', () => {
+      const md = [
+        "Campus Capanema do IFPR<br>Curso: Técnico em Agroecologia<br>Componente: Arte I<br>Carga Horária 80 h/a<br>Ementa :<br>Artes visuais.<br>Bibliografia Básica :<br>GOMBRICH, E. H. Arte e ilusão. São Paulo: Martins Fontes, 1986.",
+        "Campus Capanema do IFPR **Curso:** Técnico em Agroecologia Componente: Arte II Carga Horária 80 h/a **Ementa**: Modernismo.",
+      ].join("\n");
+      expect(resumo(md)).toEqual([
+        { nome: "Arte I", ementa: "Artes visuais.", basicas: 1, separado: true },
+        { nome: "Arte II", ementa: "Modernismo.", basicas: 0, separado: true },
+      ]);
+      // Com o rótulo inteiro na linha, o "Componente:" que vem depois (uma coluna do cartão) não abre outro componente.
+      expect(
+        componentesDoEmentario(
+          "Curso: Licenciatura em História Componente Curricular: **Cinema** Carga Horária Total: 40 Componente: 7º período **Ementa:** Cinema.",
+        ).map((c) => c.nome),
+      ).toEqual(["Cinema"]);
+      // Sem "Curso:" antes, "Componente:" é uma palavra do texto.
+      expect(componentesDoEmentario("O Componente: Arte I é obrigatório. Ementa: Texto.")).toEqual([]);
+    });
+
+    test("o rótulo numa célula depois de outra abre o componente, com o nome na célula ou na seguinte", () => {
+      const md = [
+        "|**Curso: Técnico em Alimentos**|**Eixo Tecnológico:** **Produção Alimentícia**|",
+        "|---|---|",
+        "|**Área: Linguagens**|**Componente Curricular: Artes I**|",
+        "|**Carga Horária**: **40 horas-aula**|**Período letivo: 1°ano**|",
+        "",
+        "**EMENTA:** Estudo da arte.",
+        "",
+        "|**COMPONENTE CURRICULAR:**|Educação Física I||",
+        "|**EMENTA:**<br>Alongamento.||",
+      ].join("\n");
+      expect(resumo(md)).toEqual([
+        { nome: "Artes I", ementa: "Estudo da arte.", basicas: 0, separado: true },
+        { nome: "Educação Física I", ementa: "Alongamento.", basicas: 0, separado: true },
+      ]);
+    });
+
+    test("o negrito entre as palavras do rótulo não o desfaz", () => {
+      const md = [
+        "|**Componente** **Curricular:**Educação Física II||",
+        "|**Ementa**:||",
+        "|O estudo das relações.||",
+      ].join("\n");
+      expect(resumo(md)).toEqual([
+        { nome: "Educação Física II", ementa: "O estudo das relações.", basicas: 0, separado: true },
+      ]);
+    });
+
+    test("o rótulo partido em duas células leva o nome da primeira célula da linha seguinte", () => {
+      const md = [
+        "|---|---|",
+        "|COMPONENTE CURRICULAR|:|",
+        "|Física Aplicada|",
+        "|EMENTA|:|",
+        "|Mecânica dos fluidos.|",
+      ].join("\n");
+      expect(resumo(md)).toEqual([
+        { nome: "Física Aplicada", ementa: "Mecânica dos fluidos.", basicas: 0, separado: true },
+      ]);
+    });
+
+    test("o título EMENTA antes do cartão do componente não é uma segunda ementa do anterior", () => {
+      const md = [
+        "**Componente curricular:** Física I **Carga Horária:** 30",
+        "",
+        "Ementa: Mecânica.",
+        "",
+        "**EMENTA** COMPONENTE CURRICULAR: **Química I** CARGA HORÁRIA: 30 EMENTA: Átomos.",
+        "",
+        "## EMENTA",
+        "",
+        "COMPONENTE CURRICULAR: Biologia I",
+        "",
+        "**EMENTA**",
+        "",
+        "|**EMENTA**:|",
+        "|Células e tecidos.|",
+      ].join("\n");
+      expect(resumo(md)).toEqual([
+        { nome: "Física I", ementa: "Mecânica.", basicas: 0, separado: true },
+        { nome: "Química I", ementa: "Átomos.", basicas: 0, separado: true },
+        { nome: "Biologia I", ementa: "Células e tecidos.", basicas: 0, separado: true },
+      ]);
+    });
+
+    test('"CARÁTER DO COMPONENTE CURRICULAR:" e "Objetivos do Componente Curricular:" não abrem componente', () => {
+      const md = [
+        "|**COMPONENTE CURRICULAR**:<br>Ciência dos Materiais|||",
+        "|**CARÁTER DO COMPONENTE CURRICULAR**:<br>Obrigatório<br>Optativo|||",
+        "|**EMENTA**:<br>Classificação dos materiais.|||",
+        "**Objetivos do Componente Curricular: Objetivo Geral:**",
+        "Compreender os materiais.",
+        "**Componente curricular:** Física I **Ementa:** Metais. Objetivos do Componente Curricular: Objetivo Geral: Compreender.",
+      ].join("\n");
+      const c = componentesDoEmentario(md);
+      expect(c.map((x) => x.nome)).toEqual(["Ciência dos Materiais", "Física I"]);
+      expect(c.map((x) => x.ementa)).toEqual(["Classificação dos materiais.", "Metais."]);
+      expect(c.map((x) => x.separado)).toEqual([true, true]);
+    });
+
+    test("o rótulo das referências sem dois-pontos, fechado pelo negrito, abre a lista", () => {
+      const c = componentesDoEmentario(
+        "**EMENTA** COMPONENTE CURRICULAR: **Letramentos** CARGA HORÁRIA: 30 EMENTA: Escrita. - Analisar textos **BIBLIOGRAFIA BÁSICA** BORTONI, S. Formação do professor. São Paulo: Contexto, 2010.",
+      );
+      expect(c).toHaveLength(1);
+      expect(c[0]!.basicas).toEqual(["BORTONI, S. Formação do professor. São Paulo: Contexto, 2010."]);
+    });
+  });
 });
 
 describe("triagem do texto dirigido a IA", () => {
