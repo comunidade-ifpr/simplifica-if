@@ -298,7 +298,10 @@ export function recorteDaFicha(ficha: FichaIa, secoes: readonly SecaoTexto[], op
         texto: corpo,
         pontos: 3 * contar(termos, s.titulo) + contar(termos, texto) + (s.doTopico ? 1 : 0),
       };
-    });
+    })
+    // Sem corpo, a seção é só o título ("6.7 EMENTÁRIO", com os componentes nas seções seguintes): não
+    // entra, senão o recorte sai com o título e nada, e conta como seção achada.
+    .filter((c) => c.texto !== "");
   const pontuadas = candidatas.filter((c) => c.pontos > 0).sort((a, b) => b.pontos - a.pontos || a.ordem - b.ordem);
   const escolhidas = new Map<number, { ordem: number; texto: string; s: SecaoTexto }>();
   let tamanho = 0;

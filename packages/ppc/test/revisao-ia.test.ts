@@ -1283,8 +1283,10 @@ describe("o ementário inteiro, componente a componente", () => {
       linhaFim: 9,
       texto: radiologia.split("\n").slice(3, 9).join("\n"),
     };
-    const r = naSecaoDoComum(ficha, recorteDaFicha(ficha, [anatomia], opcoesDoRecorte(ficha, comum)), comum);
-    expect(r.texto).toBe("");
+    // O título do ementário vem numa seção só dele, sem corpo: não entra no recorte como seção achada.
+    const soTitulo = { ...secaoEmentario, linhaInicio: 1, linhaFim: 1, texto: "" };
+    const r = naSecaoDoComum(ficha, recorteDaFicha(ficha, [soTitulo, anatomia], opcoesDoRecorte(ficha, comum)), comum);
+    expect(r).toMatchObject({ achou: false, texto: "" });
     const recortes = new Map<string, RecorteFicha>([[ficha.id, r]]);
     expect(trechosPorRecorte([ficha], recortes, comum.texto)).toContain(
       "## Recorte para CT-TRANS-03\n(a seção deste critério veio inteira nas partes extraídas pelo código, acima)",
