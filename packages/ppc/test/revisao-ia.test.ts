@@ -76,11 +76,11 @@ const fichas = NodeFS.readdirSync(PASTA_FICHAS)
 const porId = new Map(fichas.map((f) => [f.id, f]));
 
 describe("plano dos blocos", () => {
-  test("o completo leva as 66 fichas S e J, nenhuma D, cada uma num só bloco", () => {
+  test("o completo leva as 65 fichas S e J, nenhuma D, cada uma num só bloco", () => {
     const blocos = planejarBlocos(fichas, "completo");
     const ids = blocos.flatMap((b) => b.fichas);
-    expect(ids).toHaveLength(66);
-    expect(new Set(ids).size).toBe(66);
+    expect(ids).toHaveLength(65);
+    expect(new Set(ids).size).toBe(65);
     expect(ids.some((id) => porId.get(id)!.modo === "hibrido")).toBe(false);
     // Lotes focal de até 6, um tematico por tema, os transversal num bloco no fim.
     for (const b of blocos) {
@@ -93,12 +93,12 @@ describe("plano dos blocos", () => {
     expect(ordens).toEqual([...ordens].sort((a, b) => a - b));
   });
 
-  test("a coerência entre ementas e bibliografias vai no bloco do ementário, nos dois modos", () => {
+  test("as fichas do ementário vão juntas num bloco só, nos dois modos", () => {
     for (const modo of ["rapido", "completo"] as const) {
-      const bloco = planejarBlocos(fichas, modo).find((b) => b.fichas.includes("CT-TRANS-03"))!;
+      const bloco = planejarBlocos(fichas, modo).find((b) => b.fichas.includes("CT-CURR-05"))!;
       expect(bloco.tipo).toBe("focal");
       expect(bloco.tema).toBe("Ementário e referências");
-      expect(bloco.fichas).toEqual(expect.arrayContaining(["CT-CURR-05", "CT-CURR-06", "CT-TRANS-03"]));
+      expect(bloco.fichas).toEqual(expect.arrayContaining(["CT-CURR-05", "CT-CURR-06", "CT-SUP-13"]));
     }
   });
 
@@ -130,7 +130,7 @@ describe("plano dos blocos", () => {
     expect(bloq.every((f) => rapido.includes(f))).toBe(true);
     expect(rapido.length).toBeGreaterThan(15);
     expect(rapido.length).toBeLessThan(30);
-    expect(rapido.length + fichasForaDoModo(fichas, "rapido").length).toBe(66);
+    expect(rapido.length + fichasForaDoModo(fichas, "rapido").length).toBe(65);
   });
 });
 
@@ -231,27 +231,27 @@ describe("pedido", () => {
     // O ementário parcial: só no pedido das fichas do ementário.
     expect(pedido).not.toContain("Ementário parcial");
     const ementario = pedidoS(
-      { ...bloco, fichas: ["CT-TRANS-03"] },
-      [porId.get("CT-TRANS-03")!],
-      new Map([["CT-TRANS-03", { achou: true, texto: "texto" }]]),
+      { ...bloco, fichas: ["CT-CURR-05"] },
+      [porId.get("CT-CURR-05")!],
+      new Map([["CT-CURR-05", { achou: true, texto: "texto" }]]),
       contexto,
       "abc123",
     );
     expect(ementario).toContain("Não rebaixe para a_conferir só porque parte do ementário não veio.");
     // A regra da seção inteira vai só à ficha que o código sabe ancorar nela, pelo nome.
     const comSecao = pedidoS(
-      { ...bloco, fichas: ["CT-TRANS-03", "CT-SUP-13"] },
-      [porId.get("CT-TRANS-03")!, porId.get("CT-SUP-13")!],
+      { ...bloco, fichas: ["CT-CURR-05", "CT-SUP-13"] },
+      [porId.get("CT-CURR-05")!, porId.get("CT-SUP-13")!],
       new Map(),
       contexto,
       "abc123",
       "",
       "conservador",
       undefined,
-      new Set(["CT-TRANS-03"]),
+      new Set(["CT-CURR-05"]),
     );
     expect(comSecao).toContain(
-      "Em CT-TRANS-03, que julgam o ementário inteiro: quando a conclusão vale para o ementário todo e nenhum trecho isolado a mostra, não escolha um trecho representativo; deixe `evidencias` vazia (só em a_conferir), e o app aponta a seção.",
+      "Em CT-CURR-05, que julgam o ementário inteiro: quando a conclusão vale para o ementário todo e nenhum trecho isolado a mostra, não escolha um trecho representativo; deixe `evidencias` vazia (só em a_conferir), e o app aponta a seção.",
     );
     expect(comSecao).toContain(
       "Nos demais critérios, em a_conferir, cite o trecho que motiva a dúvida, quando houver.",
@@ -771,9 +771,9 @@ describe("os resultados da IA no DOCX comentado", () => {
     });
     expect(parcial.leituraIa).toBe("parcial");
     expect(parcial.aviso).toContain("No modo rápido, ficaram de fora 1 critério");
-    // 78 - 12 do código - 3 lidos pela IA - 1 de fora.
+    // 77 - 12 do código - 3 lidos pela IA - 1 de fora.
     expect(parcial.aviso).toContain(
-      "A conferência com IA parou antes do fim: 62 critérios ainda não foram conferidos.",
+      "A conferência com IA parou antes do fim: 61 critérios ainda não foram conferidos.",
     );
   });
 
@@ -789,7 +789,7 @@ describe("os resultados da IA no DOCX comentado", () => {
     // A ficha que falhou na conferência não conta como conferida: vai para "ficaram para conferir".
     expect(revisao.conferidosIa).toBe(2);
     expect(revisao.paraConferirIa).toBe(1);
-    expect(revisao.aviso).toContain("14 de 78 critérios conferidos: 12 pelo código");
+    expect(revisao.aviso).toContain("14 de 77 critérios conferidos: 12 pelo código");
     expect(revisao.aviso).toContain("e 2 pela IA");
     expect(revisao.aviso).toContain("1 critério foi à IA e ficou para conferir na leitura.");
     expect(revisao.aviso).toContain(
@@ -805,10 +805,10 @@ describe("a pendência sobre a seção inteira", () => {
         ficha,
         estado: "a_conferir",
         confianca: 0.5,
-        titulo: "As referências de vários componentes não dialogam com as ementas",
-        justificativa: "Em vários componentes, a bibliografia trata de temas que a ementa não traz.",
+        titulo: "As ementas de vários componentes repetem o mesmo texto genérico",
+        justificativa: "Em vários componentes, a ementa é o mesmo parágrafo, sem os temas próprios de cada um.",
         lacunas: [],
-        oQueFazer: "Revise as referências de cada componente à luz da ementa.",
+        oQueFazer: "Escreva a ementa própria de cada componente.",
         trechos: [],
         fontes: [],
         revisaoHumana: false,
@@ -819,22 +819,17 @@ describe("a pendência sobre a seção inteira", () => {
   const opcoes = (ficha: string) => ({ agora: new Date("2026-11-16T12:00:00Z"), ia: sobreOEmentario(ficha) });
 
   test("sem trecho, a ficha do ementário fica na seção dele: na tela e no título, no Word", () => {
-    const revisao = revisarDocx(
-      ppcSintetico({ componentesNoEmentario: true }),
-      "ppc.docx",
-      base,
-      opcoes("CT-TRANS-03"),
-    );
-    const p = revisao.pendencias.find((x) => x.ficha === "CT-TRANS-03")!;
+    const revisao = revisarDocx(ppcSintetico({ componentesNoEmentario: true }), "ppc.docx", base, opcoes("CT-CURR-05"));
+    const p = revisao.pendencias.find((x) => x.ficha === "CT-CURR-05")!;
     expect(p).toMatchObject({ trecho: null, secao: "4.2 EMENTÁRIO", noDocumento: "na-secao" });
     const comentarios = strFromU8(unzipSync(revisao.docx)["word/comments.xml"]!);
-    expect(comentarios).toContain("As referências de vários componentes não dialogam com as ementas");
+    expect(comentarios).toContain("As ementas de vários componentes repetem o mesmo texto genérico");
     // Não vai para a lista do título como se fosse falta do documento.
-    expect(revisao.aviso).not.toContain("não dialogam");
+    expect(revisao.aviso).not.toContain("texto genérico");
     // Sem o documento, o lugar provisório é o mesmo.
     expect(
-      revisarMarkdown(revisao.markdown, base, { ia: sobreOEmentario("CT-TRANS-03") }).pendencias.find(
-        (x) => x.ficha === "CT-TRANS-03",
+      revisarMarkdown(revisao.markdown, base, { ia: sobreOEmentario("CT-CURR-05") }).pendencias.find(
+        (x) => x.ficha === "CT-CURR-05",
       ),
     ).toMatchObject({
       secao: "4.2 EMENTÁRIO",
@@ -843,8 +838,8 @@ describe("a pendência sobre a seção inteira", () => {
   });
 
   test("sem ementário reconhecido, ou com ficha de outro tópico, segue como antes", () => {
-    const semComponentes = revisarDocx(ppcSintetico(), "ppc.docx", base, opcoes("CT-TRANS-03"));
-    expect(semComponentes.pendencias.find((x) => x.ficha === "CT-TRANS-03")).toMatchObject({
+    const semComponentes = revisarDocx(ppcSintetico(), "ppc.docx", base, opcoes("CT-CURR-05"));
+    expect(semComponentes.pendencias.find((x) => x.ficha === "CT-CURR-05")).toMatchObject({
       secao: null,
       noDocumento: "no-inicio",
     });
@@ -856,8 +851,8 @@ describe("a pendência sobre a seção inteira", () => {
     });
     // Sem trecho e sem falta, não é "falta no documento": vai para conferir, no aviso do título.
     const faltas = outra.aviso.split("\n\n").find((parte) => parte.startsWith("O que falta no documento")) ?? "";
-    expect(faltas).not.toContain("As referências de vários");
-    expect(outra.aviso).toContain("Para conferir, sem um trecho onde comentar:\n- Confira: As referências de vários");
+    expect(faltas).not.toContain("As ementas de vários");
+    expect(outra.aviso).toContain("Para conferir, sem um trecho onde comentar:\n- Confira: As ementas de vários");
   });
 });
 
@@ -1252,7 +1247,7 @@ describe("o ementário inteiro, componente a componente", () => {
 
   test("o comum das fichas do ementário leva o índice e o ementário, e os recortes não o repetem", () => {
     const e = estruturaDoPpc(radiologia, [secaoEmentario]);
-    const comum = comumDoBloco([porId.get("CT-CURR-05")!, porId.get("CT-TRANS-03")!], e);
+    const comum = comumDoBloco([porId.get("CT-CURR-05")!, porId.get("CT-CURR-06")!], e);
     expect(comum.texto).toContain("### Índice do ementário");
     expect(comum.texto).toContain("### Ementário, componente a componente");
     expect(comum.texto).toContain("Esse corte é do código: não é falta do PPC.");
@@ -1281,7 +1276,7 @@ describe("o ementário inteiro, componente a componente", () => {
 
   test("a ficha cuja seção veio toda no comum não recebe recorte vazio, e a prova de leitura acha o ementário", () => {
     const e = estruturaDoPpc(radiologia, [secaoEmentario]);
-    const ficha = porId.get("CT-TRANS-03")!;
+    const ficha = porId.get("CT-CURR-05")!;
     const comum = comumDoBloco([ficha], e);
     // A seção de um componente só, que o comum traz inteira.
     const anatomia = {
@@ -1296,7 +1291,7 @@ describe("o ementário inteiro, componente a componente", () => {
     expect(r).toMatchObject({ achou: false, texto: "" });
     const recortes = new Map<string, RecorteFicha>([[ficha.id, r]]);
     expect(trechosPorRecorte([ficha], recortes, comum.texto)).toContain(
-      "## Recorte para CT-TRANS-03\n(a seção deste critério veio inteira nas partes extraídas pelo código, acima)",
+      "## Recorte para CT-CURR-05\n(a seção deste critério veio inteira nas partes extraídas pelo código, acima)",
     );
     const alvos = alvosPorRecorte([ficha], recortes, comum.texto);
     expect(alvos[ficha.id]!.secao).toContain("NETTER, F. H. Atlas de anatomia humana.");

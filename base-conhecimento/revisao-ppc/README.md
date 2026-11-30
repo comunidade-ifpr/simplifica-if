@@ -27,7 +27,7 @@ O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-
 
 ### Coerência entre seções
 
-As fichas transversais (`CT-TRANS-*`) conferem a coerência entre seções. A CT-TRANS-03 (ementas × bibliografias) é a exceção: a coerência é interna ao ementário, que o código entrega inteiro, componente a componente, ao bloco das fichas do ementário; por isso ela é `focal` e vai no mesmo pedido que a CT-CURR-05 e a CT-CURR-06. Até 21/11/2026, as antigas validações cruzadas da skill `revisar-ppc` (29 arquivos `VC-*`) faziam esse papel. Elas viraram fichas ou passaram para verificadores:
+As fichas transversais (`CT-TRANS-*`) conferem a coerência entre seções. Até 21/11/2026, as antigas validações cruzadas da skill `revisar-ppc` (29 arquivos `VC-*`) faziam esse papel. Elas viraram fichas ou passaram para verificadores:
 
 - **Normas citadas no texto e ausentes das referências** (as de identificação, organização curricular e atendimento, inclusive AEE e inclusão): verificador da CT-SUP-09, em código.
 - **Fichas novas** (as antigas cruzadas de cada uma entre parênteses):
@@ -61,9 +61,9 @@ Cada problema do PPC tem uma ficha responsável. Quando duas fichas olham para o
 - **Inclusão e AEE:** o AEE em si (público, procedimentos, distinção entre AEE, adaptação e flexibilização) é da CT-SUP-19, e o AEE na matriz, da CT-CURR-22; a CT-CURR-09 fica com a adaptação e a flexibilização no currículo, e a CT-SUP-04, com a inclusão e a acessibilidade na política de atendimento.
 - **Concepção × matriz:** a CT-TRANS-08 avalia a mediação da concepção e dos princípios; a cobertura entre objetivos, perfil e componentes é da CT-TRANS-01, e a integração entre formação geral e técnica, da CT-CURR-19.
 - **Governança:** a coordenação é da CT-SUP-23; a CT-SUP-06 fica com o colegiado e as demais instâncias.
-- **Ementário e bibliografias:** a CT-TRANS-03 avalia se as referências de cada componente dialogam com a ementa dele; a quantidade e a forma (ABNT) das referências de cada componente são da CT-CURR-06; a CT-SUP-13 confere a forma da seção final de referências do PPC.
+- **Ementário e bibliografias:** a CT-CURR-05 avalia as ementas; a CT-CURR-06, a quantidade e a forma (ABNT) das referências de cada componente e a referência claramente alheia a ele; a CT-SUP-13 confere a forma da seção final de referências do PPC.
 
-Saíram as fichas repetidas e as de síntese, que viravam pendências que a pessoa não tinha como corrigir: CT-CURR-04 (coberta pela CT-TRANS-01), CT-CURR-07 (pela CT-CURR-12), CT-IDENT-07 (pelas CT-IDENT-10, 11 e 12), CT-SUP-05 (pela CT-SUP-15), CT-TRANS-05 e CT-TRANS-06 (cartões de síntese, não critérios). Um ID que saiu não volta a ser usado.
+Saíram as fichas repetidas e as de síntese, que viravam pendências que a pessoa não tinha como corrigir: CT-CURR-04 (coberta pela CT-TRANS-01), CT-CURR-07 (pela CT-CURR-12), CT-IDENT-07 (pelas CT-IDENT-10, 11 e 12), CT-SUP-05 (pela CT-SUP-15), CT-TRANS-05 e CT-TRANS-06 (cartões de síntese, não critérios) e CT-TRANS-03 (ementas × bibliografias: a afinidade entre cada título e a ementa é mérito que quase sempre ficava a conferir; os casos claros, componente sem bibliografia ou referência alheia a ele, são da CT-CURR-06). Um ID que saiu não volta a ser usado.
 
 ## Tópicos das fichas
 

@@ -25,12 +25,12 @@ const markdown = [
 ].join("\n");
 
 const pendencia = (extra: Partial<PendenciaRevisao>): PendenciaRevisao => ({
-  ficha: "CT-TRANS-03",
-  tituloFicha: "Coerência interna entre ementas e bibliografias do currículo",
+  ficha: "CT-CURR-05",
+  tituloFicha: "Ementas completas e auditáveis",
   tema: "Ementário e referências",
   ordemTema: 4,
   estado: "a_conferir",
-  titulo: "As referências não dialogam com as ementas",
+  titulo: "As ementas repetem o mesmo texto genérico",
   explicacao: null,
   faltas: [],
   naoVisto: [],

@@ -246,11 +246,11 @@ it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e se
   const links: string[] = [];
   const naSecao: PendenciaViva = {
     ...viva,
-    chave: "CT-TRANS-03:ghi",
+    chave: "CT-CURR-05:ghi",
     pendencia: {
       ...viva.pendencia,
-      ficha: "CT-TRANS-03",
-      titulo: "As referências de vários componentes não dialogam com as ementas",
+      ficha: "CT-CURR-05",
+      titulo: "As ementas de vários componentes repetem o mesmo texto genérico",
       explicacao: null,
       faltas: [],
       trecho: null,
@@ -264,17 +264,17 @@ it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e se
       id="pendencia-na-secao"
       viva={naSecao}
       aoAbrirLink={(link) => links.push(link)}
-      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-03:ghi"
+      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:ghi"
     />,
     revisao,
   );
-  await page.getByRole("button", { name: /não dialogam com as ementas/ }).click();
+  await page.getByRole("button", { name: /repetem o mesmo texto genérico/ }).click();
   await expect.element(page.getByText("Seção no PPC:")).toBeVisible();
   await expect.element(page.getByText("Trecho no PPC")).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Copiar trecho" })).not.toBeInTheDocument();
   expect(document.querySelector("[data-secao-no-ppc]")!.textContent).toContain("5.7 EMENTÁRIO");
   await page.getByRole("button", { name: "Ver no PPC" }).click();
-  expect(links).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-03:ghi"]);
+  expect(links).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:ghi"]);
 });
 
 const bloco = (
