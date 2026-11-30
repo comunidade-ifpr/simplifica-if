@@ -1294,6 +1294,8 @@ describe("o ementário inteiro, componente a componente", () => {
     // Fora do ementário, nada muda.
     const outra = porId.get("CT-IDENT-16")!;
     expect(naSecaoDoComum(outra, { achou: false, texto: "" }, comum).secaoNoComum).toBeUndefined();
+    // A CT-SUP-13 é também das referências do PPC: o ementário não é a seção dela.
+    expect(naSecaoDoComum(porId.get("CT-SUP-13")!, { achou: false, texto: "" }, comum).secaoNoComum).toBeUndefined();
   });
 
   test("a leitura dos formatos da base: rótulo no meio da linha, negrito antes dos dois-pontos, cabeçalho do cartão, células mescladas e continuações", () => {

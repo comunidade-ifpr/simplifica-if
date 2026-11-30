@@ -700,4 +700,4 @@ export const naSecaoDoComum = (
   recorte: RecorteFicha,
   comum: Pick<ComumDoBloco, "ementario">,
 ): RecorteFicha =>
-  comum.ementario && ficha.topicos.includes(TOPICO_EMENTARIO) ? { ...recorte, secaoNoComum: comum.ementario } : recorte;
+  comum.ementario && soDoEmentario(ficha.topicos) ? { ...recorte, secaoNoComum: comum.ementario } : recorte;
