@@ -19,6 +19,15 @@ export const ATALHO_PALETA = NO_MAC ? "⌘K" : "Ctrl+K";
 /** Mostra e esconde o painel do app. */
 export const ATALHO_PAINEL = NO_MAC ? "⌘\\" : "Ctrl+\\";
 
+/** Mostra e esconde a lista "Seus trabalhos" (recolhida, ela abre por cima da tela). */
+export const ATALHO_TRABALHOS = NO_MAC ? "⌘B" : "Ctrl+B";
+/** No macOS, só ⌘B: Ctrl+B é da edição de texto do Cocoa (volta um caractere). */
+export const eAtalhoTrabalhos = (e: KeyboardEvent) =>
+  (NO_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
+  !e.altKey &&
+  !e.shiftKey &&
+  e.key.toLowerCase() === "b";
+
 /** ⌘J ou Ctrl+J: a conversa ao lado (na paleta, com o texto digitado como pergunta). */
 export const ATALHO_CONVERSAR = NO_MAC ? "⌘J" : "Ctrl+J";
 

@@ -96,11 +96,11 @@ it("a conversa da revisão volta a ela com a conversa no painel, pela origem na 
   await voltouComAConversa();
   await soltarPainel();
 
-  // Pela lista de conversas da tela cheia, com a revisão fechada antes (a tela abre a lista e, depois, a conversa).
+  // Pela lista "Seus trabalhos", com a revisão fechada antes (a tela abre a lista e, depois, a conversa).
   await roteador.navigate({ to: "/conversa", search: { id: conversa } });
   revisao.sair();
   await page
-    .getByRole("navigation", { name: "Conversas gravadas" })
+    .getByRole("navigation", { name: "Seus trabalhos" })
     .getByRole("link", { name: /Sobre a origem\?/ })
     .click();
   await voltouComAConversa();

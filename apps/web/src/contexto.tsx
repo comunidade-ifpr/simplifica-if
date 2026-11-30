@@ -1,6 +1,6 @@
 /**
  * O que as telas recebem do app: a `Api` (a conexão com o servidor), as conversas (`GerenteConversas`, um
- * controle por conversa), o que está rodando ou espera a pessoa (`ControleAtividades`), o painel do app
+ * controle por conversa, e `RecargaConversas`, o pedido de recarregar a lista delas), o que está rodando ou espera a pessoa (`ControleAtividades`), o painel do app
  * (`ControlePainel`), a continuidade (`ControleContinuidade`), o modo compacto da janela (`ControleJanelaCompacta`), o estado de longa duração de cada módulo (a
  * revisão de PPC corrente, `ControleRevisao`, lida pelo `useRevisao` do módulo), o que um módulo diz de um
  * link que não é da base (`pedidoDoLink`: o `ifpr://revisao-ppc/…` vira a ficha do PPC em revisão) e o que ele
@@ -18,10 +18,13 @@ import type { GerenteConversas } from "./conversa/GerenteConversas.ts";
 import type { ControleJanelaCompacta, EstadoJanelaCompacta } from "./janela-compacta.ts";
 import type { ControlePainel, EstadoPainel, OrigensConversa, PedidoConversa } from "./painel/ControlePainel.ts";
 import type { ControleRevisao } from "./modulos/revisao-ppc/ControleRevisao.ts";
+import type { RecargaConversas } from "./trabalhos/RecargaConversas.ts";
 
 export interface ContextoApp {
   readonly api: Api;
   readonly conversas: GerenteConversas;
+  /** Pede à moldura que recarregue as conversas gravadas (um módulo que as mudou por fora dela). */
+  readonly recargaConversas: RecargaConversas;
   readonly atividades: ControleAtividades;
   readonly painel: ControlePainel;
   /** Voltar onde se estava ao reabrir o app. */

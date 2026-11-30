@@ -131,8 +131,8 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
   await itemEscreve.click();
   await expect.element(page.getByRole("log", { name: "Mensagens" }).getByText("Escrevi o resumo.md.")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Em andamento: 1" })).toBeVisible();
-  // A lista de conversas diz o que a demorada faz.
-  const lista = page.getByRole("list", { name: "Conversas" });
+  // A lista "Seus trabalhos" diz o que a demorada faz.
+  const lista = page.getByRole("navigation", { name: "Seus trabalhos" });
   await expect
     .poll(() => lista.getByRole("link", { name: /Esta resposta demora/ }).element().textContent)
     .toMatch(/Respondendo/);

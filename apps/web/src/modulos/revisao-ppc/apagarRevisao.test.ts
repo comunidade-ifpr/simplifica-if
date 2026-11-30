@@ -5,6 +5,7 @@ import type { Api } from "../../conexao/api.ts";
 import type { GerenteConversas } from "../../conversa/GerenteConversas.ts";
 import { MemoriaLeitor } from "../../leitor/carga.ts";
 import { ControlePainel } from "../../painel/ControlePainel.ts";
+import { RecargaConversas } from "../../trabalhos/RecargaConversas.ts";
 import { depoisDeApagarRevisao, depoisDeTrocarCurso } from "./apagarRevisao.ts";
 
 const PASTA = "/Documentos/Simplifica IF/PPC Enfermagem – conversa";
@@ -44,11 +45,21 @@ describe("depois de apagar ou refazer a revisão", () => {
     } as unknown as ListaPendencias;
     const painel = new ControlePainel();
     painel.conversar({ origem: { chave: "revisao-ppc:l#k" }, fichas: [] });
-    const ficou = await depoisDeApagarRevisao({ api, conversas, painel }, new MemoriaLeitor(), lista, {
-      ponte,
-      pasta: true,
-    });
+    const recargaConversas = new RecargaConversas();
+    let recargas = 0;
+    recargaConversas.observar(() => (recargas += 1));
+    const ficou = await depoisDeApagarRevisao(
+      { api, conversas, painel, recargaConversas },
+      new MemoriaLeitor(),
+      lista,
+      {
+        ponte,
+        pasta: true,
+      },
+    );
     expect(ficou).toBeUndefined();
+    // A lista "Seus trabalhos" se recarrega, uma vez, depois de as conversas saírem.
+    expect(recargas).toBe(1);
     expect(apagadas).toEqual(["c1", "c2", "e1"]);
     expect(saidas).toEqual(["c1", "c2", "e1"]);
     expect(lixeira).toEqual([PASTA, PASTA_ESTAGIO]);
@@ -62,7 +73,7 @@ describe("depois de apagar ou refazer a revisão", () => {
     painel.conversar({ conversa: "c", origem: { chave: "revisao-ppc:A#k1" } });
     const memoria = new MemoriaLeitor();
     memoria.obter("revisao-ppc:A/ppc", async () => "texto");
-    depoisDeTrocarCurso({ painel }, memoria, "A", "B");
+    depoisDeTrocarCurso({ painel, recargaConversas: new RecargaConversas() }, memoria, "A", "B");
     expect(painel.obter().conversa.origem?.chave).toBe("revisao-ppc:B#k1");
     expect(painel.obter().historico.links).toEqual(["ifpr://revisao-ppc/B/ppc#p-1"]);
     let recarregou = false;

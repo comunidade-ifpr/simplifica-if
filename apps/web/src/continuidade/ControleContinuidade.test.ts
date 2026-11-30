@@ -151,6 +151,37 @@ describe("a continuidade", () => {
     await controle.encerrar();
   });
 
+  it("a lista recolhida à mão volta ao reabrir, salvo se a pessoa já mexeu nela enquanto o app abria", async () => {
+    const guardada: Continuidade = { rota: "/", painel: { ...PAINEL, listaRecolhida: true } };
+    const respostas = {
+      "preferencias.ler": async () => preferencias(guardada),
+      "conversa.listar": async () => [],
+      "preferencias.guardarContinuidade": async () => preferencias(),
+    };
+    {
+      const painel = new ControlePainel();
+      const controle = new ControleContinuidade(apiFalsa(respostas).api, painel, []);
+      controle.ligar(roteadorFalso());
+      await decidida(controle);
+      expect(painel.obter().listaRecolhida).toBe(true);
+      await controle.encerrar();
+    }
+    // ⌘B antes de as preferências chegarem: a lista que a pessoa trouxe de volta fica.
+    const lidas = adiada<Preferencias>();
+    const painel = new ControlePainel();
+    const controle = new ControleContinuidade(
+      apiFalsa({ ...respostas, "preferencias.ler": () => lidas.promessa }).api,
+      painel,
+      [],
+    );
+    controle.ligar(roteadorFalso());
+    painel.recolherLista(false);
+    lidas.resolver(preferencias(guardada));
+    await decidida(controle);
+    expect(painel.obter().listaRecolhida).toBe(false);
+    await controle.encerrar();
+  });
+
   it("sem ler as preferências, nada se grava nesta abertura", async () => {
     const { api, gravadas } = apiFalsa({
       "preferencias.ler": async () => {

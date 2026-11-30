@@ -8,26 +8,26 @@
  * relato para a curadoria, M1.12, logo abaixo da resposta), e "Pasta da tarefa" abre a aba Pasta do
  * painel do app, com os arquivos e o "Desfazer". O painel é do app: trocar de conversa não o fecha.
  *
- * As conversas ficam gravadas no servidor: a barra lateral as lista, e a conversa aberta fica na URL
+ * As conversas ficam gravadas no servidor: a lista "Seus trabalhos" da moldura as mostra, e a conversa aberta fica na URL
  * (`/conversa?id=…`). A tela pega o controle dela no `GerenteConversas` (o mesmo da aba Conversar, se a
  * conversa está no painel: "⤢" a traz para cá) e o solta ao sair, sem encerrar a sessão do provider. Ao
  * recarregar a tela ou reabrir o app numa conversa, ela volta com o histórico e, se a IA estava
  * respondendo, com o resto da resposta. A conversa que nasceu de outra tela (a revisão de PPC) mostra a
- * origem ao lado do título, com o link que volta a ela com a conversa no painel. "Novo pedido" vai ao Início.
+ * origem ao lado do título, com o link que volta a ela com a conversa no painel; a origem vem das conversas
+ * gravadas que a moldura carrega (`trabalhos/ConversasGravadas.tsx`).
  *
  * No limite da assinatura, "Continuar com…" abre aqui a conversa nova, com a caixa que a continuação traz:
  * as fichas (o histórico e as da última mensagem), removíveis, e a última pergunta escrita.
  */
-import type { OrigemConversa, ResumoConversa } from "@simplifica-if/contratos-app";
+import type { OrigemConversa } from "@simplifica-if/contratos-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { EllipsisIcon, FolderIcon, FolderOpenIcon, PlusIcon } from "lucide-react";
+import { EllipsisIcon, FolderIcon, FolderOpenIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApagarConversas, type ConversaParaApagar } from "../apagar/ApagarConversas.tsx";
 import { AvisoErro } from "../components/AvisoErro.tsx";
 import { AvisoUsoPendente } from "../components/AvisoUso.tsx";
 import { CaixaPedido } from "../components/CaixaPedido.tsx";
 import { LinkDaRota } from "../components/LinkDaRota.tsx";
-import { ListaConversas } from "../components/ListaConversas.tsx";
 import { classeColuna } from "../components/Pagina.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu.tsx";
@@ -45,6 +45,7 @@ import { useAbrirLink } from "../painel/abrirLink.ts";
 import { DESCRICOES } from "../providers.ts";
 import { tituloDaTarefa, useCatalogo } from "../tarefas/catalogo.ts";
 import { Anexos, useAnexos } from "../tarefas/comecar.tsx";
+import { useConversasGravadas } from "../trabalhos/ConversasGravadas.tsx";
 
 /** A busca da rota: o id da conversa aberta, quando há. */
 export interface BuscaConversa {
@@ -232,13 +233,7 @@ function Origem({ sessao, origem }: { readonly sessao: string; readonly origem: 
   );
 }
 
-function Conversa({
-  controle,
-  gravadas,
-}: {
-  readonly controle: ControleConversa;
-  readonly gravadas: ReadonlyArray<ResumoConversa> | undefined;
-}) {
+function Conversa({ controle }: { readonly controle: ControleConversa }) {
   const estado = useEstadoConversa(controle);
   const aoAbrirLink = useAbrirLink();
   const catalogo = useCatalogo();
@@ -254,9 +249,10 @@ function Conversa({
   const tituloTarefa =
     catalogo.fase === "pronto" && estado.tarefa !== undefined ? tituloDaTarefa(catalogo, estado.tarefa) : undefined;
   const [apagando, setApagando] = useState<ConversaParaApagar | null>(null);
-  // A origem vem da lista de conversas da barra, que a traz atualizada (a conversa que nasceu no painel não a
-  // tem no estado, e a revisão apagada ou refeita com outro curso a muda) e se recarrega com a conversa.
-  const origem = gravadas?.find((c) => c.id === estado.sessao)?.origem;
+  // A origem vem das conversas gravadas da moldura, que a trazem atualizada (a conversa que nasceu no painel
+  // não a tem no estado, e a revisão apagada ou refeita com outro curso a muda) e se recarregam com a conversa.
+  const { lista, recarregar } = useConversasGravadas();
+  const origem = lista.fase === "pronta" ? lista.conversas.find((c) => c.id === estado.sessao)?.origem : undefined;
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
@@ -275,9 +271,6 @@ function Conversa({
         </p>
         <div className="ml-auto flex gap-2">
           <BotaoPasta sessao={estado.sessao} />
-          <Button variant="outline" size="sm" onClick={() => void navegar({ to: "/" })}>
-            <PlusIcon /> Novo pedido
-          </Button>
           {estado.sessao === undefined ? null : (
             <Menu>
               <MenuTrigger
@@ -302,7 +295,11 @@ function Conversa({
         </div>
       </div>
       {/* Apagada a conversa aberta, a tela vai para o Início (`ApagarConversas`). */}
-      <ApagarConversas conversas={apagando === null ? null : [apagando]} aoFechar={() => setApagando(null)} />
+      <ApagarConversas
+        conversas={apagando === null ? null : [apagando]}
+        aoFechar={() => setApagando(null)}
+        aoApagadas={recarregar}
+      />
       <VistaConversa
         controle={controle}
         aoAbrirLink={aoAbrirLink}
@@ -318,43 +315,10 @@ function Conversa({
   );
 }
 
-/**
- * A barra lateral: as conversas gravadas. Montada também quando a largura a esconde, porque a carga dela dá
- * a origem ao cabeçalho (`aoCarregar`).
- */
-function BarraConversas({
-  controle,
-  aoCarregar,
-}: {
-  readonly controle: ControleConversa | undefined;
-  readonly aoCarregar: (conversas: ReadonlyArray<ResumoConversa>) => void;
-}) {
-  const estado = useSyncExternalStore(controle?.observar ?? semObservar, () =>
-    controle === undefined ? undefined : controle.obter(),
-  );
-  return (
-    <nav
-      aria-label="Conversas gravadas"
-      className="hidden h-full w-64 shrink-0 flex-col gap-3 overflow-y-auto border-border border-r p-3 @3xl/tela:flex"
-    >
-      <h2 className="px-2 font-semibold text-muted-foreground text-small">Conversas</h2>
-      <ListaConversas
-        atual={estado?.sessao}
-        atualizar={`${estado?.sessao ?? ""}:${estado?.fase ?? ""}`}
-        aoCarregar={aoCarregar}
-      />
-    </nav>
-  );
-}
-
-const semObservar = () => () => undefined;
-
 function TelaConversa() {
   const { id } = Route.useSearch();
   const navegar = useNavigate({ from: "/conversa" });
   const controle = useControleConversa(id);
-  // As conversas gravadas que a barra carregou: o cabeçalho tira delas a origem da conversa aberta.
-  const [gravadas, setGravadas] = useState<ReadonlyArray<ResumoConversa>>();
   // Os links abrem no painel do app, e a conversa fica na tela.
   useTelaDeTrabalho();
 
@@ -364,10 +328,7 @@ function TelaConversa() {
   }, [id, navegar]);
 
   return (
-    <div className="flex h-full">
-      <BarraConversas controle={controle} aoCarregar={setGravadas} />
-      {controle === undefined ? <Abrindo /> : <ConteudoConversa controle={controle} gravadas={gravadas} />}
-    </div>
+    <div className="flex h-full">{controle === undefined ? <Abrindo /> : <ConteudoConversa controle={controle} />}</div>
   );
 }
 
@@ -379,13 +340,7 @@ function Abrindo() {
   );
 }
 
-function ConteudoConversa({
-  controle,
-  gravadas,
-}: {
-  readonly controle: ControleConversa;
-  readonly gravadas: ReadonlyArray<ResumoConversa> | undefined;
-}) {
+function ConteudoConversa({ controle }: { readonly controle: ControleConversa }) {
   const estado = useEstadoConversa(controle);
   let conteudo: ReactNode;
   if (estado.fase === "carregando" || estado.fase === "iniciando") {
@@ -398,7 +353,7 @@ function ConteudoConversa({
         </div>
       );
   } else {
-    conteudo = <Conversa controle={controle} gravadas={gravadas} />;
+    conteudo = <Conversa controle={controle} />;
   }
   return conteudo;
 }

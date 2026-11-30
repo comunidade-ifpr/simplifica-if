@@ -33,8 +33,10 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   await using app = await montarApp(servidor, "/explorar");
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
   await expect
-    .element(page.getByRole("link", { name: "Explorar o IFPR", exact: true }))
-    .toHaveAttribute("data-status", "active");
+    .element(
+      page.getByRole("navigation", { name: "Lugares do app" }).getByRole("link", { name: "Explorar", exact: true }),
+    )
+    .toHaveAttribute("aria-current", "page");
   semIngles();
 
   const campo = await abrirPaleta();
@@ -60,7 +62,7 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   semIngles();
 
   // Esc fecha a paleta e devolve o foco
-  const botao = page.getByRole("button", { name: /^Buscar na base/ });
+  const botao = page.getByRole("main").getByRole("button", { name: /^Buscar na base/ });
   await botao.click();
   await expect.element(page.getByRole("combobox", { name: "Buscar na base" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");

@@ -22,6 +22,7 @@ import { memoriaDa } from "./leitor/carga.ts";
 import { registrarLinkDeModulo } from "./leitor/linksDeModulo.ts";
 import { ControlePainel } from "./painel/ControlePainel.ts";
 import { ponteDesktop } from "./ponte-desktop.ts";
+import { RecargaConversas } from "./trabalhos/RecargaConversas.ts";
 import { avisosDoSistemaLigados } from "./tarefas/perfil.ts";
 // Composição: o módulo `revisao-ppc`.
 import { depoisDeApagarRevisao, depoisDeTrocarCurso } from "./modulos/revisao-ppc/apagarRevisao.ts";
@@ -59,11 +60,12 @@ export async function inicializar(
     voltar: modo === "completa",
   });
   const conversas = new GerenteConversas(api, { aoApagar: painel.conversaApagada });
+  const recargaConversas = new RecargaConversas();
   // A lista refeita com outro curso leva o painel junto; a apagada em outra janela sai dele.
   const revisao = new ControleRevisao(api, {
-    aoTrocarLista: (antiga, nova) => depoisDeTrocarCurso({ painel }, memoriaDa(api), antiga, nova),
+    aoTrocarLista: (antiga, nova) => depoisDeTrocarCurso({ painel, recargaConversas }, memoriaDa(api), antiga, nova),
     aoApagarFora: (lista) =>
-      void depoisDeApagarRevisao({ api, conversas, painel }, memoriaDa(api), lista, {
+      void depoisDeApagarRevisao({ api, conversas, painel, recargaConversas }, memoriaDa(api), lista, {
         ponte: undefined,
         pasta: false,
       }),
@@ -87,6 +89,7 @@ export async function inicializar(
     contexto: {
       api,
       conversas,
+      recargaConversas,
       atividades,
       painel,
       continuidade,

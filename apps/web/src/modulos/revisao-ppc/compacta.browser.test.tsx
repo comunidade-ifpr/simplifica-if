@@ -69,7 +69,7 @@ it("Acompanhar no Word: a coluna ao lado do Word, com a lista, o salvamento, a c
   const barra = page.getByRole("banner");
   await expect.element(barra.getByText("Acompanhando o PPC")).toBeVisible();
   expect(barra.element().getAttribute("data-botoes")).toBe("overlay");
-  await expect.element(page.getByRole("link", { name: "Explorar o IFPR" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("navigation", { name: "Lugares do app" })).not.toBeInTheDocument();
   const alfinete = page.getByRole("button", { name: "Sempre por cima" });
   await expect.element(alfinete).toHaveAttribute("aria-pressed", "true");
   await alfinete.click();
@@ -166,7 +166,7 @@ it("Acompanhar no Word: a coluna ao lado do Word, com a lista, o salvamento, a c
   await page.viewport(1280, 900);
   await vi.waitFor(() => expect(app.roteador.state.location.search).not.toHaveProperty("compacto"));
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC" })).toBeVisible();
-  await expect.element(page.getByRole("link", { name: "Explorar o IFPR" })).toBeVisible();
+  await expect.element(page.getByRole("navigation", { name: "Lugares do app" })).toBeVisible();
   // Já acompanhando, "Acompanhar no Word" abre o mesmo arquivo e volta à coluna, sem outra cópia.
   abrirDocumento.mockClear();
   await page.getByRole("button", { name: "Corrigir no Word" }).click();
@@ -307,7 +307,7 @@ it("ao entrar, o painel recolhe e o rascunho de outra conversa fica; cada pendê
   await app.roteador.navigate({ to: "/" });
   await vi.waitFor(() => expect(compacta).toHaveBeenLastCalledWith(false));
   expect(app.contexto.janela.obter().ligada).toBe(false);
-  await expect.element(page.getByRole("link", { name: "Explorar o IFPR" })).toBeVisible();
+  await expect.element(page.getByRole("navigation", { name: "Lugares do app" })).toBeVisible();
 });
 
 it("ao entrar, o rascunho de 'Nova conversa' que a pessoa deixou no painel fica, mesmo vazio: a caixa oferece a da revisão", async () => {
@@ -353,7 +353,7 @@ it("a janela que não sai da tela cheia: o modo não liga e avisa; Voltar no his
   await vi.waitFor(() => expect(app.roteador.state.location.search).toEqual({}));
   await vi.waitFor(() => expect(compacta).toHaveBeenLastCalledWith(false));
   expect(app.contexto.janela.obter().ligada).toBe(false);
-  await expect.element(page.getByRole("link", { name: "Explorar o IFPR" })).toBeVisible();
+  await expect.element(page.getByRole("navigation", { name: "Lugares do app" })).toBeVisible();
 });
 
 it("a página recarregada com compacto=1, sem a janela compacta, volta à tela inteira", async () => {

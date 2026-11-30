@@ -235,7 +235,7 @@ export interface JanelaDesktop {
   temaDoApp(tema: TemaDoApp): Promise<void>;
   /**
    * Avisa quando a pessoa escolhe um atalho no menu (Arquivo: Abrir em nova janela; Ver: Buscar na base,
-   * Mostrar ou esconder o painel, Perguntar à IA), ou
+   * Mostrar ou esconder o painel, Mostrar ou esconder seus trabalhos, Perguntar à IA), ou
    * quando a tecla dele chega ao menu (no macOS, a que a interface não tratou; `apps/desktop/src/menu.ts`).
    * Devolve a função que para de avisar.
    */
@@ -274,7 +274,7 @@ export interface AvisoSistema {
 }
 
 /** Os atalhos do menu que a interface atende. */
-export type AtalhoMenu = "buscar" | "painel" | "conversar" | "novaJanela";
+export type AtalhoMenu = "buscar" | "painel" | "trabalhos" | "conversar" | "novaJanela";
 
 /** A escolha de tema da interface (`apps/web/src/tema.ts`). */
 export type TemaDoApp = "sistema" | "claro" | "escuro";

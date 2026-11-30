@@ -146,7 +146,10 @@ it("Conversa: aprovação, link ifpr:// no painel, interromper e nova conversa",
   await expect.element(page.getByText(/You've hit your usage limit/)).toBeVisible();
   semIngles();
 
-  await page.getByRole("button", { name: "Novo pedido" }).click();
+  await page
+    .getByRole("navigation", { name: "Lugares do app" })
+    .getByRole("link", { name: "Início", exact: true })
+    .click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
 
   // A conversa ficou gravada: a lista do Início a reabre, com o histórico.
@@ -178,7 +181,10 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await capturar("01-inicio");
 
   // Tarefas: os cartões (a tarefa de módulo e a de conversa).
-  await page.getByRole("navigation", { name: "Telas" }).getByRole("link", { name: "Tarefas", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Lugares do app" })
+    .getByRole("link", { name: "Tarefas", exact: true })
+    .click();
   await expect.element(page.getByRole("link", { name: /^Revisar um PPC/ })).toBeVisible();
   const cartao = page.getByRole("link", { name: /^Conferir a fundamentação normativa/ });
   await expect.element(cartao).toBeVisible();
@@ -278,7 +284,11 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await pasta.getByRole("button", { name: "Desfazer o que a IA fez nesta pasta" }).click();
   const confirmacao = pasta.getByRole("group", { name: "Desfazer o que a IA fez nesta pasta?" });
   await expect.element(confirmacao).toBeVisible();
-  const conversas = page.getByRole("navigation", { name: "Conversas gravadas" });
+  // Com o painel aberto, a lista "Seus trabalhos" recolheu: o botão "Trabalhos" do trilho a abre por cima.
+  const conversas = page.getByRole("navigation", { name: "Seus trabalhos" });
+  const abrirTrabalhos = () =>
+    page.getByRole("navigation", { name: "Lugares do app" }).getByRole("button", { name: "Trabalhos" }).click();
+  await abrirTrabalhos();
   await conversas.getByRole("link", { name: /Pode escrever um resumo da DCN/ }).click();
   await expect
     .element(page.getByRole("log", { name: "Mensagens" }).getByText("Pode escrever um resumo da DCN?"))
@@ -286,6 +296,7 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await expect.element(pasta).toBeVisible();
   await expect.element(confirmacao).not.toBeInTheDocument();
   await expect.element(mudados.getByText("relatorio.md")).not.toBeInTheDocument();
+  await abrirTrabalhos();
   await conversas.getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ }).click();
   await expect.element(mudados.getByText("relatorio.md")).toBeVisible();
   await expect.element(confirmacao).not.toBeInTheDocument();
@@ -318,7 +329,10 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   semIngles();
 
   // A avaliação ficou no servidor: reabrir a conversa a mostra.
-  await page.getByRole("button", { name: "Novo pedido" }).click();
+  await page
+    .getByRole("navigation", { name: "Lugares do app" })
+    .getByRole("link", { name: "Início", exact: true })
+    .click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
   await page
     .getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ })
@@ -458,7 +472,7 @@ it("Apagar várias conversas: Selecionar na barra, a prévia somada e o Início 
     await expect.element(page.getByRole("log", { name: "Mensagens" }).getByText(pedido)).toBeVisible();
   }
   // A segunda está aberta; as duas vão juntas, pela seleção da barra de conversas.
-  const barra = page.getByRole("navigation", { name: "Conversas gravadas" });
+  const barra = page.getByRole("navigation", { name: "Seus trabalhos" });
   await barra.getByRole("button", { name: "Selecionar" }).click();
   await barra.getByRole("checkbox", { name: /Primeira para apagar/ }).click();
   await barra.getByRole("checkbox", { name: /Segunda para apagar/ }).click();
@@ -557,9 +571,14 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
   await expect.element(page.getByText("Coordenação de Curso · Campus Curitiba")).toBeVisible();
   await expect.element(page.getByText(/Não anexe/)).not.toBeInTheDocument();
   await capturar("15-inicio-com-perfil");
-  await page.getByRole("navigation", { name: "Telas" }).getByRole("link", { name: "Tarefas", exact: true }).click();
-  await expect.element(page.getByRole("link", { name: /Revisar um PPC/ })).toBeVisible();
-  await expect.element(page.getByRole("link", { name: /Conferir a fundamentação normativa/ })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Lugares do app" })
+    .getByRole("link", { name: "Tarefas", exact: true })
+    .click();
+  await expect.element(page.getByRole("main").getByRole("link", { name: /Revisar um PPC/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("main").getByRole("link", { name: /Conferir a fundamentação normativa/ }))
+    .toBeVisible();
 
   // Configurações › Seu perfil: o salvo, editar e apagar; "Rever as boas-vindas".
   await app.roteador.navigate({ to: "/configuracoes" });
@@ -940,7 +959,8 @@ it("Barra de título: no desktop (macOS), o cabeçalho arrasta a janela e abre e
   expect(header.getBoundingClientRect().height).toBe(ALTURA_BARRA_TITULO);
   expect(estilo.paddingLeft).toBe("88px");
   // Os links recebem o clique e o foco.
-  expect(getComputedStyle(configuracoes.element()).getPropertyValue("-webkit-app-region")).toBe("no-drag");
+  const logo = header.querySelector("a")!;
+  expect(getComputedStyle(logo).getPropertyValue("-webkit-app-region")).toBe("no-drag");
   await userEvent.tab();
   expect(document.activeElement?.querySelector("img")?.alt).toBe("Simplifica IF");
 
@@ -1073,7 +1093,8 @@ it("Cartão de tarefa: em janela estreita, o texto quebra, sem corte nem rolagem
     // Nenhum item do cabeçalho passa por cima do seguinte (o botão sobre a escolha de tema, por exemplo).
     const itens = [...cabecalho().children].map((item) => item.getBoundingClientRect());
     itens.slice(1).forEach((item, i) => expect(item.left).toBeGreaterThanOrEqual(itens[i]!.right));
-    expect(botao.right).toBeLessThanOrEqual(itens.at(-1)!.left);
+    const painel = page.getByRole("button", { name: "Painel ao lado" }).element().getBoundingClientRect();
+    expect(botao.right).toBeLessThanOrEqual(painel.left);
     expect(cabecalho().scrollWidth).toBeLessThanOrEqual(cabecalho().clientWidth);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
     await capturar("cabecalho-win32-800-sem-conexao");

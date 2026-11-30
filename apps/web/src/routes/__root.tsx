@@ -1,10 +1,13 @@
 /**
- * A moldura das telas: o cabeçalho com o logo do app, a navegação (Início, Tarefas, Explorar o IFPR), a busca na base
- * (Ctrl/Cmd+K, a paleta do Explorar), o que está em andamento (`atividades/EmAndamento.tsx`), o estado da
- * conexão e, em ícones, a Ajuda e as Configurações; o
- * aviso de conexão; a tela da rota e, à direita dela, o painel do app (`painel/PainelDoApp.tsx`), que
- * Ctrl/Cmd+\ mostra e esconde; Ctrl/Cmd+J abre a aba Conversar com o contexto da tela. No desktop, o
- * cabeçalho é a barra de título da janela (`barra-titulo.ts`), os três atalhos também vêm do menu Ver, o
+ * A moldura das telas (`docs/plans/navegacao.md`): o cabeçalho com o logo do app, a busca na base (Ctrl/Cmd+K,
+ * a paleta do Explorar), o que está em andamento (`atividades/EmAndamento.tsx`), o estado da conexão e o
+ * botão do painel; o aviso de conexão; à esquerda, o trilho com os lugares do app (`trabalhos/Trilho.tsx`:
+ * Início, Tarefas, Explorar, "Trabalhos", Ajuda e Configurações) e a lista "Seus trabalhos"
+ * (`trabalhos/ListaNaMoldura.tsx`), ao lado ou por cima da tela conforme a largura, que Ctrl/Cmd+B mostra e
+ * esconde; a tela da rota e, à direita dela, o painel do app (`painel/PainelDoApp.tsx`), que Ctrl/Cmd+\
+ * mostra e esconde; Ctrl/Cmd+J abre a aba Conversar com o contexto da tela. As conversas gravadas se
+ * carregam uma vez aqui (`trabalhos/ConversasGravadas.tsx`), para a lista e as telas. No desktop, o
+ * cabeçalho é a barra de título da janela (`barra-titulo.ts`), os quatro atalhos também vêm do menu Ver, o
  * clique num aviso do sistema leva à rota dele, e "Abrir em nova janela" (menu Arquivo, ⇧⌘N ou
  * Ctrl+Shift+N) abre a tela atual numa janela nova.
  *
@@ -13,7 +16,7 @@
  *
  * No modo compacto da janela (`janela-compacta.ts`, só no desktop), a moldura reage ao estado, e não à rota:
  * o cabeçalho vira uma barra estreita com o título, o alfinete ("sempre por cima") e ⤢ (voltar ao app
- * inteiro), sem a navegação, e o painel cobre a coluna inteira (a tela embaixo fica inerte). Navegar para
+ * inteiro), sem o trilho nem a lista, e o painel cobre a coluna inteira (a tela embaixo fica inerte). Navegar para
  * fora da vista compacta desliga o modo antes.
  *
  * O erro de uma tela fica na área dela (a `CatchBoundary` em volta do `<Outlet />`), com o cabeçalho e o
@@ -28,16 +31,8 @@ import {
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
-import {
-  CircleHelpIcon,
-  Maximize2Icon,
-  PanelRightIcon,
-  PinIcon,
-  PinOffIcon,
-  SearchIcon,
-  SettingsIcon,
-} from "lucide-react";
-import { useEffect, useSyncExternalStore } from "react";
+import { Maximize2Icon, PanelRightIcon, PinIcon, PinOffIcon, SearchIcon } from "lucide-react";
+import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { AnunciosAtividades, EmAndamento } from "../atividades/EmAndamento.tsx";
 import { type BarraTitulo, useBarraTitulo } from "../barra-titulo.ts";
 import { AvisoConexao } from "../components/AvisoConexao.tsx";
@@ -53,12 +48,17 @@ import { ProvedorPaleta, usePaleta } from "../explorar/Paleta.tsx";
 import { ContextoMemoria, memoriaDa } from "../leitor/carga.ts";
 import logoEscuro from "../marca/logo-escuro.svg";
 import logo from "../marca/logo.svg";
-import { ariaAtalho, ATALHO_PAINEL, ATALHO_PALETA, eComando, eNovaJanela } from "../lib/teclado.ts";
+import { haDialogoAberto } from "../lib/camadas.ts";
+import { ariaAtalho, ATALHO_PAINEL, ATALHO_PALETA, eAtalhoTrabalhos, eComando, eNovaJanela } from "../lib/teclado.ts";
 import { rotaParaGuardar } from "../continuidade/conferir.ts";
 import { abrirEmNovaJanela, useAbrirRota } from "../painel/abrirLink.ts";
 import { contextoParaConversar } from "../painel/conversar.ts";
 import { PainelDoApp } from "../painel/PainelDoApp.tsx";
+import { cn } from "../lib/utils.ts";
 import { ponteDesktop } from "../ponte-desktop.ts";
+import { ProvedorConversasGravadas } from "../trabalhos/ConversasGravadas.tsx";
+import { ListaAoLado, ListaPorCima, useColunasDaMoldura } from "../trabalhos/ListaNaMoldura.tsx";
+import { Trilho } from "../trabalhos/Trilho.tsx";
 
 export const Route = createRootRoute({
   component: Moldura,
@@ -116,11 +116,7 @@ function AvisoErroDaTela({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// A aba em que se está vem grifada: o marca-texto na metade de baixo da palavra.
-const classeAba =
-  "whitespace-nowrap rounded-xs px-1 font-semibold text-muted-foreground text-sm hover:text-foreground data-[status=active]:bg-[linear-gradient(to_top,var(--grifo)_45%,transparent_45%)] data-[status=active]:text-foreground";
-
-// As telas de apoio (Ajuda, Configurações) vão em ícone, à direita; a em que se está, com o grifo ao fundo.
+// O botão do painel, em ícone, à direita; aberto, com o grifo ao fundo.
 const classeIcone =
   "flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground data-[status=active]:bg-grifo data-[status=active]:text-foreground [&_svg]:size-[1.125rem]";
 
@@ -133,12 +129,12 @@ function BotaoBuscar() {
       onClick={() => abrir()}
       aria-keyshortcuts={ariaAtalho("K")}
       title={`Buscar na base (${ATALHO_PALETA})`}
-      className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-border px-3 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground"
+      className="flex min-w-0 shrink items-center gap-2 rounded-full border border-border px-3 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground md:w-80"
     >
-      <SearchIcon aria-hidden className="size-3.5" />
+      <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       {/* Em janela estreita, só a lupa; o nome continua para o leitor de tela e na dica. */}
-      <span className="sr-only lg:not-sr-only">Buscar</span>
-      <kbd className="hidden font-sans text-micro lg:inline">{ATALHO_PALETA}</kbd>
+      <span className="sr-only md:not-sr-only">Buscar na base</span>
+      <kbd className="ml-auto hidden font-sans text-micro md:inline">{ATALHO_PALETA}</kbd>
     </button>
   );
 }
@@ -149,18 +145,21 @@ function Moldura() {
   return (
     <ContextoMemoria value={memoriaDa(api)}>
       <ProvedorPaleta>
-        <MolduraComPaleta />
+        <ProvedorConversasGravadas>
+          <MolduraComPaleta />
+        </ProvedorConversasGravadas>
       </ProvedorPaleta>
     </ContextoMemoria>
   );
 }
 
 /**
- * Ctrl/Cmd+\ mostra e esconde o painel; Ctrl/Cmd+J leva o contexto da tela à aba Conversar (com
- * `preventDefault`: no Chromium, Ctrl+J abre os downloads). No desktop, o menu Ver manda os três atalhos, e
- * ⇧⌘N (Ctrl+Shift+N, também do menu Arquivo) abre a tela atual numa janela nova, sem o modo compacto.
+ * Ctrl/Cmd+\ mostra e esconde o painel; Ctrl/Cmd+B, a lista "Seus trabalhos" (`alternarLista`); Ctrl/Cmd+J
+ * leva o contexto da tela à aba Conversar (com `preventDefault`: no Chromium, Ctrl+J abre os downloads). No
+ * desktop, o menu Ver manda os quatro atalhos, e ⇧⌘N (Ctrl+Shift+N, também do menu Arquivo) abre a tela
+ * atual numa janela nova, sem o modo compacto.
  */
-function useAtalhosDaMoldura() {
+function useAtalhosDaMoldura(alternarLista: () => void) {
   const app = useApp();
   const { painel } = app;
   const { abrir } = usePaleta();
@@ -170,19 +169,25 @@ function useAtalhosDaMoldura() {
       const { pathname, search } = roteador.state.location;
       return abrirEmNovaJanela(rotaParaGuardar(pathname, search as Record<string, unknown>));
     };
-    // Com um diálogo por cima (a paleta, uma confirmação), o painel fica como está: abri-lo tiraria o foco
-    // do diálogo.
-    const semModal = () => document.querySelector('[aria-modal="true"]') === null;
+    // Com um diálogo por cima (a paleta, uma confirmação), o painel e a lista ficam como estão: abri-los
+    // tiraria o foco do diálogo, e fechar a lista desmontaria a confirmação de apagar que veio dela.
+    const semModal = () => !haDialogoAberto();
     const alternar = () => {
       if (semModal()) painel.alternar();
     };
     const conversar = () => {
       if (semModal()) painel.conversar(contextoParaConversar(app));
     };
+    const lista = () => {
+      if (semModal()) alternarLista();
+    };
     const aoTeclar = (evento: KeyboardEvent) => {
       if (eComando(evento, "\\")) {
         evento.preventDefault();
         alternar();
+      } else if (eAtalhoTrabalhos(evento)) {
+        evento.preventDefault();
+        lista();
       } else if (eComando(evento, "j")) {
         evento.preventDefault();
         conversar();
@@ -193,6 +198,7 @@ function useAtalhosDaMoldura() {
     window.addEventListener("keydown", aoTeclar);
     const pararMenu = ponteDesktop()?.janela.aoAtalhoDoMenu((atalho) => {
       if (atalho === "painel") alternar();
+      else if (atalho === "trabalhos") lista();
       else if (atalho === "conversar") conversar();
       else if (atalho === "novaJanela") novaJanela();
       else abrir();
@@ -201,7 +207,7 @@ function useAtalhosDaMoldura() {
       window.removeEventListener("keydown", aoTeclar);
       pararMenu?.();
     };
-  }, [app, painel, abrir, roteador]);
+  }, [app, painel, abrir, roteador, alternarLista]);
 }
 
 /**
@@ -250,44 +256,31 @@ function AreaDaTela() {
   );
 }
 
-/** O cabeçalho do app: o logo, a navegação, a busca, o que está em andamento, a conexão, Ajuda, Configurações e o painel. */
+/**
+ * O cabeçalho do app: o logo, a busca no meio, e à direita o que está em andamento, a conexão e o painel. Os
+ * lugares do app ficam no trilho.
+ */
 function CabecalhoCompleto({ barra }: { readonly barra: BarraTitulo | undefined }) {
   const [painel, controlePainel] = usePainel();
   return (
     <header
       {...propsBarraTitulo(barra)}
-      className={
-        barra === undefined
-          ? "flex flex-wrap items-center gap-x-6 gap-y-2 border-border border-b bg-background px-4 py-2"
-          : "drag-region barra-titulo flex h-12 shrink-0 select-none items-center gap-x-4 border-border border-b bg-background px-4 lg:gap-x-6"
-      }
+      className={cn(
+        "flex shrink-0 items-center gap-x-4 border-border border-b bg-background px-4",
+        barra === undefined ? "py-2" : "drag-region barra-titulo h-12 select-none",
+      )}
     >
-      <Link to="/" className="shrink-0 rounded-sm">
-        {/* O logo de cada tema (`apps/desktop/scripts/gerar-marca.ts`). */}
-        <img src={logo} alt="Simplifica IF" draggable={false} className="block h-6 w-auto dark:hidden" />
-        <img src={logoEscuro} alt="Simplifica IF" draggable={false} className="hidden h-6 w-auto dark:block" />
-      </Link>
-      <nav aria-label="Telas" className="flex gap-4 lg:gap-5">
-        <Link to="/" className={classeAba} activeOptions={{ exact: true }}>
-          Início
+      <div className="flex min-w-0 flex-1 items-center">
+        <Link to="/" className="shrink-0 rounded-sm">
+          {/* O logo de cada tema (`apps/desktop/scripts/gerar-marca.ts`). */}
+          <img src={logo} alt="Simplifica IF" draggable={false} className="block h-6 w-auto dark:hidden" />
+          <img src={logoEscuro} alt="Simplifica IF" draggable={false} className="hidden h-6 w-auto dark:block" />
         </Link>
-        <Link to="/tarefas" className={classeAba}>
-          Tarefas
-        </Link>
-        <Link to="/explorar" className={classeAba}>
-          Explorar o IFPR
-        </Link>
-      </nav>
+      </div>
       <BotaoBuscar />
-      <EmAndamento />
-      <IndicadorConexao />
-      <div className="-mx-1 flex shrink-0 items-center gap-1">
-        <Link to="/ajuda" className={classeIcone} aria-label="Ajuda" title="Ajuda">
-          <CircleHelpIcon aria-hidden />
-        </Link>
-        <Link to="/configuracoes" className={classeIcone} aria-label="Configurações" title="Configurações">
-          <SettingsIcon aria-hidden />
-        </Link>
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-x-3">
+        <EmAndamento />
+        <IndicadorConexao />
         <button
           type="button"
           onClick={controlePainel.alternar}
@@ -351,7 +344,10 @@ function MolduraComPaleta() {
   const [{ ligada: compacta }] = useJanelaCompacta();
   const { painel } = useApp();
   const painelAberto = useSyncExternalStore(painel.observar, () => painel.obter().aberto);
-  useAtalhosDaMoldura();
+  const linha = useRef<HTMLDivElement>(null);
+  const idLista = useId();
+  const colunas = useColunasDaMoldura(linha, compacta);
+  useAtalhosDaMoldura(colunas.alternar);
   useRotaDoAviso();
   useSaidaDoCompacto();
   useContinuidadeDaMoldura();
@@ -366,13 +362,28 @@ function MolduraComPaleta() {
         <AvisoConexao />
         <AvisoContinuidade />
       </div>
-      <div className="relative flex min-h-0 flex-1">
-        {/* A tela é um contêiner (`@container/tela`): as telas se ajustam ao espaço que o painel deixa. */}
-        {/* No modo compacto, o painel aberto cobre a tela: ela sai do teclado e do leitor de tela. */}
-        <main className="@container/tela h-full min-w-0 flex-1" inert={compacta && painelAberto}>
-          <AreaDaTela />
-        </main>
-        <PainelDoApp />
+      <div className="flex min-h-0 flex-1">
+        {compacta ? null : (
+          <Trilho
+            lista={idLista}
+            expandida={colunas.aoLado || colunas.porCima}
+            porCima={colunas.porCima}
+            aoAlternar={colunas.alternar}
+          />
+        )}
+        {/* A linha que a regra de largura mede: a lista, a tela e o painel (`trabalhos/largura.ts`). */}
+        <div ref={linha} className="relative flex min-w-0 flex-1">
+          {colunas.aoLado ? <ListaAoLado id={idLista} /> : null}
+          {/* A tela é um contêiner (`@container/tela`): as telas se ajustam ao espaço que a lista e o painel deixam. */}
+          {/* No modo compacto, o painel aberto cobre a tela: ela sai do teclado e do leitor de tela. */}
+          <main className="@container/tela h-full min-w-0 flex-1" inert={compacta && painelAberto}>
+            <AreaDaTela />
+          </main>
+          <PainelDoApp estreito={colunas.painelEstreito} largura={colunas.larguraPainel} />
+          {colunas.porCima ? (
+            <ListaPorCima id={idLista} focarAlca={colunas.porCimaPeloAjuste} aoFechar={colunas.fecharPorCima} />
+          ) : null}
+        </div>
       </div>
     </div>
   );

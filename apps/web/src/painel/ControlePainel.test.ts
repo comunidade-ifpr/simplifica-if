@@ -173,6 +173,30 @@ describe("ControlePainel", () => {
     assert.strictEqual(reaberto.obter().conversa.texto, "");
   });
 
+  it("a lista recolhida à mão: grava só quando recolhida, volta ao reabrir, e o guardado não desfaz o que a pessoa já fez", () => {
+    const painel = new ControlePainel();
+    assert.notProperty(painel.paraGuardar(), "listaRecolhida");
+    painel.recolherLista(true);
+    const guardado = painel.paraGuardar();
+    assert.isTrue(guardado.listaRecolhida);
+
+    // Reaberto sem a pessoa mexer: a lista volta recolhida, pelos dois caminhos da continuidade.
+    const reaberto = new ControlePainel();
+    reaberto.restaurarListaRecolhida(true);
+    assert.isTrue(reaberto.obter().listaRecolhida);
+    const restaurado = new ControlePainel();
+    restaurado.restaurar(guardado);
+    assert.isTrue(restaurado.obter().listaRecolhida);
+
+    // A pessoa trouxe a lista de volta antes de as preferências carregarem: o guardado não a recolhe.
+    const mexido = new ControlePainel();
+    mexido.recolherLista(false);
+    mexido.restaurarListaRecolhida(true);
+    assert.isFalse(mexido.obter().listaRecolhida);
+    mexido.restaurar(guardado);
+    assert.isFalse(mexido.obter().listaRecolhida);
+  });
+
   it("esquecer o documento de outra aba não recolhe o painel", () => {
     const painel = new ControlePainel();
     painel.abrirLink("ifpr://revisao-ppc/x/1");

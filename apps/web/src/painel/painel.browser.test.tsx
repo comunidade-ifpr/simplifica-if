@@ -9,6 +9,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import type { ServidorTeste } from "../../vite.config.ts";
 import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
+import { NO_MAC } from "../lib/teclado.ts";
 
 // Uma tela que quebra quando o teste pede: "Todas as tarefas" usa o catálogo.
 const falha = vi.hoisted(() => ({ ligada: false }));
@@ -222,7 +223,7 @@ it("o erro de uma tela fica na área dela: o cabeçalho e o painel continuam de 
   await app.roteador.navigate({ to: "/tarefas" });
   const aviso = page.getByRole("main").getByText("Algo deu errado nesta tela");
   await expect.element(aviso).toBeVisible();
-  await expect.element(page.getByRole("navigation", { name: "Telas" })).toBeVisible();
+  await expect.element(page.getByRole("navigation", { name: "Lugares do app" })).toBeVisible();
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   semIngles();
 
@@ -233,11 +234,12 @@ it("o erro de uma tela fica na área dela: o cabeçalho e o painel continuam de 
 
   // E ir para outra tela tira o erro.
   falha.ligada = true;
-  await page.getByRole("link", { name: "Início", exact: true }).click();
-  await page.getByRole("link", { name: "Tarefas", exact: true }).click();
+  const trilho = page.getByRole("navigation", { name: "Lugares do app" });
+  await trilho.getByRole("link", { name: "Início", exact: true }).click();
+  await trilho.getByRole("link", { name: "Tarefas", exact: true }).click();
   await expect.element(aviso).toBeVisible();
   falha.ligada = false;
-  await page.getByRole("link", { name: "Explorar o IFPR" }).click();
+  await trilho.getByRole("link", { name: "Explorar", exact: true }).click();
   await expect.element(aviso).not.toBeInTheDocument();
   await expect.element(painel).toBeVisible();
 });
@@ -299,8 +301,12 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   expect(app.roteador.state.location.pathname).toBe("/conversa");
   const primeira = app.roteador.state.location.search;
 
-  // Outra conversa: o painel é do app e continua aberto, com a mesma norma.
-  await page.getByRole("button", { name: "Novo pedido" }).click();
+  // Outra conversa: o painel é do app e continua aberto, com a mesma norma. Com o painel aberto, a lista
+  // "Seus trabalhos" recolheu; ⌘B (Ctrl+B) a abre por cima.
+  const trabalhos = page.getByRole("navigation", { name: "Seus trabalhos" });
+  await expect.element(trabalhos).not.toBeInTheDocument();
+  await userEvent.keyboard(NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}");
+  await trabalhos.getByRole("button", { name: "Novo pedido" }).click();
   await page.getByRole("textbox", { name: "O que você precisa hoje?" }).fill("Quais normas tratam do estágio?");
   await page.getByRole("button", { name: "Enviar" }).click();
   await expect
@@ -313,11 +319,9 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   const pasta = page.getByRole("tabpanel", { name: "Pasta" });
   await expect.element(pasta.getByText("Documentos › Simplifica IF › Quais normas tratam do estágio")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Pasta da tarefa" })).toHaveAttribute("aria-pressed", "true");
-  // trocar de conversa pela barra troca a pasta, e o painel fica
-  await page
-    .getByRole("navigation", { name: "Conversas gravadas" })
-    .getByRole("link", { name: /Abra no leitor o que a DCN pede/ })
-    .click();
+  // trocar de conversa pela lista troca a pasta, e o painel fica
+  await userEvent.keyboard(NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}");
+  await trabalhos.getByRole("link", { name: /Abra no leitor o que a DCN pede/ }).click();
   await expect.poll(() => app.roteador.state.location.search).toEqual(primeira);
   await expect.element(pasta.getByText(/^Documentos › Simplifica IF › Abra no leitor/)).toBeVisible();
   // a aba Ler guardou a norma

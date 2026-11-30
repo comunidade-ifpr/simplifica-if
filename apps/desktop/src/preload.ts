@@ -59,7 +59,13 @@ const ponte: PonteDesktop = {
     },
     aoAtalhoDoMenu: (ouvinte) => {
       const aoReceber = (_evento: unknown, atalho: unknown) => {
-        if (atalho === "buscar" || atalho === "painel" || atalho === "conversar" || atalho === "novaJanela")
+        if (
+          atalho === "buscar" ||
+          atalho === "painel" ||
+          atalho === "trabalhos" ||
+          atalho === "conversar" ||
+          atalho === "novaJanela"
+        )
           ouvinte(atalho);
       };
       ipcRenderer.on(CANAIS.atalhoDoMenu, aoReceber);

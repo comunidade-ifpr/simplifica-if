@@ -121,6 +121,7 @@ export function conferirContinuidade(guardada: Continuidade, existentes: Existen
     marcados,
     ...(abertos === undefined ? {} : { abertos }),
     preso: guardada.painel.preso,
+    ...(guardada.painel.listaRecolhida === true ? { listaRecolhida: true } : {}),
     ...(conversa === undefined ? {} : { conversa }),
   };
   return { rota, painel, avisos: [...avisos] };

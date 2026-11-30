@@ -9,6 +9,9 @@
  *
  * Depois de "Qual é o curso?", que refaz a lista com outro id, o painel segue a lista nova
  * (`depoisDeTrocarCurso`): as origens das conversas ao lado e os links do PPC no Ler.
+ *
+ * Nos dois casos, a origem das conversas da revisão muda no servidor (ou elas saem, com a Lixeira): a lista
+ * "Seus trabalhos" da moldura se recarrega (`recargaConversas`).
  */
 import type { PonteDesktop } from "@simplifica-if/contratos-app/ponte";
 import type { ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
@@ -23,6 +26,19 @@ export const chaveDaRolagem = (lista: string): string => `revisao-ppc:${lista}`;
 
 /** As pastas das conversas ao lado que não foram à Lixeira (e por isso continuam no computador), se alguma. */
 export async function depoisDeApagarRevisao(
+  app: Pick<ContextoApp, "api" | "conversas" | "painel" | "recargaConversas">,
+  memoria: MemoriaLeitor,
+  lista: ListaPendencias,
+  lixeira: { readonly ponte: PonteDesktop | undefined; readonly pasta: boolean },
+): Promise<ReadonlyArray<string> | undefined> {
+  try {
+    return await esquecerRevisao(app, memoria, lista, lixeira);
+  } finally {
+    app.recargaConversas.pedir();
+  }
+}
+
+async function esquecerRevisao(
   app: Pick<ContextoApp, "api" | "conversas" | "painel">,
   memoria: MemoriaLeitor,
   lista: ListaPendencias,
@@ -67,7 +83,7 @@ export async function depoisDeApagarRevisao(
 
 /** "Qual é o curso?" refez a lista `antiga` como `nova`: o painel segue a lista nova, e a antiga se esquece. */
 export function depoisDeTrocarCurso(
-  app: Pick<ContextoApp, "painel">,
+  app: Pick<ContextoApp, "painel" | "recargaConversas">,
   memoria: MemoriaLeitor,
   antiga: string,
   nova: string,
@@ -79,4 +95,5 @@ export function depoisDeTrocarCurso(
   app.painel.trocarLinks(`ifpr://revisao-ppc/${antiga}/`, `ifpr://revisao-ppc/${nova}/`);
   memoria.esquecerPrefixo(`revisao-ppc:${antiga}/`);
   esquecerRolagens((chave) => chave === chaveDaRolagem(antiga) || chave.includes(`ifpr://revisao-ppc/${antiga}/`));
+  app.recargaConversas.pedir();
 }

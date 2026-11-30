@@ -92,7 +92,7 @@ it("reabrir volta à última rota e ao painel (a trilha, os marcados, a aba); �
 
   // No Início, "Continuar de onde parou": o documento aberto no painel, que o painel mostra de novo.
   await painel.getByRole("button", { name: "Fechar o painel" }).click();
-  await page.getByRole("navigation", { name: "Telas" }).getByRole("link", { name: "Início" }).click();
+  await page.getByRole("navigation", { name: "Lugares do app" }).getByRole("link", { name: "Início" }).click();
   const continuar = page.getByRole("region", { name: "Continuar de onde parou" });
   await expect.element(continuar).toBeVisible();
   await continuar.getByRole("button", { name: /aberto no painel/ }).click();

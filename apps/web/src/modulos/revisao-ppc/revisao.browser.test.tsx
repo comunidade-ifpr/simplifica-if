@@ -24,6 +24,7 @@ import { ControleRevisao, estadoIaInicial, estadoInicialRevisao, type EstadoRevi
 import { FaixaIa } from "./FaixaIa.tsx";
 import { ConversasDaRevisao } from "./ConversasDaRevisao.tsx";
 import { FICHA_PPC } from "./conversa.ts";
+import { RecargaConversas } from "../../trabalhos/RecargaConversas.ts";
 import { LinhaPendencia } from "./LinhaPendencia.tsx";
 
 const montados: Array<() => void> = [];
@@ -74,6 +75,7 @@ function montar(
   const contexto: ContextoApp = {
     api,
     conversas,
+    recargaConversas: new RecargaConversas(),
     // As atividades sem servidor: a faixa e a lista não as leem.
     atividades: new ControleAtividades(semServidor),
     painel,

@@ -81,6 +81,12 @@ describe("o que volta ao reabrir", () => {
     assert.isUndefined(conferir("/", painel, ["c2"]).painel.conversa);
   });
 
+  it("a lista recolhida à mão volta como estava; sem o campo, não recolhida", () => {
+    assert.isTrue(conferir("/", { ...PAINEL, listaRecolhida: true }).painel.listaRecolhida);
+    assert.notProperty(conferir("/", { ...PAINEL, listaRecolhida: false }).painel, "listaRecolhida");
+    assert.notProperty(conferir("/", PAINEL).painel, "listaRecolhida");
+  });
+
   it("o documento do Explorar volta se o link fica: o PPC da revisão apagada vai ao Início, com o aviso", () => {
     const ver = (link: string) => `/explorar/ver?link=${encodeURIComponent(link)}`;
     const apagada = conferir(ver("ifpr://revisao-ppc/apagada/1"));

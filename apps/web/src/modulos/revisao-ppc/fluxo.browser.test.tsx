@@ -35,11 +35,14 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
     abrirDocumento,
     mostrarNaPasta,
   });
-  await page.viewport(1280, 900);
+  await page.viewport(1366, 900);
   await using app = await montarApp(servidor);
 
   // O cartão da tarefa de módulo leva à entrada: a frase e a área de soltar, com o botão.
-  await page.getByRole("navigation", { name: "Telas" }).getByRole("link", { name: "Tarefas", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Lugares do app" })
+    .getByRole("link", { name: "Tarefas", exact: true })
+    .click();
   await page.getByRole("link", { name: /^Revisar um PPC/ }).click();
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC" })).toBeVisible();
   await expect.element(page.getByText("Confira seu PPC contra as normas antes de enviar à PROENS.")).toBeVisible();

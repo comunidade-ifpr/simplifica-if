@@ -73,18 +73,22 @@ export function CaixaPedido({
   readonly abaixo?: ReactNode;
   /** Altura mínima do campo, em linhas. */
   readonly linhas?: number;
-  /** Ao montar, o foco vai ao campo, com o cursor no fim do texto (o pedido que veio pronto do Explorar). */
-  readonly focar?: boolean;
+  /**
+   * Ao montar, o foco vai ao campo, com o cursor no fim do texto (o pedido que veio pronto do Explorar). Um
+   * token leva o foco de novo cada vez que muda ("+ Novo pedido" com o Início já aberto).
+   */
+  readonly focar?: boolean | string | undefined;
   readonly className?: string;
 }) {
   const idDica = useId();
   const campo = useRef<HTMLTextAreaElement>(null);
   const vazio = valor.trim() === "";
   const [arrastando, setArrastando] = useState(false);
-  // quando `focar` liga (na montagem, com o pedido pronto): o texto digitado depois não move o cursor
+  // quando `focar` liga (na montagem, com o pedido pronto) ou muda de token: o texto digitado depois não
+  // move o cursor
   useEffect(() => {
     const elemento = campo.current;
-    if (!focar || elemento === null) return;
+    if (focar === undefined || focar === false || focar === "" || elemento === null) return;
     elemento.focus();
     elemento.setSelectionRange(elemento.value.length, elemento.value.length);
   }, [focar]);

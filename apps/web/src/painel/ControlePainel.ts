@@ -3,7 +3,8 @@
  * moldura (`routes/__root.tsx`), que sobrevive à navegação e à troca de conversa. Guarda se está aberto,
  * a aba (Ler, Conversar, Pasta), a trilha dos links `ifpr://` lidos no Ler (`leitor/historico.ts`), os
  * documentos marcados (a prateleira, até `MAXIMO_MARCADOS`) e se a pessoa o prendeu como coluna quando a
- * tela é estreita. Fica fora do React, como o `ControleConversa`; a interface lê o estado com
+ * tela é estreita. Guarda também, no mesmo molde do "Prender ao lado", se a pessoa recolheu à mão a lista
+ * "Seus trabalhos" da moldura (`docs/plans/navegacao.md`, decisão 8), que volta com ele ao reabrir. Fica fora do React, como o `ControleConversa`; a interface lê o estado com
  * `useSyncExternalStore` (`obter` e `observar`).
  *
  * Fechar recolhe o painel sem esquecer nada: o link seguinte entra depois da trilha, e "Voltar" ainda leva
@@ -176,6 +177,8 @@ export interface EstadoPainel {
   readonly marcados: ReadonlyArray<string>;
   /** Preso como coluna mesmo quando a tela principal ficaria estreita (senão, sobreposição). */
   readonly preso: boolean;
+  /** A lista "Seus trabalhos" recolhida à mão: não volta ao lado sozinha quando há espaço. */
+  readonly listaRecolhida: boolean;
   readonly conversa: ConversaDoPainel;
   /** A conversa cuja pasta a aba Pasta mostra, quando alguém a pediu ("Pasta da tarefa" da tela cheia). */
   readonly pastaDe?: string;
@@ -188,6 +191,7 @@ export const PAINEL_FECHADO: EstadoPainel = {
   abertos: [],
   marcados: [],
   preso: false,
+  listaRecolhida: false,
   conversa: SEM_CONVERSA,
 };
 
@@ -225,6 +229,8 @@ export class ControlePainel {
   private readonly contextos: Array<ContextoDeclarado> = [];
   /** O painel aberto veio da continuidade, sem gesto da pessoa: o foco fica na tela. */
   private abertoAoRestaurar = false;
+  /** A pessoa já recolheu ou trouxe de volta a lista: o guardado não a desfaz ao reabrir o app. */
+  private listaMexida = false;
 
   constructor() {
     this.estado = PAINEL_FECHADO;
@@ -329,6 +335,17 @@ export class ControlePainel {
 
   readonly prender = (preso: boolean): void => {
     this.mudar({ preso });
+  };
+
+  /** A pessoa recolheu (ou trouxe de volta ao lado) a lista "Seus trabalhos". */
+  readonly recolherLista = (recolhida: boolean): void => {
+    this.listaMexida = true;
+    if (this.estado.listaRecolhida !== recolhida) this.mudar({ listaRecolhida: recolhida });
+  };
+
+  /** A lista como estava ao fechar o app, se a pessoa ainda não mexeu nela desde que ele abriu. */
+  readonly restaurarListaRecolhida = (recolhida: boolean): void => {
+    if (!this.listaMexida && this.estado.listaRecolhida !== recolhida) this.mudar({ listaRecolhida: recolhida });
   };
 
   /** Fixa o documento do link no início das abas (no lugar do mesmo documento, se já estava); cheia, não entra. */
@@ -678,11 +695,11 @@ export class ControlePainel {
 
   /**
    * O que volta ao reabrir o app: a trilha (só os últimos `MAXIMO_TRILHA` links), as abas abertas, os
-   * fixados, a aba, se estava aberto e preso, e a conversa da aba Conversar já aberta (o rascunho, as
+   * fixados, a aba, se estava aberto e preso, se a lista "Seus trabalhos" foi recolhida à mão, e a conversa da aba Conversar já aberta (o rascunho, as
    * fichas e o texto ficam).
    */
   readonly paraGuardar = (): PainelGuardado => {
-    const { aberto, aba, historico, abertos, marcados, preso, conversa } = this.estado;
+    const { aberto, aba, historico, abertos, marcados, preso, listaRecolhida, conversa } = this.estado;
     const corte = Math.max(0, historico.links.length - MAXIMO_TRILHA);
     const docsFixados = new Set(marcados.map(documentoDoLink));
     const naoFixados = abertos.filter((a) => !docsFixados.has(documentoDoLink(a)));
@@ -694,6 +711,7 @@ export class ControlePainel {
       marcados,
       abertos: abertosGuardados,
       preso,
+      ...(listaRecolhida ? { listaRecolhida } : {}),
       ...(conversa.id === undefined || conversa.apagada === true
         ? {}
         : { conversa: { id: conversa.id, ...(conversa.origem === undefined ? {} : { origem: conversa.origem }) } }),
@@ -722,6 +740,7 @@ export class ControlePainel {
       abertos,
       marcados,
       preso: guardado.preso,
+      listaRecolhida: this.listaMexida ? this.estado.listaRecolhida : guardado.listaRecolhida === true,
       conversa:
         guardado.conversa === undefined
           ? SEM_CONVERSA

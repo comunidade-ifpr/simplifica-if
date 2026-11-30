@@ -1,11 +1,12 @@
 /**
  * O menu do app, em pt-BR (M1.14); no macOS, com o menu do app antes de Arquivo. O menu Arquivo traz "Abrir
  * em nova janela" (⇧⌘N, Ctrl+Shift+N: a tela da janela em foco numa janela nova). O menu Ver traz os
- * atalhos da interface (Buscar na base, ⌘K; Mostrar ou esconder o painel, ⌘\; Perguntar à IA, ⌘J), que a
- * própria interface atende no teclado. No Windows e no Linux, o menu só os mostra (`registerAccelerator:
- * false`). No macOS, essa opção não vale: a tecla vai primeiro à página e só chega ao menu se a página não
- * a tratou (`preventDefault`). Escolhidos no menu, ou com a tecla que a página deixou passar, vão à janela por
- * `aoAtalho`, que os manda à janela em foco; a interface não repete o atalho (a paleta aberta fica como está).
+ * atalhos da interface (Buscar na base, ⌘K; Mostrar ou esconder o painel, ⌘\; Mostrar ou esconder seus
+ * trabalhos, ⌘B; Perguntar à IA, ⌘J), que a própria interface atende no teclado. No Windows e no Linux, o
+ * menu só os mostra (`registerAccelerator: false`). No macOS, essa opção não vale: a tecla vai primeiro à
+ * página e só chega ao menu se a página não a tratou (`preventDefault`). Escolhidos no menu, ou com a tecla
+ * que a página deixou passar, vão à janela por `aoAtalho`, que os manda à janela em foco; a interface não
+ * repete o atalho (a paleta aberta fica como está).
  */
 import type { AtalhoMenu } from "@simplifica-if/contratos-app/ponte";
 import { Menu, type MenuItemConstructorOptions } from "electron";
@@ -73,6 +74,12 @@ export function menuAplicacao(opcoes: {
           accelerator: "CommandOrControl+\\",
           registerAccelerator: false,
           click: () => aoAtalho("painel"),
+        },
+        {
+          label: "Mostrar ou esconder seus trabalhos",
+          accelerator: "CommandOrControl+B",
+          registerAccelerator: false,
+          click: () => aoAtalho("trabalhos"),
         },
         {
           label: "Perguntar à IA",

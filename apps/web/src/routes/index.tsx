@@ -2,7 +2,8 @@
  * Início do Modo Servidor (M1.9): a linha do perfil ("Função · Campus", M1.8) e a data da base, a pergunta
  * "O que você precisa hoje?" com a caixa de pedido (`CaixaPedido`, com anexo e a escolha da IA),
  * "Continuar de onde parou" (o que roda, o que terminou sem ser visto, o que ficou aberto no painel e a
- * as últimas revisões de PPC) e as conversas recentes. No primeiro uso (aviso não aceito ou boas-vindas por ver),
+ * as últimas revisões de PPC) e as conversas recentes. "+ Novo pedido", da lista "Seus trabalhos", traz o
+ * foco à caixa (`trabalhos/novoPedido.ts`). No primeiro uso (aviso não aceito ou boas-vindas por ver),
  * leva às boas-vindas; ao reabrir o app, espera a continuidade decidir para onde voltar, sem piscar.
  *
  * As novidades da base aparecem no aviso "Base atualizada" (`configuracoes/AvisoBaseAtualizada.tsx`),
@@ -10,7 +11,7 @@
  *
  * A IA (instalar, entrar) fica em Configurações › Sua IA; aqui, só o aviso quando nenhuma está pronta.
  */
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { CircleCheckIcon, CompassIcon, ListChecksIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AvisoErro } from "../components/AvisoErro.tsx";
@@ -32,6 +33,7 @@ import { EsperaPreferencias } from "../components/EsperaPreferencias.tsx";
 import { classeColuna } from "../components/Pagina.tsx";
 import { dataCurta } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
+import { tokenDoNovoPedido } from "../trabalhos/novoPedido.ts";
 // Composição: o módulo `revisao-ppc`.
 import { UltimasRevisoes } from "../modulos/revisao-ppc/UltimasRevisoes.tsx";
 
@@ -108,6 +110,8 @@ function PedidoDoInicio() {
   const [ia, setIa] = useState<EscolhaDaIa>(() => ({ provider: conversas.ultimaIa() }));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<MensagemErro>();
+  // "+ Novo pedido", da lista "Seus trabalhos": o foco vem à caixa, também com o Início já aberto.
+  const novoPedido = useRouterState({ select: (s) => tokenDoNovoPedido(s.location.state) });
 
   const enviar = async () => {
     if (texto.trim() === "" || enviando) return;
@@ -128,6 +132,7 @@ function PedidoDoInicio() {
       rotuloFormulario="O que você precisa hoje?"
       placeholder="Pergunte sobre uma norma, um curso ou um PPC"
       linhas={2}
+      focar={novoPedido}
       valor={texto}
       aoMudar={setTexto}
       aoEnviar={() => void enviar()}

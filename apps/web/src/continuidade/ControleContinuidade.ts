@@ -6,12 +6,13 @@
  *   `before-quit` do desktop, pela ponte, o `pagehide` do navegador e o `encerrar`). Uma gravação por vez,
  *   na ordem; sem conexão, não grava (nem espera).
  * - **Só grava depois de decidir:** sem ter lido o que estava guardado (as preferências que não carregaram),
- *   nada se grava nesta abertura; lido, mas sem conseguir conferir o que existe, o "Prender ao lado" volta e
+ *   nada se grava nesta abertura; lido, mas sem conseguir conferir o que existe, o "Prender ao lado" (e a lista
+ *   recolhida à mão) volta e
  *   a gravação espera a pessoa navegar ou mexer no painel. Assim a falha ao abrir não apaga o guardado.
  * - **Voltar:** na primeira conexão, com as preferências lidas. As boas-vindas por fazer têm precedência
  *   (nada volta). O que voltou é conferido contra o que existe (`conferir.ts`); a rota só volta se o app
  *   abriu no Início e a pessoa ainda não navegou, e o painel, se ela ainda não mexeu nele (o "Prender ao
- *   lado" volta sempre). Enquanto decide, `restaurando`: o Início espera, sem piscar.
+ *   lado" e a lista recolhida à mão voltam sempre). Enquanto decide, `restaurando`: o Início espera, sem piscar.
  * - **Sem voltar** (`voltar: false`, a janela do desktop aberta na rota pedida que passou a ser a principal):
  *   nada volta, nem a rota nem o painel, e grava daí em diante.
  *
@@ -186,9 +187,11 @@ export class ControleContinuidade {
     const guardada = preferencias.continuidade;
     if (guardada === undefined) return true;
     this.ultimaGravada = JSON.stringify(guardada);
-    // O "Prender ao lado" volta sempre, antes da conferência (que pode falhar).
+    // O "Prender ao lado" e a lista recolhida à mão voltam sempre, antes da conferência (que pode falhar); a
+    // lista, só se a pessoa não mexeu nela enquanto o app abria.
     const painelIntocado = this.painel.obter() === abertura.painelInicial;
     this.painel.prender(guardada.painel.preso);
+    this.painel.restaurarListaRecolhida(guardada.painel.listaRecolhida === true);
     const painelPreso = this.painel.obter();
     const [conversas, ...modulos] = await Promise.all([
       this.api.chamar((cliente) => cliente["conversa.listar"]({})),

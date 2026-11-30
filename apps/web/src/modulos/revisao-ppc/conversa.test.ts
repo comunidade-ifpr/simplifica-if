@@ -9,6 +9,7 @@ import type { Api } from "../../conexao/api.ts";
 import type { GerenteConversas } from "../../conversa/GerenteConversas.ts";
 import { ControlePainel } from "../../painel/ControlePainel.ts";
 import type { ControleRevisao } from "./ControleRevisao.ts";
+import { RecargaConversas } from "../../trabalhos/RecargaConversas.ts";
 import { depoisDeTrocarCurso } from "./apagarRevisao.ts";
 import {
   carregarCriterio,
@@ -253,7 +254,12 @@ describe("as conversas da revisão", () => {
     const painel = new ControlePainel();
     const apoio = { api, revisao: revisaoCom(lista("A", "Sem formação")), conversas, painel };
     painel.conversar(pedidoDaRevisao(apoio, "p1")!);
-    depoisDeTrocarCurso({ painel }, { esquecerPrefixo: () => undefined } as never, "A", "B");
+    depoisDeTrocarCurso(
+      { painel, recargaConversas: new RecargaConversas() },
+      { esquecerPrefixo: () => undefined } as never,
+      "A",
+      "B",
+    );
     const { origem, fichas } = painel.obter().conversa;
     expect(origem?.chave).toBe("revisao-ppc:B#p1");
     await origensDaRevisao(apoio).preparar(origem!, {

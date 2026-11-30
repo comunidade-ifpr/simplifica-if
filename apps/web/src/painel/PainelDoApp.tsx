@@ -6,8 +6,10 @@
  * - Abas: Ler (o leitor `ifpr://`, com a trilha e os documentos marcados), Conversar (a conversa ao lado,
  *   `AbaConversar.tsx`; o clique nela, ou a escolha pelas setas, que deixa o foco na aba, com o rascunho intocado, traz o contexto da tela) e Pasta (a pasta da conversa da aba Conversar; sem ela, a da conversa da tela).
  *   "Buscar na base" abre a paleta (⌘K), com os resultados indo para o Ler, em qualquer tela.
- * - Coluna ou sobreposição: quando a tela principal ficaria com menos de `MINIMO_TELA` px, o painel vem por
- *   cima, da borda direita, com sombra; "Prender ao lado" o fixa como coluna, e o app lembra.
+ * - Coluna ou sobreposição: quando a tela principal ficaria com menos de `MINIMO_TELA` px, a lista "Seus
+ *   trabalhos" recolhe primeiro; depois, o painel na largura padrão encolhe até 26rem para continuar coluna
+ *   (`largura`); só então ele vem por cima, da borda direita, com sombra (`estreito`). "Prender ao lado" o
+ *   fixa como coluna, e o app lembra. Quem decide é a moldura (`trabalhos/ListaNaMoldura.tsx`).
  * - No modo compacto da janela (`janela-compacta.ts`), o painel cobre a coluna inteira, e fechá-lo é
  *   "Voltar" (←, à esquerda) à tela que estava embaixo (a lista da revisão); as abas vão sem ícone e a busca
  *   só com a lupa, para a barra caber em 320 px.
@@ -25,16 +27,7 @@ import {
   SearchIcon,
   XIcon,
 } from "lucide-react";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { CHAVE_LARGURA_LEITURA, ColunaLateral } from "../components/ColunaLateral.tsx";
 import { PainelLeitura } from "../components/PainelLeitura.tsx";
 import { PainelPasta } from "../components/PainelPasta.tsx";
@@ -43,14 +36,12 @@ import { useApp, useControleConversa, useEstadoConversa, useJanelaCompacta, useP
 import type { ControleConversa } from "../conversa/ControleConversa.ts";
 import { usePaleta } from "../explorar/Paleta.tsx";
 import { ariaAtalho, ATALHO_PAINEL, ATALHO_PALETA } from "../lib/teclado.ts";
+import { emCamada, haDialogoAberto } from "../lib/camadas.ts";
 import { cn } from "../lib/utils.ts";
 import { AbaConversar } from "./AbaConversar.tsx";
 import { useAbrirLink } from "./abrirLink.ts";
 import { mostrarConversar } from "./conversar.ts";
 import type { AbaPainel, ControlePainel, EstadoPainel } from "./ControlePainel.ts";
-
-/** A largura mínima da tela principal com o painel em coluna; abaixo dela, o painel vem por cima. */
-export const MINIMO_TELA = 760;
 
 const ABAS: ReadonlyArray<{ readonly aba: AbaPainel; readonly nome: string; readonly Icone: typeof BookOpenIcon }> = [
   { aba: "ler", nome: "Ler", Icone: BookOpenIcon },
@@ -58,33 +49,35 @@ const ABAS: ReadonlyArray<{ readonly aba: AbaPainel; readonly nome: string; read
   { aba: "pasta", nome: "Pasta", Icone: FolderIcon },
 ];
 
-export function PainelDoApp() {
+/**
+ * A decisão da moldura (`trabalhos/largura.ts`): `estreito`, com o painel em coluna, mesmo encolhido, a tela
+ * ficaria abaixo de `MINIMO_TELA` px; `largura`, a do painel na largura padrão encolhido para continuar coluna.
+ */
+export function PainelDoApp({
+  estreito,
+  largura,
+}: {
+  readonly estreito: boolean;
+  readonly largura: number | undefined;
+}) {
   const [estado, painel] = usePainel();
   if (!estado.aberto) return null;
-  return <Painel estado={estado} painel={painel} />;
+  return <Painel estado={estado} painel={painel} estreito={estreito} largura={largura} />;
 }
 
-/** A largura da linha da moldura e a do painel, medidas antes de pintar e a cada mudança. */
-function useEstreito(caixa: RefObject<HTMLDivElement | null>): boolean {
-  const [estreito, setEstreito] = useState(false);
-  useLayoutEffect(() => {
-    const elemento = caixa.current;
-    const linha = elemento?.parentElement;
-    if (elemento == null || linha == null) return;
-    const medir = () => setEstreito(linha.clientWidth - elemento.offsetWidth < MINIMO_TELA);
-    medir();
-    const observador = new ResizeObserver(medir);
-    observador.observe(linha);
-    observador.observe(elemento);
-    return () => observador.disconnect();
-  }, [caixa]);
-  return estreito;
-}
-
-function Painel({ estado, painel }: { readonly estado: EstadoPainel; readonly painel: ControlePainel }) {
+function Painel({
+  estado,
+  painel,
+  estreito,
+  largura,
+}: {
+  readonly estado: EstadoPainel;
+  readonly painel: ControlePainel;
+  readonly estreito: boolean;
+  readonly largura: number | undefined;
+}) {
   const caixa = useRef<HTMLDivElement>(null);
   const raiz = useRef<HTMLElement>(null);
-  const estreito = useEstreito(caixa);
   const [{ ligada: compacta }] = useJanelaCompacta();
   const sobreposto = compacta || (estreito && !estado.preso);
   const { abrir: abrirPaleta } = usePaleta();
@@ -113,14 +106,14 @@ function Painel({ estado, painel }: { readonly estado: EstadoPainel; readonly pa
 
   // Por cima, um clique fora recolhe, salvo quando o próprio clique pediu o painel (um link que abre nele,
   // mesmo o que ele já mostra; o botão da pasta), começou dentro dele (a seleção arrastada para fora) ou
-  // foi num diálogo ou menu por cima.
+  // foi num diálogo ou menu por cima (`lib/camadas.ts`), no trilho ou na lista "Seus trabalhos".
   // No modo compacto, o painel cobre a tela inteira: fora dele, só a moldura (o alfinete, ⤢).
   useEffect(() => {
     if (!sobreposto || compacta) return;
     let antes: { readonly estado: EstadoPainel; readonly pedidos: number } | undefined;
     const aoApertar = (evento: PointerEvent) => {
       const dentro = evento.target instanceof Node && (caixa.current?.contains(evento.target) ?? false);
-      const modal = document.querySelector('[aria-modal="true"]') !== null;
+      const modal = haDialogoAberto();
       antes = dentro || modal ? undefined : { estado: painel.obter(), pedidos: painel.pedidosFeitos() };
     };
     // Depois dos handlers do React, que ficam na raiz do app, dentro do `document`.
@@ -129,7 +122,8 @@ function Painel({ estado, painel }: { readonly estado: EstadoPainel; readonly pa
       const mexeu = antes === undefined || painel.obter() !== antes.estado || painel.pedidosFeitos() !== antes.pedidos;
       antes = undefined;
       if (mexeu || !(alvo instanceof Element) || caixa.current?.contains(alvo)) return;
-      if (alvo.closest('[role="menu"], [role="dialog"], [role="alertdialog"]') !== null) return;
+      // O trilho e a lista "Seus trabalhos" (ao lado ou por cima) não são fora: abrir a lista não fecha o painel.
+      if (emCamada(alvo) || alvo.closest("[data-trilho], [data-lista-trabalhos]") !== null) return;
       painel.fechar();
     };
     document.addEventListener("pointerdown", aoApertar, true);
@@ -172,7 +166,7 @@ function Painel({ estado, painel }: { readonly estado: EstadoPainel; readonly pa
         compacta ? "absolute inset-0 z-30" : sobreposto ? "absolute inset-y-0 right-0 z-30 shadow-2xl" : "shrink-0",
       )}
     >
-      <Coluna compacta={compacta}>
+      <Coluna compacta={compacta} largura={largura}>
         <aside
           ref={raiz}
           tabIndex={-1}
@@ -308,11 +302,24 @@ function Painel({ estado, painel }: { readonly estado: EstadoPainel; readonly pa
   );
 }
 
-/** A coluna de largura ajustável; no modo compacto, a coluna da janela inteira. */
-function Coluna({ compacta, children }: { readonly compacta: boolean; readonly children: ReactNode }) {
+/** A coluna de largura ajustável (encolhida pela moldura, `largura`); no modo compacto, a da janela inteira. */
+function Coluna({
+  compacta,
+  largura,
+  children,
+}: {
+  readonly compacta: boolean;
+  readonly largura: number | undefined;
+  readonly children: ReactNode;
+}) {
   if (compacta) return <div className="h-full w-full">{children}</div>;
   return (
-    <ColunaLateral chave={CHAVE_LARGURA_LEITURA} classePadrao="w-[min(40rem,38vw)]" rotulo="Largura do painel ao lado">
+    <ColunaLateral
+      chave={CHAVE_LARGURA_LEITURA}
+      classePadrao="w-[min(40rem,38vw)]"
+      rotulo="Largura do painel ao lado"
+      larguraPadrao={largura}
+    >
       {children}
     </ColunaLateral>
   );
