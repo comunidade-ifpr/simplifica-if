@@ -138,6 +138,8 @@ export const ResumoConversa = Schema.Struct({
   origem: Schema.optionalKey(OrigemConversa),
   /** A conversa que continuou esta com outra IA, depois do limite da assinatura. */
   continuadaCom: Schema.optionalKey(Schema.Struct({ id: Schema.String, provider: Provider })),
+  /** Quando a pessoa arquivou a conversa (ISO 8601 UTC); ausente nas conversas ativas. */
+  arquivadaEm: Schema.optionalKey(Schema.String),
 });
 export type ResumoConversa = typeof ResumoConversa.Type;
 
@@ -322,6 +324,14 @@ export class GrupoConversa extends RpcGroup.make(
     payload: EntradaSessao,
     success: PreviaApagarConversa,
     error: SessaoDesconhecida,
+  }),
+  /**
+   * Arquiva (`arquivar: true`) ou desarquiva a conversa na lista "Seus trabalhos". Uma nova mensagem
+   * desarquiva sozinha; não arquiva com turno em andamento.
+   */
+  Rpc.make("conversa.arquivar", {
+    payload: Schema.Struct({ sessao: Schema.String, arquivar: Schema.Boolean }),
+    error: Schema.Union([SessaoDesconhecida, TurnoEmAndamento]),
   }),
   /**
    * Apaga a conversa: para o turno em andamento, fecha a sessão do provider e apaga as mensagens, as

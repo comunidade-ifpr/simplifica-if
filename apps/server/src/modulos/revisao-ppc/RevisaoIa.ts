@@ -771,6 +771,8 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
           gravadosEmCache.delete(id);
         }
         yield* persistencia.alterarRevisao(id, { situacao: "em_andamento" });
+        // Iniciar ou retomar a conferência com IA traz a revisão arquivada de volta para "Seus trabalhos".
+        if (atual.lista !== null) yield* persistencia.arquivarLista(atual.lista, false);
         comecos.set(id, yield* agoraIso);
         // A revisão roda além do pedido que a iniciou: abre o próprio trace.
         yield* FiberMap.run(

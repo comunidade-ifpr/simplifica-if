@@ -16,7 +16,7 @@
  */
 import type { Atividade, EventoAtividades } from "@simplifica-if/contratos-app";
 import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
-import { type Locator, page } from "vite-plus/test/browser";
+import { type Locator, page, userEvent } from "vite-plus/test/browser";
 import type { ServidorTeste } from "../../../vite.config.ts";
 import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../../test/navegador.tsx";
 import { ponteTeste } from "../../../test/ponte.ts";
@@ -139,7 +139,7 @@ async function conversaPeloServidor(
   return conversa;
 }
 
-it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida fora da tela, aberta nela; o clique na revisão e numa conversa dela; “Selecionar” só marca as conversas e abre as recolhidas", async () => {
+it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida fora da tela, aberta nela; o clique na revisão e numa conversa dela", async () => {
   comPonte();
   await page.viewport(1920, 1000);
   await using app = await montarApp(servidor, "/");
@@ -151,7 +151,7 @@ it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida for
   // A revisão nova aparece sozinha (o módulo pede a recarga), ainda sem conversas.
   const item = itemDaRevisao("PPC de teste");
   await daRevisao(item, lista);
-  expect(item.getByRole("button").query()).toBeNull();
+  expect(item.getByRole("button", { name: /conversa/ }).query()).toBeNull();
 
   const matriz = await conversaPeloServidor(app, lista, "Sobre a matriz?");
   await conversaPeloServidor(app, lista, "Sobre o estágio?");
@@ -198,21 +198,7 @@ it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida for
   await expect.poll(() => roteador.state.location.search).toEqual({ id: lista });
   await expect.element(link).toHaveAttribute("aria-current", "page");
   expect(daMatriz.element().getAttribute("aria-current")).toBeNull();
-
-  // "Selecionar": as conversas da revisão ganham caixa; a revisão fica sem link e sem caixa, e o
-  // "2 conversas", desabilitado.
-  await trabalhos().getByRole("button", { name: "Selecionar" }).click();
-  await expect.element(filhas.getByRole("checkbox")).toHaveLength(2);
-  await expect.element(conversas).toBeDisabled();
-  expect(
-    trabalhos()
-      .getByRole("link", { name: /^PPC de teste/ })
-      .query(),
-  ).toBeNull();
-  expect(trabalhos().element().querySelectorAll("[data-trabalho] > div input")).toHaveLength(0);
-  await trabalhos().getByRole("button", { name: "Cancelar a seleção" }).click();
-  await expect.element(linkDaRevisao(item)).toBeVisible();
-  expect(achadosDaTela()).toEqual([]);
+  expect(trabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
 
   // Fechadas à mão na revisão, e recolhidas em outra tela.
   await conversas.click();
@@ -221,14 +207,6 @@ it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida for
   await roteador.navigate({ to: "/explorar" });
   await expect.element(conversas).toHaveAttribute("aria-expanded", "false");
   await expect.element(linkDaRevisao(item)).not.toHaveAttribute("aria-current");
-
-  // "Selecionar" conta as conversas recolhidas e as mostra enquanto dura; cancelada, elas recolhem de novo.
-  await trabalhos().getByRole("button", { name: "Selecionar" }).click();
-  await expect.element(filhas.getByRole("checkbox")).toHaveLength(2);
-  await expect.element(conversas).toBeDisabled();
-  await trabalhos().getByRole("button", { name: "Cancelar a seleção" }).click();
-  await expect.element(filhas).not.toBeInTheDocument();
-  await expect.element(conversas).toHaveAttribute("aria-expanded", "false");
 
   // Uma conversa dela na tela cheia: as conversas aparecem, mesmo fechadas à mão, com ela marcada.
   await roteador.navigate({ to: "/conversa", search: { id: matriz } });
@@ -439,7 +417,7 @@ it("a lista só com revisões, sem conversas", async () => {
   const item = itemDaRevisao("PPC de teste");
   await daRevisao(item, lista);
   await expect.element(trabalhos().getByText("Nenhum trabalho ainda.")).not.toBeInTheDocument();
-  expect(item.getByRole("button").query()).toBeNull();
+  expect(item.getByRole("button", { name: /conversa/ }).query()).toBeNull();
   expect(trabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
   expect(achadosDaTela()).toEqual([]);
 });
@@ -464,5 +442,74 @@ it("duas revisões na lista, na ordem do último uso: a mais nova primeiro, e a 
   await conversaPeloServidor(app, primeira, "Sobre a primeira revisão?");
   app.contexto.recargaConversas.pedir();
   await expect.poll(ordem).toEqual([`/revisao-ppc?id=${primeira}`, `/revisao-ppc?id=${segunda}`]);
+  expect(achadosDaTela()).toEqual([]);
+});
+
+it("botão direito na revisão: arquiva junto com as conversas filhas, desarquiva e apaga pela barra lateral", async () => {
+  comPonte();
+  await page.viewport(1920, 1000);
+  await using app = await montarApp(servidor, "/");
+  const { revisao } = app.contexto;
+  await semRevisoes(app);
+  const lista = (await revisao.revisar(servidor.ppc))!;
+  revisao.sair();
+  await conversaPeloServidor(app, lista, "Filha que acompanha o arquivamento?");
+  app.contexto.recargaConversas.pedir();
+  const item = itemDaRevisao("PPC de teste");
+  await daRevisao(item, lista);
+
+  // Arquivar pelo botão direito leva a revisão e a filha para Arquivados (sem vazar a filha na lista ativa).
+  await userEvent.click(linkDaRevisao(item), { button: "right" });
+  await page.getByRole("menuitem", { name: "Arquivar" }).click();
+  await expect.element(item).not.toBeInTheDocument();
+  expect(
+    trabalhos()
+      .getByRole("link", { name: /Filha que acompanha o arquivamento\?/ })
+      .query(),
+  ).toBeNull();
+  const rodape = trabalhos().getByRole("button", { name: /Arquivados/ });
+  await expect.element(rodape).toBeVisible();
+  expect(achadosDaTela()).toEqual([]);
+
+  // Em Arquivados, a revisão aparece com a filha sob ela; desarquivar traz as duas de volta.
+  await rodape.click();
+  await expect.element(trabalhos().getByRole("heading", { name: "Arquivados" })).toBeVisible();
+  const itemArquivado = itemDaRevisao("PPC de teste");
+  await expect.element(itemArquivado).toBeVisible();
+  await expect.element(itemArquivado.getByRole("button", { name: "1 conversa" })).toBeVisible();
+  await userEvent.click(linkDaRevisao(itemArquivado), { button: "right" });
+  await page.getByRole("menuitem", { name: "Desarquivar" }).click();
+  await expect.element(trabalhos().getByRole("heading", { name: "Arquivados" })).not.toBeInTheDocument();
+  await expect.element(item).toBeVisible();
+
+  // Apagar uma revisão que NÃO está na tela não muda a rota atual.
+  await app.roteador.navigate({ to: "/explorar" });
+  const segundaLista = (await revisao.revisar(servidor.ppc))!;
+  revisao.sair();
+  await app.roteador.navigate({ to: "/explorar" });
+  const segunda = trabalhos()
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: /^PPC de teste/ }) })
+    .first();
+  await daRevisao(segunda, segundaLista);
+  await userEvent.click(linkDaRevisao(segunda), { button: "right" });
+  await page.getByRole("menuitem", { name: "Apagar…" }).click();
+  const dialogoFora = page.getByRole("alertdialog", { name: /^Apagar a revisão/ });
+  await expect.element(dialogoFora).toBeVisible();
+  await dialogoFora.getByRole("button", { name: "Apagar a revisão" }).click();
+  await expect.element(dialogoFora).not.toBeInTheDocument();
+  expect(app.roteador.state.location.pathname).toBe("/explorar");
+
+  // Apagar a revisão aberta pelo botão direito na barra lateral: confirma, apaga e volta ao Início.
+  await linkDaRevisao(item).click();
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/revisao-ppc");
+  await userEvent.click(linkDaRevisao(item), { button: "right" });
+  await page.getByRole("menuitem", { name: "Apagar…" }).click();
+  const dialogo = page.getByRole("alertdialog", { name: /^Apagar a revisão/ });
+  await expect.element(dialogo).toBeVisible();
+  await dialogo.getByRole("button", { name: "Apagar a revisão" }).click();
+  await expect.element(dialogo).not.toBeInTheDocument();
+  await expect.element(item).not.toBeInTheDocument();
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/");
   expect(achadosDaTela()).toEqual([]);
 });

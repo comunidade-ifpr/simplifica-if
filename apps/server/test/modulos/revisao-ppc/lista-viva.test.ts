@@ -2516,3 +2516,41 @@ it.live("os resumos com a mesma data de atualização: o mais novo pela criaçã
     assert.deepStrictEqual(yield* ordem, [a, b].sort().reverse());
   }).pipe(Effect.scoped, Effect.provide(camadaCom(bancoComFichas(), bancoConversas)));
 });
+
+it.live("arquivarLista grava arquivadaEm no resumo sem mudar atualizadaEm, e mexer na revisão a desarquiva", () => {
+  const bancoConversas = NodePath.join(diretorioTemporario("simplifica-arquivar-"), "conversas.sqlite");
+  return Effect.gen(function* () {
+    reiniciar();
+    const c = yield* rpc;
+    const id = (yield* revisarAteOFim(c, { arquivo: gravar("PPC arquivar.docx", ppcSintetico()) })).lista;
+    const resumoDe = () => c["revisaoPpc.resumos"]({}).pipe(Effect.map((todos) => todos.find((r) => r.id === id)!));
+
+    const antes = yield* resumoDe();
+    assert.isUndefined(antes.arquivadaEm);
+
+    yield* c["revisaoPpc.arquivarLista"]({ lista: id, arquivar: true });
+    const arquivado = yield* resumoDe();
+    assert.isString(arquivado.arquivadaEm);
+    assert.strictEqual(arquivado.atualizadaEm, antes.atualizadaEm);
+
+    yield* c["revisaoPpc.arquivarLista"]({ lista: id, arquivar: false });
+    const ativo = yield* resumoDe();
+    assert.isUndefined(ativo.arquivadaEm);
+    assert.strictEqual(ativo.atualizadaEm, antes.atualizadaEm);
+
+    // Marcar uma pendência desarquiva a revisão sozinha.
+    yield* c["revisaoPpc.arquivarLista"]({ lista: id, arquivar: true });
+    const lista = yield* c["revisaoPpc.lista"]({ lista: id });
+    yield* c["revisaoPpc.marcar"]({ lista: id, chave: lista.pendencias[0]!.chave, situacao: "resolvida" });
+    assert.isUndefined((yield* resumoDe()).arquivadaEm);
+
+    // Conversar sobre uma revisão arquivada também a desarquiva.
+    yield* c["revisaoPpc.arquivarLista"]({ lista: id, arquivar: true });
+    yield* c["revisaoPpc.conversarSobre"]({ lista: id, provider: "claude", ppc: false, docx: false });
+    assert.isUndefined((yield* resumoDe()).arquivadaEm);
+
+    // Revisão inexistente falha com FalhaRevisaoPpc.
+    const erro = yield* Effect.flip(c["revisaoPpc.arquivarLista"]({ lista: "nao-existe", arquivar: true }));
+    assert.strictEqual(erro._tag, "FalhaRevisaoPpc");
+  }).pipe(Effect.scoped, Effect.provide(camadaCom(bancoComFichas(), bancoConversas)));
+});

@@ -2,20 +2,38 @@
  * A linha de uma conversa gravada (`ConversasGravadas.tsx`) na lista "Seus trabalhos" da moldura
  * (`SeusTrabalhos.tsx` e, sob uma revisão, `LinhaTrabalho.tsx`): o título, a IA, a data e, quando importa, o
  * estado escrito ("Respondendo", "Pede permissão", "Resposta pronta"; o da atividade da conversa, que vale
- * mais que o estado gravado). A conversa nascida de um cartão do catálogo
- * leva a tarefa como subtítulo e, no título, a entrada principal (`trabalhos/titulo.ts`), quando o título
- * gravado ainda é o pedido montado. Cada uma abre a conversa em `/conversa?id=…`, e o ⋯ ao lado apaga
- * (`ApagarConversas`). A conversa que nasceu de outra tela (a conversa ao lado de uma revisão de PPC) mostra
- * a origem ("da revisão do PPC de Enfermagem"; "revisão apagada" depois) e, enquanto a origem existe, abre
- * nela, com a conversa no painel (`rotaDaOrigem`); o ⋯ dela oferece "Abrir em tela cheia". "Selecionar"
- * troca os links por caixas de marcar, para apagar várias de uma vez (`useApagarConversas`).
+ * mais que o estado gravado). A conversa nascida de um cartão do catálogo leva a tarefa como subtítulo e, no
+ * título, a entrada principal (`trabalhos/titulo.ts`), quando o título gravado ainda é o pedido montado. Cada
+ * uma abre a conversa em `/conversa?id=…`. A conversa que nasceu de outra tela (a conversa ao lado de uma
+ * revisão de PPC) mostra a origem ("da revisão do PPC de Enfermagem"; "revisão apagada" depois) e, enquanto a
+ * origem existe, abre nela, com a conversa no painel (`rotaDaOrigem`).
+ *
+ * O clique com o botão direito (menu de contexto) e o botão ⋯ no hover abrem o mesmo menu de ações:
+ * "Abrir em tela cheia" (quando há origem), "Arquivar" / "Desarquivar" e "Apagar…".
  */
 import type { Atividade, EstadoConversa, ResumoConversa } from "@simplifica-if/contratos-app";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { EllipsisIcon, MessageSquareTextIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { ApagarConversas, type ConversaParaApagar } from "../apagar/ApagarConversas.tsx";
-import { BarraSelecao, type Selecao, useSelecao } from "../apagar/Selecao.tsx";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  EllipsisIcon,
+  Maximize2Icon,
+  MessageSquareTextIcon,
+  Trash2Icon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { AvisoErro } from "../components/AvisoErro.tsx";
+import { LinkDaRota } from "../components/LinkDaRota.tsx";
+import { Button } from "../components/ui/button.tsx";
+import {
+  ContextMenu,
+  ContextMenuItem,
+  ContextMenuPopup,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "../components/ui/context-menu.tsx";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu.tsx";
+import { Spinner } from "../components/ui/spinner.tsx";
 import { rotaDaOrigem } from "../conversa/origem.ts";
 import { dataHora } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
@@ -23,11 +41,6 @@ import { DESCRICOES } from "../providers.ts";
 import { type Catalogo, tituloDaTarefa } from "../tarefas/catalogo.ts";
 import { type ListaGravadas, useConversasGravadas } from "./ConversasGravadas.tsx";
 import { entradaDoTitulo } from "./titulo.ts";
-import { AvisoErro } from "../components/AvisoErro.tsx";
-import { LinkDaRota } from "../components/LinkDaRota.tsx";
-import { Button } from "../components/ui/button.tsx";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu.tsx";
-import { Spinner } from "../components/ui/spinner.tsx";
 
 type Tom = "info" | "warning" | "success";
 
@@ -94,49 +107,63 @@ function rotuloDaConversa(
   return entrada === undefined ? { ...gravado, subtitulo } : { titulo: entrada, subtitulo, conteudo: true };
 }
 
-const paraApagar = (c: ResumoConversa): ConversaParaApagar => ({ id: c.id, titulo: c.titulo, provider: c.provider });
-
-/**
- * A seleção e o apagar de uma lista de conversas: a barra ("Selecionar", a contagem, "Apagar"), o diálogo
- * (montado em toda forma da lista: a recarga depois de apagar não o desmonta) e o apagar de uma pelo ⋯.
- */
-export function useApagarConversas(visiveis: ReadonlyArray<ResumoConversa>) {
-  const { recarregar } = useConversasGravadas();
-  const [apagando, setApagando] = useState<ReadonlyArray<ConversaParaApagar> | null>(null);
-  const selecao = useSelecao(visiveis.map((c) => c.id));
-  const barra = (
-    <BarraSelecao
-      selecao={selecao}
-      total={visiveis.length}
-      nomes={["conversa", "conversas"]}
-      aoApagar={() => setApagando(visiveis.filter((c) => selecao.marcada(c.id)).map(paraApagar))}
-    />
+/** As mesmas ações de uma conversa no menu de contexto (botão direito) e no menu ⋯. */
+function AcoesConversa({
+  Item,
+  Separador,
+  naOrigem,
+  arquivada,
+  emAndamento,
+  aoAbrirTelaCheia,
+  aoArquivar,
+  aoApagar,
+}: {
+  readonly Item: typeof MenuItem | typeof ContextMenuItem;
+  readonly Separador: typeof MenuSeparator | typeof ContextMenuSeparator;
+  readonly naOrigem: boolean;
+  readonly arquivada: boolean;
+  readonly emAndamento: boolean;
+  readonly aoAbrirTelaCheia: () => void;
+  readonly aoArquivar?: ((arquivar: boolean) => void) | undefined;
+  readonly aoApagar: () => void;
+}) {
+  return (
+    <>
+      {naOrigem ? (
+        <Item onClick={aoAbrirTelaCheia}>
+          <Maximize2Icon aria-hidden /> Abrir em tela cheia
+        </Item>
+      ) : null}
+      {aoArquivar === undefined ? null : arquivada ? (
+        <Item onClick={() => aoArquivar(false)}>
+          <ArchiveRestoreIcon aria-hidden /> Desarquivar
+        </Item>
+      ) : (
+        <Item disabled={emAndamento} onClick={() => aoArquivar(true)}>
+          <ArchiveIcon aria-hidden /> Arquivar
+        </Item>
+      )}
+      {naOrigem || aoArquivar !== undefined ? <Separador /> : null}
+      <Item className="text-destructive-foreground [&_svg]:text-destructive-foreground" onClick={aoApagar}>
+        <Trash2Icon aria-hidden /> Apagar…
+      </Item>
+    </>
   );
-  const dialogo = (
-    <ApagarConversas
-      conversas={apagando}
-      aoFechar={() => setApagando(null)}
-      aoApagadas={() => {
-        selecao.encerrar();
-        recarregar();
-      }}
-    />
-  );
-  return { selecao, barra, dialogo, apagar: (c: ResumoConversa) => setApagando([paraApagar(c)]) };
 }
 
-/** Uma conversa na lista: o link (ou a caixa de marcar, na seleção) e o ⋯. */
+/** Uma conversa na lista: o link, o menu de contexto (botão direito) e o ⋯ no hover. */
 export function LinhaConversa({
   conversa,
   atual,
-  selecao,
+  aoArquivar,
   aoApagar,
   aoEscolher,
 }: {
   readonly conversa: ResumoConversa;
   /** É a conversa da tela: fica marcada (`aria-current`). */
   readonly atual: boolean;
-  readonly selecao: Selecao;
+  /** Arquiva (`true`) ou desarquiva; ausente nas filhas de um trabalho já arquivado. */
+  readonly aoArquivar?: ((arquivar: boolean) => void) | undefined;
   readonly aoApagar: () => void;
   /** Escolhida (o link ou "Abrir em tela cheia"): a lista por cima se fecha. */
   readonly aoEscolher?: (() => void) | undefined;
@@ -144,11 +171,19 @@ export function LinhaConversa({
   const navegar = useNavigate();
   const roteador = useRouter();
   const { atividades, catalogo } = useConversasGravadas();
-  const estado = estadoDe(conversa, atividades.get(conversa.id));
+  const atividade = atividades.get(conversa.id);
+  const estado = estadoDe(conversa, atividade);
   const { titulo, subtitulo, conteudo } = rotuloDaConversa(conversa, catalogo);
   const naOrigem = rotaDaOrigem(conversa);
+  const arquivada = conversa.arquivadaEm !== undefined;
+  const emAndamento =
+    atividade?.situacao === "andamento" || atividade?.situacao === "permissao" || conversa.estado === "respondendo";
   // Na origem, com a conversa no painel; sem ela, na tela cheia.
   const destino = naOrigem ?? roteador.buildLocation({ to: "/conversa", search: { id: conversa.id } }).href;
+  const abrirTelaCheia = () => {
+    aoEscolher?.();
+    void navegar({ to: "/conversa", search: { id: conversa.id } });
+  };
   const corpo: ReactNode = (
     <>
       <span className="truncate" data-conteudo={conteudo ? "" : undefined}>
@@ -171,24 +206,26 @@ export function LinhaConversa({
       )}
     </>
   );
+  const acoes = {
+    naOrigem: naOrigem !== undefined,
+    arquivada,
+    emAndamento,
+    aoAbrirTelaCheia: abrirTelaCheia,
+    aoArquivar,
+    aoApagar,
+  };
   return (
-    <li
-      className={cn(
-        "group flex items-start gap-1 rounded-md hover:bg-accent",
-        atual && "bg-card shadow-[inset_3px_0_0_var(--foreground)] ring-1 ring-border",
-      )}
-    >
-      {selecao.ativa ? (
-        <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 shrink-0 accent-primary"
-            checked={selecao.marcada(conversa.id)}
-            onChange={() => selecao.alternar(conversa.id)}
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <li
+            className={cn(
+              "group flex items-start gap-1 rounded-md hover:bg-accent",
+              atual && "bg-card shadow-[inset_3px_0_0_var(--foreground)] ring-1 ring-border",
+            )}
           />
-          <span className="flex min-w-0 flex-col gap-0.5 font-medium">{corpo}</span>
-        </label>
-      ) : (
+        }
+      >
         <LinkDaRota
           href={destino}
           aria-current={atual ? "page" : undefined}
@@ -198,9 +235,7 @@ export function LinhaConversa({
           <MessageSquareTextIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           <span className={cn("flex min-w-0 flex-col gap-0.5 font-medium", atual && "font-semibold")}>{corpo}</span>
         </LinkDaRota>
-      )}
 
-      {selecao.ativa ? null : (
         <Menu>
           <MenuTrigger
             render={
@@ -217,24 +252,15 @@ export function LinhaConversa({
           >
             <EllipsisIcon />
           </MenuTrigger>
-          <MenuPopup>
-            {naOrigem === undefined ? null : (
-              <MenuItem
-                onClick={() => {
-                  aoEscolher?.();
-                  void navegar({ to: "/conversa", search: { id: conversa.id } });
-                }}
-              >
-                Abrir em tela cheia
-              </MenuItem>
-            )}
-            <MenuItem className="text-destructive-foreground" onClick={aoApagar}>
-              Apagar…
-            </MenuItem>
+          <MenuPopup onContextMenu={(evento) => evento.stopPropagation()}>
+            <AcoesConversa Item={MenuItem} Separador={MenuSeparator} {...acoes} />
           </MenuPopup>
         </Menu>
-      )}
-    </li>
+      </ContextMenuTrigger>
+      <ContextMenuPopup>
+        <AcoesConversa Item={ContextMenuItem} Separador={ContextMenuSeparator} {...acoes} />
+      </ContextMenuPopup>
+    </ContextMenu>
   );
 }
 

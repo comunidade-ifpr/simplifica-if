@@ -95,12 +95,13 @@ export interface ListaExpirada {
   readonly conversas: ReadonlyArray<string>;
 }
 
-/** O resumo de uma lista: o arquivo, o curso no CNCT (a denominação, se identificado) e a última mudança. */
+/** O resumo de uma lista: o arquivo, o curso no CNCT (a denominação, se identificado), a última mudança e o arquivamento. */
 export interface ResumoLista {
   readonly id: string;
   readonly arquivo: string;
   readonly curso: string | null;
   readonly atualizadaEm: string;
+  readonly arquivadaEm: string | null;
 }
 
 export interface RegistroPendencia {
@@ -355,6 +356,8 @@ export class RevisoesPpc extends Context.Service<
     /** Grava o uso de uma ação com IA; sem efeito se a lista foi apagada enquanto a ação rodava. */
     readonly gravarAcao: (id: string, chave: string, acao: AcaoIaGravada) => Effect.Effect<void>;
     readonly usoLista: (id: string) => Effect.Effect<UsoRevisaoIa>;
+    /** Arquiva (`true`) ou desarquiva a lista, sem mexer em `atualizada_em`. */
+    readonly arquivarLista: (id: string, arquivar: boolean) => Effect.Effect<void>;
     readonly apagarLista: (id: string) => Effect.Effect<void>;
     /** Acrescenta pendências novas (a triagem do arquivo da nova revisão), abertas, com o evento; sem efeito se a lista sumiu. */
     readonly acrescentarPendencias: (
@@ -589,9 +592,9 @@ const make = Effect.gen(function* () {
         );
     });
 
-  /** Uma mudança nas pendências: a cópia comentada deixa de estar em dia. */
+  /** Uma mudança nas pendências: a cópia comentada deixa de estar em dia e a revisão volta a ativa. */
   const tocar = (id: string, data: string) =>
-    sql`UPDATE revisao_ppc_listas_pendencias SET atualizada_em = ${data}, versao = versao + 1 WHERE id = ${id}`;
+    sql`UPDATE revisao_ppc_listas_pendencias SET atualizada_em = ${data}, versao = versao + 1, arquivada_em = NULL WHERE id = ${id}`;
 
   /* ------------------------------------------------------------ listas */
 
@@ -728,8 +731,14 @@ const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const resumosListas = sql<{ id: string; arquivo: string; curso: string | null; atualizada_em: string }>`
-    SELECT id, arquivo, atualizada_em,
+  const resumosListas = sql<{
+    id: string;
+    arquivo: string;
+    curso: string | null;
+    atualizada_em: string;
+    arquivada_em: string | null;
+  }>`
+    SELECT id, arquivo, atualizada_em, arquivada_em,
       CASE
         WHEN json_valid(resultado) AND json_type(resultado, '$.curso.cnct.denominacao') = 'text'
         THEN json_extract(resultado, '$.curso.cnct.denominacao')
@@ -743,6 +752,7 @@ const make = Effect.gen(function* () {
         arquivo: l.arquivo,
         curso: typeof l.curso === "string" ? l.curso : null,
         atualizadaEm: l.atualizada_em,
+        arquivadaEm: l.arquivada_em,
       })),
     ),
     Effect.orDie,
@@ -907,7 +917,7 @@ const make = Effect.gen(function* () {
             resultado = ${yield* codificarResultado(a.resultado)}, versao = versao + 1, versao_copia = versao + 1,
             sha256_conferido = CASE WHEN arquivo_acompanhado = ${a.arquivo} THEN ${a.sha256} ELSE NULL END,
             arquivo_acompanhado = CASE WHEN arquivo_acompanhado = ${a.arquivo} THEN arquivo_acompanhado ELSE NULL END,
-            codigo_conferido = 0, markdown_conferido = NULL, atualizada_em = ${data}
+            codigo_conferido = 0, markdown_conferido = NULL, atualizada_em = ${data}, arquivada_em = NULL
           WHERE id = ${id}
         `;
       }),
@@ -1038,7 +1048,7 @@ const make = Effect.gen(function* () {
         yield* sql`
           UPDATE revisao_ppc_listas_pendencias SET resultado = ${resultado}, resultados_ia = ${resultadosIa},
             revisao_id = ${m.revisao}, provider = ${m.provider}, modelo = ${m.modelo},
-            versao = versao + 1, atualizada_em = ${data}
+            versao = versao + 1, atualizada_em = ${data}, arquivada_em = NULL
           WHERE id = ${id}
         `;
       }),
@@ -1079,6 +1089,12 @@ const make = Effect.gen(function* () {
 
   const usoLista = Effect.fn("RevisoesPpc.usoLista")(function* (id: string) {
     return somarUsos(yield* lerUsos(yield* sql`SELECT uso FROM revisao_ppc_acoes_ia WHERE lista_id = ${id}`));
+  }, Effect.orDie);
+
+  const arquivarLista = Effect.fn("RevisoesPpc.arquivarLista")(function* (id: string, sim: boolean) {
+    const data = sim ? yield* agora : null;
+    yield* sql`UPDATE revisao_ppc_listas_pendencias SET arquivada_em = ${data} WHERE id = ${id}`;
+    yield* avisar(id);
   }, Effect.orDie);
 
   const apagarLista = Effect.fn("RevisoesPpc.apagarLista")(function* (id: string) {
@@ -1366,6 +1382,7 @@ const make = Effect.gen(function* () {
     trocarResultado,
     gravarAcao,
     usoLista,
+    arquivarLista,
     apagarLista,
     acrescentarPendencias,
     expirarListas,

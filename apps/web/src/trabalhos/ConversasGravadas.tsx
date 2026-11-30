@@ -39,6 +39,8 @@ export interface ConversasGravadas {
   readonly atividades: ReadonlyMap<string, Atividade>;
   /** As atividades pela rota (a leitura com IA de uma revisão, pela rota da revisão). */
   readonly atividadesPorRota: ReadonlyMap<string, Atividade>;
+  /** As rotas que têm alguma atividade rodando ou pedindo permissão (bloqueiam arquivar). */
+  readonly rotasEmAndamento: ReadonlySet<string>;
   /** A escolha de mostrar (`true`) ou esconder as conversas de cada trabalho, pelo id dele, nesta janela. */
   readonly escolhas: ReadonlyMap<string, boolean>;
   readonly escolher: (trabalho: string, aberta: boolean) => void;
@@ -82,9 +84,11 @@ export function ProvedorConversasGravadas({ children }: { readonly children: Rea
   );
   // Uma atividade por rota: a que espera a pessoa vale mais que a que só roda.
   const atividadesPorRota = new Map<string, Atividade>();
+  const rotasEmAndamento = new Set<string>();
   for (const atividade of todas) {
     const ja = atividadesPorRota.get(atividade.rota);
     if (ja === undefined || ja.situacao === "andamento") atividadesPorRota.set(atividade.rota, atividade);
+    if (atividade.situacao === "andamento" || atividade.situacao === "permissao") rotasEmAndamento.add(atividade.rota);
   }
   // A lista recarrega quando uma atividade muda de situação (o título e a data vêm com ela).
   const gatilhoAtividades = todas
@@ -147,7 +151,18 @@ export function ProvedorConversasGravadas({ children }: { readonly children: Rea
 
   return (
     <Contexto
-      value={{ lista, trabalhos, atividades, atividadesPorRota, escolhas, escolher, catalogo, agora, recarregar }}
+      value={{
+        lista,
+        trabalhos,
+        atividades,
+        atividadesPorRota,
+        rotasEmAndamento,
+        escolhas,
+        escolher,
+        catalogo,
+        agora,
+        recarregar,
+      }}
     >
       {children}
     </Contexto>

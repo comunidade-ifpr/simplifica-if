@@ -6,9 +6,19 @@
  * rota das atividades, e navega por ela. Funções puras.
  */
 import type { ResumoConversa } from "@simplifica-if/contratos-app";
+import type { NotaApagar, TextosApagar } from "../apagar/textos.ts";
 
 /** O que o ícone do trabalho mostra: `documento` (a revisão de um PPC). */
 export type TipoTrabalho = "documento";
+
+/** O que o diálogo de apagar precisa para apagar um trabalho de módulo sem o núcleo conhecer o módulo. */
+export interface ApagamentoDeTrabalho {
+  readonly textos: TextosApagar;
+  /** `aoApagadoNoServidor`: chamado assim que o servidor apagou, antes de passos locais como a Lixeira. */
+  readonly confirmar: (pastaParaLixeira: boolean, aoApagadoNoServidor?: () => void) => Promise<NotaApagar | null>;
+  /** Chamado ao fechar o diálogo depois de apagado (ex.: limpar o estado da tela do módulo). */
+  readonly aoApagar?: (() => void) | undefined;
+}
 
 /** Um trabalho de módulo na lista. */
 export interface TrabalhoDeModulo {
@@ -21,6 +31,12 @@ export interface TrabalhoDeModulo {
   readonly rota: string;
   /** O último uso (ISO 8601). */
   readonly usadoEm: string;
+  /** Quando foi arquivado (ISO 8601), ou ausente nos trabalhos ativos. */
+  readonly arquivadaEm?: string | undefined;
+  /** Arquiva (`true`) ou desarquiva o trabalho no servidor. */
+  readonly arquivar?: ((arquivar: boolean) => Promise<void>) | undefined;
+  /** Prepara os textos e a confirmação para apagar o trabalho pelo diálogo do núcleo. */
+  readonly prepararApagar?: (() => Promise<ApagamentoDeTrabalho | undefined>) | undefined;
 }
 
 /** Os trabalhos dos módulos, como a composição os junta. */
@@ -45,39 +61,65 @@ const tempo = (iso: string): number => {
 const maisRecente = (a: string, b: string): string => (tempo(b) > tempo(a) ? b : a);
 
 /**
- * Os trabalhos com as conversas cuja `origem.rota` é igual à rota deles, e as outras conversas (sem origem,
- * com a origem sem rota, "revisão apagada", ou com uma rota que nenhum trabalho tem) no primeiro nível. A
- * ordem e os grupos por data ficam com `agruparPorData`, pelo `usadoEm`.
+ * Separa os trabalhos e conversas entre ativos ("Seus trabalhos") e arquivados ("Arquivados"):
+ * - trabalho arquivado leva todas as conversas filhas dele para `arquivados`, salvo se alguma filha teve
+ *   atividade depois do arquivamento (ex.: nova mensagem numa conversa já aberta), caso em que volta a `ativos`;
+ * - trabalho ativo fica em `ativos` com as filhas ativas; uma filha arquivada à parte vai a `arquivados`,
+ *   mantendo a origem;
+ * - conversa solta (sem trabalho correspondente) segue o próprio `arquivadaEm`.
  */
-export function juntarTrabalhos(
+export function separarTrabalhos(
   trabalhos: ReadonlyArray<TrabalhoDeModulo>,
   conversas: ReadonlyArray<ResumoConversa>,
-): ReadonlyArray<ItemTrabalhos> {
-  const porRota = new Map<string, Array<ResumoConversa>>();
-  for (const trabalho of trabalhos) if (!porRota.has(trabalho.rota)) porRota.set(trabalho.rota, []);
-  const soltas: Array<ItemTrabalhos> = [];
+): {
+  readonly ativos: ReadonlyArray<ItemTrabalhos>;
+  readonly arquivados: ReadonlyArray<ItemTrabalhos>;
+} {
+  // Dois trabalhos com a mesma rota: as conversas ficam com o primeiro, sem se repetir.
+  const porRota = new Map<string, { readonly trabalho: TrabalhoDeModulo; readonly filhas: Array<ResumoConversa> }>();
+  for (const trabalho of trabalhos)
+    if (!porRota.has(trabalho.rota)) porRota.set(trabalho.rota, { trabalho, filhas: [] });
+  const soltasAtivas: Array<ItemTrabalhos> = [];
+  const soltasArquivadas: Array<ItemTrabalhos> = [];
   for (const conversa of conversas) {
     const rota = conversa.origem?.rota;
-    const filhas = rota == null ? undefined : porRota.get(rota);
-    if (filhas === undefined) soltas.push({ tipo: "conversa", conversa, usadoEm: conversa.atualizadaEm });
-    else filhas.push(conversa);
+    const dono = rota == null ? undefined : porRota.get(rota);
+    if (dono !== undefined) {
+      if (dono.trabalho.arquivadaEm !== undefined) dono.filhas.push(conversa);
+      else if (conversa.arquivadaEm !== undefined)
+        soltasArquivadas.push({ tipo: "conversa", conversa, usadoEm: conversa.atualizadaEm });
+      else dono.filhas.push(conversa);
+    } else if (conversa.arquivadaEm !== undefined) {
+      soltasArquivadas.push({ tipo: "conversa", conversa, usadoEm: conversa.atualizadaEm });
+    } else {
+      soltasAtivas.push({ tipo: "conversa", conversa, usadoEm: conversa.atualizadaEm });
+    }
   }
-  // Dois trabalhos com a mesma rota: as conversas ficam com o primeiro, sem se repetir.
-  const comFilhas = new Set<string>();
-  const dosModulos = trabalhos.map((trabalho): ItemTrabalhos => {
-    const primeiro = !comFilhas.has(trabalho.rota);
-    comFilhas.add(trabalho.rota);
-    const filhas = [...((primeiro ? porRota.get(trabalho.rota) : undefined) ?? [])].sort(
+  const vistos = new Set<string>();
+  const trabalhosAtivos: Array<ItemTrabalhos> = [];
+  const trabalhosArquivados: Array<ItemTrabalhos> = [];
+  for (const trabalho of trabalhos) {
+    const primeiro = !vistos.has(trabalho.rota);
+    vistos.add(trabalho.rota);
+    const filhas = [...((primeiro ? porRota.get(trabalho.rota)?.filhas : undefined) ?? [])].sort(
       (a, b) => tempo(b.atualizadaEm) - tempo(a.atualizadaEm),
     );
-    return {
+    const item: ItemTrabalhos = {
       tipo: "trabalho",
       trabalho,
       filhas,
       usadoEm: filhas.reduce((data, filha) => maisRecente(data, filha.atualizadaEm), trabalho.usadoEm),
     };
-  });
-  return [...dosModulos, ...soltas];
+    const reativadoPorFilha =
+      trabalho.arquivadaEm !== undefined &&
+      filhas.some((filha) => tempo(filha.atualizadaEm) > tempo(trabalho.arquivadaEm!));
+    if (trabalho.arquivadaEm !== undefined && !reativadoPorFilha) trabalhosArquivados.push(item);
+    else trabalhosAtivos.push(item);
+  }
+  return {
+    ativos: [...trabalhosAtivos, ...soltasAtivas],
+    arquivados: [...trabalhosArquivados, ...soltasArquivadas],
+  };
 }
 
 /** A chave de um item, única na lista (o id da conversa não se confunde com o de um trabalho). */

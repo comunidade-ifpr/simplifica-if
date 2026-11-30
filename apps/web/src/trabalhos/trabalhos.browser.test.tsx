@@ -466,3 +466,53 @@ it("apagar a revisão atualiza “Seus trabalhos” sem navegar: mantendo as con
   expect(app.roteador.state.location.pathname).toBe("/revisao-ppc");
   await expect.element(linha).toBeVisible();
 });
+
+it("botão direito e Arquivados: arquiva e desarquiva conversas, também com a lista por cima", async () => {
+  await page.viewport(1600, 900);
+  await using _app = await montarApp(servidor, "/");
+  await pedir("Conversa para arquivar no contexto");
+  const item = trabalhos().getByRole("link", { name: /Conversa para arquivar no contexto/ });
+  await expect.element(item).toBeVisible();
+  expect(trabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
+
+  // Botão direito abre o menu de contexto; Arquivar tira da lista ativa e mostra o rodapé "Arquivados".
+  await userEvent.click(item, { button: "right" });
+  await page.getByRole("menuitem", { name: "Arquivar" }).click();
+  await expect.element(item).not.toBeInTheDocument();
+  const rodape = trabalhos().getByRole("button", { name: /Arquivados/ });
+  await expect.element(rodape).toBeVisible();
+  semIngles();
+
+  // Abre Arquivados, desarquiva pelo botão direito e volta automaticamente para "Seus trabalhos".
+  await rodape.click();
+  await expect.element(trabalhos().getByRole("heading", { name: "Arquivados" })).toBeVisible();
+  const arquivado = trabalhos().getByRole("link", { name: /Conversa para arquivar no contexto/ });
+  await expect.element(arquivado).toBeVisible();
+  await userEvent.click(arquivado, { button: "right" });
+  await page.getByRole("menuitem", { name: "Desarquivar" }).click();
+  await expect.element(trabalhos().getByRole("heading", { name: "Arquivados" })).not.toBeInTheDocument();
+  await expect.element(item).toBeVisible();
+  semIngles();
+
+  // Na janela estreita (lista por cima), clicar com o botão direito e apertar Esc fecha só o menu, sem fechar a lista.
+  await page.viewport(800, 560);
+  await expect.poll(formaDaLista).toBeUndefined();
+  await userEvent.keyboard(ATALHO_B);
+  await expect.element(trabalhos()).toBeVisible();
+  await userEvent.click(item, { button: "right" });
+  await expect.element(page.getByRole("menuitem", { name: "Arquivar" })).toBeVisible();
+  expect(formaDaLista()).toBe("por-cima");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("menuitem", { name: "Arquivar" })).not.toBeInTheDocument();
+  await expect.element(trabalhos()).toBeVisible();
+  expect(formaDaLista()).toBe("por-cima");
+
+  // Pelo botão ⋯ (descoberta/teclado), arquiva sem fechar a lista por cima.
+  await trabalhos()
+    .getByRole("button", { name: "Mais ações da conversa “Conversa para arquivar no contexto”" })
+    .click();
+  await page.getByRole("menuitem", { name: "Arquivar" }).click();
+  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(item).not.toBeInTheDocument();
+  await expect.element(trabalhos().getByRole("button", { name: /Arquivados/ })).toBeVisible();
+});

@@ -435,3 +435,9 @@ export const migrarVocabularioRevisaoPpc = Effect.gen(function* () {
     if (novo !== null) yield* sql`UPDATE revisao_ppc_listas_pendencias SET resultados_ia = ${novo} WHERE id = ${l.id}`;
   }
 });
+
+/** Migração 9: arquivamento da revisão na lista "Seus trabalhos" (`arquivada_em`, ISO 8601 ou nulo). */
+export const adicionarArquivamento = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias ADD COLUMN arquivada_em TEXT`;
+});

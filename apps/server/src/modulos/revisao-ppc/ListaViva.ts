@@ -160,6 +160,8 @@ export class ListaViva extends Context.Service<
       cnct: string,
       forma: string | undefined,
     ) => Effect.Effect<ListaPendencias, FalhaRevisaoPpc>;
+    /** Arquiva (`true`) ou desarquiva a lista; recusa arquivar com conferência com IA em andamento. */
+    readonly arquivar: (id: string, arquivar: boolean) => Effect.Effect<void, FalhaRevisaoPpc>;
     /**
      * Apaga a lista (o texto do PPC, as pendências, o histórico e o uso das ações) e todas as leituras com
      * IA dela, concluídas ou não, parando a que estiver rodando. A cópia comentada e o original ficam: são
@@ -1362,6 +1364,22 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
 
   const resumos = persistencia.resumosListas;
 
+  const arquivar = Effect.fn("ListaViva.arquivar")(function* (id: string, sim: boolean) {
+    yield* persistencia.comTravaDaLista(
+      id,
+      Effect.gen(function* () {
+        const registro = yield* buscar(id);
+        if (sim) {
+          const emAndamento = (yield* persistencia.revisoesDaLista(id)).some((r) => r.situacao === "em_andamento");
+          if (emAndamento) {
+            return yield* falha(registro.arquivo, "Pause a conferência com IA antes de arquivar esta revisão.");
+          }
+        }
+        yield* persistencia.arquivarLista(id, sim);
+      }),
+    );
+  });
+
   /**
    * Na vez das escritas da lista (`comTravaDaLista`): nenhuma troca de curso, arquivo novo ou revisão do
    * mesmo arquivo muda a lista no meio. A leitura com IA que espera a vez para mesclar é interrompida ali.
@@ -1390,6 +1408,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
     resumos,
     expirar,
     trocarCurso,
+    arquivar,
     apagar,
     exportarDiscordancias,
     marcar,

@@ -1,50 +1,109 @@
 /**
  * Um trabalho de módulo na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisões 4 a 6): o ícone do
  * tipo, o título, o subtítulo e o estado escrito pela atividade da rota dele ("IA: 7 de 12 partes"); o clique
- * leva à rota. Embaixo, as conversas que nasceram dele, recuadas numa lista aninhada, quando aparecem
- * (`filhasAparecem`), e o botão "N conversas", que as mostra e esconde. Na seleção, só as conversas são
- * marcáveis: o trabalho fica sem link e sem caixa (apagar a revisão é na tela dela), e as conversas ficam à
- * vista, com o botão desabilitado. Quando as conversas recolhem sozinhas com o foco numa delas, o foco vai ao
- * botão, sem cair no corpo da página (o que fecharia a lista por cima).
+ * leva à rota. O botão direito (menu de contexto) e o ⋯ no hover oferecem "Arquivar" / "Desarquivar" e
+ * "Apagar…", sobre o cabeçalho do trabalho (as conversas filhas embaixo têm o próprio menu).
+ *
+ * Embaixo, as conversas que nasceram dele, recuadas numa lista aninhada, quando aparecem (`filhasAparecem`),
+ * e o botão "N conversas", que as mostra e esconde. Quando as conversas recolhem sozinhas com o foco numa
+ * delas, o foco vai ao botão, sem cair no corpo da página (o que fecharia a lista por cima).
  */
 import type { Atividade, ResumoConversa } from "@simplifica-if/contratos-app";
-import { ChevronRightIcon, FileTextIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  FileTextIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
-import type { Selecao } from "../apagar/Selecao.tsx";
 import { LinkDaRota } from "../components/LinkDaRota.tsx";
-import { EstadoEscrito, estadoDaAtividade, LinhaConversa } from "./LinhaConversa.tsx";
 import { Button } from "../components/ui/button.tsx";
+import {
+  ContextMenu,
+  ContextMenuItem,
+  ContextMenuPopup,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "../components/ui/context-menu.tsx";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu.tsx";
 import { cn } from "../lib/utils.ts";
 import type { TipoTrabalho, TrabalhoDeModulo } from "./itens.ts";
+import { EstadoEscrito, estadoDaAtividade, LinhaConversa } from "./LinhaConversa.tsx";
 
 const ICONES: Readonly<Record<TipoTrabalho, typeof FileTextIcon>> = { documento: FileTextIcon };
 
 const contagem = (n: number) => (n === 1 ? "1 conversa" : `${n} conversas`);
 
+/** As ações de um trabalho no menu de contexto (botão direito) e no menu ⋯. */
+function AcoesTrabalho({
+  Item,
+  Separador,
+  arquivado,
+  emAndamento,
+  aoArquivar,
+  aoApagar,
+}: {
+  readonly Item: typeof MenuItem | typeof ContextMenuItem;
+  readonly Separador: typeof MenuSeparator | typeof ContextMenuSeparator;
+  readonly arquivado: boolean;
+  readonly emAndamento: boolean;
+  readonly aoArquivar?: ((arquivar: boolean) => void) | undefined;
+  readonly aoApagar?: (() => void) | undefined;
+}) {
+  return (
+    <>
+      {aoArquivar === undefined ? null : arquivado ? (
+        <Item onClick={() => aoArquivar(false)}>
+          <ArchiveRestoreIcon aria-hidden /> Desarquivar
+        </Item>
+      ) : (
+        <Item disabled={emAndamento} onClick={() => aoArquivar(true)}>
+          <ArchiveIcon aria-hidden /> Arquivar
+        </Item>
+      )}
+      {aoArquivar !== undefined && aoApagar !== undefined ? <Separador /> : null}
+      {aoApagar === undefined ? null : (
+        <Item className="text-destructive-foreground [&_svg]:text-destructive-foreground" onClick={aoApagar}>
+          <Trash2Icon aria-hidden /> Apagar…
+        </Item>
+      )}
+    </>
+  );
+}
+
 export function LinhaTrabalho({
   trabalho,
   filhas,
   atividade,
+  bloqueadoArquivar = false,
   atual,
   conversaDaTela,
   filhasAVista,
   aoMostrarFilhas,
-  selecao,
-  aoApagar,
+  aoArquivarTrabalho,
+  aoApagarTrabalho,
+  aoArquivarConversa,
+  aoApagarConversa,
   aoEscolher,
 }: {
   readonly trabalho: TrabalhoDeModulo;
   readonly filhas: ReadonlyArray<ResumoConversa>;
   /** A atividade cuja rota é a do trabalho (a leitura com IA da revisão), se há. */
   readonly atividade: Atividade | undefined;
+  /** Alguma atividade da revisão ou conversa filha impede arquivar agora. */
+  readonly bloqueadoArquivar?: boolean | undefined;
   /** O trabalho está na tela: fica marcado (`aria-current`). */
   readonly atual: boolean;
   /** O id da conversa da tela, que fica marcada entre as filhas. */
   readonly conversaDaTela: string | undefined;
   readonly filhasAVista: boolean;
   readonly aoMostrarFilhas: (mostrar: boolean) => void;
-  readonly selecao: Selecao;
-  readonly aoApagar: (conversa: ResumoConversa) => void;
+  readonly aoArquivarTrabalho?: ((arquivar: boolean) => void) | undefined;
+  readonly aoApagarTrabalho?: (() => void) | undefined;
+  readonly aoArquivarConversa: (conversa: ResumoConversa, arquivar: boolean) => void;
+  readonly aoApagarConversa: (conversa: ResumoConversa) => void;
   readonly aoEscolher?: (() => void) | undefined;
 }) {
   const id = useId();
@@ -64,6 +123,9 @@ export function LinhaTrabalho({
     if (foco === null || foco === document.body) botao.current?.focus({ preventScroll: true });
   }, [filhasAVista]);
   const estado = atividade === undefined ? undefined : estadoDaAtividade(atividade);
+  const arquivado = trabalho.arquivadaEm !== undefined;
+  const emAndamento = bloqueadoArquivar || atividade?.situacao === "andamento" || atividade?.situacao === "permissao";
+  const temAcoes = aoArquivarTrabalho !== undefined || aoApagarTrabalho !== undefined;
   const corpo: ReactNode = (
     <>
       <Icone aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground" />
@@ -85,29 +147,62 @@ export function LinhaTrabalho({
       </span>
     </>
   );
-  const classeCorpo = "flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm";
+  const acoes = {
+    arquivado,
+    emAndamento,
+    aoArquivar: aoArquivarTrabalho,
+    aoApagar: aoApagarTrabalho,
+  };
+  const cabecalhoConteudo = (
+    <>
+      <LinkDaRota
+        href={trabalho.rota}
+        aria-current={atual ? "page" : undefined}
+        onClick={() => aoEscolher?.()}
+        className="flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {corpo}
+      </LinkDaRota>
+      {temAcoes ? (
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Mais ações de “${trabalho.titulo}”`}
+                // O rótulo leva o título, que é texto da pessoa.
+                data-conteudo
+                title="Mais ações"
+                className="mt-1 mr-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
+              />
+            }
+          >
+            <EllipsisIcon />
+          </MenuTrigger>
+          <MenuPopup onContextMenu={(evento) => evento.stopPropagation()}>
+            <AcoesTrabalho Item={MenuItem} Separador={MenuSeparator} {...acoes} />
+          </MenuPopup>
+        </Menu>
+      ) : null}
+    </>
+  );
+  const classeCabecalho = cn(
+    "group flex items-start gap-1 rounded-md hover:bg-accent",
+    atual && "bg-card shadow-[inset_3px_0_0_var(--foreground)] ring-1 ring-border",
+  );
   return (
     <li className="flex flex-col" data-trabalho={trabalho.id}>
-      <div
-        className={cn(
-          "flex items-start rounded-md",
-          !selecao.ativa && "hover:bg-accent",
-          atual && "bg-card shadow-[inset_3px_0_0_var(--foreground)] ring-1 ring-border",
-        )}
-      >
-        {selecao.ativa ? (
-          <span className={classeCorpo}>{corpo}</span>
-        ) : (
-          <LinkDaRota
-            href={trabalho.rota}
-            aria-current={atual ? "page" : undefined}
-            onClick={() => aoEscolher?.()}
-            className={cn(classeCorpo, "outline-none focus-visible:ring-2 focus-visible:ring-ring")}
-          >
-            {corpo}
-          </LinkDaRota>
-        )}
-      </div>
+      {temAcoes ? (
+        <ContextMenu>
+          <ContextMenuTrigger render={<div className={classeCabecalho} />}>{cabecalhoConteudo}</ContextMenuTrigger>
+          <ContextMenuPopup>
+            <AcoesTrabalho Item={ContextMenuItem} Separador={ContextMenuSeparator} {...acoes} />
+          </ContextMenuPopup>
+        </ContextMenu>
+      ) : (
+        <div className={classeCabecalho}>{cabecalhoConteudo}</div>
+      )}
       {filhas.length === 0 ? null : (
         <>
           <span id={`${id}-rotulo`} hidden>
@@ -117,7 +212,6 @@ export function LinhaTrabalho({
             ref={botao}
             variant="ghost"
             size="xs"
-            disabled={selecao.ativa}
             aria-describedby={idTitulo}
             aria-expanded={filhasAVista}
             aria-controls={filhasAVista ? idFilhas : undefined}
@@ -151,8 +245,9 @@ export function LinhaTrabalho({
                   key={conversa.id}
                   conversa={conversa}
                   atual={conversa.id === conversaDaTela}
-                  selecao={selecao}
-                  aoApagar={() => aoApagar(conversa)}
+                  // Filha de trabalho já arquivado segue o arquivamento do pai; de trabalho ativo, arquiva à parte.
+                  aoArquivar={arquivado ? undefined : (sim) => aoArquivarConversa(conversa, sim)}
+                  aoApagar={() => aoApagarConversa(conversa)}
                   aoEscolher={aoEscolher}
                 />
               ))}

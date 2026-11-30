@@ -5,8 +5,8 @@ import {
   chaveDoItem,
   filhasAparecem,
   type ItemTrabalhos,
-  juntarTrabalhos,
   rotaAberta,
+  separarTrabalhos,
   type TrabalhoDeModulo,
 } from "./itens.ts";
 
@@ -40,9 +40,9 @@ const resumo = (itens: ReadonlyArray<ItemTrabalhos>) =>
     item.tipo === "conversa" ? chaveDoItem(item) : [chaveDoItem(item), item.filhas.map((f) => f.id)],
   );
 
-describe("juntarTrabalhos", () => {
+describe("separarTrabalhos", () => {
   it("a conversa cuja origem tem a rota do trabalho vira filha dele, da mais recente para a mais antiga", () => {
-    const itens = juntarTrabalhos(
+    const { ativos } = separarTrabalhos(
       [trabalho("a", dia(3)), trabalho("b", dia(4))],
       [
         conversa("livre", dia(0)),
@@ -51,7 +51,7 @@ describe("juntarTrabalhos", () => {
         conversa("da-b", dia(2), "/revisao-ppc?id=b"),
       ],
     );
-    assert.deepStrictEqual(resumo(itens), [
+    assert.deepStrictEqual(resumo(ativos), [
       ["trabalho:revisao-ppc:a", ["da-a-nova", "da-a-antiga"]],
       ["trabalho:revisao-ppc:b", ["da-b"]],
       "conversa:livre",
@@ -59,7 +59,7 @@ describe("juntarTrabalhos", () => {
   });
 
   it("a conversa sem origem, com a origem sem rota (revisão apagada) ou com uma rota que nenhum trabalho tem fica no primeiro nível", () => {
-    const itens = juntarTrabalhos(
+    const { ativos } = separarTrabalhos(
       [trabalho("a", dia(0))],
       [
         conversa("sem-origem", dia(0)),
@@ -69,7 +69,7 @@ describe("juntarTrabalhos", () => {
         conversa("parecida", dia(0), "/revisao-ppc?id=a&x=1"),
       ],
     );
-    assert.deepStrictEqual(resumo(itens), [
+    assert.deepStrictEqual(resumo(ativos), [
       ["trabalho:revisao-ppc:a", []],
       "conversa:sem-origem",
       "conversa:apagada",
@@ -80,20 +80,25 @@ describe("juntarTrabalhos", () => {
 
   it("dois trabalhos com a mesma rota: as conversas ficam com o primeiro, sem se repetir", () => {
     const repetido = { ...trabalho("a", dia(2)), id: "outro:a" };
-    const itens = juntarTrabalhos([trabalho("a", dia(1)), repetido], [conversa("da-a", dia(0), "/revisao-ppc?id=a")]);
-    assert.deepStrictEqual(resumo(itens), [
+    const { ativos } = separarTrabalhos(
+      [trabalho("a", dia(1)), repetido],
+      [conversa("da-a", dia(0), "/revisao-ppc?id=a")],
+    );
+    assert.deepStrictEqual(resumo(ativos), [
       ["trabalho:revisao-ppc:a", ["da-a"]],
       ["trabalho:outro:a", []],
     ]);
   });
 
   it("sem trabalhos (a carga deles falhou), as conversas ficam todas no primeiro nível", () => {
-    const itens = juntarTrabalhos([], [conversa("da-a", dia(0), "/revisao-ppc?id=a"), conversa("livre", dia(1))]);
-    assert.deepStrictEqual(resumo(itens), ["conversa:da-a", "conversa:livre"]);
+    const { ativos } = separarTrabalhos([], [conversa("da-a", dia(0), "/revisao-ppc?id=a"), conversa("livre", dia(1))]);
+    assert.deepStrictEqual(resumo(ativos), ["conversa:da-a", "conversa:livre"]);
   });
 
   it("o último uso do trabalho é o mais recente entre o dele e o das filhas", () => {
-    const [comFilhaNova, semFilhas, comFilhaVelha] = juntarTrabalhos(
+    const {
+      ativos: [comFilhaNova, semFilhas, comFilhaVelha],
+    } = separarTrabalhos(
       [trabalho("a", dia(10)), trabalho("b", dia(2)), trabalho("c", dia(1))],
       [conversa("da-a", dia(0, 7), "/revisao-ppc?id=a"), conversa("da-c", dia(6), "/revisao-ppc?id=c")],
     );
@@ -105,11 +110,11 @@ describe("juntarTrabalhos", () => {
   it("os grupos por data contam os itens do primeiro nível, e o trabalho vai ao grupo da filha mais recente", () => {
     const filhas = Array.from({ length: 15 }, (_, i) => conversa(`da-a-${i}`, dia(20 + i), "/revisao-ppc?id=a"));
     const antigas = Array.from({ length: 12 }, (_, i) => conversa(`antiga-${i}`, dia(10 + i)));
-    const itens = juntarTrabalhos(
+    const { ativos } = separarTrabalhos(
       [trabalho("a", dia(30)), trabalho("b", dia(40))],
       [conversa("da-b", dia(0), "/revisao-ppc?id=b"), ...filhas, ...antigas],
     );
-    const grupos = agruparPorData(itens, (item) => item.usadoEm, AGORA);
+    const grupos = agruparPorData(ativos, (item) => item.usadoEm, AGORA);
     assert.deepStrictEqual(
       grupos.map((g) => [g.grupo, g.itens.length, g.ocultos]),
       [
@@ -120,8 +125,40 @@ describe("juntarTrabalhos", () => {
     );
     assert.strictEqual(chaveDoItem(grupos[0]!.itens[0]!), "trabalho:revisao-ppc:b");
     // A revisão "a" vai pela filha mais recente (20 dias), depois das conversas de 10 a 19 dias.
-    const fim = agruparPorData(itens, (item) => item.usadoEm, AGORA, 50);
+    const fim = agruparPorData(ativos, (item) => item.usadoEm, AGORA, 50);
     assert.strictEqual(chaveDoItem(fim.at(-1)!.itens.at(-3)!), "trabalho:revisao-ppc:a");
+  });
+
+  it("trabalho arquivado leva todas as filhas para arquivados; filha arquivada de trabalho ativo sai para arquivados", () => {
+    const revisaoAtiva = trabalho("ativa", dia(2));
+    const revisaoArquivada: TrabalhoDeModulo = { ...trabalho("arquivada", dia(3)), arquivadaEm: dia(1) };
+    const filhaAtiva = conversa("filha-ativa", dia(1), "/revisao-ppc?id=ativa");
+    const filhaArquivada: ResumoConversa = {
+      ...conversa("filha-arquivada", dia(1), "/revisao-ppc?id=ativa"),
+      arquivadaEm: dia(0),
+    };
+    const filhaDeArquivada = conversa("filha-de-arquivada", dia(2), "/revisao-ppc?id=arquivada");
+    const soltaAtiva = conversa("solta-ativa", dia(0));
+    const soltaArquivada: ResumoConversa = { ...conversa("solta-arquivada", dia(0)), arquivadaEm: dia(0) };
+
+    const { ativos, arquivados } = separarTrabalhos(
+      [revisaoAtiva, revisaoArquivada],
+      [filhaAtiva, filhaArquivada, filhaDeArquivada, soltaAtiva, soltaArquivada],
+    );
+    assert.deepStrictEqual(resumo(ativos), [["trabalho:revisao-ppc:ativa", ["filha-ativa"]], "conversa:solta-ativa"]);
+    assert.deepStrictEqual(resumo(arquivados), [
+      ["trabalho:revisao-ppc:arquivada", ["filha-de-arquivada"]],
+      "conversa:filha-arquivada",
+      "conversa:solta-arquivada",
+    ]);
+  });
+
+  it("trabalho arquivado volta para ativos quando uma conversa filha tem mensagem depois do arquivamento", () => {
+    const revisaoArquivada: TrabalhoDeModulo = { ...trabalho("arquivada", dia(3)), arquivadaEm: dia(1, 8) };
+    const filhaMaisNova = conversa("filha-nova", dia(1, 9), "/revisao-ppc?id=arquivada");
+    const { ativos, arquivados } = separarTrabalhos([revisaoArquivada], [filhaMaisNova]);
+    assert.deepStrictEqual(resumo(ativos), [["trabalho:revisao-ppc:arquivada", ["filha-nova"]]]);
+    assert.deepStrictEqual(resumo(arquivados), []);
   });
 });
 

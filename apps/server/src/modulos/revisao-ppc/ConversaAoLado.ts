@@ -111,6 +111,8 @@ export class ConversaAoLado extends Context.Service<
     readonly conversarSobre: (
       entrada: EntradaConversarSobre,
     ) => Effect.Effect<ConversaSobre, FalhaRevisaoPpc | AvisoNaoAceito | Motor.FalhaProvider | FalhaPasta>;
+    /** Arquiva (`true`) ou desarquiva a revisão na lista "Seus trabalhos". */
+    readonly arquivarLista: (id: string, arquivar: boolean) => Effect.Effect<void, FalhaRevisaoPpc>;
     /** Apaga a revisão (`ListaViva.apagar`); as conversas ao lado ficam, com a origem "revisão apagada". */
     readonly apagarLista: (id: string) => Effect.Effect<void>;
     /**
@@ -227,6 +229,7 @@ export const resumoDaRevisao = (lista: RevisoesPpc.ResumoLista): ResumoRevisaoPp
   curso: lista.curso,
   rota: rotaDaRevisao(lista.id),
   atualizadaEm: lista.atualizadaEm,
+  ...(lista.arquivadaEm === null ? {} : { arquivadaEm: lista.arquivadaEm }),
 });
 
 /** A instrução que vai na ficha do PPC (e fica à vista na mensagem gravada). */
@@ -428,6 +431,8 @@ const make = Effect.gen(function* () {
             yield* persistencia.ligarConversa(registro.id, conversa, pasta, entrada.pendencia ?? null);
             nova = true;
           }
+          // Conversar sobre uma revisão arquivada a traz de volta para "Seus trabalhos".
+          yield* persistencia.arquivarLista(registro.id, false);
 
           let ppc: ConversaSobre["ppc"] = null;
           if (entrada.ppc) {
@@ -478,6 +483,24 @@ const make = Effect.gen(function* () {
     const rota = rotaDaRevisao(id);
     const daOrigem = (yield* historico.listar).filter((c) => c.origem?.rota === rota).map((c) => c.id);
     return new Set([...ligadas, ...daOrigem]);
+  });
+
+  const arquivarLista = Effect.fn("ConversaAoLado.arquivarLista")(function* (id: string, arquivar: boolean) {
+    if (!arquivar) return yield* viva.arquivar(id, false);
+    const ligadas = (yield* persistencia.conversasDaLista(id)).map((l) => l.conversa);
+    const filhas = yield* conversasDaRevisao(id, ligadas);
+    for (const conversa of filhas) {
+      const registro = yield* historico.buscar(conversa);
+      if (Option.isSome(registro) && registro.value.estado === "respondendo") {
+        return yield* new FalhaRevisaoPpc({
+          arquivo: "",
+          motivo: "Aguarde a conversa desta revisão terminar antes de arquivar.",
+        });
+      }
+    }
+    yield* viva.arquivar(id, true);
+    // Arquivar a revisão também dispensa "resposta pronta" das conversas filhas na bandeja.
+    for (const conversa of filhas) yield* conversas.marcarVista(conversa).pipe(Effect.ignore);
   });
 
   const apagarLista = Effect.fn("ConversaAoLado.apagarLista")(function* (id: string) {
@@ -550,6 +573,7 @@ const make = Effect.gen(function* () {
 
   return ConversaAoLado.of({
     conversarSobre,
+    arquivarLista,
     apagarLista,
     listas: expirar.pipe(Effect.andThen(viva.todas)),
     resumos: expirar.pipe(

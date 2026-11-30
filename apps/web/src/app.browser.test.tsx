@@ -504,32 +504,36 @@ it("Início enxuto: os atalhos “Ou comece por” à vista também com conversa
   semIngles();
 });
 
-it("Apagar várias conversas: Selecionar na barra, a prévia somada e o Início como destino", async () => {
+it("Menu de contexto na barra: arquivar, desarquivar e apagar a conversa aberta (com o Início como destino)", async () => {
   await page.viewport(1280, 860);
   await using app = await montarApp(servidor);
-  for (const pedido of ["Primeira para apagar", "Segunda para apagar"]) {
+  for (const pedido of ["Primeira para arquivar", "Segunda para apagar"]) {
     await page.getByRole("link", { name: "Início", exact: true }).click();
     const caixa = page.getByRole("textbox", { name: "O que você precisa hoje?" });
     await caixa.fill(pedido);
     await userEvent.keyboard("{Enter}");
     await expect.element(page.getByRole("log", { name: "Mensagens" }).getByText(pedido)).toBeVisible();
   }
-  // A segunda está aberta; as duas vão juntas, pela seleção da barra de conversas.
   const barra = page.getByRole("navigation", { name: "Seus trabalhos" });
-  await barra.getByRole("button", { name: "Selecionar" }).click();
-  await barra.getByRole("checkbox", { name: /Primeira para apagar/ }).click();
-  await barra.getByRole("checkbox", { name: /Segunda para apagar/ }).click();
-  await expect.element(barra.getByText("2 conversas marcadas")).toBeVisible();
-  await barra.getByRole("button", { name: "Apagar", exact: true }).click();
-  const dialogo = page.getByRole("alertdialog", { name: "Apagar 2 conversas?" });
-  await expect.element(dialogo.getByText("2 mensagens suas e as respostas da IA, em 2 conversas")).toBeVisible();
+  expect(barra.getByRole("button", { name: "Selecionar" }).query()).toBeNull();
+
+  // Botão direito na primeira conversa: Arquivar a leva para Arquivados.
+  await userEvent.click(barra.getByRole("link", { name: /Primeira para arquivar/ }), { button: "right" });
+  await page.getByRole("menuitem", { name: "Arquivar" }).click();
+  await expect.element(barra.getByRole("link", { name: /Primeira para arquivar/ })).not.toBeInTheDocument();
+  await expect.element(barra.getByRole("button", { name: /Arquivados\s*1/ })).toBeVisible();
   semIngles();
-  await dialogo.getByRole("button", { name: "Apagar 2 conversas" }).click();
-  // A conversa aberta saiu: a tela vai para o Início, sem as duas na lista.
+
+  // Botão direito na segunda conversa (aberta na tela): Apagar abre o diálogo e leva ao Início.
+  await userEvent.click(barra.getByRole("link", { name: /Segunda para apagar/ }), { button: "right" });
+  await page.getByRole("menuitem", { name: "Apagar…" }).click();
+  const dialogo = page.getByRole("alertdialog", { name: /^Apagar a conversa/ });
+  await expect.element(dialogo).toBeVisible();
+  semIngles();
+  await dialogo.getByRole("button", { name: "Apagar a conversa" }).click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/");
-  await expect.element(page.getByRole("link", { name: /Primeira para apagar/ })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("link", { name: /Segunda para apagar/ })).not.toBeInTheDocument();
+  await expect.element(barra.getByRole("link", { name: /Segunda para apagar/ })).not.toBeInTheDocument();
 });
 
 it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa de exemplo e Configurações", async () => {

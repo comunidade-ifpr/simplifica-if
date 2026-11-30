@@ -82,6 +82,7 @@ describe("migrações do banco das conversas", () => {
         [6, "VocabularioRevisaoPpc"],
         [7, "ConversasDaRevisao"],
         [8, "ContinuacoesDasConversasDaRevisao"],
+        [9, "ArquivarTrabalhos"],
       ]);
       const linhas = yield* sql<{ bloco_id: string; uso: string; problemas: string | null }>`
         SELECT bloco_id, uso, problemas FROM revisao_ppc_tentativas_ia
@@ -109,6 +110,7 @@ describe("migrações do banco das conversas", () => {
           [6, "VocabularioRevisaoPpc"],
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
+          [9, "ArquivarTrabalhos"],
         ]);
         const linhas = yield* sql<{
           arquivo: string;
@@ -214,6 +216,7 @@ describe("migrações do banco das conversas", () => {
           [6, "VocabularioRevisaoPpc"],
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
+          [9, "ArquivarTrabalhos"],
         ]);
         const conversas = yield* sql<{ vista_em: string | null; continua_de: string | null }>`
           SELECT vista_em, continua_de FROM conversas
@@ -288,6 +291,7 @@ describe("migrações do banco das conversas", () => {
         [6, "VocabularioRevisaoPpc"],
         [7, "ConversasDaRevisao"],
         [8, "ContinuacoesDasConversasDaRevisao"],
+        [9, "ArquivarTrabalhos"],
       ]);
 
       const [rev] = yield* sql<{ plano: string }>`SELECT plano FROM revisao_ppc_revisoes_ia WHERE id = 'r6'`;
@@ -370,6 +374,7 @@ describe("migrações do banco das conversas", () => {
         assert.deepStrictEqual(yield* Banco.rodarMigracoes(), [
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
+          [9, "ArquivarTrabalhos"],
         ]);
         assert.deepStrictEqual(
           yield* sql`SELECT conversa_id, lista_id, pasta, pendencia, criada_em FROM revisao_ppc_conversas`,
@@ -410,6 +415,34 @@ describe("migrações do banco das conversas", () => {
         yield* sql`DELETE FROM revisao_ppc_listas_pendencias WHERE id = 'l'`;
         assert.deepStrictEqual(yield* sql`SELECT conversa_id FROM revisao_ppc_conversas`, []);
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("sobe um banco já na migração 8: acrescenta arquivada_em em conversas e nas listas de revisão", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Migrator.make({})({ loader: migracoesAte(8) });
+      yield* sql`
+        INSERT INTO conversas (id, provider, pasta_trabalho, estado, criada_em, atualizada_em)
+        VALUES ('c', 'claude', '/tmp/c', 'liberada', '2026-11-30T10:00:00Z', '2026-11-30T10:00:00Z')
+      `;
+      yield* sql`
+        INSERT INTO revisao_ppc_listas_pendencias
+          (id, arquivo, sha256, markdown, linhas_texto_ia, resultado, versao, criada_em, atualizada_em)
+        VALUES ('l', '/docs/PPC.docx', 'sha', '# PPC', '[]', '{}', 1, '2026-11-30T10:00:00Z', '2026-11-30T10:00:00Z')
+      `;
+
+      const executadas = yield* Banco.rodarMigracoes();
+      assert.deepStrictEqual(
+        executadas.map(([id, nome]) => `${id}_${nome}`),
+        ["9_ArquivarTrabalhos"],
+      );
+      const conversa = yield* sql<{ arquivada_em: string | null }>`SELECT arquivada_em FROM conversas WHERE id = 'c'`;
+      const lista = yield* sql<{
+        arquivada_em: string | null;
+      }>`SELECT arquivada_em FROM revisao_ppc_listas_pendencias WHERE id = 'l'`;
+      assert.strictEqual(conversa[0]?.arquivada_em, null);
+      assert.strictEqual(lista[0]?.arquivada_em, null);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("recusa o histórico com uma migração de outro nome, sem aplicar a deste código", () =>

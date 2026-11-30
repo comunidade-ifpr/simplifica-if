@@ -74,6 +74,8 @@ const layerConversa = GrupoConversa.toLayer(
       "conversa.avaliar": ({ sessao, turno, nota }) =>
         traduzir("conversa.avaliar", conversas.avaliar(sessao, turno, nota)),
       "conversa.previaApagar": ({ sessao }) => traduzir("conversa.previaApagar", conversas.previaApagar(sessao)),
+      "conversa.arquivar": ({ sessao, arquivar }) =>
+        traduzir("conversa.arquivar", conversas.arquivar(sessao, arquivar)),
       "conversa.apagar": ({ sessao }) => traduzir("conversa.apagar", conversas.apagar(sessao)),
     });
   }),

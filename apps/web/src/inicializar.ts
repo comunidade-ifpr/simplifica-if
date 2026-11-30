@@ -100,7 +100,12 @@ export async function inicializar(
       janela: new ControleJanelaCompacta(ponteDesktop()?.janela),
       pedidoDoLink: (link) => pedidoDoLinkDaRevisao({ api, revisao, conversas, painel }, link),
       origens: origensDaRevisao({ api, revisao, conversas, painel }),
-      trabalhosDosModulos: () => trabalhosDaRevisao(api),
+      trabalhosDosModulos: () =>
+        trabalhosDaRevisao({
+          app: { api, conversas, painel, recargaConversas },
+          revisao,
+          memoria: memoriaDa(api),
+        }),
       revisao,
     },
     encerrar: async () => {

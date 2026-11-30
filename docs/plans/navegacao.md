@@ -73,6 +73,11 @@ A navegação está organizada pelo tipo técnico (conversa, módulo, catálogo)
     - "Seus trabalhos" para a lista, e não "Atividades" (que é o que está rodando) nem "Histórico".
     - "Novo pedido" para começar.
     - "Tarefas" no trilho, com o título da tela "Catálogo de tarefas", para não confundir com os trabalhos.
+12. **Ações por item e arquivamento (sem "Selecionar" na barra lateral):**
+    - O botão "Selecionar" (seleção em lote) sai de "Seus trabalhos": na lista mista com revisões e conversas ele só marcava conversas e poluía o topo.
+    - Cada item (revisão de PPC ou conversa) oferece suas ações pelo **clique com o botão direito** (menu de contexto) e pelo **botão ⋯ no hover/foco** (para descoberta em trackpad e teclado): "Abrir em tela cheia" (quando a conversa tem origem), "Arquivar" / "Desarquivar" e "Apagar…".
+    - **Arquivar** tira o trabalho concluído da lista principal sem apagá-lo (1 clique, reversível). Arquivar uma revisão leva as conversas filhas dela junto para "Arquivados" (sem vazar nenhuma para a lista ativa); uma conversa filha de revisão ativa também pode ser arquivada à parte. Nova mensagem ou edição na revisão desarquiva sozinha; itens em andamento não arquivam até terminar ou pausar. A expiração das revisões (`DIAS_LISTA`) continua igual.
+    - Quando há itens arquivados, um rodapé fixo **"Arquivados"** (com a contagem) alterna a barra lateral para a vista de arquivados, com botão de voltar no topo — sem criar item no trilho nem grupos recolhíveis.
 
 ## Etapas
 
@@ -94,7 +99,7 @@ A navegação está organizada pelo tipo técnico (conversa, módulo, catálogo)
    - a composição da decisão 10;
    - as conversas filhas sob a revisão (recolhidas, com contagem);
    - o andamento da leitura com IA na linha.
-   - **Feito** (30/11/2026, sem commit): `revisaoPpc.resumos` (`ConversaAoLado.resumos`, com a rota e o título da origem das conversas), `trabalhosDosModulos` no contexto, `trabalhos/itens.ts` (juntar pela rota, `rotaAberta`, `filhasAparecem`) e `trabalhos/LinhaTrabalho.tsx`. O subtítulo é o nome do arquivo quando o título é o curso: a revisão não conhece o campus, que a identificação do PPC não lê. Depois da revisão (Opus e Gemini 4 Neon): uma conversa da revisão na tela cheia ou pedindo atenção mostra as conversas sempre; a escolha à mão de abrir ou fechar só vale contra a revisão na tela e contra o padrão; na seleção, as conversas de todas as revisões aparecem e contam. A revisão expira pelo último uso dela e das conversas ao lado, e as conversas da que expira ficam com "revisão apagada" (`ConversaAoLado`, ao subir o servidor e antes de `listas` e `resumos`). A recarga vem também com a revisão nova, a versão corrigida e "Qual é o curso?", mesmo com a pessoa já fora da revisão (`ControleRevisao`, `aoMudarListas` e `aoTrocarLista`), e a recarga que falha deixa as revisões da carga anterior.
+   - **Feito** (30/11/2026, sem commit): `revisaoPpc.resumos` (`ConversaAoLado.resumos`, com a rota e o título da origem das conversas), `trabalhosDosModulos` no contexto, `trabalhos/itens.ts` (juntar pela rota, `rotaAberta`, `filhasAparecem`) e `trabalhos/LinhaTrabalho.tsx`. O subtítulo é o nome do arquivo quando o título é o curso: a revisão não conhece o campus, que a identificação do PPC não lê. Depois da revisão (Opus e Gemini 4 Neon): uma conversa da revisão na tela cheia ou pedindo atenção mostra as conversas sempre; a escolha à mão de abrir ou fechar só vale contra a revisão na tela e contra o padrão (o "Selecionar" da barra saiu depois, na decisão 12). A revisão expira pelo último uso dela e das conversas ao lado, e as conversas da que expira ficam com "revisão apagada" (`ConversaAoLado`, ao subir o servidor e antes de `listas` e `resumos`). A recarga vem também com a revisão nova, a versão corrigida e "Qual é o curso?", mesmo com a pessoa já fora da revisão (`ControleRevisao`, `aoMudarListas` e `aoTrocarLista`), e a recarga que falha deixa as revisões da carga anterior.
 5. **Enxugar:**
    - o Início sem "Continuar de onde parou" nem "Conversas recentes", com os atalhos "Ou comece por" sempre à vista;
    - "Catálogo de tarefas" como título da tela.

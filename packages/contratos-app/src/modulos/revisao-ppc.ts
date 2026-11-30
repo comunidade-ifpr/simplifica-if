@@ -559,6 +559,8 @@ export const ResumoRevisaoPpc = Schema.Struct({
   rota: Schema.String,
   /** A última mudança da lista (ISO 8601). */
   atualizadaEm: Schema.String,
+  /** Quando a pessoa arquivou a revisão (ISO 8601 UTC); ausente nas revisões ativas. */
+  arquivadaEm: Schema.optionalKey(Schema.String),
 });
 export type ResumoRevisaoPpc = typeof ResumoRevisaoPpc.Type;
 
@@ -648,6 +650,14 @@ export class GrupoRevisaoPpc extends RpcGroup.make(
    * curadoria das regras: se o verificador errou, é defeito da regra. Leva o trecho e o motivo da pessoa.
    */
   Rpc.make("revisaoPpc.exportarDiscordancias", { payload: Schema.Struct({}), success: Schema.String }),
+  /**
+   * Arquiva (`arquivar: true`) ou desarquiva a revisão na lista "Seus trabalhos". Não altera a data de
+   * atualização nem o prazo de expiração; voltar a mexer na lista desarquiva sozinha.
+   */
+  Rpc.make("revisaoPpc.arquivarLista", {
+    payload: Schema.Struct({ lista: Schema.String, arquivar: Schema.Boolean }),
+    error: FalhaRevisaoPpc,
+  }),
   /**
    * Apaga a revisão: a lista viva (com o texto do PPC), o que a pessoa marcou e escreveu e todas as
    * leituras com IA dela, parando a que estiver rodando. A cópia comentada e o original ficam.

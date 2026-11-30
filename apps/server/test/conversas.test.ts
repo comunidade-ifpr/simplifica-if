@@ -1551,6 +1551,53 @@ describe("continuação com outra IA", () => {
   );
 });
 
+describe("arquivar conversas", () => {
+  it.effect(
+    "arquiva e desarquiva sem mudar atualizadaEm, limpa resposta pronta, recusa em andamento e desarquiva com nova mensagem",
+    () =>
+      Effect.gen(function* () {
+        const registro = novoRegistro();
+        const { conversas, atividades, fechar } = yield* abrir(novoBanco(), registro);
+        const { sessao: id } = yield* conversas.iniciar({ provider: "claude", pastaTrabalho: pasta }, "estavel");
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const fila = yield* Stream.toQueue(atividades.acompanhar, { capacity: "unbounded" });
+            yield* conversas.enviar(id, "Primeira pergunta");
+            yield* ate(fila, mudou(id, "pronta"));
+
+            const antes = (yield* conversas.listar).find((c) => c.id === id)!;
+            assert.isUndefined(antes.arquivadaEm);
+
+            // Arquivar grava arquivadaEm sem mexer em atualizadaEm e tira "resposta pronta" da bandeja.
+            yield* conversas.arquivar(id, true);
+            yield* ate(fila, (evento) => evento._tag === "Saiu");
+            const arquivada = (yield* conversas.listar).find((c) => c.id === id)!;
+            assert.isString(arquivada.arquivadaEm);
+            assert.strictEqual(arquivada.atualizadaEm, antes.atualizadaEm);
+
+            // Desarquivar limpa arquivadaEm mantendo atualizadaEm.
+            yield* conversas.arquivar(id, false);
+            const ativa = (yield* conversas.listar).find((c) => c.id === id)!;
+            assert.isUndefined(ativa.arquivadaEm);
+            assert.strictEqual(ativa.atualizadaEm, antes.atualizadaEm);
+
+            // Nova mensagem numa conversa arquivada desarquiva sozinha; enquanto responde, arquivar recusa.
+            yield* conversas.arquivar(id, true);
+            yield* conversas.enviar(id, "pode escrever?");
+            yield* ate(fila, mudou(id, "permissao"));
+            const durante = (yield* conversas.listar).find((c) => c.id === id)!;
+            assert.isUndefined(durante.arquivadaEm);
+            const recusado = yield* Effect.flip(conversas.arquivar(id, true));
+            assert.strictEqual(recusado._tag, "TurnoEmAndamento");
+            yield* conversas.responderAprovacao(id, "f1", "negar");
+            yield* ate(fila, mudou(id, "pronta"));
+          }),
+        );
+        yield* fechar;
+      }),
+  );
+});
+
 describe("contexto do histórico", () => {
   it("a continuação com outra IA: a última pergunta e as fichas dela na caixa, o resto no histórico", () => {
     const itens: ReadonlyArray<ItemConversa> = [

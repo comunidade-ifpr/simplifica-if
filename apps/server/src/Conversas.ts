@@ -174,6 +174,11 @@ export class Conversas extends Context.Service<
     readonly marcarVista: (sessao: string) => Effect.Effect<void, Motor.SessaoDesconhecida>;
     /** Troca a origem (a revisão de onde a conversa nasceu foi apagada). */
     readonly mudarOrigem: (sessao: string, origem: OrigemConversa) => Effect.Effect<void, Motor.SessaoDesconhecida>;
+    /** Arquiva (`true`) ou desarquiva a conversa; recusa arquivar com turno em andamento. */
+    readonly arquivar: (
+      sessao: string,
+      arquivar: boolean,
+    ) => Effect.Effect<void, Motor.SessaoDesconhecida | Motor.TurnoEmAndamento>;
     readonly listar: Effect.Effect<ReadonlyArray<ResumoConversa>>;
     readonly carregar: (sessao: string) => Effect.Effect<ConversaGravada, Motor.SessaoDesconhecida>;
     /**
@@ -443,6 +448,7 @@ const make = Effect.fn("Conversas.make")(function* (opcoes: {
     ...(registro.tarefa === undefined ? {} : { tarefa: registro.tarefa }),
     ...(registro.origem === undefined ? {} : { origem: registro.origem }),
     ...(registro.continuadaCom === undefined ? {} : { continuadaCom: registro.continuadaCom }),
+    ...(registro.arquivadaEm === undefined ? {} : { arquivadaEm: registro.arquivadaEm }),
   });
 
   const agora = Effect.map(DateTime.now, DateTime.formatIso);
@@ -943,6 +949,12 @@ const make = Effect.fn("Conversas.make")(function* (opcoes: {
         };
         viva.turno = turno;
         viva.fimNaoVisto = undefined;
+        // Uma nova mensagem traz a conversa arquivada de volta para "Seus trabalhos".
+        if (viva.registro.arquivadaEm !== undefined) {
+          yield* historico.arquivar(viva.id, false);
+          const { arquivadaEm: _, ...resto } = viva.registro;
+          viva.registro = resto;
+        }
         yield* viva.travaItens.withPermits(1)(
           registrar(
             viva,
@@ -1126,6 +1138,34 @@ const make = Effect.fn("Conversas.make")(function* (opcoes: {
     if (viva.apagada) return yield* new Motor.SessaoDesconhecida({ id });
     yield* historico.mudarOrigem(id, origem);
     viva.registro = { ...viva.registro, origem };
+  });
+
+  const arquivar = Effect.fn("Conversas.arquivar")(function* (id: string, sim: boolean) {
+    const viva = yield* obter(id);
+    yield* viva.trava.withPermits(1)(
+      Effect.gen(function* () {
+        if (viva.apagada) return yield* new Motor.SessaoDesconhecida({ id });
+        if (sim && viva.turno !== undefined) return yield* new Motor.TurnoEmAndamento();
+        const em = yield* historico.arquivar(id, sim);
+        if (em === null) {
+          const { arquivadaEm: _, ...resto } = viva.registro;
+          viva.registro = resto;
+        } else {
+          viva.registro = { ...viva.registro, arquivadaEm: em };
+          // Arquivar ("concluir") também dispensa o aviso de resposta pronta na bandeja.
+          if (viva.fimNaoVisto !== undefined) {
+            yield* viva.travaItens.withPermits(1)(
+              Effect.gen(function* () {
+                if (viva.apagada) return;
+                yield* historico.marcarVista(id);
+                viva.fimNaoVisto = undefined;
+                yield* atualizarAtividade(viva);
+              }),
+            );
+          }
+        }
+      }),
+    );
   });
 
   const responderAprovacao = Effect.fn("Conversas.responderAprovacao")(function* (
@@ -1356,6 +1396,7 @@ const make = Effect.fn("Conversas.make")(function* (opcoes: {
     interromper,
     encerrar,
     mudarOrigem,
+    arquivar,
     marcarVista,
     listar: Effect.map(historico.listar, (registros) => registros.map(resumo)),
     carregar,

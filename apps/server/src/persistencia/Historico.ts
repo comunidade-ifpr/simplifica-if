@@ -106,6 +106,8 @@ export class Historico extends Context.Service<
     readonly alterar: (id: string, alteracao: Alteracao) => Effect.Effect<void>;
     /** Troca a origem da conversa (a revisão de onde ela nasceu foi apagada), sem mexer na data de atualização. */
     readonly mudarOrigem: (id: string, origem: OrigemConversa) => Effect.Effect<void>;
+    /** Arquiva (`true`) ou desarquiva a conversa, sem mexer na data de atualização; devolve a data gravada ou nulo. */
+    readonly arquivar: (id: string, arquivar: boolean) => Effect.Effect<string | null>;
     /** A conversa foi vista agora, sem mexer na data de atualização. */
     readonly marcarVista: (id: string) => Effect.Effect<void>;
     /**
@@ -165,6 +167,7 @@ interface LinhaConversa {
   readonly origem_rota: string | null;
   readonly continuada_id: string | null;
   readonly continuada_provider: string | null;
+  readonly arquivada_em: string | null;
 }
 
 interface LinhaEvento {
@@ -205,6 +208,7 @@ const paraRegistro = (linha: LinhaConversa): RegistroConversa => ({
   ...(linha.continuada_id === null || linha.continuada_provider === null
     ? {}
     : { continuadaCom: { id: linha.continuada_id, provider: linha.continuada_provider as Provider } }),
+  ...(linha.arquivada_em === null ? {} : { arquivadaEm: linha.arquivada_em }),
 });
 
 const agora = Effect.map(DateTime.now, DateTime.formatIso);
@@ -269,6 +273,12 @@ const make = Effect.gen(function* () {
 
   const mudarOrigem = Effect.fn("Historico.mudarOrigem")(function* (id: string, origem: OrigemConversa) {
     yield* sql`UPDATE conversas SET origem_rotulo = ${origem.rotulo}, origem_rota = ${origem.rota} WHERE id = ${id}`;
+  }, Effect.orDie);
+
+  const arquivar = Effect.fn("Historico.arquivar")(function* (id: string, sim: boolean) {
+    const data = sim ? yield* agora : null;
+    yield* sql`UPDATE conversas SET arquivada_em = ${data} WHERE id = ${id}`;
+    return data;
   }, Effect.orDie);
 
   const marcarVista = Effect.fn("Historico.marcarVista")(function* (id: string) {
@@ -504,6 +514,7 @@ const make = Effect.gen(function* () {
     listar,
     alterar,
     mudarOrigem,
+    arquivar,
     marcarVista,
     naoVistas,
     gravar,
