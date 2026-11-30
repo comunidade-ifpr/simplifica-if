@@ -146,6 +146,11 @@ export type ComponenteDoEmentario = {
   /** A ementa inteira, com as linhas juntas por espaço; vazia quando o código não a achou. */
   ementa: string;
   /**
+   * A ementa como está no PPC, uma linha por parágrafo ou `<br>` da célula: o ementário inteiro a mostra
+   * assim, para que um trecho copiado dele não atravesse uma quebra que o documento tem.
+   */
+  ementaLinhas: string[];
+  /**
    * As referências, uma por item do PPC (a linha ou o `<br>` da célula), sem a marca de lista; a linha
    * que continua a anterior (o resto do título, o ISBN) vai junto dela.
    */
@@ -251,8 +256,17 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
           .replace(/^[*_:\s]+/, "")
           .replace(/\s+(carga hor[aá]ria|ementa|c[oó]digo|per[ií]odo|m[oó]dulo)\b.*$/i, "")
           .trim();
-        const ementa = (ementaNaLinha?.[1] ?? "").replace(/^[:\s]+/, "");
-        atual = { nome, ementa, basicas: [], complementares: [], linhas: [], linha: indice + 1, separado: true };
+        const ementa = (ementaNaLinha?.[1] ?? "").replace(/^[:\s]+/, "").trim();
+        atual = {
+          nome,
+          ementa: "",
+          ementaLinhas: ementa ? [ementa] : [],
+          basicas: [],
+          complementares: [],
+          linhas: [],
+          linha: indice + 1,
+          separado: true,
+        };
         saida.push(atual);
         aberto = true;
         parte = ementaNaLinha ? "ementa" : null;
@@ -265,14 +279,15 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         parte = "ementa";
         const resto = semBorda(linha.replace(ROTULO_EMENTA, "")).replace(/^[:\s]+/, "");
         rotulosDeEmenta += 1;
-        if (rotulosDeEmenta > 1 && ementaRepetida(atual.ementa, resto)) {
+        const ate = atual.ementaLinhas.join(" ");
+        if (rotulosDeEmenta > 1 && ementaRepetida(ate, resto)) {
           // O PDF convertido repete a ementa (a linha da tabela e o parágrafo): vale a mais longa.
-          if (resto.length > atual.ementa.trim().length) atual.ementa = resto;
+          if (resto.length > ate.length) atual.ementaLinhas = [resto];
           ementaDuplicada = true;
           continue;
         }
         if (rotulosDeEmenta > 1) atual.separado = false;
-        if (resto) atual.ementa += ` ${resto}`;
+        if (resto) atual.ementaLinhas.push(resto);
         continue;
       }
       const basica = BASICA.exec(linha);
@@ -307,14 +322,21 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         continue;
       }
       if (parte !== null && COMPONENTE_NO_TEXTO.test(linha)) atual.separado = false;
-      if (parte === "ementa" && ementaDuplicada && ementaRepetida(atual.ementa, semBorda(linha), false)) continue;
-      if (parte === "ementa") atual.ementa += ` ${semBorda(linha)}`;
-      else if ((parte === "basica" || parte === "complementar") && temTexto(linha)) {
+      if (parte === "ementa") {
+        // Sem a marca de lista, que o documento não tem como texto.
+        const texto = semBorda(linha)
+          .replace(/^[-*•]\s+/, "")
+          .replace(atual.ementaLinhas.length ? /^$/ : /^[:\s]+/, "");
+        if (ementaDuplicada && ementaRepetida(atual.ementaLinhas.join(" "), texto, false)) continue;
+        if (texto) atual.ementaLinhas.push(texto);
+      } else if ((parte === "basica" || parte === "complementar") && temTexto(linha)) {
         const lista = atual[parte === "basica" ? "basicas" : "complementares"];
         const nova = referencia(linha);
+        // A continuação vai como está: "1. ed. Rio de Janeiro" não é a marca de uma lista numerada.
+        const continuacao = semBorda(linha);
         const anterior = lista.at(-1);
-        if (anterior !== undefined && continuaReferencia(anterior, nova))
-          lista[lista.length - 1] = `${anterior} ${nova}`;
+        if (anterior !== undefined && !INICIO_DE_REFERENCIA.test(nova) && continuaReferencia(anterior, continuacao))
+          lista[lista.length - 1] = `${anterior} ${continuacao}`;
         else lista.push(nova);
       } else if (parte === null) inteira = false;
     }
@@ -322,13 +344,7 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
   }
   return saida
     .filter((c) => c.nome.length >= 3)
-    .map((c) => ({
-      ...c,
-      ementa: c.ementa
-        .replace(/\s+/g, " ")
-        .replace(/^[:\s]+/, "")
-        .trim(),
-    }));
+    .map((c) => ({ ...c, ementa: c.ementaLinhas.join(" ").replace(/\s+/g, " ").trim() }));
 }
 
 /** O título de seção que anuncia o ementário ("5.7 EMENTÁRIO", "Ementas dos componentes curriculares"). */
@@ -505,7 +521,9 @@ export function ementarioInteiro(
     }
     const bloco = [
       `#### ${c.nome}`,
-      `Ementa: ${c.ementa || "(o código não reconheceu a ementa; confira no PPC)"}`,
+      ...(c.ementaLinhas.length
+        ? ["Ementa:", ...c.ementaLinhas]
+        : ["Ementa: (o código não reconheceu a ementa; confira no PPC)"]),
       ...referencias("Bibliografia básica", c.basicas),
       ...referencias("Bibliografia complementar", c.complementares),
     ].join("\n");

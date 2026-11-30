@@ -6,6 +6,7 @@
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import { tabelaDeTextos, titulo } from "@simplifica-if/docx/testes/sintetico";
 import { problemasOoxml } from "@simplifica-if/docx/testes/validar-ooxml";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, test } from "vite-plus/test";
@@ -48,6 +49,7 @@ import {
   trechosPorRecorte,
 } from "../src/revisao-ia/pedido.ts";
 import {
+  dobrar,
   fichaIa,
   fichasDoModo,
   fichasForaDoModo,
@@ -57,7 +59,14 @@ import {
   secoesDoTema,
 } from "../src/revisao-ia/plano.ts";
 import { dirigidoAIa } from "../src/pre-conferencia.ts";
-import { chavePendencia, type EntradaIa, estadoDaIa, revisarDocx, revisarMarkdown } from "../src/revisao-previa.ts";
+import {
+  chavePendencia,
+  type EntradaIa,
+  estadoDaIa,
+  localizadorDeSecoes,
+  revisarDocx,
+  revisarMarkdown,
+} from "../src/revisao-previa.ts";
 import { ppcSintetico } from "../src/testes/revisao-previa.ts";
 
 const PASTA_FICHAS = NodePath.join(import.meta.dirname, "../../../base-conhecimento/revisao-ppc/fichas");
@@ -813,6 +822,76 @@ describe("a pendência sobre a seção inteira", () => {
   });
 });
 
+describe("literalidade do ementário inteiro, ponta a ponta", () => {
+  test("a ementa em dois parágrafos da célula vai linha a linha, e o trecho citado se acha na seção, nas linhas e no Word", () => {
+    const corpoExtra =
+      titulo("10 EMENTÁRIO") +
+      tabelaDeTextos([
+        ["COMPONENTE CURRICULAR: Irrigação e drenagem"],
+        [
+          "EMENTA\nMétodos de irrigação por superfície, aspersão e localizada.\nDrenagem agrícola e manejo da água no solo.",
+        ],
+        ["BIBLIOGRAFIA BÁSICA:\nMANTOVANI, E. C. Irrigação: princípios e métodos. Viçosa: UFV, 2009."],
+      ]);
+    const docx = ppcSintetico({ corpoExtra });
+    const agora = new Date("2026-11-16T12:00:00Z");
+    const markdown = revisarDocx(docx, "ppc.docx", base, { agora }).markdown;
+    const secoes = segmentarPpc(markdown, "tecnico");
+    const ementario = estruturaDoPpc(markdown, secoes).ementarioInteiro;
+    // Cada parágrafo da célula numa linha: o trecho copiado não atravessa a quebra que o documento tem.
+    expect(ementario).toContain(
+      "Ementa:\nMétodos de irrigação por superfície, aspersão e localizada.\nDrenagem agrícola e manejo da água no solo.",
+    );
+    const trecho = "Drenagem agrícola e manejo da água no solo";
+    const referencia = "MANTOVANI, E. C. Irrigação: princípios e métodos";
+    for (const t of [trecho, referencia]) {
+      expect(trechoExiste(t, alvoDosTrechos(ementario))).toBe(true);
+      expect(localizadorDeLinhas(markdown, secoes)(t, null)).not.toBeNull();
+    }
+    const ia: EntradaIa = {
+      resultados: [trecho, referencia].map((t, i) => ({
+        ficha: i ? "CT-CURR-06" : "CT-CURR-05",
+        estado: "nao_atende",
+        confianca: 0.9,
+        justificativa: "Exemplo.",
+        lacunas: [],
+        oQueFazer: "Ajuste.",
+        trechos: [t],
+        fontes: [],
+        revisaoHumana: false,
+      })),
+      fora: [],
+    };
+    const revisao = revisarDocx(docx, "ppc.docx", base, { agora, ia });
+    for (const ficha of ["CT-CURR-05", "CT-CURR-06"]) {
+      const p = revisao.pendencias.find((x) => x.ficha === ficha)!;
+      expect(p.secao).not.toBeNull();
+      expect(p.noDocumento).toBe("no-trecho");
+    }
+  });
+});
+
+test("o negrito colado e o <br> da célula não impedem achar o trecho, nas linhas e na seção", () => {
+  const markdown = [
+    "## 6.7 EMENTÁRIO",
+    "",
+    "| BIBLIOGRAFIA BÁSICA:<br>FLANAGAN, D. **JavaScript**: o guia definitivo. Porto Alegre: Bookman, 2013.<br>MANTOVANI, E. C. **Irrigação**: princípios. |",
+  ].join("\n");
+  const secoes = [{ titulo: "6.7 EMENTÁRIO", linhaInicio: 1, linhaFim: 3, tipo: "ementas" }] as unknown as Parameters<
+    typeof localizadorDeLinhas
+  >[1];
+  expect(dobrar("**JavaScript**: o guia<br>definitivo")).toBe("javascript: o guia definitivo");
+  for (const trecho of [
+    "FLANAGAN, D. JavaScript: o guia definitivo",
+    "Bookman, 2013. MANTOVANI, E. C. Irrigação: princípios",
+  ]) {
+    expect(localizadorDeLinhas(markdown, secoes)(trecho, null)).toEqual({ inicio: 3, fim: 3 });
+    expect(localizadorDeSecoes(markdown, secoes as Parameters<typeof localizadorDeSecoes>[1])(trecho)).toBe(
+      "6.7 EMENTÁRIO",
+    );
+  }
+});
+
 describe("recortes guiados pela estrutura", () => {
   const quadro = [
     { titulo: "1.1.5 Modalidade", linhaInicio: 100, linhaFim: 101, texto: "Presencial", tipo: "identificacao" },
@@ -882,6 +961,9 @@ describe("recortes guiados pela estrutura", () => {
       {
         nome: "Anatomia e Fisiologia",
         ementa: "Estudo dos sistemas do corpo humano.",
+
+        ementaLinhas: ["Estudo dos sistemas do corpo humano."],
+
         basicas: ["AUTOR, A. Livro um. 2020.", "AUTOR, B. Livro dois. 2021."],
         complementares: ["AUTOR, C. Livro três. 2019."],
         linhas: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -891,6 +973,9 @@ describe("recortes guiados pela estrutura", () => {
       {
         nome: "Noções de Farmacologia",
         ementa: "",
+
+        ementaLinhas: [],
+
         basicas: ["AUTOR, D. Livro quatro. 2018."],
         complementares: [],
         linhas: [9, 10, 11],
@@ -977,6 +1062,9 @@ describe("ajustes da segunda execução real", () => {
       {
         nome: "Enfermagem em Cuidado Cirúrgico II",
         ementa: "Cuidados no perioperatório.",
+
+        ementaLinhas: ["Cuidados no perioperatório."],
+
         basicas: [],
         complementares: [],
         linhas: [1],
@@ -1000,6 +1088,9 @@ describe("ajustes da segunda execução real", () => {
       {
         nome: "Saúde Pública",
         ementa: "Políticas de saúde no Brasil e organização do SUS.",
+
+        ementaLinhas: ["Políticas de saúde no Brasil e organização do SUS."],
+
         basicas: ["AUTOR, A. Livro um. 2006.", "AUTOR, B. Livro dois. 2013."],
         complementares: ["AUTOR, C. Livro três. 2012.", "AUTOR, D. Livro quatro. 2011."],
         linhas: [1, 2, 3, 4, 5, 6],
@@ -1279,6 +1370,9 @@ describe("o ementário inteiro, componente a componente", () => {
       {
         nome: "Arte I",
         ementa: "Arte primitiva e moderna.",
+
+        ementaLinhas: ["Arte primitiva e moderna."],
+
         basicas: ["AMARAL, A. Arte para quê? São Paulo: Nobel, 1987."],
         complementares: [
           "BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",

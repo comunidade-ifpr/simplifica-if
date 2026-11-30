@@ -24,8 +24,8 @@ import type { Relacao } from "@simplifica-if/kb/normas/relacoes";
 import type { DatasNorma, TextoConsolidado, Transicao } from "@simplifica-if/kb/normas/vigencia";
 import { converterPpc } from "./conversao-docx/conversao.ts";
 import { identificarCurso } from "./identificacao.ts";
-import { indiceDeLinhas } from "./localizar-trecho.ts";
-import { alvoDosTrechos, LIMITES_RESPOSTA, textoDoMaiorPedaco } from "./revisao-ia/conferencia.ts";
+import { localizadorDeLinhas } from "./localizar-trecho.ts";
+import { LIMITES_RESPOSTA } from "./revisao-ia/conferencia.ts";
 import { secaoDoEmentario, TOPICO_EMENTARIO } from "./revisao-ia/estrutura.ts";
 import type { MotivoEscalonamento } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { agruparApontamentos, type PreConferencia, preConferir } from "./pre-conferencia.ts";
@@ -500,13 +500,12 @@ const ponto = (texto: string) => (/[.!?]$/.test(texto.trim()) ? texto.trim() : `
  * conferível ou não se acha (a conferência já o recusaria).
  */
 export function localizadorDeSecoes(markdown: string, secoes: readonly SecaoPpc[]): (trecho: string) => string | null {
-  const { texto, linhaDe } = indiceDeLinhas(markdown.split("\n").map(alvoDosTrechos));
+  // A mesma busca do leitor (`localizadorDeLinhas`): o trecho que ele acha tem seção.
+  const localizar = localizadorDeLinhas(markdown, secoes);
   return (trecho) => {
-    const pedaco = textoDoMaiorPedaco(trecho);
-    if (pedaco === null) return null;
-    const onde = texto.indexOf(pedaco);
-    if (onde < 0) return null;
-    const linha = linhaDe(onde);
+    const linhas = localizar(trecho, null);
+    if (linhas === null) return null;
+    const linha = linhas.inicio;
     let achada: SecaoPpc | null = null;
     for (const secao of secoes) if (secao.linhaInicio <= linha && linha <= secao.linhaFim) achada = secao;
     return achada?.titulo ?? null;

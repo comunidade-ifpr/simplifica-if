@@ -178,13 +178,19 @@ export const LIMITE_RECORTE_S = 4500;
 export const LIMITE_SECOES_J = 30_000;
 const LIMITE_PARAGRAFO = 2500;
 
-/** Minúsculas, sem acento e sem marcação, com espaços simples. */
+/**
+ * Minúsculas, sem acento e sem marcação, com espaços simples. O `<br>` da célula é espaço; o negrito e o
+ * itálico somem sem deixar espaço ("**JavaScript**:" é "javascript:", como no Word); a barra da tabela,
+ * o título e a citação viram espaço.
+ */
 export const dobrar = (texto: string) =>
   texto
+    .replace(/<br\s*\/?>/gi, " ")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/[*_`|#>]/g, " ")
+    .replace(/[*_`]/g, "")
+    .replace(/[|#>]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 

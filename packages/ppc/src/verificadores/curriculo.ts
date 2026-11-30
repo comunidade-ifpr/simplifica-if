@@ -16,11 +16,18 @@ import {
   type Verificador,
 } from "./comum.ts";
 
-/** Trecho de uma linha do Markdown como aparece no DOCX: sem negrito, barras de tabela nem marcador de lista. */
+/**
+ * Trecho de uma linha do Markdown como aparece no DOCX: sem negrito nem itálico (somem sem deixar espaço,
+ * como no Word: "**JavaScript**:"), com o `<br>` da célula e a barra da tabela como espaço, sem marcador
+ * de lista.
+ */
 export const comoNoDocumento = (linha: string) =>
   linha
     .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
-    .replace(/[*|]/g, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/\*+/g, "")
+    .replace(/(?<![\p{L}\d])_+|_+(?![\p{L}\d])/gu, "")
+    .replace(/\|/g, " ")
     .replace(/^\s*[-+]\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
