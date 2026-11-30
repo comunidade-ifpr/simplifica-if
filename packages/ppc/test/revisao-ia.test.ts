@@ -1293,6 +1293,10 @@ describe("o ementário inteiro, componente a componente", () => {
     );
     const alvos = alvosPorRecorte([ficha], recortes, comum.texto);
     expect(alvos[ficha.id]!.secao).toContain("NETTER, F. H. Atlas de anatomia humana.");
+    // A seção é só o texto do PPC: o aviso, as notas e os rótulos do código não provam leitura.
+    for (const doCodigo of ["Esse corte é do código", "Bibliografia básica:", "Ementa:", "####", "[Componentes"])
+      expect(alvos[ficha.id]!.secao).not.toContain(doCodigo);
+    expect(ementarioInteiro(componentes, 900).doPpc).not.toContain("[Componentes");
     // Fora do ementário, nada muda.
     const outra = porId.get("CT-IDENT-16")!;
     expect(naSecaoDoComum(outra, { achou: false, texto: "" }, comum).secaoNoComum).toBeUndefined();

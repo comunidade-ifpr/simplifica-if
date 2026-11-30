@@ -504,8 +504,9 @@ export function ementarioInteiro(
   componentes: readonly ComponenteDoEmentario[],
   limite = LIMITE_EMENTARIO_INTEIRO,
   esperados = componentes.length,
-): { texto: string; linhas: number[]; incluidos: number } {
+): { texto: string; doPpc: string; linhas: number[]; incluidos: number } {
   const blocos: string[] = [];
+  const doPpc: string[] = [];
   const linhas: number[] = [];
   const naoSeparados: string[] = [];
   const foraDoTeto: string[] = [];
@@ -532,10 +533,11 @@ export function ementarioInteiro(
       continue;
     }
     blocos.push(bloco);
+    doPpc.push([c.nome, ...c.ementaLinhas, ...[...c.basicas, ...c.complementares].map(referenciaEnxuta)].join("\n"));
     linhas.push(...c.linhas);
     tamanho += bloco.length + 2;
   }
-  if (!blocos.length) return { texto: "", linhas: [], incluidos: 0 };
+  if (!blocos.length) return { texto: "", doPpc: "", linhas: [], incluidos: 0 };
   if (esperados > componentes.length)
     blocos.push(
       `[O código reconheceu ${componentes.length} de cerca de ${esperados} componentes no ementário: os outros estão no PPC, mas não vieram aqui.]`,
@@ -550,6 +552,7 @@ export function ementarioInteiro(
     );
   return {
     texto: blocos.join("\n\n"),
+    doPpc: doPpc.join("\n\n"),
     linhas,
     incluidos: componentes.length - foraDoTeto.length - naoSeparados.length,
   };
@@ -574,6 +577,11 @@ export type EstruturaPpc = {
   ementario: string;
   /** O ementário inteiro, componente a componente (`ementarioInteiro`). */
   ementarioInteiro: string;
+  /**
+   * Só o texto do PPC que o ementário inteiro traz (nomes, ementas, referências), sem os rótulos, os
+   * avisos e as notas do código: a seção das fichas do ementário para a prova de leitura.
+   */
+  ementarioDoPpc: string;
   /** As linhas do Markdown que o ementário inteiro traz (os recortes não as repetem). */
   ementarioLinhas: number[];
   /** O PPC tem a seção do ementário (`secaoDoEmentario`): as fichas só do ementário podem julgá-la inteira. */
@@ -594,13 +602,14 @@ export function estruturaDoPpc(
   const inteiro =
     cobertura.separados >= COBERTURA_MINIMA * cobertura.esperados
       ? ementarioInteiro(componentes, LIMITE_EMENTARIO_INTEIRO, cobertura.esperados)
-      : { texto: "", linhas: [] };
+      : { texto: "", doPpc: "", linhas: [] };
   return {
     quadro: quadro.texto,
     quadroInteiras: [...quadro.inteiras],
     matriz: matrizEmTsv(secoes),
     ementario: indiceDosComponentes(componentes),
     ementarioInteiro: inteiro.texto,
+    ementarioDoPpc: inteiro.doPpc,
     ementarioLinhas: inteiro.linhas,
     temSecaoDoEmentario: secaoDoEmentario(markdown, secoes) !== null,
     referencias: referencias
@@ -638,7 +647,10 @@ export type ComumDoBloco = {
   semTabelaEm: ReadonlySet<string>;
   /** Linhas do Markdown que o comum traz (as do ementário inteiro). */
   semLinhas: ReadonlySet<number>;
-  /** O ementário inteiro, quando vai no comum: a seção das fichas do ementário (`naSecaoDoComum`). */
+  /**
+   * O texto do PPC do ementário inteiro, quando ele vai no comum (sem o aviso, as notas e os rótulos do
+   * código): a seção das fichas do ementário (`naSecaoDoComum`).
+   */
   ementario: string;
 };
 
@@ -669,17 +681,15 @@ export function comumDoBloco(
   if (e.ementario && comEmentario)
     partes.push(`### Índice do ementário (contagens feitas pelo código; confira no texto)\n${e.ementario}`);
   const comInteiro = Boolean(e.ementarioInteiro) && comEmentario;
-  const ementario = comInteiro
-    ? `### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`
-    : "";
-  if (ementario) partes.push(ementario);
+  if (comInteiro) partes.push(`### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`);
   if (e.referencias && termos.has("abnt")) partes.push(`### Referências do PPC (começo da seção)\n${e.referencias}`);
   return {
     texto: partes.length ? `## Partes do PPC extraídas pelo código\n\n${partes.join("\n\n")}` : "",
     excluirLinhas: new Set(e.quadro ? e.quadroInteiras : []),
     semTabelaEm: comMatriz ? TIPOS_MATRIZ : new Set(),
     semLinhas: new Set(comInteiro ? e.ementarioLinhas : []),
-    ementario,
+    // Só o texto do PPC: o aviso, as notas e os rótulos do código não valem como prova de leitura.
+    ementario: comInteiro ? e.ementarioDoPpc : "",
   };
 }
 
