@@ -51,6 +51,21 @@ const CORES: Readonly<Record<Tom, string>> = {
   success: "text-success-foreground",
 };
 
+/** O estado escrito por uma atividade: o andamento dito pelo dono (`detalhe`, "IA: 7 de 12 partes"), senão o da situação. */
+export function estadoDaAtividade(atividade: Atividade): { readonly rotulo: string; readonly tom: Tom } {
+  const daSituacao = ESTADOS_ATIVIDADE[atividade.situacao];
+  return atividade.detalhe === undefined ? daSituacao : { ...daSituacao, rotulo: atividade.detalhe };
+}
+
+/** O estado escrito na linha de um item da lista. */
+export function EstadoEscrito({ estado }: { readonly estado: { readonly rotulo: string; readonly tom: Tom } }) {
+  return (
+    <span className={cn("font-semibold", CORES[estado.tom])} data-estado>
+      {estado.rotulo}
+    </span>
+  );
+}
+
 /** O estado de uma conversa na linha: o da atividade, senão o do estado (a queda), ou nenhum. */
 function estadoDe(
   conversa: ResumoConversa,
@@ -147,11 +162,7 @@ export function LinhaConversa({
       <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground text-micro">
         <span>{DESCRICOES[conversa.provider].nome}</span>
         <span>{dataHora(conversa.atualizadaEm)}</span>
-        {estado === undefined ? null : (
-          <span className={cn("font-semibold", CORES[estado.tom])} data-estado>
-            {estado.rotulo}
-          </span>
-        )}
+        {estado === undefined ? null : <EstadoEscrito estado={estado} />}
       </span>
       {conversa.origem === undefined ? null : (
         <span className="truncate text-muted-foreground text-micro" data-origem>

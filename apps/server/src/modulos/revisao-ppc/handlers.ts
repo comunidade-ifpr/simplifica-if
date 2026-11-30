@@ -29,7 +29,8 @@ export const layer = GrupoRevisaoPpc.toLayer(
       "revisaoPpc.listarIa": () => traduzir("revisaoPpc.listarIa", ia.listar),
       "revisaoPpc.apagarIa": ({ revisao }) => traduzir("revisaoPpc.apagarIa", ia.apagar(revisao)),
       "revisaoPpc.lista": ({ lista }) => traduzir("revisaoPpc.lista", viva.lista(lista)),
-      "revisaoPpc.listas": () => traduzir("revisaoPpc.listas", viva.todas),
+      "revisaoPpc.listas": () => traduzir("revisaoPpc.listas", aoLado.listas),
+      "revisaoPpc.resumos": () => traduzir("revisaoPpc.resumos", aoLado.resumos),
       "revisaoPpc.trocarCurso": ({ lista, cnct, forma }) =>
         traduzir("revisaoPpc.trocarCurso", aoLado.trocarCurso(lista, cnct, forma)),
       "revisaoPpc.apagarLista": ({ lista }) => traduzir("revisaoPpc.apagarLista", aoLado.apagarLista(lista)),

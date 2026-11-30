@@ -232,24 +232,29 @@ export class ControleRevisao {
   /** Para de esperar a conexão voltar para reabrir o fluxo da lista. */
   private pararEsperaLista: (() => void) | undefined;
 
+  private readonly aoMudarListas: (() => void) | undefined;
   private readonly aoTrocarLista: ((antiga: string, nova: string) => void) | undefined;
   private readonly aoApagarFora: ((lista: ListaPendencias) => void) | undefined;
 
   /**
-   * `aoTrocarLista`: "Qual é o curso?" refez a lista com outro id (a antiga saiu). `aoApagarFora`: a lista
-   * aberta foi apagada fora daqui (em outra janela, ou por falta de uso): o fluxo dela terminou. `inicial`:
-   * o estado de partida (os testes de uma peça só).
+   * `aoMudarListas`: o servidor criou uma lista (a leitura de um `.docx` terminou) ou passou uma ao arquivo
+   * novo ("Enviar a versão corrigida"), também com a pessoa já fora da revisão. `aoTrocarLista`: "Qual é o
+   * curso?" refez a lista com outro id (a antiga saiu), também com a pessoa já fora da revisão. `aoApagarFora`: a lista aberta foi apagada
+   * fora daqui (em outra janela, ou por falta de uso): o fluxo dela terminou. `inicial`: o estado de partida
+   * (os testes de uma peça só).
    */
   constructor(
     api: Api,
     opcoes: {
       readonly inicial?: EstadoRevisao;
+      readonly aoMudarListas?: () => void;
       readonly aoTrocarLista?: (antiga: string, nova: string) => void;
       readonly aoApagarFora?: (lista: ListaPendencias) => void;
     } = {},
   ) {
     this.api = api;
     this.estado = opcoes.inicial ?? estadoInicialRevisao();
+    this.aoMudarListas = opcoes.aoMudarListas;
     this.aoTrocarLista = opcoes.aoTrocarLista;
     this.aoApagarFora = opcoes.aoApagarFora;
   }
@@ -342,6 +347,8 @@ export class ControleRevisao {
     try {
       const fim = await acompanhamento.fim;
       if (this.leituraArquivo === acompanhamento) this.leituraArquivo = undefined;
+      // A lista existe no servidor, aberta aqui ou não (a pessoa saiu no fim da leitura).
+      if (listaId !== undefined) this.aoMudarListas?.();
       if (fim === "cancelado" || this.estado.fase !== "lendo") return undefined;
       if (listaId === undefined) throw new Error("a revisão terminou sem a lista de pendências");
       const id = listaId;
@@ -641,7 +648,11 @@ export class ControleRevisao {
       const nova = await this.api.chamar((c) =>
         c["revisaoPpc.trocarCurso"]({ lista: lista.id, cnct, ...(forma === null ? {} : { forma }) }),
       );
-      if (this.estado.lista?.id !== lista.id) return false;
+      if (this.estado.lista?.id !== lista.id) {
+        // A pessoa saiu, mas o servidor já trocou a lista: o painel e a lista de trabalhos seguem a nova.
+        this.aoTrocarLista?.(lista.id, nova.id);
+        return false;
+      }
       this.soltarIa();
       this.soltarAcompanhamento();
       this.acaoPendenteArquivo = undefined;
@@ -673,6 +684,8 @@ export class ControleRevisao {
     this.atualizar({ enviandoCorrigida: true, aviso: null });
     try {
       const novo = await this.api.chamar((c) => c["revisaoPpc.revisarArquivoNovo"]({ lista: lista.id, arquivo }));
+      // O título, o arquivo e a data da revisão mudaram, aberta aqui ou não.
+      this.aoMudarListas?.();
       if (this.estado.lista?.id !== lista.id) return;
       this.soltarIa();
       this.acaoPendenteArquivo = undefined;

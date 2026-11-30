@@ -2094,6 +2094,79 @@ layer(camada, { excludeTestServices: true })("conferência ao salvar", (it) => {
   );
 
   it.effect(
+    "os resumos para a lista de trabalhos: o título, o arquivo, o curso e a rota igual à da origem das conversas, da mais recente para a mais antiga; 'Qual é o curso?' e apagar a revisão",
+    () =>
+      Effect.gen(function* () {
+        reiniciar();
+        const c = yield* rpc;
+        const secoes = ["JUSTIFICATIVA", "ORGANIZAÇÃO CURRICULAR"];
+        const comCurso = yield* revisarAteOFim(c, {
+          arquivo: gravar("Resumo com curso.docx", ppcCurto("TÉCNICO EM AGROPECUÁRIA", secoes)),
+        });
+        const semCurso = yield* revisarAteOFim(c, {
+          arquivo: gravar("PPC resumo sem curso.docx", ppcCurto("TÉCNICO EM MARCENARIA ARTÍSTICA", secoes)),
+        });
+        const aberta = yield* c["revisaoPpc.conversarSobre"]({
+          lista: comCurso.lista,
+          provider: "claude",
+          ppc: false,
+          docx: false,
+        });
+        // A lista com curso muda depois (a pessoa marca "Feito"): ela passa à frente.
+        const pendencia = (yield* c["revisaoPpc.lista"]({ lista: comCurso.lista })).pendencias[0]!;
+        yield* c["revisaoPpc.marcar"]({ lista: comCurso.lista, chave: pendencia.chave, situacao: "resolvida" });
+        const marcada = yield* c["revisaoPpc.lista"]({ lista: comCurso.lista });
+
+        const destas = (ids: ReadonlyArray<string>) =>
+          c["revisaoPpc.resumos"]({}).pipe(Effect.map((todos) => todos.filter((r) => ids.includes(r.id))));
+        const resumos = yield* destas([comCurso.lista, semCurso.lista]);
+        assert.deepStrictEqual(resumos, [
+          {
+            id: comCurso.lista,
+            titulo: "PPC Técnico em Agropecuária",
+            arquivo: "Resumo com curso.docx",
+            curso: "Técnico em Agropecuária",
+            rota: `/revisao-ppc?id=${comCurso.lista}`,
+            atualizadaEm: marcada.atualizadaEm,
+          },
+          {
+            id: semCurso.lista,
+            // O nome do arquivo já traz o "PPC".
+            titulo: "PPC resumo sem curso",
+            arquivo: "PPC resumo sem curso.docx",
+            curso: null,
+            rota: `/revisao-ppc?id=${semCurso.lista}`,
+            atualizadaEm: (yield* c["revisaoPpc.lista"]({ lista: semCurso.lista })).atualizadaEm,
+          },
+        ]);
+        // A rota é, texto a texto, a da origem da conversa ao lado.
+        const listada = (yield* c["conversa.listar"]({})).find((conversa) => conversa.id === aberta.conversa);
+        assert.strictEqual(listada?.origem?.rota, resumos[0]!.rota);
+
+        // "Qual é o curso?": a revisão refeita, com outro id, toma o lugar da anterior, e a origem da conversa
+        // ao lado dela passa à rota do resumo novo.
+        const aoLado = yield* c["revisaoPpc.conversarSobre"]({
+          lista: semCurso.lista,
+          provider: "claude",
+          ppc: false,
+          docx: false,
+        });
+        const refeita = yield* c["revisaoPpc.trocarCurso"]({ lista: semCurso.lista, cnct: "tecnico-em-agropecuaria" });
+        const depoisDaTroca = yield* destas([semCurso.lista, refeita.id]);
+        assert.deepStrictEqual(
+          depoisDaTroca.map(({ id, titulo, curso }) => ({ id, titulo, curso })),
+          [{ id: refeita.id, titulo: "PPC Técnico em Agropecuária", curso: "Técnico em Agropecuária" }],
+        );
+        const daRefeita = (yield* c["conversa.listar"]({})).find((conversa) => conversa.id === aoLado.conversa);
+        assert.strictEqual(daRefeita?.origem?.rota, depoisDaTroca[0]!.rota);
+
+        // A revisão apagada sai dos resumos.
+        yield* c["revisaoPpc.apagarLista"]({ lista: comCurso.lista });
+        assert.deepStrictEqual(yield* destas([comCurso.lista]), []);
+      }),
+  );
+
+  it.effect(
     "uma conversa por pendência: duas pendências, duas conversas em duas pastas; a mesma pendência volta à dela; o salvamento regrava o PPC nas duas",
     () =>
       Effect.gen(function* () {
@@ -2364,3 +2437,82 @@ it.live(
     return Effect.flatMap(antes, depois);
   },
 );
+
+/** Muda o banco das conversas por fora do servidor (o tempo de uma lista ou de uma conversa). */
+const noBanco = (banco: string, mudar: (db: NodeSqlite.DatabaseSync) => void) =>
+  Effect.sync(() => {
+    const db = new NodeSqlite.DatabaseSync(banco);
+    try {
+      mudar(db);
+    } finally {
+      db.close();
+    }
+  });
+
+it.live(
+  "a revisão sem uso há mais de DIAS_LISTA sai, e as conversas ao lado dela ficam com 'revisão apagada'; a que tem uma conversa usada há pouco fica",
+  () => {
+    const bancoConversas = NodePath.join(diretorioTemporario("simplifica-expiracao-"), "conversas.sqlite");
+    return Effect.gen(function* () {
+      reiniciar();
+      const c = yield* rpc;
+      const revisao = (nome: string) =>
+        revisarAteOFim(c, { arquivo: gravar(nome, ppcSintetico()) }).pipe(Effect.map((r) => r.lista));
+      const aoLado = (lista: string) =>
+        c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false, docx: false }).pipe(
+          Effect.map((r) => r.conversa),
+        );
+      const velha = yield* revisao("PPC expira.docx");
+      const usada = yield* revisao("PPC usada há pouco.docx");
+      const semConversa = yield* revisao("PPC expira sem conversa.docx");
+      const daVelha = yield* aoLado(velha);
+      const daUsada = yield* aoLado(usada);
+      // As três listas sem uso há anos; das conversas, só a da "velha".
+      yield* noBanco(bancoConversas, (db) => {
+        const antiga = "2020-01-01T00:00:00.000Z";
+        for (const lista of [velha, usada, semConversa])
+          db.prepare("UPDATE revisao_ppc_listas_pendencias SET atualizada_em = ? WHERE id = ?").run(antiga, lista);
+        db.prepare("UPDATE conversas SET atualizada_em = ? WHERE id = ?").run(antiga, daVelha);
+      });
+
+      assert.deepStrictEqual(
+        (yield* c["revisaoPpc.resumos"]({})).map((r) => r.id),
+        [usada],
+      );
+      const conversas = yield* c["conversa.listar"]({});
+      const origemDe = (id: string) => conversas.find((conversa) => conversa.id === id)?.origem;
+      assert.deepStrictEqual(origemDe(daVelha), { rotulo: "revisão apagada", rota: null });
+      assert.strictEqual(origemDe(daUsada)?.rota, `/revisao-ppc?id=${usada}`);
+      assert.deepStrictEqual(
+        (yield* c["revisaoPpc.listas"]({})).map((l) => l.id),
+        [usada],
+      );
+    }).pipe(Effect.scoped, Effect.provide(camadaCom(bancoComFichas(), bancoConversas)));
+  },
+);
+
+it.live("os resumos com a mesma data de atualização: o mais novo pela criação e, por fim, pelo id", () => {
+  const bancoConversas = NodePath.join(diretorioTemporario("simplifica-desempate-"), "conversas.sqlite");
+  return Effect.gen(function* () {
+    reiniciar();
+    const c = yield* rpc;
+    const a = (yield* revisarAteOFim(c, { arquivo: gravar("PPC desempate a.docx", ppcSintetico()) })).lista;
+    const b = (yield* revisarAteOFim(c, { arquivo: gravar("PPC desempate b.docx", ppcSintetico()) })).lista;
+    const datas = (criadaA: string, criadaB: string) =>
+      noBanco(bancoConversas, (db) => {
+        const mudar = db.prepare(
+          "UPDATE revisao_ppc_listas_pendencias SET atualizada_em = '2099-01-01T00:00:00.000Z', criada_em = ? WHERE id = ?",
+        );
+        mudar.run(criadaA, a);
+        mudar.run(criadaB, b);
+      });
+    const ordem = c["revisaoPpc.resumos"]({}).pipe(Effect.map((resumos) => resumos.map((r) => r.id)));
+
+    yield* datas("2098-02-01T00:00:00.000Z", "2098-01-01T00:00:00.000Z");
+    assert.deepStrictEqual(yield* ordem, [a, b]);
+    yield* datas("2098-01-01T00:00:00.000Z", "2098-02-01T00:00:00.000Z");
+    assert.deepStrictEqual(yield* ordem, [b, a]);
+    yield* datas("2098-01-01T00:00:00.000Z", "2098-01-01T00:00:00.000Z");
+    assert.deepStrictEqual(yield* ordem, [a, b].sort().reverse());
+  }).pipe(Effect.scoped, Effect.provide(camadaCom(bancoComFichas(), bancoConversas)));
+});

@@ -1,14 +1,18 @@
 /**
  * As conversas gravadas no servidor (`conversa.listar`), carregadas uma vez na moldura para todas as telas:
  * a lista "Seus trabalhos", as conversas recentes do Início e a origem no cabeçalho de `/conversa` leem
- * daqui, sem uma chamada cada. Carrega também quando a lista está recolhida. Recarrega quando a conversa da
- * tela ou a do painel muda, quando as atividades das conversas mudam (outra começa a responder, pede
- * permissão, termina; o título e a data vêm com elas), quando a janela volta a ter foco ou fica visível (o
- * que outra janela apagou) e quando alguém pede: `recarregar`, depois de apagar, e um módulo, pelo
- * `RecargaConversas` do contexto (a revisão apagada ou refeita com outro curso).
+ * daqui, sem uma chamada cada. Na mesma carga vêm os trabalhos dos módulos (a revisão de PPC), pela função
+ * que a composição pôs no contexto (`trabalhosDosModulos`); se eles falham, ficam os da carga anterior (na
+ * primeira, a lista fica só com as conversas).
+ * Carrega também quando a lista está recolhida. Recarrega quando a conversa da tela ou a do painel muda,
+ * quando as atividades mudam (uma conversa começa a responder, pede permissão, termina; a leitura com IA de
+ * uma revisão começa ou para; o título e a data vêm com elas), quando a janela volta a ter foco ou fica
+ * visível (o que outra janela apagou) e quando alguém pede: `recarregar`, depois de apagar, e um módulo, pelo
+ * `RecargaConversas` do contexto (a revisão nova, a apagada ou a refeita com outro curso).
  *
  * `agora` é a referência de "hoje" dos grupos por data: muda a cada carga e na virada do dia.
- * Traz junto o catálogo de tarefas, que dá o subtítulo e o título da conversa nascida de um cartão.
+ * Traz junto o catálogo de tarefas, que dá o subtítulo e o título da conversa nascida de um cartão, e a
+ * escolha de mostrar ou esconder as conversas de cada trabalho, que vale enquanto a janela está aberta.
  */
 import type { Atividade, ResumoConversa } from "@simplifica-if/contratos-app";
 import { useRouterState } from "@tanstack/react-router";
@@ -17,6 +21,7 @@ import { conversaDaAtividade } from "../atividades/ControleAtividades.ts";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useApp, useAtividades, useEstadoConexao } from "../contexto.tsx";
 import { type Catalogo, useCatalogo } from "../tarefas/catalogo.ts";
+import type { TrabalhoDeModulo } from "./itens.ts";
 
 export type ListaGravadas =
   | { readonly fase: "carregando" }
@@ -25,8 +30,18 @@ export type ListaGravadas =
 
 export interface ConversasGravadas {
   readonly lista: ListaGravadas;
+  /**
+   * Os trabalhos dos módulos; vazio enquanto as conversas carregam e se a primeira carga deles falhou. Na falha
+   * de uma recarga, ficam os da carga anterior.
+   */
+  readonly trabalhos: ReadonlyArray<TrabalhoDeModulo>;
   /** A atividade de cada conversa (a que roda, pede permissão, terminou sem ser vista), pelo id. */
   readonly atividades: ReadonlyMap<string, Atividade>;
+  /** As atividades pela rota (a leitura com IA de uma revisão, pela rota da revisão). */
+  readonly atividadesPorRota: ReadonlyMap<string, Atividade>;
+  /** A escolha de mostrar (`true`) ou esconder as conversas de cada trabalho, pelo id dele, nesta janela. */
+  readonly escolhas: ReadonlyMap<string, boolean>;
+  readonly escolher: (trabalho: string, aberta: boolean) => void;
   readonly catalogo: Catalogo;
   /** A referência de "hoje" nos grupos por data (a última carga, ou a virada do dia). */
   readonly agora: Date;
@@ -48,10 +63,12 @@ export function useConversaDaTela(): string | undefined {
 
 export function ProvedorConversasGravadas({ children }: { readonly children: ReactNode }) {
   const api = useApi();
-  const { painel, recargaConversas } = useApp();
+  const { painel, recargaConversas, trabalhosDosModulos } = useApp();
   const conectado = useEstadoConexao().fase === "conectada";
   const catalogo = useCatalogo();
   const [lista, setLista] = useState<ListaGravadas>({ fase: "carregando" });
+  const [trabalhos, setTrabalhos] = useState<ReadonlyArray<TrabalhoDeModulo>>([]);
+  const [escolhas, setEscolhas] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [recargas, setRecargas] = useState(0);
   const [agora, setAgora] = useState(() => new Date(0));
   const daTela = useConversaDaTela();
@@ -63,34 +80,48 @@ export function ProvedorConversasGravadas({ children }: { readonly children: Rea
       return id === undefined ? [] : [[id, atividade] as const];
     }),
   );
-  // A lista recarrega quando uma conversa muda de situação (o título e a data vêm com ela).
-  const gatilhoAtividades = [...atividades]
-    .map(([id, atividade]) => `${id}:${atividade.situacao}`)
+  // Uma atividade por rota: a que espera a pessoa vale mais que a que só roda.
+  const atividadesPorRota = new Map<string, Atividade>();
+  for (const atividade of todas) {
+    const ja = atividadesPorRota.get(atividade.rota);
+    if (ja === undefined || ja.situacao === "andamento") atividadesPorRota.set(atividade.rota, atividade);
+  }
+  // A lista recarrega quando uma atividade muda de situação (o título e a data vêm com ela).
+  const gatilhoAtividades = todas
+    .map((atividade) => `${atividade.id}:${atividade.situacao}`)
     .sort()
     .join(",");
 
   useEffect(() => {
     if (!conectado) return;
     let vale = true;
-    api
-      .chamar((cliente) => cliente["conversa.listar"]({}))
-      .then(
-        (conversas) => {
-          if (!vale) return;
-          setLista({ fase: "pronta", conversas });
-          setAgora(new Date());
-        },
-        (erro: unknown) => vale && setLista({ fase: "falhou", erro: explicarErro(erro) }),
-      );
+    // Juntas, para as conversas de um trabalho não aparecerem no primeiro nível antes de ele chegar.
+    Promise.all([
+      api.chamar((cliente) => cliente["conversa.listar"]({})),
+      // A falha (passageira) deixa os trabalhos da carga anterior: as conversas não sobem ao primeiro nível.
+      trabalhosDosModulos().catch(() => undefined),
+    ]).then(
+      ([conversas, dosModulos]) => {
+        if (!vale) return;
+        setLista({ fase: "pronta", conversas });
+        if (dosModulos !== undefined) setTrabalhos(dosModulos);
+        setAgora(new Date());
+      },
+      (erro: unknown) => vale && setLista({ fase: "falhou", erro: explicarErro(erro) }),
+    );
     return () => {
       vale = false;
     };
     // `daTela`, `doPainel`, `recargas` e `gatilhoAtividades` são só gatilhos da recarga (outra conversa na tela
-    // ou no painel, uma conversa que saiu ou mudou de situação): o corpo não os lê.
+    // ou no painel, uma atividade que saiu ou mudou de situação): o corpo não os lê.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [api, conectado, daTela, doPainel, recargas, gatilhoAtividades]);
+  }, [api, trabalhosDosModulos, conectado, daTela, doPainel, recargas, gatilhoAtividades]);
 
   const recarregar = useCallback(() => setRecargas((n) => n + 1), []);
+  const escolher = useCallback(
+    (trabalho: string, aberta: boolean) => setEscolhas((antes) => new Map(antes).set(trabalho, aberta)),
+    [],
+  );
 
   // O módulo que mudou as conversas pede; a janela que volta ao foco, ou fica visível, recarrega.
   useEffect(() => recargaConversas.observar(recarregar), [recargaConversas, recarregar]);
@@ -114,7 +145,13 @@ export function ProvedorConversasGravadas({ children }: { readonly children: Rea
     return () => clearTimeout(espera);
   }, [agora]);
 
-  return <Contexto value={{ lista, atividades, catalogo, agora, recarregar }}>{children}</Contexto>;
+  return (
+    <Contexto
+      value={{ lista, trabalhos, atividades, atividadesPorRota, escolhas, escolher, catalogo, agora, recarregar }}
+    >
+      {children}
+    </Contexto>
+  );
 }
 
 export function useConversasGravadas(): ConversasGravadas {

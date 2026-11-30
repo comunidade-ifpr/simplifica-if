@@ -70,7 +70,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { type AvisoNaoAceito, type Provider } from "@simplifica-if/contratos-app";
 import {
-  DIAS_LISTA,
   type DocumentoRevisado,
   type EstimativaAcao,
   type EventoAcompanhamento,
@@ -143,8 +142,18 @@ export class ListaViva extends Context.Service<
      */
     readonly revisar: (entrada: RevisorPpc.EntradaRevisao) => Stream.Stream<EventoRevisaoPpc, FalhaRevisaoPpc>;
     readonly lista: (id: string) => Effect.Effect<ListaPendencias, FalhaRevisaoPpc>;
-    /** Todas as listas guardadas, da mais recente para a mais antiga (as que passaram de `DIAS_LISTA` saem antes). */
+    /** Todas as listas guardadas, da mais recente para a mais antiga. */
     readonly todas: Effect.Effect<ReadonlyArray<ListaPendencias>>;
+    /** O resumo de cada lista guardada, sem as pendências, na mesma ordem de `todas`. */
+    readonly resumos: Effect.Effect<ReadonlyArray<RevisoesPpc.ResumoLista>>;
+    /**
+     * Apaga as listas sem uso desde `antesDe` (ISO), salvo as que `manter` guarda, e as leituras com IA delas.
+     * Quem chama passa a origem das conversas ao lado delas a "revisão apagada" (`ConversaAoLado`).
+     */
+    readonly expirar: (
+      antesDe: string,
+      manter: (lista: string) => boolean,
+    ) => Effect.Effect<ReadonlyArray<RevisoesPpc.ListaExpirada>>;
     /** "Qual é o curso?": a lista refeita com o curso escolhido, com os resultados da IA, se houve. */
     readonly trocarCurso: (
       id: string,
@@ -1311,11 +1320,8 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
     );
 
   // As leituras com IA das listas que expiram saem com elas.
-  const expirar = DateTime.now.pipe(
-    Effect.map((agora) => DateTime.formatIso(DateTime.subtract(agora, { days: DIAS_LISTA }))),
-    Effect.flatMap(persistencia.expirarListas),
-    Effect.andThen(leiturasIa.apagarOrfas),
-  );
+  const expirar = (antesDe: string, manter: (lista: string) => boolean) =>
+    persistencia.expirarListas(antesDe, manter).pipe(Effect.tap(() => leiturasIa.apagarOrfas));
 
   /** As discordâncias contra pendências do código, em CSV (separado por ponto e vírgula, como o Excel em português lê). */
   const exportarDiscordancias = persistencia.contestacoes.pipe(
@@ -1346,17 +1352,15 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
     }),
   );
 
-  // As listas sem uso há mais de `DIAS_LISTA` saem ao subir o servidor (e a cada `listas`).
-  yield* expirar;
-
-  const todas = expirar.pipe(
-    Effect.andThen(persistencia.todasListas),
+  const todas = persistencia.todasListas.pipe(
     Effect.flatMap((ids) =>
       Effect.forEach(ids, (id) => lista(id).pipe(Effect.option)).pipe(
         Effect.map((achadas) => achadas.flatMap((o) => (o._tag === "Some" ? [o.value] : []))),
       ),
     ),
   );
+
+  const resumos = persistencia.resumosListas;
 
   /**
    * Na vez das escritas da lista (`comTravaDaLista`): nenhuma troca de curso, arquivo novo ou revisão do
@@ -1383,6 +1387,8 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
     revisar,
     lista,
     todas,
+    resumos,
+    expirar,
     trocarCurso,
     apagar,
     exportarDiscordancias,

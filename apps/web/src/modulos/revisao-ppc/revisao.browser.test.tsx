@@ -83,6 +83,7 @@ function montar(
     janela: new ControleJanelaCompacta(undefined),
     pedidoDoLink: () => undefined,
     origens: SEM_ORIGENS,
+    trabalhosDosModulos: async () => [],
     revisao,
   };
   const conteiner = document.createElement("div");

@@ -92,6 +92,7 @@ A navegação está organizada pelo tipo técnico (conversa, módulo, catálogo)
    - a composição da decisão 10;
    - as conversas filhas sob a revisão (recolhidas, com contagem);
    - o andamento da leitura com IA na linha.
+   - **Feito** (30/11/2026, sem commit): `revisaoPpc.resumos` (`ConversaAoLado.resumos`, com a rota e o título da origem das conversas), `trabalhosDosModulos` no contexto, `trabalhos/itens.ts` (juntar pela rota, `rotaAberta`, `filhasAparecem`) e `trabalhos/LinhaTrabalho.tsx`. O subtítulo é o nome do arquivo quando o título é o curso: a revisão não conhece o campus, que a identificação do PPC não lê. Depois da revisão (Opus e Gemini 4 Neon): uma conversa da revisão na tela cheia ou pedindo atenção mostra as conversas sempre; a escolha à mão de abrir ou fechar só vale contra a revisão na tela e contra o padrão; na seleção, as conversas de todas as revisões aparecem e contam. A revisão expira pelo último uso dela e das conversas ao lado, e as conversas da que expira ficam com "revisão apagada" (`ConversaAoLado`, ao subir o servidor e antes de `listas` e `resumos`). A recarga vem também com a revisão nova, a versão corrigida e "Qual é o curso?", mesmo com a pessoa já fora da revisão (`ControleRevisao`, `aoMudarListas` e `aoTrocarLista`), e a recarga que falha deixa as revisões da carga anterior.
 5. **Enxugar:**
    - o Início sem "Continuar de onde parou" nem "Conversas recentes", com os atalhos "Ou comece por" sempre à vista;
    - "Catálogo de tarefas" como título da tela.

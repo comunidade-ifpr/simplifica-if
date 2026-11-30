@@ -805,6 +805,39 @@ describe("ControleRevisao", () => {
       controle.sair();
       expect(streamsLista[3]!.cancelado()).toBe(true);
     });
+    it("o servidor que já trocou a lista avisa também com a pessoa fora da revisão: 'Qual é o curso?' e a versão corrigida", async () => {
+      const lista = criarLista("lista-1", ["p0"]);
+      const nova = criarLista("lista-2", ["p0"]);
+      let respostaTroca!: (lista: ListaPendencias) => void;
+      let respostaArquivo!: (resultado: unknown) => void;
+      const { api } = criarApiFake({
+        "revisaoPpc.lista": () => Promise.resolve(lista),
+        "revisaoPpc.trocarCurso": () => new Promise((resolver) => (respostaTroca = resolver)),
+        "revisaoPpc.revisarArquivoNovo": () => new Promise((resolver) => (respostaArquivo = resolver)),
+      });
+      const trocas: Array<readonly [string, string]> = [];
+      let mudancas = 0;
+      const controle = new ControleRevisao(api, {
+        aoTrocarLista: (antiga, outra) => trocas.push([antiga, outra]),
+        aoMudarListas: () => (mudancas += 1),
+      });
+
+      await controle.abrir("lista-1");
+      const trocando = controle.trocarCurso("cnct-x");
+      controle.sair();
+      respostaTroca(nova);
+      expect(await trocando).toBe(false);
+      expect(trocas).toEqual([["lista-1", "lista-2"]]);
+      expect(controle.obter().fase).toBe("entrada");
+
+      await controle.abrir("lista-1");
+      const enviando = controle.enviarCorrigida("/tmp/PPC corrigido.docx");
+      controle.sair();
+      respostaArquivo({ lista, resolvidas: 0, continuam: 0, novas: 0 });
+      await enviando;
+      expect(mudancas).toBe(1);
+      expect(controle.obter().fase).toBe("entrada");
+    });
     it("a lista apagada fora daqui (o fluxo termina): a revisão sai e avisa; a troca de curso e o apagar daqui, não", async () => {
       const lista = acompanhada(criarLista("lista-1", ["p0"]));
       const nova = acompanhada(criarLista("lista-2", ["p0"]));

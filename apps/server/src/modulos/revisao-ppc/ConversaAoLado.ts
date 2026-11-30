@@ -35,7 +35,10 @@
  *   conversas e a origem delas passam à lista nova.
  * - **Revisão apagada:** `apagarLista` apaga a lista (`ListaViva.apagar`) e passa a origem de todas as
  *   conversas ao lado (as ligadas e as que as continuaram com outra IA) a "revisão apagada"; as conversas e
- *   as pastas ficam.
+ *   as pastas ficam. A revisão que expira (`DIAS_LISTA` sem uso dela nem das conversas ao lado dela) sai do
+ *   mesmo jeito, ao subir o servidor e antes de `listas` e `resumos`.
+ * - **A revisão na lista "Seus trabalhos"** (`resumos`): o título e a rota são os da origem das conversas ao
+ *   lado dela, e é pela rota igual que a interface põe as conversas sob a revisão.
  *
  * O módulo chama o núcleo (as conversas e as pastas), nunca o contrário.
  */
@@ -57,10 +60,12 @@ import {
 } from "@simplifica-if/contratos-app";
 import {
   type ConversaSobre,
+  DIAS_LISTA,
   type EventoAcompanhamento,
   FalhaRevisaoPpc,
   type ListaPendencias,
   type ResultadoArquivoNovo,
+  type ResumoRevisaoPpc,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { segmentarPpc } from "@simplifica-if/kb/ppcs/secoes";
 import type * as Motor from "@simplifica-if/motor";
@@ -108,6 +113,13 @@ export class ConversaAoLado extends Context.Service<
     ) => Effect.Effect<ConversaSobre, FalhaRevisaoPpc | AvisoNaoAceito | Motor.FalhaProvider | FalhaPasta>;
     /** Apaga a revisão (`ListaViva.apagar`); as conversas ao lado ficam, com a origem "revisão apagada". */
     readonly apagarLista: (id: string) => Effect.Effect<void>;
+    /**
+     * As revisões guardadas para a lista "Seus trabalhos" (`ListaViva.resumos`), da mais recente para a mais
+     * antiga, cada uma com a rota da origem das conversas ao lado dela.
+     */
+    readonly resumos: Effect.Effect<ReadonlyArray<ResumoRevisaoPpc>>;
+    /** `ListaViva.todas`, depois da expiração (`resumos` também expira antes). */
+    readonly listas: Effect.Effect<ReadonlyArray<ListaPendencias>>;
     /** `ListaViva.trocarCurso`, com a origem das conversas ao lado na lista nova e o Markdown regravado. */
     readonly trocarCurso: (
       id: string,
@@ -126,9 +138,13 @@ export class ConversaAoLado extends Context.Service<
 /** O nome do arquivo, sem a pasta (Windows ou POSIX). */
 const nomeDoArquivo = (caminho: string) => caminho.split(/[\\/]/).pop() || caminho;
 
+/** O nome do PPC: o curso no CNCT (`curso`, a denominação), ou o arquivo sem a extensão. */
+const nomeDe = (arquivo: string, curso: string | null | undefined): string =>
+  curso ?? nomeDoArquivo(arquivo).replace(/\.docx$/i, "");
+
 /** O nome do PPC (o curso no CNCT, ou o arquivo sem a extensão). */
 export const nomeDoPpc = (registro: Pick<RevisoesPpc.RegistroLista, "arquivo" | "resultado">): string =>
-  registro.resultado.curso.cnct?.denominacao ?? nomeDoArquivo(registro.arquivo).replace(/\.docx$/i, "");
+  nomeDe(registro.arquivo, registro.resultado.curso.cnct?.denominacao);
 
 /** "PPC <nome>", sem repetir o "PPC" que o nome do arquivo já traz. */
 export const comPpc = (nome: string): string => (/^PPC\b/i.test(nome) ? nome : `PPC ${nome}`);
@@ -202,6 +218,16 @@ const origemDaRevisao = (registro: Pick<RevisoesPpc.RegistroLista, "id" | "arqui
     rota: rotaDaRevisao(registro.id),
   } satisfies OrigemConversa;
 };
+
+/** A revisão na lista "Seus trabalhos": o título e a rota, os mesmos da origem das conversas ao lado dela. */
+export const resumoDaRevisao = (lista: RevisoesPpc.ResumoLista): ResumoRevisaoPpc => ({
+  id: lista.id,
+  titulo: comPpc(nomeDe(lista.arquivo, lista.curso)),
+  arquivo: nomeDoArquivo(lista.arquivo),
+  curso: lista.curso,
+  rota: rotaDaRevisao(lista.id),
+  atualizadaEm: lista.atualizadaEm,
+});
 
 /** A instrução que vai na ficha do PPC (e fica à vista na mensagem gravada). */
 export function instrucaoDoPpc(
@@ -469,6 +495,28 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * As revisões sem uso há mais de `DIAS_LISTA` saem (ao subir o servidor, e antes de `listas` e de `resumos`),
+   * como `apagarLista`: as conversas ao lado ficam, com a origem "revisão apagada". O último uso da revisão
+   * inclui o das conversas ao lado dela (decisão 7 de `docs/plans/navegacao.md`): a que tem uma conversa
+   * usada nesses dias fica, mesmo sem mudança na lista.
+   */
+  const expirar = vez.withPermits(1)(
+    Effect.gen(function* () {
+      const agora = yield* DateTime.now;
+      const antesDe = DateTime.formatIso(DateTime.subtract(agora, { days: DIAS_LISTA }));
+      const usadas = new Set(
+        (yield* historico.listar).flatMap((c) =>
+          c.origem?.rota != null && c.atualizadaEm >= antesDe ? [c.origem.rota] : [],
+        ),
+      );
+      const expiradas = yield* viva.expirar(antesDe, (lista) => usadas.has(rotaDaRevisao(lista)));
+      for (const { id, conversas: ligadas } of expiradas)
+        for (const conversa of yield* conversasDaRevisao(id, ligadas))
+          yield* conversas.mudarOrigem(conversa, ORIGEM_APAGADA).pipe(Effect.ignore);
+    }),
+  );
+
   const trocarCurso = Effect.fn("ConversaAoLado.trocarCurso")(function* (
     id: string,
     cnct: string,
@@ -498,9 +546,16 @@ const make = Effect.gen(function* () {
   const acompanharLista = (id: string) =>
     viva.acompanharLista(id).pipe(Stream.tap((evento) => (evento.tipo === "conferido" ? regravar(id) : Effect.void)));
 
+  yield* expirar;
+
   return ConversaAoLado.of({
     conversarSobre,
     apagarLista,
+    listas: expirar.pipe(Effect.andThen(viva.todas)),
+    resumos: expirar.pipe(
+      Effect.andThen(viva.resumos),
+      Effect.map((listas) => listas.map(resumoDaRevisao)),
+    ),
     trocarCurso,
     revisarArquivoNovo,
     conferirAcompanhado,

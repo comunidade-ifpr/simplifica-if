@@ -542,6 +542,26 @@ export const ConversaSobre = Schema.Struct({
 });
 export type ConversaSobre = typeof ConversaSobre.Type;
 
+/**
+ * Uma revisão na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisão 10): o resumo leve, sem as
+ * pendências nem o texto do PPC.
+ */
+export const ResumoRevisaoPpc = Schema.Struct({
+  /** O id da lista viva. */
+  id: Schema.String,
+  /** "PPC <curso>": o curso no CNCT ou, sem ele, o nome do arquivo (o mesmo nome da origem das conversas). */
+  titulo: Schema.String,
+  /** O nome do `.docx` revisado, sem a pasta. */
+  arquivo: Schema.String,
+  /** O curso no CNCT, quando identificado (o título já o traz). */
+  curso: Schema.NullOr(Schema.String),
+  /** A rota da revisão (`/revisao-ppc?id=…`), a mesma da origem das conversas ao lado dela. */
+  rota: Schema.String,
+  /** A última mudança da lista (ISO 8601). */
+  atualizadaEm: Schema.String,
+});
+export type ResumoRevisaoPpc = typeof ResumoRevisaoPpc.Type;
+
 /** Dias sem uso que uma lista viva fica guardada (com o texto do PPC e os motivos) antes de sair sozinha. */
 export const DIAS_LISTA = 30;
 
@@ -610,6 +630,8 @@ export class GrupoRevisaoPpc extends RpcGroup.make(
   Rpc.make("revisaoPpc.lista", { payload: EntradaLista, success: ListaPendencias, error: FalhaRevisaoPpc }),
   /** Todas as listas vivas guardadas, da mais recente para a mais antiga ("Revisões recentes"). */
   Rpc.make("revisaoPpc.listas", { payload: Schema.Struct({}), success: Schema.Array(ListaPendencias) }),
+  /** O resumo de cada lista viva guardada, da mais recente para a mais antiga (a lista "Seus trabalhos"). */
+  Rpc.make("revisaoPpc.resumos", { payload: Schema.Struct({}), success: Schema.Array(ResumoRevisaoPpc) }),
   /**
    * "Qual é o curso?": a lista refeita com o curso escolhido no CNCT (`cnct`, e a `forma`, se houver).
    * Os resultados conferidos da leitura com IA, se a lista veio dela, entram de novo, como na cópia

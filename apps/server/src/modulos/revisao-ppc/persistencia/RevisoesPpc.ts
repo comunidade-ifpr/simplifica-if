@@ -89,6 +89,20 @@ export interface RegistroLista {
   readonly atualizadaEm: string;
 }
 
+/** Uma lista que expirou e as conversas ao lado que estavam ligadas a ela. */
+export interface ListaExpirada {
+  readonly id: string;
+  readonly conversas: ReadonlyArray<string>;
+}
+
+/** O resumo de uma lista: o arquivo, o curso no CNCT (a denominação, se identificado) e a última mudança. */
+export interface ResumoLista {
+  readonly id: string;
+  readonly arquivo: string;
+  readonly curso: string | null;
+  readonly atualizadaEm: string;
+}
+
 export interface RegistroPendencia {
   readonly chave: string;
   readonly ordem: number;
@@ -264,6 +278,8 @@ export class RevisoesPpc extends Context.Service<
     ) => Effect.Effect<void>;
     /** Todas as listas, da mais recente para a mais antiga. */
     readonly todasListas: Effect.Effect<ReadonlyArray<string>>;
+    /** O resumo de cada lista (sem o texto nem as pendências), da mais recente para a mais antiga. */
+    readonly resumosListas: Effect.Effect<ReadonlyArray<ResumoLista>>;
     /** Os caminhos de `.docx` das revisões ativas no banco (para autorizar sem pedir de novo após reiniciar). */
     readonly caminhosEmRevisao: () => Effect.Effect<CaminhosEmRevisao>;
     readonly pendencias: (id: string) => Effect.Effect<ReadonlyArray<RegistroPendencia>>;
@@ -346,8 +362,14 @@ export class RevisoesPpc extends Context.Service<
       pendencias: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao }>,
       texto: string,
     ) => Effect.Effect<void>;
-    /** Apaga as listas sem uso desde `antesDe` (ISO), com o texto do PPC e os motivos. */
-    readonly expirarListas: (antesDe: string) => Effect.Effect<number>;
+    /**
+     * Apaga as listas sem uso desde `antesDe` (ISO), com o texto do PPC e os motivos, salvo as que `manter`
+     * guarda (a conversa ao lado usada há pouco). Devolve as que saíram, com as conversas ligadas a cada uma.
+     */
+    readonly expirarListas: (
+      antesDe: string,
+      manter: (lista: string) => boolean,
+    ) => Effect.Effect<ReadonlyArray<ListaExpirada>>;
     /** As contestações registradas, de todas as listas, com a pendência e o arquivo. */
     readonly contestacoes: Effect.Effect<
       ReadonlyArray<{ arquivo: string; em: string; motivo: string | null; texto: string; pendencia: PendenciaRevisao }>
@@ -701,8 +723,28 @@ const make = Effect.gen(function* () {
 
   const todasListas = sql<{
     id: string;
-  }>`SELECT id FROM revisao_ppc_listas_pendencias ORDER BY atualizada_em DESC`.pipe(
+  }>`SELECT id FROM revisao_ppc_listas_pendencias ORDER BY atualizada_em DESC, criada_em DESC, id DESC`.pipe(
     Effect.map((linhas) => linhas.map((l) => l.id)),
+    Effect.orDie,
+  );
+
+  const resumosListas = sql<{ id: string; arquivo: string; curso: string | null; atualizada_em: string }>`
+    SELECT id, arquivo, atualizada_em,
+      CASE
+        WHEN json_valid(resultado) AND json_type(resultado, '$.curso.cnct.denominacao') = 'text'
+        THEN json_extract(resultado, '$.curso.cnct.denominacao')
+        ELSE NULL
+      END AS curso
+    FROM revisao_ppc_listas_pendencias ORDER BY atualizada_em DESC, criada_em DESC, id DESC
+  `.pipe(
+    Effect.map((linhas) =>
+      linhas.map((l): ResumoLista => ({
+        id: l.id,
+        arquivo: l.arquivo,
+        curso: typeof l.curso === "string" ? l.curso : null,
+        atualizadaEm: l.atualizada_em,
+      })),
+    ),
     Effect.orDie,
   );
 
@@ -1065,14 +1107,25 @@ const make = Effect.gen(function* () {
     yield* avisar(id);
   }, Effect.orDie);
 
-  const expirarListas = Effect.fn("RevisoesPpc.expirarListas")(function* (antesDe: string) {
-    const linhas = yield* sql<{
+  const expirarListas = Effect.fn("RevisoesPpc.expirarListas")(function* (
+    antesDe: string,
+    manter: (lista: string) => boolean,
+  ) {
+    const linhas = (yield* sql<{
       id: string;
-    }>`SELECT id FROM revisao_ppc_listas_pendencias WHERE atualizada_em < ${antesDe}`;
-    for (const l of linhas) yield* sql`DELETE FROM revisao_ppc_listas_pendencias WHERE id = ${l.id}`;
+    }>`SELECT id FROM revisao_ppc_listas_pendencias WHERE atualizada_em < ${antesDe}`).filter((l) => !manter(l.id));
+    const expiradas: Array<ListaExpirada> = [];
+    for (const l of linhas) {
+      // As linhas das conversas saem com a lista (`ON DELETE CASCADE`): lidas antes.
+      const ligadas = yield* sql<{ conversa_id: string }>`
+        SELECT conversa_id FROM revisao_ppc_conversas WHERE lista_id = ${l.id}
+      `;
+      yield* sql`DELETE FROM revisao_ppc_listas_pendencias WHERE id = ${l.id}`;
+      expiradas.push({ id: l.id, conversas: ligadas.map((c) => c.conversa_id) });
+    }
     if (linhas.length > 0) yield* descarregar(sql);
     for (const l of linhas) yield* avisar(l.id);
-    return linhas.length;
+    return expiradas;
   }, Effect.orDie);
 
   const contestacoes = sql`
@@ -1297,6 +1350,7 @@ const make = Effect.gen(function* () {
     ligarRevisao,
     mesclarIa,
     todasListas,
+    resumosListas,
     caminhosEmRevisao,
     pendencias,
     eventos,

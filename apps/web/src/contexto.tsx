@@ -4,8 +4,9 @@
  * (`ControlePainel`), a continuidade (`ControleContinuidade`), o modo compacto da janela (`ControleJanelaCompacta`), o estado de longa duração de cada módulo (a
  * revisão de PPC corrente, `ControleRevisao`, lida pelo `useRevisao` do módulo), o que um módulo diz de um
  * link que não é da base (`pedidoDoLink`: o `ifpr://revisao-ppc/…` vira a ficha do PPC em revisão) e o que ele
- * faz com a conversa ao lado que abriu (`origens`: a revisão prepara cada mensagem). Arquivo de
- * composição: só ele e o `inicializar.ts` citam o controle do módulo.
+ * faz com a conversa ao lado que abriu (`origens`: a revisão prepara cada mensagem) e os trabalhos dos
+ * módulos na lista "Seus trabalhos" (`trabalhosDosModulos`: as revisões de PPC). Arquivo de composição: só
+ * ele e o `inicializar.ts` citam o controle do módulo.
  */
 import { createContext, type ReactNode, use, useCallback, useEffect, useSyncExternalStore } from "react";
 import type { ControleAtividades, EstadoAtividades } from "./atividades/ControleAtividades.ts";
@@ -18,6 +19,7 @@ import type { GerenteConversas } from "./conversa/GerenteConversas.ts";
 import type { ControleJanelaCompacta, EstadoJanelaCompacta } from "./janela-compacta.ts";
 import type { ControlePainel, EstadoPainel, OrigensConversa, PedidoConversa } from "./painel/ControlePainel.ts";
 import type { ControleRevisao } from "./modulos/revisao-ppc/ControleRevisao.ts";
+import type { TrabalhosDosModulos } from "./trabalhos/itens.ts";
 import type { RecargaConversas } from "./trabalhos/RecargaConversas.ts";
 
 export interface ContextoApp {
@@ -35,6 +37,8 @@ export interface ContextoApp {
   readonly pedidoDoLink: (link: string) => PedidoConversa | undefined;
   /** A preparação das mensagens da conversa ao lado que um módulo abriu, e o aviso da caixa. */
   readonly origens: OrigensConversa;
+  /** Os trabalhos dos módulos (as revisões de PPC), que a lista "Seus trabalhos" junta às conversas. */
+  readonly trabalhosDosModulos: TrabalhosDosModulos;
   /** O módulo `revisao-ppc`. */
   readonly revisao: ControleRevisao;
 }
