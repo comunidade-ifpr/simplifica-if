@@ -259,7 +259,9 @@ export function temasDaNavegacao(lista: ListaPendencias): ReadonlyArray<TemaNave
 /** "seção 4.1", "falta no documento" (o que falta fica no comentário do título) ou nada. */
 export function localizacao(p: PendenciaRevisao): string | null {
   if (p.secao !== null) return `seção ${p.secao}`;
-  return p.noDocumento === "no-inicio" ? "falta no documento" : null;
+  // Sem trecho, é falta a do código e a da IA que diz o que falta (`ehFaltaNoDocumento`, no pacote ppc);
+  // a da IA sem falta (o que ela não recebeu, o julgamento sobre o conjunto) não tem lugar a mostrar.
+  return p.noDocumento === "no-inicio" && (p.origem === "codigo" || p.faltas.length > 0) ? "falta no documento" : null;
 }
 
 const FORMAS: Readonly<Record<string, string>> = {

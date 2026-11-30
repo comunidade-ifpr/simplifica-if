@@ -26,7 +26,7 @@ import { converterPpc } from "./conversao-docx/conversao.ts";
 import { identificarCurso } from "./identificacao.ts";
 import { localizadorDeLinhas } from "./localizar-trecho.ts";
 import { LIMITES_RESPOSTA } from "./revisao-ia/conferencia.ts";
-import { secaoDoEmentario, TOPICO_EMENTARIO } from "./revisao-ia/estrutura.ts";
+import { secaoDoEmentario, soDoEmentario } from "./revisao-ia/estrutura.ts";
 import type { MotivoEscalonamento } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { agruparApontamentos, type PreConferencia, preConferir } from "./pre-conferencia.ts";
 import { TEMAS, ordemDoTema } from "./temas.ts";
@@ -217,6 +217,15 @@ export const FICHAS_DO_CURSO: ReadonlySet<string> = new Set([
   "CT-CURR-16",
   "CT-SUP-21",
 ]);
+
+/**
+ * A pendência sem trecho (`no-inicio`) é falta no documento quando é do código (a norma, a seção ausente)
+ * ou quando a IA diz o que falta (`faltas`). A da IA sem falta (o julgamento que nenhum trecho mostra, o
+ * que ela não recebeu, a ficha que falhou na conferência) não é: vai para conferir. A interface repete
+ * a regra (`localizacao`, em `apps/web/src/modulos/revisao-ppc/lista.ts`).
+ */
+export const ehFaltaNoDocumento = (p: Pick<PendenciaRevisao, "origem" | "faltas">): boolean =>
+  p.origem === "codigo" || p.faltas.length > 0;
 
 /** A situação de uma pendência na lista viva (M1.11, etapa 5b), mantida pelo servidor. */
 export type SituacaoPendencia = "aberta" | "resolvida" | "contestada_aceita" | "contestada_mantida";
@@ -793,11 +802,13 @@ function textoDoAviso(entrada: {
   ];
   const situacoes = textoDasSituacoes(entrada.situacoes ?? []);
   if (situacoes) partes.push(situacoes);
-  const ausentes = entrada.pendencias.filter((p) => p.noDocumento === "no-inicio");
-  if (ausentes.length)
-    partes.push(
-      `O que falta no documento (sem trecho onde comentar):\n${ausentes.map((p) => `- ${nota(p)}${linhasDaPendencia(p).join(" ")}`).join("\n")}`,
-    );
+  const noInicio = entrada.pendencias.filter((p) => p.noDocumento === "no-inicio");
+  const lista = (ps: readonly PendenciaRevisao[]) =>
+    ps.map((p) => `- ${nota(p)}${linhasDaPendencia(p).join(" ")}`).join("\n");
+  const ausentes = noInicio.filter(ehFaltaNoDocumento);
+  if (ausentes.length) partes.push(`O que falta no documento (sem trecho onde comentar):\n${lista(ausentes)}`);
+  const semLugar = noInicio.filter((p) => !ehFaltaNoDocumento(p));
+  if (semLugar.length) partes.push(`Para conferir, sem um trecho onde comentar:\n${lista(semLugar)}`);
   const fora = entrada.pendencias.filter((p) => p.noDocumento === "so-na-lista");
   if (fora.length)
     partes.push(
@@ -911,8 +922,8 @@ function montarResultado(
   // A seção que o código conhece para as fichas só do ementário: a do ementário.
   const ementario = secaoDoEmentario(entrada.markdown, preConferencia.secoes)?.titulo ?? null;
   const secaoInteiraDe = (ficha: string) => {
-    const topicos = base.topicos.filter((t) => t.fichas.includes(ficha));
-    return topicos.length && topicos.every((t) => t.id === TOPICO_EMENTARIO) ? ementario : null;
+    const topicos = base.topicos.filter((t) => t.fichas.includes(ficha)).map((t) => t.id);
+    return soDoEmentario(topicos) ? ementario : null;
   };
   const vistos = new Set<string>();
   const fichasHibridas = new Set(preConferencia.fichas.map((f) => f.ficha));

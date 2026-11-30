@@ -220,10 +220,9 @@ describe("pedido", () => {
         "Os campos `titulo`, `justificativa`, `lacunas` e `o_que_fazer` vão para a coordenação do curso e falam só do PPC: neles, nunca mencione recorte",
       );
       expect(p).toContain('"nao_recebido":["as ementas dos componentes do 3º semestre"]');
-      // Julgamento sobre a seção inteira: sem trecho representativo.
-      expect(p).toContain(
-        "não escolha um trecho representativo: deixe `evidencias` vazia, o que só vale em a_conferir",
-      );
+      // Sem ficha que o código saiba ancorar na seção, ninguém deixa as evidências vazias.
+      expect(p).toContain("Em a_conferir, cite o trecho que motiva a dúvida, quando houver.");
+      expect(p).not.toContain("deixe `evidencias` vazia");
     }
     expect(pedido).not.toContain("tipo_achado");
     // Na ausência, a seção que não veio vai em `nao_recebido`, não em `lacunas`.
@@ -239,6 +238,28 @@ describe("pedido", () => {
       "abc123",
     );
     expect(ementario).toContain("Não rebaixe para a_conferir só porque parte do ementário não veio.");
+    // A regra da seção inteira vai só à ficha que o código sabe ancorar nela, pelo nome.
+    const comSecao = pedidoS(
+      { ...bloco, fichas: ["CT-TRANS-03", "CT-SUP-13"] },
+      [porId.get("CT-TRANS-03")!, porId.get("CT-SUP-13")!],
+      new Map(),
+      contexto,
+      "abc123",
+      "",
+      "conservador",
+      undefined,
+      new Set(["CT-TRANS-03"]),
+    );
+    expect(comSecao).toContain(
+      "Em CT-TRANS-03, que julgam o ementário inteiro: quando a conclusão vale para o ementário todo e nenhum trecho isolado a mostra, não escolha um trecho representativo; deixe `evidencias` vazia (só em a_conferir), e o app aponta a seção.",
+    );
+    expect(comSecao).toContain(
+      "Nos demais critérios, em a_conferir, cite o trecho que motiva a dúvida, quando houver.",
+    );
+    // O exemplo do que não veio leva o trecho que motiva a dúvida.
+    expect(comSecao).toContain(
+      '"evidencias":[{"trecho":"Normas regulamentadoras e equipamentos de proteção individual"}]',
+    );
     expect(ausencia).not.toContain("Na dúvida");
     expect(ausencia).toContain('"tipo_achado":"ausencia_em_secao_presente"');
     expect([...fontesPermitidas(contexto)].sort()).toEqual([
@@ -833,6 +854,10 @@ describe("a pendência sobre a seção inteira", () => {
       secao: null,
       noDocumento: "no-inicio",
     });
+    // Sem trecho e sem falta, não é "falta no documento": vai para conferir, no aviso do título.
+    const faltas = outra.aviso.split("\n\n").find((parte) => parte.startsWith("O que falta no documento")) ?? "";
+    expect(faltas).not.toContain("As referências de vários");
+    expect(outra.aviso).toContain("Para conferir, sem um trecho onde comentar:\n- Confira: As referências de vários");
   });
 });
 

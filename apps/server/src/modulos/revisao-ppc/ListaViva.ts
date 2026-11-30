@@ -337,6 +337,9 @@ const textoRevisarDeNovo = (
       ctx.contexto,
       nonce,
       ctx.comum,
+      undefined,
+      undefined,
+      new Set(ctx.secaoInteira ? [ctx.ficha.id] : []),
     ),
   };
 };

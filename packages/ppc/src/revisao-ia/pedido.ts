@@ -142,7 +142,7 @@ const exemploResposta = (bloco: Bloco, criterio: CriterioInconclusivo) =>
         titulo: "Ementas do 3º semestre a conferir quanto à segurança do trabalho",
         justificativa:
           "As ementas do 1º e do 2º semestre tratam de segurança do trabalho; a decisão depende das do 3º semestre.",
-        evidencias: [],
+        evidencias: [{ trecho: "Normas regulamentadoras e equipamentos de proteção individual" }],
         lacunas: [],
         o_que_fazer: "Conferir se as ementas do 3º semestre tratam de segurança do trabalho.",
         fontes: [],
@@ -175,7 +175,32 @@ const DECISAO: Record<CriterioInconclusivo, string> = {
   ].join("\n"),
 };
 
-const CONTRATO = (bloco: Bloco, fichas: readonly FichaIa[], criterio: CriterioInconclusivo) =>
+/**
+ * A regra das evidências. Só as fichas cuja seção o código conhece (`secaoInteira`: as só do ementário,
+ * num PPC com a seção do ementário achada) podem julgar a seção inteira sem trecho: a pendência delas fica
+ * na seção. Nas outras, a_conferir sem trecho vira "sem lugar no documento", e o trecho que motiva a
+ * dúvida ajuda a pessoa.
+ */
+function regraDasEvidencias(fichas: readonly FichaIa[], secaoInteira: ReadonlySet<string>): string[] {
+  const naSecao = fichas.filter((f) => secaoInteira.has(f.id)).map((f) => f.id);
+  const outras = fichas.length - naSecao.length;
+  return [
+    "atende e nao_atende exigem ao menos uma evidência conferível. As evidências mostram o problema (ou, em atende, o que o critério pede); em nao_atende, cite os trechos dos componentes ou itens concretos que têm o problema.",
+    outras
+      ? `${naSecao.length ? "Nos demais critérios, em" : "Em"} a_conferir, cite o trecho que motiva a dúvida, quando houver.`
+      : null,
+    naSecao.length
+      ? `Em ${naSecao.join(", ")}, que julgam o ementário inteiro: quando a conclusão vale para o ementário todo e nenhum trecho isolado a mostra, não escolha um trecho representativo; deixe \`evidencias\` vazia (só em a_conferir), e o app aponta a seção.`
+      : null,
+  ].filter((linha): linha is string => linha !== null);
+}
+
+const CONTRATO = (
+  bloco: Bloco,
+  fichas: readonly FichaIa[],
+  criterio: CriterioInconclusivo,
+  secaoInteira: ReadonlySet<string> = new Set(),
+) =>
   [
     "## Sua resposta",
     "",
@@ -204,8 +229,7 @@ const CONTRATO = (bloco: Bloco, fichas: readonly FichaIa[], criterio: CriterioIn
       ? "Ementário parcial: quando o ementário entregue lista no fim componentes que não vieram, julgue pelos componentes entregues se eles bastam para decidir (um problema achado num componente entregue já é achado; um padrão claro em quase todos eles basta para concluir) e liste os outros em `nao_recebido`. Não rebaixe para a_conferir só porque parte do ementário não veio."
       : null,
     "",
-    "atende e nao_atende exigem ao menos uma evidência conferível.",
-    "As evidências mostram o problema (ou, em atende, o que o critério pede). Quando a conclusão vale para a seção inteira e nenhum trecho isolado a mostra, não escolha um trecho representativo: deixe `evidencias` vazia, o que só vale em a_conferir. Em nao_atende, cite os trechos dos componentes ou itens concretos que têm o problema.",
+    ...regraDasEvidencias(fichas, secaoInteira),
     REGRA_TRECHO,
     "",
     DECISAO[criterio],
@@ -313,6 +337,8 @@ export function pedidoS(
   comum = "",
   criterio: CriterioInconclusivo = CRITERIO_PADRAO,
   notasPreConferencia?: ReadonlyMap<string, string>,
+  /** As fichas que podem julgar a seção inteira sem trecho (`fichasNaSecaoInteira`). */
+  secaoInteira: ReadonlySet<string> = new Set(),
 ): string {
   const ppc = trechosPorRecorte(fichas, recortes, comum);
   const formatar = (f: FichaIa) => {
@@ -334,7 +360,7 @@ export function pedidoS(
     "",
     entreMarcas(ppc, nonce),
     "",
-    CONTRATO(bloco, fichas, criterio),
+    CONTRATO(bloco, fichas, criterio, secaoInteira),
   ].join("\n");
 }
 
@@ -347,6 +373,7 @@ export function pedidoJ(
   nonce: string,
   comum = "",
   criterio: CriterioInconclusivo = CRITERIO_PADRAO,
+  secaoInteira: ReadonlySet<string> = new Set(),
 ): string {
   return [
     `# Tema ${bloco.id}: ${bloco.tema} (julgamento sobre as seções do tema)`,
@@ -368,7 +395,7 @@ export function pedidoJ(
       nonce,
     ),
     "",
-    CONTRATO(bloco, fichas, criterio),
+    CONTRATO(bloco, fichas, criterio, secaoInteira),
   ].join("\n");
 }
 

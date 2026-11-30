@@ -576,6 +576,8 @@ export type EstruturaPpc = {
   ementarioInteiro: string;
   /** As linhas do Markdown que o ementário inteiro traz (os recortes não as repetem). */
   ementarioLinhas: number[];
+  /** O PPC tem a seção do ementário (`secaoDoEmentario`): as fichas só do ementário podem julgá-la inteira. */
+  temSecaoDoEmentario: boolean;
   referencias: string;
 };
 
@@ -600,6 +602,7 @@ export function estruturaDoPpc(
     ementario: indiceDosComponentes(componentes),
     ementarioInteiro: inteiro.texto,
     ementarioLinhas: inteiro.linhas,
+    temSecaoDoEmentario: secaoDoEmentario(markdown, secoes) !== null,
     referencias: referencias
       ? `${referencias.texto.slice(0, LIMITE_REFERENCIAS)}${referencias.texto.length > LIMITE_REFERENCIAS ? "\n[… seção encurtada …]" : ""}`
       : "",
@@ -611,6 +614,20 @@ export const TIPOS_MATRIZ = new Set(["matriz_curricular", "organizacao_curricula
 
 /** O tópico das fichas do ementário: o comum do bloco delas leva o ementário inteiro. */
 export const TOPICO_EMENTARIO = "ementario_bibliografias";
+
+/** A ficha só do tópico do ementário: a seção dela é a do ementário. */
+export const soDoEmentario = (topicos: readonly string[]) =>
+  topicos.length > 0 && topicos.every((t) => t === TOPICO_EMENTARIO);
+
+/**
+ * As fichas que podem julgar a seção inteira sem trecho (a pendência fica na seção, `na-secao`): as só do
+ * ementário, quando o PPC tem a seção do ementário (`secaoDoEmentario`).
+ */
+export const fichasNaSecaoInteira = (
+  fichas: readonly { readonly id: string; readonly topicos: readonly string[] }[],
+  temSecaoDoEmentario: boolean,
+): ReadonlySet<string> =>
+  new Set(temSecaoDoEmentario ? fichas.filter((f) => soDoEmentario(f.topicos)).map((f) => f.id) : []);
 
 /** O comum de um bloco e o que os recortes por ficha deixam de repetir. */
 export type ComumDoBloco = {

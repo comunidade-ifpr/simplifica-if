@@ -15,7 +15,13 @@
  */
 import * as Effect from "effect/Effect";
 import * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
-import { comumDoBloco, estruturaDoPpc, naSecaoDoComum, opcoesDoRecorte } from "@simplifica-if/ppc/revisao-ia/estrutura";
+import {
+  comumDoBloco,
+  estruturaDoPpc,
+  fichasNaSecaoInteira,
+  naSecaoDoComum,
+  opcoesDoRecorte,
+} from "@simplifica-if/ppc/revisao-ia/estrutura";
 import {
   type AlvosDoBloco,
   alvosDoTema,
@@ -184,6 +190,7 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
   const limpo = retirarTextoParaIa(entrada.markdown, entrada.linhasTextoParaIa);
   const avulso = yield* kb.abrirAvulso(limpo);
   const estrutura = estruturaDe(limpo, avulso);
+  const secaoInteira = fichasNaSecaoInteira(fichas, estrutura.temSecaoDoEmentario);
   const pacote = (ids: readonly string[], buscasPorFicha: number) =>
     avulso.pacote(
       ids.map((id) => jsonPorId.get(id)!),
@@ -213,6 +220,7 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
         comum.texto,
         criterio,
         entrada.escaladas,
+        secaoInteira,
       );
       const alvos = alvosPorRecorte(doBloco, recortes, comum.texto);
       blocos.push({ ...bloco, pedido, caracteres: pedido.length, fontes: [...fontesPermitidas(contexto)], alvos });
@@ -222,7 +230,16 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
       const comum = comumDoBloco(doBloco, estrutura);
       const secoes = secoesTexto(p, true).filter((x) => !comum.excluirLinhas.has(x.linhaInicio));
       const secoesFormatadas = secoesDoTema(secoes, undefined, comum.semTabelaEm, comum.semLinhas);
-      const pedido = pedidoJ(bloco, doBloco, secoesFormatadas, contexto, entrada.nonce, comum.texto, criterio);
+      const pedido = pedidoJ(
+        bloco,
+        doBloco,
+        secoesFormatadas,
+        contexto,
+        entrada.nonce,
+        comum.texto,
+        criterio,
+        secaoInteira,
+      );
       const alvos = alvosDoTema(doBloco, secoesFormatadas, comum.texto, comum.ementario);
       blocos.push({ ...bloco, pedido, caracteres: pedido.length, fontes: [...fontesPermitidas(contexto)], alvos });
     } else {
@@ -269,6 +286,8 @@ export type ContextoDaFicha = {
   /** As duas partes, para o `pedidoS` da nova revisão. */
   comum: string;
   proprio: RecorteFicha;
+  /** A ficha pode julgar a seção inteira sem trecho (`fichasNaSecaoInteira`). */
+  secaoInteira: boolean;
   contexto: ContextoNormativo;
   fontes: string[];
 };
@@ -307,6 +326,7 @@ export const contextoDaFicha = Effect.fn("RevisaoIa.contextoDaFicha")(function* 
     recorte,
     comum: comum.texto,
     proprio: r,
+    secaoInteira: fichasNaSecaoInteira([ficha], estrutura.temSecaoDoEmentario).has(ficha.id),
     contexto,
     fontes: [...fontesPermitidas(contexto)],
   } satisfies ContextoDaFicha;

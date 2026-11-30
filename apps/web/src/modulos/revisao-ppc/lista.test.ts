@@ -226,6 +226,12 @@ test("os temas da coluna: gravidade mais alta, contagem, ✓ e não lido", () =>
 test("as frases curtas: localização, curso e arquivo novo", () => {
   expect(localizacao(pendencia("x", 1, "nao_atende", { secao: "4.1" }))).toBe("seção 4.1");
   expect(localizacao(pendencia("x", 1, "nao_atende", { noDocumento: "no-inicio" }))).toBe("falta no documento");
+  // A da IA sem trecho e sem falta (o que ela não recebeu, o julgamento sobre o conjunto) não é falta.
+  const daIa = { noDocumento: "no-inicio", origem: "ia" } as const;
+  expect(localizacao(pendencia("x", 1, "a_conferir", { ...daIa, naoVisto: ["o 3º semestre"] }))).toBeNull();
+  expect(localizacao(pendencia("x", 1, "a_conferir", { ...daIa, faltas: ["a reserva de vagas"] }))).toBe(
+    "falta no documento",
+  );
   expect(localizacao(pendencia("x", 1, "nao_atende", { noDocumento: "so-na-lista" }))).toBeNull();
   expect(
     descreverCurso({
