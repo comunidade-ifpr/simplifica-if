@@ -201,6 +201,7 @@ const CONTRATO = (bloco: Bloco, fichas: readonly FichaIa[], criterio: CriterioIn
     "O que você escreve fala só do PPC: `titulo`, `justificativa`, `lacunas` e `o_que_fazer` nunca mencionam recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado. O que você não recebeu vai em `nao_recebido`; se a decisão depende do que não veio, o estado é a_conferir, com `nao_recebido` preenchido.",
     "",
     "atende e nao_atende exigem ao menos uma evidência conferível.",
+    "As evidências mostram o problema (ou, em atende, o que o critério pede). Quando a conclusão vale para a seção inteira e nenhum trecho isolado a mostra, não escolha um trecho representativo: deixe `evidencias` vazia, o que só vale em a_conferir. Em nao_atende, cite os trechos dos componentes ou itens concretos que têm o problema.",
     REGRA_TRECHO,
     "",
     DECISAO[criterio],

@@ -1,7 +1,8 @@
 /**
  * O PPC revisado para o painel de leitura: o Markdown que a lista guarda, as seções como âncoras
  * (`secao-<n>`) e, para cada pendência com trecho, a âncora `p-<chave>` nas linhas onde ele está, com o
- * texto do trecho (o leitor destaca a frase exata). A
+ * texto do trecho (o leitor destaca a frase exata); a pendência sobre a seção inteira, sem trecho,
+ * ganha a âncora no título da seção. A
  * localização é feita a cada leitura, sobre o texto atual da lista: depois de "Enviar a versão
  * corrigida", aponta o arquivo novo (e a pendência cujo trecho sumiu fica sem âncora).
  */
@@ -33,7 +34,21 @@ export function documentoRevisado(entrada: {
   }));
   const trechos: Array<DocumentoRevisado["trechos"][number]> = [];
   for (const { chave, pendencia } of entrada.pendencias) {
-    if (pendencia.trecho === null) continue;
+    if (pendencia.trecho === null) {
+      // A pendência sobre a seção inteira abre no título dela, sem trecho para destacar.
+      const secao = pendencia.secao === null ? undefined : secoes.find((s) => s.titulo === pendencia.secao);
+      if (secao !== undefined)
+        ancoras.push({
+          id: `p-${chave}`,
+          rotulo: pendencia.tituloFicha,
+          tipo: "pendencia",
+          pai: null,
+          linha_inicio: secao.linhaInicio,
+          linha_fim: secao.linhaInicio,
+          revogado: false,
+        });
+      continue;
+    }
     const linhas = localizar(pendencia.trecho, pendencia.secao);
     if (linhas === null) continue;
     ancoras.push({

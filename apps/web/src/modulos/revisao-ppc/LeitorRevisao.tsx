@@ -110,7 +110,16 @@ function LeitorPpc({
                   </AlertDescription>
                 </Alert>
               ) : atual !== undefined ? (
-                <FaixaTrecho rotulo={atual.tipo === "pendencia" ? "o trecho apontado" : atual.rotulo} alvo={atual.id} />
+                <FaixaTrecho
+                  rotulo={
+                    atual.tipo !== "pendencia"
+                      ? atual.rotulo
+                      : doc.trechos.some((t) => t.id === atual.id)
+                        ? "o trecho apontado"
+                        : "a seção apontada"
+                  }
+                  alvo={atual.id}
+                />
               ) : null}
 
               <Secao titulo="Texto do PPC">

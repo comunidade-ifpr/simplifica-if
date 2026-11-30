@@ -24,7 +24,12 @@ export type Anotacao = {
   trechos: readonly string[];
   /** Texto do comentário; linha em branco separa parágrafos. */
   texto: string;
-  /** Sem trecho encontrado, ancora no primeiro parágrafo com texto (pendência de seção ausente). */
+  /**
+   * Sem trecho encontrado, ancora no primeiro parágrafo que é só este título (sem a numeração, que o
+   * Word pode gerar sozinho): o julgamento sobre a seção inteira, que nenhum trecho isolado mostra.
+   */
+  titulo?: string;
+  /** Sem trecho nem título encontrado, ancora no primeiro parágrafo com texto (pendência de seção ausente). */
   noInicioSeAusente?: boolean;
 };
 
@@ -72,6 +77,18 @@ function normalizar(texto: string): string {
   }
   return saida.trimEnd();
 }
+
+/** O título sem a numeração do começo ("5.7 EMENTÁRIO" e "EMENTÁRIO" são o mesmo título). */
+const semNumeracao = (titulo: string) => normalizar(titulo).replace(/^\d+(?:\.\d+)*[.)]?\s*(?:[-–]\s*)?/, "");
+
+/** O parágrafo inteiro, do primeiro ao último caractere. */
+const paragrafoInteiro = (paragrafo: ParagrafoLido): { inicio: Local; fim: Local } => {
+  const ultimo = paragrafo.runs.length - 1;
+  return {
+    inicio: { run: 0, deslocamento: 0 },
+    fim: { run: ultimo, deslocamento: Math.max(0, paragrafo.runs[ultimo]!.texto.length - 1) },
+  };
+};
 
 /**
  * `envoltorio`: o filho do parágrafo que contém o run, quando o run não é filho direto (inserção do
@@ -291,16 +308,22 @@ export function comentarDocx(
       }
       if (achado) break;
     }
+    if (!achado && anotacao.titulo) {
+      // O título como está (com a numeração) e, sem ele, o título sem a numeração que o Word gera.
+      const exato = normalizar(anotacao.titulo);
+      const titulo = semNumeracao(anotacao.titulo);
+      const comRuns = paragrafos.filter((paragrafo) => paragrafo.runs.length);
+      const doTitulo = titulo
+        ? (comRuns.find((paragrafo) => normalizar(paragrafo.texto) === exato) ??
+          comRuns.find((paragrafo) => semNumeracao(paragrafo.texto) === titulo))
+        : undefined;
+      if (doTitulo) achado = { paragrafo: doTitulo, ...paragrafoInteiro(doTitulo) };
+    }
     let noInicio = false;
     if (!achado && anotacao.noInicioSeAusente) {
       const primeiro = paragrafos.find((paragrafo) => paragrafo.texto.trim());
       if (primeiro) {
-        const ultimo = primeiro.runs.length - 1;
-        achado = {
-          paragrafo: primeiro,
-          inicio: { run: 0, deslocamento: 0 },
-          fim: { run: ultimo, deslocamento: Math.max(0, primeiro.runs[ultimo]!.texto.length - 1) },
-        };
+        achado = { paragrafo: primeiro, ...paragrafoInteiro(primeiro) };
         noInicio = true;
       }
     }

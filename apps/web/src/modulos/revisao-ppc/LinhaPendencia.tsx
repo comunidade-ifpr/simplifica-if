@@ -197,13 +197,15 @@ export function LinhaPendencia({
           <Rotulo>{gravidade === "corrigir" ? "O que fazer" : "O que conferir"}</Rotulo>
           <p className="whitespace-pre-line text-body">{p.oQueFazer}</p>
         </div>
-        {p.trecho === null ? null : (
+        {p.trecho !== null ? (
           <Trecho
             trecho={p.trecho}
             filete={FILETE[gravidade]}
             aoVerNoPpc={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))}
           />
-        )}
+        ) : p.secao !== null ? (
+          <SecaoNoPpc secao={p.secao} aoVerNoPpc={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))} />
+        ) : null}
         {naoVisto.length ? (
           // O limite da leitura, não um problema do PPC: discreto, longe de "O que falta".
           <p className="max-w-[68ch] text-muted-foreground text-small" data-nao-visto>
@@ -394,6 +396,29 @@ export function Trecho({
         </span>
       </div>
       <blockquote className={cn("border-l-[3px] pl-4 font-serif text-quote", filete)}>{trecho}</blockquote>
+    </div>
+  );
+}
+
+/**
+ * A seção do PPC que a pendência julga inteira (sem trecho isolado que a mostre): o título dela e "Ver no
+ * PPC", que abre o documento no começo da seção. Sem citação nem "Copiar trecho": não há trecho.
+ */
+export function SecaoNoPpc({
+  secao,
+  aoVerNoPpc,
+}: {
+  readonly secao: string;
+  readonly aoVerNoPpc: (evento: MouseEvent) => void;
+}) {
+  return (
+    <div className="flex max-w-[68ch] flex-wrap items-center justify-between gap-x-3" data-secao-no-ppc>
+      <p className="text-small">
+        <span className="font-semibold text-muted-foreground">Seção no PPC:</span> {secao}
+      </p>
+      <Button size="sm" variant="ghost" onClick={aoVerNoPpc}>
+        <FileSearchIcon /> Ver no PPC
+      </Button>
     </div>
   );
 }

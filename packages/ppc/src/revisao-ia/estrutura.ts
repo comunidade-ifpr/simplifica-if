@@ -228,6 +228,22 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
   return saida.filter((c) => c.nome.length >= 3).map((c) => ({ ...c, ementa: c.ementa.replace(/\s+/g, " ").trim() }));
 }
 
+/**
+ * A seção do ementário no PPC: a de tipo `ementas` em que ele começa, antes do primeiro componente (a
+ * segmentação pode abrir uma seção por componente: vale a do título do ementário). `null` sem ementário
+ * reconhecido ou sem seção de ementas antes dele.
+ */
+export function secaoDoEmentario<
+  S extends { readonly titulo: string; readonly linhaInicio: number; readonly tipo: string },
+>(markdown: string, secoes: readonly S[]): S | null {
+  const primeira = componentesDoEmentario(markdown).find((c) => c.linhas.length)?.linhas[0];
+  if (primeira === undefined) return null;
+  let achada: S | null = null;
+  for (const s of secoes)
+    if (s.linhaInicio <= primeira && s.tipo === "ementas" && !COMPONENTE.test(s.titulo)) achada = s;
+  return achada;
+}
+
 function indiceDosComponentes(componentes: readonly ComponenteDoEmentario[]): string {
   const linhas = ["componente\tementa (começo)\tref. básicas\tref. complementares"];
   let tamanho = linhas[0]!.length;

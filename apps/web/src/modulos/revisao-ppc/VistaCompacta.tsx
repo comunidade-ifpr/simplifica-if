@@ -43,7 +43,7 @@ import { ehConversaDaRevisao, lerOrigem, pedidoDaRevisao } from "./conversa.ts";
 import { providerDaRevisao } from "./ControleRevisao.ts";
 import { nomeIa } from "./FaixaIa.tsx";
 import { IndicadorGravidade } from "./IndicadorGravidade.tsx";
-import { Confirmar, FILETE, Sugestao, Trecho } from "./LinhaPendencia.tsx";
+import { Confirmar, FILETE, SecaoNoPpc, Sugestao, Trecho } from "./LinhaPendencia.tsx";
 import {
   contagens,
   descreverCurso,
@@ -329,7 +329,12 @@ function LinhaCompacta({
     >
       <div className="flex flex-col gap-3 px-1">
         {p.trecho === null ? (
-          <p className="text-small">{p.oQueFazer}</p>
+          <>
+            <p className="text-small">{p.oQueFazer}</p>
+            {p.secao === null ? null : (
+              <SecaoNoPpc secao={p.secao} aoVerNoPpc={() => aoAbrirLink(linkNoPpc, "painel")} />
+            )}
+          </>
         ) : (
           <Trecho trecho={p.trecho} filete={FILETE[gravidade]} aoVerNoPpc={() => aoAbrirLink(linkNoPpc, "painel")} />
         )}

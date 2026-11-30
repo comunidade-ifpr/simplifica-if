@@ -50,8 +50,11 @@ export const FonteRevisao = Schema.Struct({
   link: Schema.String,
 });
 
-/** Onde o comentário ficou na cópia comentada: no trecho, no título (ausência) ou só na lista. */
-export const LocalNoDocumento = Schema.Literals(["no-trecho", "no-inicio", "so-na-lista"]);
+/**
+ * Onde o comentário ficou na cópia comentada: no trecho, no título da seção (o julgamento sobre a seção
+ * inteira, sem trecho), no título do documento (ausência) ou só na lista.
+ */
+export const LocalNoDocumento = Schema.Literals(["no-trecho", "na-secao", "no-inicio", "so-na-lista"]);
 export type LocalNoDocumento = typeof LocalNoDocumento.Type;
 
 export const PendenciaRevisao = Schema.Struct({
@@ -77,6 +80,10 @@ export const PendenciaRevisao = Schema.Struct({
   naoVisto: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   oQueFazer: Schema.String,
   trecho: Schema.NullOr(Schema.String),
+  /**
+   * A seção do trecho; sem trecho, a seção que a pendência julga inteira ("Seção no PPC", e o
+   * "Ver no PPC" abre no começo dela).
+   */
   secao: Schema.NullOr(Schema.String),
   fontes: Schema.Array(FonteRevisao),
   /** Outras fichas que apontam o mesmo trecho ou a mesma norma ausente ("Também em …"). */

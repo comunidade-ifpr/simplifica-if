@@ -207,6 +207,10 @@ describe("pedido", () => {
         "nunca mencionam recorte, amostra, conteúdo entregue, índice, contagem do código ou trecho encurtado",
       );
       expect(p).toContain('"nao_recebido":["as ementas dos componentes do 3º semestre"]');
+      // Julgamento sobre a seção inteira: sem trecho representativo.
+      expect(p).toContain(
+        "não escolha um trecho representativo: deixe `evidencias` vazia, o que só vale em a_conferir",
+      );
     }
     expect(pedido).not.toContain("tipo_achado");
     expect(ausencia).not.toContain("Na dúvida");
@@ -744,6 +748,65 @@ describe("os resultados da IA no DOCX comentado", () => {
     expect(revisao.aviso).toContain(
       "No modo rápido, ficaram de fora 1 critério, que exigem leitura, dos temas: Corpo docente, gestão e infraestrutura.",
     );
+  });
+});
+
+describe("a pendência sobre a seção inteira", () => {
+  const sobreOEmentario = (ficha: string): EntradaIa => ({
+    resultados: [
+      {
+        ficha,
+        estado: "a_conferir",
+        confianca: 0.5,
+        titulo: "As referências de vários componentes não dialogam com as ementas",
+        justificativa: "Em vários componentes, a bibliografia trata de temas que a ementa não traz.",
+        lacunas: [],
+        oQueFazer: "Revise as referências de cada componente à luz da ementa.",
+        trechos: [],
+        fontes: [],
+        revisaoHumana: false,
+      },
+    ],
+    fora: [],
+  });
+  const opcoes = (ficha: string) => ({ agora: new Date("2026-11-16T12:00:00Z"), ia: sobreOEmentario(ficha) });
+
+  test("sem trecho, a ficha do ementário fica na seção dele: na tela e no título, no Word", () => {
+    const revisao = revisarDocx(
+      ppcSintetico({ componentesNoEmentario: true }),
+      "ppc.docx",
+      base,
+      opcoes("CT-TRANS-03"),
+    );
+    const p = revisao.pendencias.find((x) => x.ficha === "CT-TRANS-03")!;
+    expect(p).toMatchObject({ trecho: null, secao: "4.2 EMENTÁRIO", noDocumento: "na-secao" });
+    const comentarios = strFromU8(unzipSync(revisao.docx)["word/comments.xml"]!);
+    expect(comentarios).toContain("As referências de vários componentes não dialogam com as ementas");
+    // Não vai para a lista do título como se fosse falta do documento.
+    expect(revisao.aviso).not.toContain("não dialogam");
+    // Sem o documento, o lugar provisório é o mesmo.
+    expect(
+      revisarMarkdown(revisao.markdown, base, { ia: sobreOEmentario("CT-TRANS-03") }).pendencias.find(
+        (x) => x.ficha === "CT-TRANS-03",
+      ),
+    ).toMatchObject({
+      secao: "4.2 EMENTÁRIO",
+      noDocumento: "na-secao",
+    });
+  });
+
+  test("sem ementário reconhecido, ou com ficha de outro tópico, segue como antes", () => {
+    const semComponentes = revisarDocx(ppcSintetico(), "ppc.docx", base, opcoes("CT-TRANS-03"));
+    expect(semComponentes.pendencias.find((x) => x.ficha === "CT-TRANS-03")).toMatchObject({
+      secao: null,
+      noDocumento: "no-inicio",
+    });
+    // A CT-SUP-13 é também das referências do PPC: o código não sabe qual seção ela julga.
+    const outra = revisarDocx(ppcSintetico({ componentesNoEmentario: true }), "ppc.docx", base, opcoes("CT-SUP-13"));
+    expect(outra.pendencias.find((x) => x.ficha === "CT-SUP-13")).toMatchObject({
+      secao: null,
+      noDocumento: "no-inicio",
+    });
   });
 });
 

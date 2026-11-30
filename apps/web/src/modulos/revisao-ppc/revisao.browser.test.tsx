@@ -217,6 +217,44 @@ it("o que a IA não recebeu fica numa nota discreta, fora de 'O que falta'", asy
   await expect.element(page.getByText("O que falta")).not.toBeInTheDocument();
 });
 
+it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e sem citação nem 'Copiar trecho'", async () => {
+  const revisao = new ControleRevisao({} as Api, {
+    inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
+  });
+  const links: string[] = [];
+  const naSecao: PendenciaViva = {
+    ...viva,
+    chave: "CT-TRANS-03:ghi",
+    pendencia: {
+      ...viva.pendencia,
+      ficha: "CT-TRANS-03",
+      titulo: "As referências de vários componentes não dialogam com as ementas",
+      explicacao: null,
+      faltas: [],
+      trecho: null,
+      secao: "5.7 EMENTÁRIO",
+      noDocumento: "na-secao",
+      origem: "ia",
+    },
+  };
+  montar(
+    <LinhaPendencia
+      id="pendencia-na-secao"
+      viva={naSecao}
+      aoAbrirLink={(link) => links.push(link)}
+      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-03:ghi"
+    />,
+    revisao,
+  );
+  await page.getByRole("button", { name: /não dialogam com as ementas/ }).click();
+  await expect.element(page.getByText("Seção no PPC:")).toBeVisible();
+  await expect.element(page.getByText("Trecho no PPC")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Copiar trecho" })).not.toBeInTheDocument();
+  expect(document.querySelector("[data-secao-no-ppc]")!.textContent).toContain("5.7 EMENTÁRIO");
+  await page.getByRole("button", { name: "Ver no PPC" }).click();
+  expect(links).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-03:ghi"]);
+});
+
 const bloco = (
   id: string,
   ordemTema: number,

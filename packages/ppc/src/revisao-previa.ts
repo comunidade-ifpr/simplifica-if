@@ -26,6 +26,7 @@ import { converterPpc } from "./conversao-docx/conversao.ts";
 import { identificarCurso } from "./identificacao.ts";
 import { indiceDeLinhas } from "./localizar-trecho.ts";
 import { alvoDosTrechos, LIMITES_RESPOSTA, textoDoMaiorPedaco } from "./revisao-ia/conferencia.ts";
+import { secaoDoEmentario, TOPICO_EMENTARIO } from "./revisao-ia/estrutura.ts";
 import type { MotivoEscalonamento } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { agruparApontamentos, type PreConferencia, preConferir } from "./pre-conferencia.ts";
 import { TEMAS, ordemDoTema } from "./temas.ts";
@@ -164,8 +165,12 @@ export type EtapaRevisaoPrevia = "identificando" | "conferindo" | "gravando";
 
 export type FonteLegivel = { rotulo: string; url: string | null; link: Fonte };
 
-/** Onde o comentário ficou no DOCX. */
-export type LocalNoDocumento = "no-trecho" | "no-inicio" | "so-na-lista";
+/**
+ * Onde o comentário ficou no DOCX: no trecho; no título da seção (`na-secao`: o julgamento sobre a
+ * seção inteira, sem trecho); no início, junto ao aviso (o que falta); ou só na lista (o trecho não se
+ * achou no arquivo).
+ */
+export type LocalNoDocumento = "no-trecho" | "na-secao" | "no-inicio" | "so-na-lista";
 
 export type PendenciaRevisao = {
   ficha: string;
@@ -458,7 +463,11 @@ const temaDaFicha = (ficha: string, base: BaseRevisaoPrevia): number =>
 export const tituloDaFicha = (ficha: string, base: BaseRevisaoPrevia): string =>
   base.fichas[ficha] ?? `Critério do tema "${TEMAS[temaDaFicha(ficha, base)]!.titulo}"`;
 
-type ItemInterno = Omit<PendenciaRevisao, "noDocumento" | "dependeDoCurso"> & { trechos: string[] };
+type ItemInterno = Omit<PendenciaRevisao, "noDocumento" | "dependeDoCurso"> & {
+  trechos: string[];
+  /** O título da seção, quando a pendência julga a seção inteira e não tem trecho: o comentário vai nele. */
+  tituloDaSecao?: string | undefined;
+};
 
 /** A fonte de um resultado da IA como link `ifpr://` (a base dá o rótulo legível). */
 const linkDaFonte = (fonte: string, cnct: string | null): Fonte | null =>
@@ -510,6 +519,7 @@ function itensDaIa(
   base: BaseRevisaoPrevia,
   cnct: string | null,
   secaoDe: (trecho: string) => string | null,
+  secaoInteiraDe: (ficha: string) => string | null = () => null,
 ): ItemInterno[] {
   const itens: ItemInterno[] = [];
   for (const r of ia.resultados) {
@@ -537,6 +547,8 @@ function itensDaIa(
           };
     const literal = r.trechos.find((t) => comoNoDocumento(t));
     const trechos = r.trechos.map(comoNoDocumento).filter(Boolean);
+    // Sem trecho, o julgamento sobre a seção que o código conhece fica nela (não em "falta no documento").
+    const secaoInteira = trechos.length === 0 && r.estado !== "FALHOU" ? secaoInteiraDe(r.ficha) : null;
     itens.push({
       ficha: r.ficha,
       tituloFicha: tituloDaFicha(r.ficha, base),
@@ -546,8 +558,9 @@ function itensDaIa(
       ...texto,
       oQueFazer: r.oQueFazer.trim() ? ponto(r.oQueFazer) : "Confira o critério no PPC.",
       trecho: trechos[0] ?? null,
-      secao: literal === undefined ? null : secaoDe(literal),
+      secao: literal === undefined ? secaoInteira : secaoDe(literal),
       trechos: trechos.slice(0, 1),
+      ...(secaoInteira === null ? {} : { tituloDaSecao: secaoInteira }),
       fontes: agruparFontes(
         r.fontes.map((f) => linkDaFonte(f, cnct)).filter((f): f is Fonte => f !== null),
         registro,
@@ -896,6 +909,12 @@ function montarResultado(
   const ia = iaDasFichasDaBase(iaGuardada, base);
   const registro = entrada.registro ?? new Registro(base.normas);
   const secaoDe = localizadorDeSecoes(entrada.markdown, preConferencia.secoes);
+  // A seção que o código conhece para as fichas só do ementário: a do ementário.
+  const ementario = secaoDoEmentario(entrada.markdown, preConferencia.secoes)?.titulo ?? null;
+  const secaoInteiraDe = (ficha: string) => {
+    const topicos = base.topicos.filter((t) => t.fichas.includes(ficha));
+    return topicos.length && topicos.every((t) => t.id === TOPICO_EMENTARIO) ? ementario : null;
+  };
   const vistos = new Set<string>();
   const fichasHibridas = new Set(preConferencia.fichas.map((f) => f.ficha));
   const decididos = (ia?.resultados ?? []).filter((r) => r.estado !== "a_conferir" && r.estado !== "FALHOU");
@@ -905,7 +924,7 @@ function montarResultado(
     // em `a_conferir` ou `FALHOU`, o detalhe do código permanece (e o item genérico da IA não o duplica).
     ...itensDaPreConferencia(preConferencia, registro, base).filter((item) => !fichasDecididasIa.has(item.ficha)),
     ...(ia
-      ? itensDaIa(ia, registro, base, entrada.cnct, secaoDe).filter(
+      ? itensDaIa(ia, registro, base, entrada.cnct, secaoDe, secaoInteiraDe).filter(
           (item) => !(fichasHibridas.has(item.ficha) && !fichasDecididasIa.has(item.ficha)),
         )
       : []),
@@ -980,9 +999,9 @@ export function revisarMarkdown(
   });
   return {
     curso,
-    pendencias: montagem.itens.map(({ trechos, ...item }) => ({
+    pendencias: montagem.itens.map(({ trechos, tituloDaSecao, ...item }) => ({
       ...item,
-      noDocumento: trechos.length ? "no-trecho" : "no-inicio",
+      noDocumento: trechos.length ? "no-trecho" : tituloDaSecao ? "na-secao" : "no-inicio",
       dependeDoCurso: cnct === null && FICHAS_DO_CURSO.has(item.ficha),
     })),
     criterios: montagem.criterios,
@@ -1060,16 +1079,29 @@ export function revisarDocx(
     const nota = notaDe(indice);
     return nota ? `${nota}\n${textoDoComentario(itens[indice]!)}` : textoDoComentario(itens[indice]!);
   };
-  const comTrecho = itens.flatMap((item, indice) => (item.trechos.length && !retirada(indice) ? [indice] : []));
+  const comTrecho = itens.flatMap((item, indice) =>
+    (item.trechos.length || item.tituloDaSecao) && !retirada(indice) ? [indice] : [],
+  );
   const comentado = comentarDocx(
     bytes,
-    comTrecho.map((indice) => ({ trechos: itens[indice]!.trechos, texto: comSituacao(indice) })),
+    comTrecho.map((indice) => ({
+      trechos: itens[indice]!.trechos,
+      ...(itens[indice]!.tituloDaSecao ? { titulo: itens[indice]!.tituloDaSecao } : {}),
+      texto: comSituacao(indice),
+    })),
     comentar,
   );
   const ancoradas = new Set(comentado.ancoradas.map((a) => comTrecho[a.indice]!));
-  const pendencias: PendenciaRevisao[] = itens.map(({ trechos, ...item }, indice) => ({
+  // A pendência da seção inteira cujo título não se achou no arquivo vai para o aviso, como antes.
+  const pendencias: PendenciaRevisao[] = itens.map(({ trechos, tituloDaSecao, ...item }, indice) => ({
     ...item,
-    noDocumento: !trechos.length ? "no-inicio" : ancoradas.has(indice) ? "no-trecho" : "so-na-lista",
+    noDocumento: trechos.length
+      ? ancoradas.has(indice)
+        ? "no-trecho"
+        : "so-na-lista"
+      : tituloDaSecao && ancoradas.has(indice)
+        ? "na-secao"
+        : "no-inicio",
     dependeDoCurso: cnct === null && FICHAS_DO_CURSO.has(item.ficha),
   }));
   const naoLocalizadas = pendencias.filter((p) => p.noDocumento === "so-na-lista");

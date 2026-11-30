@@ -127,6 +127,37 @@ describe("comentarDocx", () => {
     expect(marcado(documento, "0")).toBe("PROJETO PEDAGÓGICO DO CURSO TÉCNICO EM AGROPECUÁRIA");
   });
 
+  test("sem trecho, o comentário vai no parágrafo que é só o título da seção, com ou sem a numeração", () => {
+    const docx = montarDocx({
+      corpo: [
+        par("SUMÁRIO"),
+        par("4.2 EMENTÁRIO\t12"),
+        par("O ementário segue o modelo da PROENS."),
+        par("4.1 EMENTÁRIO"),
+        par("4.2 EMENTÁRIO"),
+        par("Componente curricular: Produção vegetal"),
+      ].join(""),
+    });
+    const { docx: comentado, ancoradas } = comentarDocx(
+      docx,
+      [
+        { trechos: [], titulo: "4.2 EMENTÁRIO", texto: "Confira: a seção inteira." },
+        // A numeração gerada pelo Word não está no texto: vale o título sem ela.
+        { trechos: [], titulo: "7 EMENTÁRIO", texto: "Outro." },
+      ],
+      OPCOES,
+    );
+    // Nem o sumário (com a página), nem a frase que cita o título: o parágrafo que é o título.
+    expect(ancoradas).toEqual([
+      { indice: 0, paragrafo: "4.2 EMENTÁRIO", noInicio: false },
+      { indice: 1, paragrafo: "4.1 EMENTÁRIO", noInicio: false },
+    ]);
+    const { documento } = conferir(comentado);
+    expect(marcado(documento, "0")).toBe("4.2 EMENTÁRIO");
+    // O título que não está no arquivo não ancora em lugar nenhum.
+    expect(comentarDocx(docx, [{ trechos: [], titulo: "9 ESTÁGIO", texto: "x" }], OPCOES).naoAncoradas).toHaveLength(1);
+  });
+
   test("dois comentários no mesmo run e comentários sobre um arquivo já comentado", () => {
     const primeiro = comentarDocx(
       PPC,
