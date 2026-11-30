@@ -184,6 +184,28 @@ it("a linha recolhida mostra só o título, em até duas linhas; aberta, a expli
   expect(abertos).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"]);
 });
 
+it("o painel de uma ação por pendência explica a ação, sem estimativa de tempo nem de custo", async () => {
+  // A Api vazia: o painel não pede estimativa ao servidor.
+  const revisao = new ControleRevisao({} as Api, {
+    inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
+  });
+  montar(
+    <LinhaPendencia
+      id="pendencia-sugerir"
+      viva={{ ...viva, pendencia: { ...viva.pendencia, origem: "ia" } }}
+      aoAbrirLink={() => undefined}
+      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"
+    />,
+    revisao,
+  );
+  await page.getByRole("button", { name: /Cita a Resolução/ }).click();
+  await page.getByRole("button", { name: "Sugerir texto" }).click();
+  const painel = page.getByRole("group", { name: /uma redação para este ponto/ });
+  await expect.element(painel).toBeVisible();
+  await expect.element(painel.getByText(/A IA usa só o trecho do PPC/)).toBeVisible();
+  expect(painel.element().textContent).not.toMatch(/Cerca de|segundos|US\$/);
+});
+
 it("o que a IA não recebeu fica numa nota discreta, fora de 'O que falta'", async () => {
   const revisao = new ControleRevisao({} as Api, {
     inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },

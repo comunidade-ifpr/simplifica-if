@@ -43,7 +43,7 @@ export function textoModelo(modelo: string | null, modelos: ReadonlyArray<Modelo
   return `Modelo: ${nome}, o mesmo em toda conferência com o ${nomeIa}.`;
 }
 
-/** "Cerca de 10 segundos." (as ações por pendência); sem IA, nada a estimar. */
+/** "Cerca de 10 segundos." ("Reconferir com a IA" as feitas, no acompanhamento); sem IA, nada a estimar. */
 export function textoEstimativaAcao(e: EstimativaAcao): string {
   if (e.tokensEntrada + e.tokensSaida === 0) return "";
   const custo = e.custoUsd === null ? "" : ` Pago por uso, cerca de ${dolares(e.custoUsd)}.`;

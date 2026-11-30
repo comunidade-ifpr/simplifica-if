@@ -13,12 +13,13 @@
  * revisão acompanhando um arquivo no Word, a pendência da IA marcada "Feito" ganha "Reconferir com a IA"
  * (no arquivo acompanhado), e a que um salvamento resolveu fica realçada por um instante.
  *
- * Cada ação com IA mostra a estimativa antes de confirmar; a sugestão nunca é aplicada ao documento.
+ * Cada ação com IA pede confirmação, sem estimativa de tempo e custo (era carga sem uso para quem
+ * revisa); a sugestão nunca é aplicada ao documento.
  * As ações (`sugerir`, `contestar`, `revisarDeNovo`, `marcar`) passam pelo `ControleRevisao`, que
  * também unifica a recuperação quando o servidor pede o arquivo de novo.
  */
 import { DESCRICOES } from "../../providers.ts";
-import type { EstimativaAcao, PendenciaViva, SugestaoTexto } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import type { PendenciaViva, SugestaoTexto } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import {
   CheckIcon,
   ClipboardCopyIcon,
@@ -28,7 +29,7 @@ import {
   SparklesIcon,
   Undo2Icon,
 } from "lucide-react";
-import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type MouseEvent, type ReactNode, useState } from "react";
 import { AvisoErro } from "../../components/AvisoErro.tsx";
 import { Badge } from "../../components/ui/badge.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -47,7 +48,6 @@ import { ponteDesktop } from "../../ponte-desktop.ts";
 import { cn } from "~/lib/utils";
 import { providerDaRevisao } from "./ControleRevisao.ts";
 import { nomeIa } from "./FaixaIa.tsx";
-import { textoEstimativaAcao } from "./ia.ts";
 import { IndicadorGravidade } from "./IndicadorGravidade.tsx";
 import { gravidadeDe, linkDoCriterio, localizacao, temFichaDeCriterio } from "./lista.ts";
 
@@ -298,7 +298,6 @@ export function LinhaPendencia({
             titulo={`Pedir ao ${nomeIa(provider)} uma redação para este ponto`}
             descricao="A IA usa só o trecho do PPC, o CNCT e as normas deste critério; o que o PPC não informa vem marcado para você completar."
             botao="Pedir sugestão"
-            estimar={() => revisao.estimarAcao(viva.chave, "sugerir")}
             aoConfirmar={() => rodar(revisao.sugerir(viva.chave))}
             aoFechar={fecharPainel}
             ocupada={ocupada}
@@ -308,7 +307,6 @@ export function LinhaPendencia({
           <Discordar
             nome={nomeIa(provider)}
             doCodigo={p.origem === "codigo"}
-            estimar={() => revisao.estimarAcao(viva.chave, "contestar")}
             aoEnviar={(motivo) => rodar(revisao.contestar(viva.chave, motivo))}
             aoFechar={fecharPainel}
             ocupada={ocupada}
@@ -316,7 +314,6 @@ export function LinhaPendencia({
         ) : null}
         {painel === "reconferir" ? (
           <Reconferir
-            estimar={() => revisao.estimarAcao(viva.chave, "revisarDeNovo")}
             aoEscolher={(arquivo) => rodar(revisao.revisarDeNovo(viva.chave, arquivo))}
             aoFechar={fecharPainel}
             ocupada={ocupada}
@@ -327,7 +324,6 @@ export function LinhaPendencia({
             titulo={`Pedir ao ${nomeIa(provider)} que confira de novo este ponto`}
             descricao="A IA lê só este critério no arquivo que você salvou no Word, e a situação passa a ser a do resultado: se o ponto ainda aparece, ele volta a ficar em aberto."
             botao="Reconferir"
-            estimar={() => revisao.estimarAcao(viva.chave, "revisarDeNovo")}
             aoConfirmar={() => rodar(revisao.revisarDeNovo(viva.chave, acompanhado))}
             aoFechar={fecharPainel}
             ocupada={ocupada}
@@ -423,22 +419,6 @@ export function SecaoNoPpc({
   );
 }
 
-/** A estimativa da ação, buscada ao abrir o painel. */
-function useEstimativa(estimar: () => Promise<EstimativaAcao>) {
-  const [estimativa, setEstimativa] = useState<EstimativaAcao | undefined>(undefined);
-  useEffect(() => {
-    let vivo = true;
-    estimar()
-      .then((e) => vivo && setEstimativa(e))
-      .catch(() => undefined);
-    return () => {
-      vivo = false;
-    };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- só ao abrir o painel
-  }, []);
-  return estimativa === undefined ? "" : textoEstimativaAcao(estimativa);
-}
-
 function Painel({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
   return (
     <div role="group" aria-label={titulo} className="flex max-w-[68ch] flex-col gap-2 rounded-xl bg-muted/60 p-3">
@@ -452,7 +432,6 @@ export function Confirmar({
   titulo,
   descricao,
   botao,
-  estimar,
   aoConfirmar,
   aoFechar,
   ocupada,
@@ -460,17 +439,13 @@ export function Confirmar({
   readonly titulo: string;
   readonly descricao: string;
   readonly botao: string;
-  readonly estimar: () => Promise<EstimativaAcao>;
   readonly aoConfirmar: () => void;
   readonly aoFechar: () => void;
   readonly ocupada: boolean;
 }) {
-  const estimativa = useEstimativa(estimar);
   return (
     <Painel titulo={titulo}>
-      <p className="text-muted-foreground text-small">
-        {descricao} {estimativa}
-      </p>
+      <p className="text-muted-foreground text-small">{descricao}</p>
       <div className="flex gap-2">
         <Button size="sm" disabled={ocupada} onClick={aoConfirmar}>
           {ocupada ? <Spinner /> : null} {botao}
@@ -486,7 +461,6 @@ export function Confirmar({
 function Discordar({
   nome,
   doCodigo,
-  estimar,
   aoEnviar,
   aoFechar,
   ocupada,
@@ -494,12 +468,10 @@ function Discordar({
   readonly nome: string;
   /** Pendência da conferência automática: não vai à IA, só registra a discordância. */
   readonly doCodigo: boolean;
-  readonly estimar: () => Promise<EstimativaAcao>;
   readonly aoEnviar: (motivo: string) => void;
   readonly aoFechar: () => void;
   readonly ocupada: boolean;
 }) {
-  const estimativa = useEstimativa(estimar);
   const [motivo, setMotivo] = useState("");
   const enviar = (evento: FormEvent) => {
     evento.preventDefault();
@@ -520,7 +492,7 @@ function Discordar({
         <p className="text-muted-foreground text-small">
           {doCodigo
             ? "Este ponto vem da conferência automática, que só muda com o arquivo corrigido. Sua discordância fica registrada e ajuda a corrigir a regra; não vai à IA."
-            : `O ${nome} reavalia, mas quem decide é o app: só retira o ponto com um trecho do PPC que ele consiga conferir. ${estimativa}`}
+            : `O ${nome} reavalia, mas quem decide é o app: só retira o ponto com um trecho do PPC que ele consiga conferir.`}
         </p>
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={ocupada || !motivo.trim()}>
@@ -536,23 +508,20 @@ function Discordar({
 }
 
 function Reconferir({
-  estimar,
   aoEscolher,
   aoFechar,
   ocupada,
 }: {
-  readonly estimar: () => Promise<EstimativaAcao>;
   readonly aoEscolher: (arquivo: string) => void;
   readonly aoFechar: () => void;
   readonly ocupada: boolean;
 }) {
-  const estimativa = useEstimativa(estimar);
   const escolherDocx = ponteDesktop()?.escolherDocx;
   const [caminho, setCaminho] = useState("");
   return (
     <Painel titulo="Reconferir com o arquivo novo">
       <p className="text-muted-foreground text-small">
-        O app lê só este critério no arquivo corrigido, e a situação passa a ser a do resultado. {estimativa}
+        O app lê só este critério no arquivo corrigido, e a situação passa a ser a do resultado.
       </p>
       <div className="flex flex-wrap gap-2">
         {escolherDocx === undefined ? (

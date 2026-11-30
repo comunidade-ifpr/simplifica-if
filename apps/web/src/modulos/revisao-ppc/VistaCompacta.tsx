@@ -388,7 +388,6 @@ function LinhaCompacta({
             titulo={`Pedir ao ${nome} uma redação para este ponto`}
             descricao="A IA usa só o trecho do PPC, o CNCT e as normas deste critério; o que o PPC não informa vem marcado para você completar."
             botao="Pedir sugestão"
-            estimar={() => revisao.estimarAcao(viva.chave, "sugerir")}
             aoConfirmar={() =>
               void revisao.sugerir(viva.chave).then((ok) => {
                 if (ok) setSugerindo(false);
