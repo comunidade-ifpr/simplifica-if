@@ -45,6 +45,7 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
    - Os cenários são "trabalho principal + apoio". O app já ensina essa forma (o painel da conversa e o da revisão).
    - Abas ou divisão exigiriam tirar a moldura da rota raiz e montar um roteador por painel, para entregar a quem não pediu um gerenciador de layout.
    - Reabre-se a questão se a [prateleira de documentos marcados](#painel-do-app) transbordar no piloto.
+   - A lista à esquerda dos trabalhos (as revisões, com as conversas delas, e as conversas livres) é outra coisa: é um histórico, não um gerenciador do que está aberto. Ela entrou em 30/11/2026, no [plano da navegação](navegacao.md).
 8. **A notificação do sistema vem ligada por padrão** para "resposta pronta" e "a IA pede permissão", só com a janela sem foco (no modo compacto, só com a janela oculta). Desliga-se nas Configurações.
    - No modo compacto, a coluna à vista não dá aviso do sistema: a moldura compacta mostra "Em andamento" (a bandeja), para o pedido de permissão e a resposta pronta não ficarem sem sinal.
    - A notificação das novidades da base (M2.2) continua desligada por padrão.
@@ -464,7 +465,7 @@ As etapas 1, 3 e 5 resolvem os dois cenários de partida (revisar e pesquisar; r
 - Não mandar à IA contexto que a pessoa não vê: toda ficha aparece antes do envio e na mensagem gravada, e o arquivo de uma ficha removida não vai para a pasta.
 - Não abrir janela, painel ou notificação sem um gesto da pessoa ou sem algo que termine e a espere.
 - Não ler a tela nem a janela do Word.
-- Não pôr abas, grade de painéis nem barra lateral de "abertos" antes de o piloto pedir.
+- Não pôr abas, grade de painéis nem barra lateral de "abertos" antes de o piloto pedir. A lista "Seus trabalhos" do [plano da navegação](navegacao.md) é histórico, não lista de abertos.
 - Não fazer o núcleo importar o módulo. A revisão chama o painel, a pasta, as atividades e a janela compacta; o núcleo não conhece a revisão, e a bandeja só tem rotas opacas e ações do núcleo.
 - Não limitar o número de conversas abertas.
 - Não usar cores fixas nas peças novas: só os tokens de `index.css`, que têm a variante escura.
