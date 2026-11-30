@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ErroPdf, mensagemErroPdf, type MotivoErroPdf } from "../src/erro.ts";
-import { linhasDosItens, paragrafosDasLinhas, pdfParaMarkdown } from "../src/markdown.ts";
+import { juntarRotulosPartidos, linhasDosItens, paragrafosDasLinhas, pdfParaMarkdown } from "../src/markdown.ts";
 import { montarPdf } from "../src/testes/sintetico.ts";
 
 async function motivo(promessa: Promise<unknown>): Promise<MotivoErroPdf | undefined> {
@@ -142,6 +142,85 @@ describe("linhas e parágrafos", () => {
         linha("Estar", 602),
       ]),
     ).toEqual(["um texto que chega à margem e continua aqui.", "Curta.", "- item", "depois do vão bem- Estar"]);
+  });
+});
+
+describe("linhas centralizadas", () => {
+  it("não junta as linhas centralizadas do timbre nem o título que vem depois delas", () => {
+    // Na página só há o timbre, o título e o corpo da tabela: a linha centralizada chega perto da margem
+    // direita do texto da página, mas não começa na esquerda, e não é a linha cheia de um parágrafo.
+    const linha = (texto: string, x0: number, x1: number, y: number) => ({ texto, x0, x1, y, altura: 11 });
+    expect(
+      paragrafosDasLinhas([
+        linha("**DIRETORIA DE ENSINO MÉDIO E TÉCNICO**", 210, 442, 770),
+        linha("**COORDENAÇÃO DE ENSINO MÉDIO E TÉCNICO**", 197, 454, 757),
+        linha("**3.9.2 Ementas dos Componentes Curriculares**", 57, 337, 734),
+      ]),
+    ).toEqual([
+      "**DIRETORIA DE ENSINO MÉDIO E TÉCNICO**",
+      "**COORDENAÇÃO DE ENSINO MÉDIO E TÉCNICO**",
+      "**3.9.2 Ementas dos Componentes Curriculares**",
+    ]);
+  });
+});
+
+describe("título numerado", () => {
+  it("não junta o título justificado, que chega à margem, ao título numerado seguinte", () => {
+    const linha = (texto: string, y: number, x1: number) => {
+      const negrito = texto.startsWith("**");
+      return { texto, x0: 57, x1, y, altura: 11, caracteres: 30, negritos: negrito ? 30 : 0 };
+    };
+    expect(
+      paragrafosDasLinhas([
+        linha("texto do corpo que vai até a margem direita da página inteira", 720, 540),
+        linha("**4.2 EMENTÁRIO E BIBLIOGRAFIAS**", 700, 540),
+        linha("**4.2.1 Primeiro Período do Curso**", 686, 300),
+      ]),
+    ).toEqual([
+      "texto do corpo que vai até a margem direita da página inteira",
+      "**4.2 EMENTÁRIO E BIBLIOGRAFIAS**",
+      "**4.2.1 Primeiro Período do Curso**",
+    ]);
+  });
+});
+
+describe("bloco recuado", () => {
+  it("junta as linhas da citação recuada, que começam todas no mesmo ponto", () => {
+    const linha = (texto: string, x0: number, x1: number, y: number) => ({ texto, x0, x1, y, altura: 11 });
+    expect(
+      paragrafosDasLinhas([
+        linha("texto do corpo que vai até a margem direita da página inteira", 57, 540, 700),
+        linha("e acaba aqui.", 57, 120, 686),
+        linha("Dispõe sobre o atendimento da alimentação escolar e do Programa Dinheiro", 250, 540, 660),
+        linha("Direto na Escola aos estudantes da educação básica.", 251, 520, 646),
+      ]),
+    ).toEqual([
+      "texto do corpo que vai até a margem direita da página inteira e acaba aqui.",
+      "Dispõe sobre o atendimento da alimentação escolar e do Programa Dinheiro Direto na Escola aos estudantes da educação básica.",
+    ]);
+  });
+});
+
+describe("juntarRotulosPartidos", () => {
+  it("junta o rótulo do cartão que o PDF partiu em pedaços, na linha e na célula", () => {
+    expect(juntarRotulosPartidos("|Em ent a: A língua portuguesa|")).toBe("|Ementa: A língua portuguesa|");
+    expect(juntarRotulosPartidos("|COM P ONE NT E CU RR I CU L AR : FUN DA M E N T OS||1º A N O|")).toBe(
+      "|COMPONENTE CURRICULAR : FUN DA M E N T OS||1º A N O|",
+    );
+    expect(juntarRotulosPartidos("|CAR G A HOR ÁR I A: 60 HORAS|PE RÍ OD O L E T IV O : 1º|")).toBe(
+      "|CARGA HORÁRIA: 60 HORAS|PERÍODO LETIVO : 1º|",
+    );
+    expect(juntarRotulosPartidos("**Bibliografia Bás ica:** AUTOR")).toBe("**Bibliografia Básica:** AUTOR");
+  });
+
+  it("deixa como está o rótulo inteiro e a palavra de frase", () => {
+    const textos = [
+      "|Componente Curricular: Física I||",
+      "A ementa e o carga horária de cada curso.",
+      "|EMENTAS|||",
+      "O componente curricular de que trata o Art. 3º.",
+    ];
+    for (const texto of textos) expect(juntarRotulosPartidos(texto)).toBe(texto);
   });
 });
 

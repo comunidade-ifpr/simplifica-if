@@ -170,6 +170,14 @@ function abreNegrito(texto: string, posicao: number): boolean {
   return (texto.slice(0, posicao).match(/\*\*/gu)?.length ?? 0) % 2 === 0;
 }
 
+/** O começo de um título numerado ("4.2.1 Primeiro Período"), com o negrito que o abre. */
+const TITULO_NUMERADO = /^\**\d+(?:\.\d+)+\.?\s+\p{Lu}/u;
+
+/** O quanto da largura do texto a linha cheia de um parágrafo pode começar afastada da margem esquerda. */
+const RECUO_MAXIMO = 0.3;
+/** A diferença (em pontos) entre as margens esquerdas de duas linhas de um mesmo bloco recuado. */
+const ALINHAMENTO = 3;
+
 const MARCADOR_DE_LISTA = /^(?:[•▪◦●■□–—-]|\(?(?:\d{1,3}|[ivxlc]{1,6}|[a-z])[).])\s/iu;
 const HIFEN_PARTIDO = /\p{Ll}-$/u;
 /**
@@ -218,8 +226,14 @@ export function paragrafosComLinhas(linhas: ReadonlyArray<Linha>): Paragrafo[] {
     const descida = descidas[i - 1]!;
     const continua =
       anterior.x1 >= direita - margem &&
+      // A linha centralizada (timbre, título) que chega perto da margem não é a linha cheia de um parágrafo:
+      // esta começa na margem esquerda ou, no bloco recuado (citação), na mesma posição da seguinte.
+      (anterior.x0 <= esquerda + (direita - esquerda) * RECUO_MAXIMO ||
+        Math.abs(linha.x0 - anterior.x0) <= ALINHAMENTO) &&
       !ENTRADA_DE_SUMARIO.test(anterior.texto) &&
       todaEmNegrito(anterior) === todaEmNegrito(linha) &&
+      // O título justificado chega à margem, mas o título numerado que vem depois dele não o continua.
+      !(todaEmNegrito(anterior) && TITULO_NUMERADO.test(linha.texto)) &&
       descida > 0 &&
       descida <= Math.max(entrelinha, anterior.altura) * 1.4 &&
       !MARCADOR_DE_LISTA.test(linha.texto.replace(/^\*\*/u, ""));
@@ -354,7 +368,59 @@ function markdownDaPagina(
     blocos.push(tabelaEmMarkdown(tabela.linhas));
     abertoNoFim = false;
   }
-  return { blocos, abertoNoFim };
+  return { blocos: blocos.map(juntarRotulosPartidos), abertoNoFim };
+}
+
+const VARIANTES_DA_LETRA: Readonly<Record<string, string>> = {
+  a: "aáàâãä",
+  e: "eéèêë",
+  i: "iíìîï",
+  o: "oóòôõö",
+  u: "uúùûü",
+  c: "cç",
+};
+
+/** Os rótulos do cartão de um componente curricular, que a fonte do PDF costuma partir em pedaços. */
+const ROTULOS_DO_CARTAO = [
+  "componente curricular",
+  "unidade curricular",
+  "ementas",
+  "ementa",
+  "bibliografia básica",
+  "bibliografia complementar",
+  "carga horária",
+  "período letivo",
+  "eixo tecnológico",
+];
+
+/**
+ * O rótulo com um espaço opcional entre as letras, em grupos por palavra, para o texto que o pdfjs
+ * entrega partido ("Em ent a:", "COM P ONE NT E CU RR I CU L AR :"). Só vale seguido de dois-pontos ou
+ * do fim da célula, para não mexer em palavra de frase.
+ */
+const RE_ROTULOS_PARTIDOS = ROTULOS_DO_CARTAO.map((rotulo) => {
+  const palavras = rotulo
+    .split(" ")
+    .map((palavra) => [...palavra].map((letra) => `[${VARIANTES_DA_LETRA[letra] ?? letra}]`).join(" ?"));
+  const re = new RegExp(
+    `(?<![\\p{L}\\p{N}])${palavras.map((p) => `(${p})`).join("\\s*")}(?=\\s*(?::|\\||\\*\\*|$))`,
+    "giu",
+  );
+  return { re, palavras: palavras.length };
+});
+
+/**
+ * Junta o rótulo do cartão que o PDF partiu em pedaços ("Em ent a:" vira "Ementa:"). O resto do texto
+ * (o nome do componente em versalete, por exemplo) fica como está: sem a posição de cada letra, não
+ * há como separar o espaço entre palavras do espaço que o PDF pôs dentro delas.
+ */
+export function juntarRotulosPartidos(texto: string): string {
+  let saida = texto;
+  for (const { re, palavras } of RE_ROTULOS_PARTIDOS)
+    saida = saida.replace(re, (...argumentos: unknown[]) =>
+      (argumentos.slice(1, 1 + palavras) as string[]).map((parte) => parte.replace(/\s/gu, "")).join(" "),
+    );
+  return saida;
 }
 
 /** Bloco de parágrafo comum (nem título, nem tabela, nem item de lista). */
