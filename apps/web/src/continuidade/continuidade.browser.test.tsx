@@ -3,8 +3,7 @@
  * o que grava como o app fechando, e montar de novo no Início) volta à última rota e ao painel; a rota que não
  * existe mais vai ao Início; o `compacto=1` não volta; a revisão apagada sai da rota e do painel com "Esta
  * revisão foi apagada"; a revisão refeita com outro curso, que o painel segue (sem o falso "foi apagada"); o
- * painel reaberto que não toma o foco; a rolagem lembrada ao voltar de outra tela; e "Continuar de onde
- * parou" no Início.
+ * painel reaberto que não toma o foco; e a rolagem lembrada ao voltar de outra tela.
  */
 import type { PainelGuardado } from "@simplifica-if/contratos-app";
 import type { JanelaDesktop } from "@simplifica-if/contratos-app/ponte";
@@ -66,7 +65,7 @@ function revisaoNoResultado(revisao: {
 const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 const NORMA_2026 = "ifpr://norma/br/cne-cp/res/2026/2";
 
-it("reabrir volta à última rota e ao painel (a trilha, os marcados, a aba); “Continuar de onde parou” mostra o que ficou aberto", async () => {
+it("reabrir volta à última rota e ao painel (a trilha, os marcados, a aba)", async () => {
   await page.viewport(1600, 900);
   {
     await using app = await montarApp(servidor, "/explorar/normas", LIGADA);
@@ -89,14 +88,6 @@ it("reabrir volta à última rota e ao painel (a trilha, os marcados, a aba); �
   expect(app.contexto.painel.obter().marcados).toEqual([NORMA_2026]);
   // Reaberto sem gesto da pessoa, o painel não toma o foco da tela.
   expect(painel.element().contains(document.activeElement)).toBe(false);
-
-  // No Início, "Continuar de onde parou": o documento aberto no painel, que o painel mostra de novo.
-  await painel.getByRole("button", { name: "Fechar o painel" }).click();
-  await page.getByRole("navigation", { name: "Lugares do app" }).getByRole("link", { name: "Início" }).click();
-  const continuar = page.getByRole("region", { name: "Continuar de onde parou" });
-  await expect.element(continuar).toBeVisible();
-  await continuar.getByRole("button", { name: /aberto no painel/ }).click();
-  await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   expect(achadosDaTela()).toEqual([]);
 });
 

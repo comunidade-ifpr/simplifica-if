@@ -1,6 +1,6 @@
 /**
- * Uma tarefa no Início e em "Todas as tarefas". O clique depende da abertura: a de conversa abre o
- * formulário; a de módulo, a tela do módulo; a de link, o navegador do sistema, e o cartão diz isso e
+ * Uma tarefa no "Catálogo de tarefas" (`routes/tarefas.tsx`). O clique depende da abertura: a de conversa
+ * abre o formulário; a de módulo, a tela do módulo; a de link, o navegador do sistema, e o cartão diz isso e
  * mostra o domínio de destino; se o link não abre, o cartão diz. Sem borda: o título, o resumo e quem
  * mantém a tarefa, e o título fica grifado ao passar o mouse ou receber o foco.
  */

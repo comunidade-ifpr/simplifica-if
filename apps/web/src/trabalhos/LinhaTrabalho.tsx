@@ -12,7 +12,7 @@ import { ChevronRightIcon, FileTextIcon } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import type { Selecao } from "../apagar/Selecao.tsx";
 import { LinkDaRota } from "../components/LinkDaRota.tsx";
-import { EstadoEscrito, estadoDaAtividade, LinhaConversa } from "../components/ListaConversas.tsx";
+import { EstadoEscrito, estadoDaAtividade, LinhaConversa } from "./LinhaConversa.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { cn } from "../lib/utils.ts";
 import type { TipoTrabalho, TrabalhoDeModulo } from "./itens.ts";

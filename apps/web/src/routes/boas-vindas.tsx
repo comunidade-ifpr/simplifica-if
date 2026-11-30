@@ -308,7 +308,7 @@ function PassoExemplo({
   return (
     <Moldura passo="exemplo" titulo="Experimente uma tarefa">
       <p className="max-w-prose text-muted-foreground">
-        Uma tarefa curta para ver como o Simplifica IF trabalha. As outras ficam no Início.
+        Uma tarefa curta para ver como o Simplifica IF trabalha. As outras ficam em Tarefas, no catálogo.
       </p>
       {catalogo.fase === "carregando" ? <Spinner /> : null}
       {catalogo.fase === "falhou" ? <AvisoErro erro={catalogo.erro} /> : null}

@@ -1,6 +1,6 @@
 /**
- * "Ver todas": o catálogo inteiro do servidor por área, com as que servem à função do perfil primeiro e
- * marcadas (M1.8).
+ * "Catálogo de tarefas" (Tarefas, no trilho; `docs/plans/navegacao.md`, decisão 11): o catálogo inteiro do
+ * servidor por área, com as que servem à função do perfil primeiro e marcadas (M1.8).
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { AvisoErro } from "../components/AvisoErro.tsx";
@@ -21,7 +21,7 @@ function TodasAsTarefas() {
   for (const tarefa of tarefas) porArea.set(tarefa.area, [...(porArea.get(tarefa.area) ?? []), tarefa]);
   return (
     <Pagina largura="larga">
-      <h1 className="text-display">Tarefas</h1>
+      <h1 className="text-display">Catálogo de tarefas</h1>
       {catalogo.fase === "falhou" ? <AvisoErro erro={catalogo.erro} /> : null}
       {catalogo.fase === "carregando" ? (
         <p className="flex items-center gap-2 text-muted-foreground text-sm">

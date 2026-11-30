@@ -1,8 +1,8 @@
 /**
- * As conversas gravadas (`trabalhos/ConversasGravadas.tsx`), da mais recente para a mais antiga, e a linha de
- * cada uma, comum à lista "Seus trabalhos" da moldura e às conversas recentes do Início: o título, a IA, a
- * data e, quando importa, o estado escrito ("Respondendo", "Pede permissão", "Resposta pronta"; o da
- * atividade da conversa, que vale mais que o estado gravado). A conversa nascida de um cartão do catálogo
+ * A linha de uma conversa gravada (`ConversasGravadas.tsx`) na lista "Seus trabalhos" da moldura
+ * (`SeusTrabalhos.tsx` e, sob uma revisão, `LinhaTrabalho.tsx`): o título, a IA, a data e, quando importa, o
+ * estado escrito ("Respondendo", "Pede permissão", "Resposta pronta"; o da atividade da conversa, que vale
+ * mais que o estado gravado). A conversa nascida de um cartão do catálogo
  * leva a tarefa como subtítulo e, no título, a entrada principal (`trabalhos/titulo.ts`), quando o título
  * gravado ainda é o pedido montado. Cada uma abre a conversa em `/conversa?id=…`, e o ⋯ ao lado apaga
  * (`ApagarConversas`). A conversa que nasceu de outra tela (a conversa ao lado de uma revisão de PPC) mostra
@@ -21,13 +21,13 @@ import { dataHora } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
 import { DESCRICOES } from "../providers.ts";
 import { type Catalogo, tituloDaTarefa } from "../tarefas/catalogo.ts";
-import { type ListaGravadas, useConversasGravadas } from "../trabalhos/ConversasGravadas.tsx";
-import { entradaDoTitulo } from "../trabalhos/titulo.ts";
-import { AvisoErro } from "./AvisoErro.tsx";
-import { LinkDaRota } from "./LinkDaRota.tsx";
-import { Button } from "./ui/button.tsx";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu.tsx";
-import { Spinner } from "./ui/spinner.tsx";
+import { type ListaGravadas, useConversasGravadas } from "./ConversasGravadas.tsx";
+import { entradaDoTitulo } from "./titulo.ts";
+import { AvisoErro } from "../components/AvisoErro.tsx";
+import { LinkDaRota } from "../components/LinkDaRota.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu.tsx";
+import { Spinner } from "../components/ui/spinner.tsx";
 
 type Tom = "info" | "warning" | "success";
 
@@ -81,7 +81,7 @@ function estadoDe(
  * dele, a que o servidor ainda guarda), e o título é a entrada principal, se o título gravado é o pedido
  * do manifesto. `conteudo`: o título é texto da pessoa (a mensagem dela, a entrada), não do app.
  */
-export function rotuloDaConversa(
+function rotuloDaConversa(
   conversa: ResumoConversa,
   catalogo: Catalogo,
 ): { readonly titulo: string; readonly subtitulo?: string; readonly conteudo: boolean } {
@@ -249,47 +249,4 @@ export function estadoDaCarga(lista: ListaGravadas, vazia: ReactNode): ReactNode
   }
   if (lista.fase === "falhou") return <AvisoErro erro={lista.erro} />;
   return lista.conversas.length === 0 ? vazia : undefined;
-}
-
-/** As conversas recentes, numa lista só (o Início). */
-export function ListaConversas({
-  atual,
-  limite,
-}: {
-  /** O id da conversa aberta, destacada na lista. */
-  readonly atual?: string | undefined;
-  /** Quantas mostrar (todas, sem ele). */
-  readonly limite?: number;
-}) {
-  const { lista } = useConversasGravadas();
-  const todas = lista.fase === "pronta" ? lista.conversas : [];
-  const visiveis = limite === undefined ? todas : todas.slice(0, limite);
-  const { selecao, barra, dialogo, apagar } = useApagarConversas(visiveis);
-  const carga = estadoDaCarga(
-    lista,
-    <p data-sem-conversas className="px-2 text-muted-foreground text-sm">
-      Nenhuma conversa ainda.
-    </p>,
-  );
-  return (
-    <>
-      {carga ?? (
-        <>
-          {barra}
-          <ul className="flex flex-col gap-1" aria-label="Conversas">
-            {visiveis.map((conversa) => (
-              <LinhaConversa
-                key={conversa.id}
-                conversa={conversa}
-                atual={conversa.id === atual}
-                selecao={selecao}
-                aoApagar={() => apagar(conversa)}
-              />
-            ))}
-          </ul>
-        </>
-      )}
-      {dialogo}
-    </>
-  );
 }

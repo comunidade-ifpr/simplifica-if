@@ -11,7 +11,7 @@ import type { ServidorTeste } from "../../vite.config.ts";
 import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
 import { NO_MAC } from "../lib/teclado.ts";
 
-// Uma tela que quebra quando o teste pede: "Todas as tarefas" usa o catálogo.
+// Uma tela que quebra quando o teste pede: o "Catálogo de tarefas" usa o catálogo.
 const falha = vi.hoisted(() => ({ ligada: false }));
 vi.mock("../tarefas/catalogo.ts", async (original) => {
   const modulo = await original<typeof import("../tarefas/catalogo.ts")>();
@@ -230,7 +230,7 @@ it("o erro de uma tela fica na área dela: o cabeçalho e o painel continuam de 
   // "Tentar de novo" monta a tela outra vez.
   falha.ligada = false;
   await page.getByRole("button", { name: "Tentar de novo" }).click();
-  await expect.element(page.getByRole("heading", { level: 1, name: "Tarefas" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { level: 1, name: "Catálogo de tarefas" })).toBeVisible();
 
   // E ir para outra tela tira o erro.
   falha.ligada = true;

@@ -1,10 +1,10 @@
 /**
- * Início do Modo Servidor (M1.9): a linha do perfil ("Função · Campus", M1.8) e a data da base, a pergunta
- * "O que você precisa hoje?" com a caixa de pedido (`CaixaPedido`, com anexo e a escolha da IA),
- * "Continuar de onde parou" (o que roda, o que terminou sem ser visto, o que ficou aberto no painel e a
- * as últimas revisões de PPC) e as conversas recentes. "+ Novo pedido", da lista "Seus trabalhos", traz o
- * foco à caixa (`trabalhos/novoPedido.ts`). No primeiro uso (aviso não aceito ou boas-vindas por ver),
- * leva às boas-vindas; ao reabrir o app, espera a continuidade decidir para onde voltar, sem piscar.
+ * Início do Modo Servidor (M1.9), a tela de começar (`docs/plans/navegacao.md`, decisão 9): a linha do perfil
+ * ("Função · Campus", M1.8) e a data da base, a pergunta "O que você precisa hoje?" com a caixa de pedido
+ * (`CaixaPedido`, com anexo e a escolha da IA) e os atalhos "Ou comece por" (Tarefas, Explorar). O que está
+ * em curso fica na lista "Seus trabalhos", ao lado em toda tela. "+ Novo pedido", da lista, traz o foco à
+ * caixa (`trabalhos/novoPedido.ts`). No primeiro uso (aviso não aceito ou boas-vindas por ver), leva às
+ * boas-vindas; ao reabrir o app, espera a continuidade decidir para onde voltar, sem piscar.
  *
  * As novidades da base aparecem no aviso "Base atualizada" (`configuracoes/AvisoBaseAtualizada.tsx`),
  * logo abaixo da data da base, depois que uma versão nova entra.
@@ -17,12 +17,10 @@ import { useEffect, useState } from "react";
 import { AvisoErro } from "../components/AvisoErro.tsx";
 import { CaixaPedido } from "../components/CaixaPedido.tsx";
 import { AvisoBaseAtualizada } from "../configuracoes/AvisoBaseAtualizada.tsx";
-import { ListaConversas } from "../components/ListaConversas.tsx";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
 import { buttonVariants } from "../components/ui/button.tsx";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useApp, useContinuidade, useEstadoConexao } from "../contexto.tsx";
-import { ContinuarDeOndeParou } from "../continuidade/ContinuarDeOndeParou.tsx";
 import { detectarIa } from "../deteccao.ts";
 import { PROVIDERS } from "../providers.ts";
 import { Anexos, comecarTarefa, EscolhaIa, useAnexos } from "../tarefas/comecar.tsx";
@@ -34,8 +32,6 @@ import { classeColuna } from "../components/Pagina.tsx";
 import { dataCurta } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
 import { tokenDoNovoPedido } from "../trabalhos/novoPedido.ts";
-// Composição: o módulo `revisao-ppc`.
-import { UltimasRevisoes } from "../modulos/revisao-ppc/UltimasRevisoes.tsx";
 
 export const Route = createFileRoute("/")({
   component: Inicio,
@@ -145,12 +141,12 @@ function PedidoDoInicio() {
   );
 }
 
-/** Atalhos exibidos abaixo da caixa de pedido quando ainda não há trabalho em aberto nem conversas. */
+/** Os atalhos abaixo da caixa, sempre à vista: os fluxos guiados não ficam escondidos de quem só vê a caixa. */
 function AtalhosDoInicio() {
   const classeChip =
     "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 font-medium text-foreground transition-colors hover:border-input hover:bg-muted";
   return (
-    <div data-atalhos-inicio className="hidden flex-wrap items-center gap-2 text-small">
+    <div className="flex flex-wrap items-center gap-2 text-small">
       <span className="text-muted-foreground">Ou comece por:</span>
       <Link to="/tarefas" className={classeChip}>
         <ListChecksIcon aria-hidden className="size-3.5 text-muted-foreground" />
@@ -179,47 +175,28 @@ function Inicio() {
   return (
     <div className="h-full overflow-y-auto">
       {/* Uma coluna só, centrada: a pergunta em letras grandes e a caixa de pedido, que é o centro da tela. */}
-      <div
-        className={cn(
-          classeColuna("estreita"),
-          "flex flex-col gap-10 pt-14 pb-12 [&:has([data-sem-conversas]):not(:has([data-continuar]))_[data-atalhos-inicio]]:flex",
-        )}
-      >
-        <div className="flex flex-col gap-6">
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-small">
-              {perfil !== undefined ? (
-                <p data-linha-perfil>{perfil}</p>
-              ) : preferencias === undefined ? null : (
-                <Link to="/configuracoes" hash="perfil" className="link-grifo text-foreground">
-                  Preencha seu perfil para ver primeiro as tarefas da sua função
-                </Link>
-              )}
-              {conexao.fase === "sem-servidor" ? null : <DataDaBase />}
-            </div>
-            <h1 className="text-hero">O que você precisa hoje?</h1>
-          </section>
-          {conexao.fase === "sem-servidor" ? null : (
-            <>
-              <AvisoBaseAtualizada />
-              <AvisoSemIa />
-              <div className="flex flex-col gap-3">
-                <PedidoDoInicio />
-                <AtalhosDoInicio />
-              </div>
-            </>
-          )}
-        </div>
+      <div className={cn(classeColuna("estreita"), "flex flex-col gap-6 pt-14 pb-12")}>
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-small">
+            {perfil !== undefined ? (
+              <p data-linha-perfil>{perfil}</p>
+            ) : preferencias === undefined ? null : (
+              <Link to="/configuracoes" hash="perfil" className="link-grifo text-foreground">
+                Preencha seu perfil para ver primeiro as tarefas da sua função
+              </Link>
+            )}
+            {conexao.fase === "sem-servidor" ? null : <DataDaBase />}
+          </div>
+          <h1 className="text-hero">O que você precisa hoje?</h1>
+        </section>
         {conexao.fase === "sem-servidor" ? null : (
           <>
-            {/* Composição: as últimas revisões de PPC, do módulo `revisao-ppc`. */}
-            <ContinuarDeOndeParou extras={<UltimasRevisoes />} />
-            <section aria-labelledby="titulo-recentes" className="flex flex-col gap-2">
-              <h2 id="titulo-recentes" className="text-title">
-                Conversas recentes
-              </h2>
-              <ListaConversas limite={5} />
-            </section>
+            <AvisoBaseAtualizada />
+            <AvisoSemIa />
+            <div className="flex flex-col gap-3">
+              <PedidoDoInicio />
+              <AtalhosDoInicio />
+            </div>
           </>
         )}
       </div>

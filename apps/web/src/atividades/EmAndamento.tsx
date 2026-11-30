@@ -30,7 +30,7 @@ function haQuanto(desde: string, agora: number): string {
 }
 
 /** O que o item diz à direita do título. */
-export function situacaoDoItem(atividade: Atividade, agora: number): string {
+function situacaoDoItem(atividade: Atividade, agora: number): string {
   switch (atividade.situacao) {
     case "andamento":
       return atividade.detalhe ?? `respondendo ${haQuanto(atividade.desde, agora)}`;
@@ -45,7 +45,7 @@ export function situacaoDoItem(atividade: Atividade, agora: number): string {
   }
 }
 
-export function IconeDoItem({ atividade }: { readonly atividade: Atividade }) {
+function IconeDoItem({ atividade }: { readonly atividade: Atividade }) {
   switch (atividade.situacao) {
     case "andamento":
       return <Spinner size="sm" tone="muted" />;
@@ -59,7 +59,7 @@ export function IconeDoItem({ atividade }: { readonly atividade: Atividade }) {
 }
 
 /** O relógio da bandeja aberta: "respondendo há 40 s" anda sozinho. */
-export function useAgora(ligado: boolean): number {
+function useAgora(ligado: boolean): number {
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     if (!ligado) return;

@@ -1,7 +1,7 @@
 /**
- * O catálogo no Início e em "Todas as tarefas": o perfil ordena e filtra os cartões (M1.8, `publico` do
- * manifesto × os públicos do perfil), o link não tira da tela a tarefa que roda no app, a tarefa que
- * saiu do catálogo ainda nomeia a conversa dela, e o exemplo das boas-vindas sai do catálogo.
+ * O "Catálogo de tarefas": o perfil ordena os cartões e diz quais servem (M1.8, `publico` do manifesto × os
+ * públicos do perfil), o link fica na ordem do catálogo, a tarefa que saiu do catálogo ainda nomeia a
+ * conversa dela, e o exemplo das boas-vindas sai do catálogo.
  */
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -13,7 +13,7 @@ import {
   type ResumoTarefa,
 } from "@simplifica-if/contratos-app";
 import { dominioDoLink, ROTAS_MODULO } from "./abrir.ts";
-import { servePerfil, tarefasDoInicio, tarefasDoPerfil, tituloDaTarefa } from "./catalogo.ts";
+import { servePerfil, tarefasDoPerfil, tituloDaTarefa } from "./catalogo.ts";
 import { exemplosDoPerfil, SKILL_EXEMPLO } from "./exemplo.ts";
 
 const CONVERSA: AberturaTarefa = { tipo: "conversa", pedido: "Faça.", entradas: [], etapas: [] };
@@ -47,55 +47,43 @@ const proens = perfil({ campus: { id: "proens", nome: "Pró-Reitoria de Ensino (
 const ids = (tarefas: ReadonlyArray<ResumoTarefa>) => tarefas.map((item) => item.id);
 
 describe("cartões pelo perfil", () => {
-  it("sem perfil ou com um cargo sem público: tudo, na ordem do catálogo", () => {
+  /** As que servem ao perfil (as marcadas "Para a sua função" são, delas, as que têm público). */
+  const servem = (perfilDaPessoa: Perfil | undefined) =>
+    ids(TAREFAS.filter((item) => servePerfil(item, perfilDaPessoa) === true));
+
+  it("sem perfil ou com um cargo sem público: tudo, na ordem do catálogo, sem nenhuma marcada", () => {
     const todas = ["calendario", "conferir", "geral", "revisar-ppc"];
-    assert.deepStrictEqual(ids(tarefasDoInicio(TAREFAS, undefined)), todas);
-    assert.deepStrictEqual(ids(tarefasDoInicio(TAREFAS, outro)), todas);
-    assert.isUndefined(servePerfil(tarefasDoPerfil(TAREFAS, undefined)[0]!, undefined));
+    assert.deepStrictEqual(ids(tarefasDoPerfil(TAREFAS, undefined)), todas);
+    assert.deepStrictEqual(ids(tarefasDoPerfil(TAREFAS, outro)), todas);
+    assert.isUndefined(servePerfil(TAREFAS[0]!, undefined));
+    assert.isUndefined(servePerfil(TAREFAS[0]!, outro));
   });
 
-  it("docente: o Início só com as que servem (e as sem público); Ver todas com o resto depois", () => {
-    assert.deepStrictEqual(ids(tarefasDoInicio(TAREFAS, docente)), ["calendario", "geral", "revisar-ppc"]);
+  it("docente: as que servem (e as sem público) primeiro, o resto depois", () => {
+    assert.deepStrictEqual(servem(docente), ["calendario", "geral", "revisar-ppc"]);
     assert.deepStrictEqual(ids(tarefasDoPerfil(TAREFAS, docente)), ["calendario", "geral", "revisar-ppc", "conferir"]);
   });
 
   it("quem é da PROENS: os públicos proens e dens servem", () => {
-    assert.deepStrictEqual(ids(tarefasDoInicio(TAREFAS, proens)), ["conferir", "geral", "revisar-ppc"]);
+    assert.deepStrictEqual(servem(proens), ["conferir", "geral", "revisar-ppc"]);
+    assert.deepStrictEqual(ids(tarefasDoPerfil(TAREFAS, proens)), ["conferir", "geral", "revisar-ppc", "calendario"]);
   });
 
   it("a tarefa sem público serve a todo perfil, e quem não tem público vê tudo", () => {
-    assert.deepStrictEqual(ids(tarefasDoInicio(TAREFAS, pedagogo)), ["conferir", "geral", "revisar-ppc"]);
-    assert.deepStrictEqual(ids(tarefasDoInicio([tarefa("x", ["dens"])], outro)), ["x"]);
-    assert.deepStrictEqual(ids(tarefasDoInicio([tarefa("x", ["dens"])], docente)), []);
+    assert.deepStrictEqual(ids(tarefasDoPerfil(TAREFAS, pedagogo)), ["conferir", "geral", "revisar-ppc", "calendario"]);
+    assert.isUndefined(servePerfil(tarefa("x", ["dens"]), outro));
+    assert.isFalse(servePerfil(tarefa("x", ["dens"]), docente));
   });
 });
 
 describe("tarefas de link e de módulo", () => {
-  /** Quatro links que viriam antes na ordem do `id`, e as que rodam no app depois. */
   const comLinks = [
     tarefa("a-sistema", [], link("https://suap.example.org/")),
     tarefa("b-sistema", ["docente"], link("https://sei.example.org/")),
-    tarefa("c-sistema", [], link("https://biblioteca.example.org/")),
-    tarefa("d-sistema", [], link("https://calendario.example.org/")),
     ...TAREFAS,
   ];
 
-  it("no Início, a tarefa que roda no app vem antes do link: quatro links não a tiram dos quatro cartões", () => {
-    const inicio = ids(tarefasDoInicio(comLinks, undefined));
-    assert.deepStrictEqual(inicio.slice(0, 4), ["calendario", "conferir", "geral", "revisar-ppc"]);
-    assert.deepStrictEqual(inicio.slice(4), ["a-sistema", "b-sistema", "c-sistema", "d-sistema"]);
-    // O link que não serve ao perfil sai do Início, como qualquer tarefa.
-    assert.deepStrictEqual(ids(tarefasDoInicio(comLinks, pedagogo)), [
-      "conferir",
-      "geral",
-      "revisar-ppc",
-      "a-sistema",
-      "c-sistema",
-      "d-sistema",
-    ]);
-  });
-
-  it("em Ver todas, a ordem é a do catálogo: o link não desce", () => {
+  it("no catálogo, a ordem é a do servidor: o link não desce", () => {
     assert.deepStrictEqual(ids(tarefasDoPerfil(comLinks, undefined)).slice(0, 2), ["a-sistema", "b-sistema"]);
   });
 

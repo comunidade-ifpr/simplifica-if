@@ -6,7 +6,8 @@
  * que estava numa conversa recolhida vai ao "N conversas", com a lista por cima aberta; o clique na revisão e numa conversa dela; "Selecionar" só com as conversas; o andamento da leitura
  * com IA escrito na linha; a revisão apagada, com as conversas no primeiro nível; "Qual é o curso?", com as
  * conversas sob a revisão refeita; a primeira carga das revisões que falha, com as conversas no primeiro
- * nível, e a recarga que falha, com as revisões de antes; e a lista só com revisões, sem conversas.
+ * nível, e a recarga que falha, com as revisões de antes; a lista só com revisões, sem conversas; e duas
+ * revisões na ordem do último uso.
  *
  * As atividades da leitura com IA (e o pedido de atenção de uma conversa), a falha de `revisaoPpc.resumos` e
  * a lista de conversas vazia são simuladas (`falsas`); o resto do app fala com o servidor. As conversas que o
@@ -440,5 +441,28 @@ it("a lista só com revisões, sem conversas", async () => {
   await expect.element(trabalhos().getByText("Nenhum trabalho ainda.")).not.toBeInTheDocument();
   expect(item.getByRole("button").query()).toBeNull();
   expect(trabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
+  expect(achadosDaTela()).toEqual([]);
+});
+
+it("duas revisões na lista, na ordem do último uso: a mais nova primeiro, e a conversa de uma a traz para cima", async () => {
+  comPonte();
+  await page.viewport(1920, 1000);
+  await using app = await montarApp(servidor, "/");
+  const { revisao } = app.contexto;
+  await semRevisoes(app);
+  const primeira = (await revisao.revisar(servidor.ppc))!;
+  const segunda = (await revisao.revisar(servidor.ppc))!;
+  revisao.sair();
+  // As revisões na ordem da lista, pelo link de cada uma (o primeiro do item).
+  const ordem = () =>
+    [...trabalhos().element().querySelectorAll("[data-trabalho]")].map((item) =>
+      item.querySelector("a")?.getAttribute("href"),
+    );
+  await expect.poll(ordem).toEqual([`/revisao-ppc?id=${segunda}`, `/revisao-ppc?id=${primeira}`]);
+
+  // Uma conversa da primeira é o uso mais recente dela: a primeira sobe.
+  await conversaPeloServidor(app, primeira, "Sobre a primeira revisão?");
+  app.contexto.recargaConversas.pedir();
+  await expect.poll(ordem).toEqual([`/revisao-ppc?id=${primeira}`, `/revisao-ppc?id=${segunda}`]);
   expect(achadosDaTela()).toEqual([]);
 });

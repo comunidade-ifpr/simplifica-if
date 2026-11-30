@@ -24,11 +24,10 @@ export const ARQUIVOS_QUE_IMPORTAM: ReadonlyArray<string> = [
   // servidor: as layers, as fontes de ocupação e os handlers (as tabelas, nas migrações de `PASTAS_QUE_IMPORTAM`)
   "apps/server/src/servidor.ts",
   "apps/server/src/handlers.ts",
-  // interface: a casca da rota, o estado de longa duração (com os links do Ler) e o recente do Início
+  // interface: a casca da rota e o estado de longa duração (com os links do Ler e os trabalhos da lista)
   "apps/web/src/routes/revisao-ppc.tsx",
   "apps/web/src/inicializar.ts",
   "apps/web/src/contexto.tsx",
-  "apps/web/src/routes/index.tsx",
   // desktop: o IPC e o preload
   "apps/desktop/src/ipc.ts",
   "apps/desktop/src/preload.ts",

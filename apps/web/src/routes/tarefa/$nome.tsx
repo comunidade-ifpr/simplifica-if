@@ -270,8 +270,11 @@ function TelaTarefa() {
   const tarefa = catalogo.fase === "pronto" ? catalogo.tarefas.find((candidata) => candidata.id === nome) : undefined;
   return (
     <Pagina largura="estreita" className="gap-4">
-      <Link to="/" className="flex w-fit items-center gap-1 text-muted-foreground text-small hover:text-foreground">
-        <ArrowLeftIcon className="size-3.5" /> Início
+      <Link
+        to="/tarefas"
+        className="flex w-fit items-center gap-1 text-muted-foreground text-small hover:text-foreground"
+      >
+        <ArrowLeftIcon className="size-3.5" /> Catálogo de tarefas
       </Link>
       {catalogo.fase === "carregando" ? (
         <p className="flex items-center gap-2 text-muted-foreground">

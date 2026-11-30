@@ -1,13 +1,12 @@
 /**
- * O catálogo de tarefas do Início: tudo vem do servidor (`tarefas.listar`), um cartão por manifesto de
- * `catalogo/tarefas/`. A tarefa abre de um de três jeitos (`abre`): um link no navegador, uma conversa (com o
- * formulário) ou a tela de um módulo do app (`abrir.ts`).
+ * O catálogo de tarefas (a tela "Catálogo de tarefas", `routes/tarefas.tsx`): tudo vem do servidor
+ * (`tarefas.listar`), um cartão por manifesto de `catalogo/tarefas/`. A tarefa abre de um de três jeitos
+ * (`abre`): um link no navegador, uma conversa (com o formulário) ou a tela de um módulo do app (`abrir.ts`).
  *
- * O perfil do primeiro uso (M1.8) ordena e filtra: categoria, cargo, função e unidade da pessoa viram
+ * O perfil do primeiro uso (M1.8) ordena e destaca: categoria, cargo, função e unidade da pessoa viram
  * os públicos do manifesto (`publicosDoPerfil`), e servem a ela as tarefas cujo `publico` inclui um
- * deles ou que não dizem a quem servem. O Início mostra só as que servem, com as que rodam no app
- * (conversa e módulo) antes das de link; "Todas as tarefas" mostra o catálogo inteiro, com as que servem
- * primeiro em cada área. Sem perfil, ou com um perfil que não dá público nenhum, nada se filtra.
+ * deles ou que não dizem a quem servem. O catálogo mostra todas, com as que servem primeiro em cada área.
+ * Sem perfil, ou com um perfil que não dá público nenhum, a ordem é a do servidor.
  */
 import { publicosDoPerfil, type ResumoTarefa, type TarefaRetirada } from "@simplifica-if/contratos-app";
 import { useEffect, useState } from "react";
@@ -33,18 +32,6 @@ export function tarefasDoPerfil(tarefas: ReadonlyArray<Tarefa>, perfil: Perfil |
   return [
     ...tarefas.filter((tarefa) => servePerfil(tarefa, perfil) !== false),
     ...tarefas.filter((tarefa) => servePerfil(tarefa, perfil) === false),
-  ];
-}
-
-/**
- * As tarefas do Início: só as que servem ao perfil (todas, sem perfil), com as de link por último. O
- * Início mostra poucos cartões: um link para outro sistema não tira da tela a tarefa que roda no app.
- */
-export function tarefasDoInicio(tarefas: ReadonlyArray<Tarefa>, perfil: Perfil | undefined): ReadonlyArray<Tarefa> {
-  const servem = tarefas.filter((tarefa) => servePerfil(tarefa, perfil) !== false);
-  return [
-    ...servem.filter((tarefa) => tarefa.abre.tipo !== "link"),
-    ...servem.filter((tarefa) => tarefa.abre.tipo === "link"),
   ];
 }
 

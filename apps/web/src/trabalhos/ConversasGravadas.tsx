@@ -1,9 +1,9 @@
 /**
  * As conversas gravadas no servidor (`conversa.listar`), carregadas uma vez na moldura para todas as telas:
- * a lista "Seus trabalhos", as conversas recentes do Início e a origem no cabeçalho de `/conversa` leem
- * daqui, sem uma chamada cada. Na mesma carga vêm os trabalhos dos módulos (a revisão de PPC), pela função
- * que a composição pôs no contexto (`trabalhosDosModulos`); se eles falham, ficam os da carga anterior (na
- * primeira, a lista fica só com as conversas).
+ * a lista "Seus trabalhos" e a origem no cabeçalho de `/conversa` leem daqui, sem uma chamada cada. Na mesma
+ * carga vêm os trabalhos dos módulos (a revisão de PPC), pela função que a composição pôs no contexto
+ * (`trabalhosDosModulos`); se eles falham, ficam os da carga anterior (na primeira, a lista fica só com as
+ * conversas).
  * Carrega também quando a lista está recolhida. Recarrega quando a conversa da tela ou a do painel muda,
  * quando as atividades mudam (uma conversa começa a responder, pede permissão, termina; a leitura com IA de
  * uma revisão começa ou para; o título e a data vêm com elas), quando a janela volta a ter foco ou fica

@@ -152,8 +152,13 @@ it("Conversa: aprovação, link ifpr:// no painel, interromper e nova conversa",
     .click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
 
-  // A conversa ficou gravada: a lista do Início a reabre, com o histórico.
-  await page.getByRole("link", { name: /Pode escrever um resumo da DCN\?/ }).click();
+  // A conversa ficou gravada: a lista "Seus trabalhos" (por cima, na janela estreita) a reabre, com o histórico.
+  await page.viewport(1000, 800);
+  await page.getByRole("navigation", { name: "Lugares do app" }).getByRole("button", { name: "Trabalhos" }).click();
+  await page
+    .getByRole("navigation", { name: "Seus trabalhos" })
+    .getByRole("link", { name: /Pode escrever um resumo da DCN\?/ })
+    .click();
   await expect.element(mensagens.getByText("Pode escrever um resumo da DCN?")).toBeVisible();
   await expect.element(mensagens.getByText("Resposta interrompida.")).toBeVisible();
 });
@@ -173,10 +178,10 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await page.viewport(1280, 860);
   await using _app = await montarApp(servidor);
 
-  // Início: a data da base, a caixa de pedido e as conversas recentes.
+  // Início: a data da base, a caixa de pedido e os atalhos.
   await expect.element(page.getByText(/^Base de (desenvolvimento|\d{2}\/\d{2}\/\d{4})$/)).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
-  await expect.element(page.getByRole("heading", { name: "Conversas recentes" })).toBeVisible();
+  await expect.element(page.getByText("Ou comece por:")).toBeVisible();
   semIngles();
   await capturar("01-inicio");
 
@@ -328,20 +333,18 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await expect.element(trouxe.getByText("parecer.md")).toBeVisible();
   semIngles();
 
-  // A avaliação ficou no servidor: reabrir a conversa a mostra.
+  // A avaliação ficou no servidor: reabrir a conversa pela lista (por cima, com o painel aberto) a mostra.
   await page
     .getByRole("navigation", { name: "Lugares do app" })
     .getByRole("link", { name: "Início", exact: true })
     .click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
-  await page
-    .getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ })
-    .first()
-    .click();
+  await abrirTrabalhos();
+  await conversas.getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ }).click();
   await expect.element(page.getByRole("button", { name: "Resposta útil" })).toHaveAttribute("aria-pressed", "true");
 
   // Apagar a conversa: o diálogo diz o que sai e o que fica; com a pasta marcada, ela vai à Lixeira pelo
-  // desktop, e a conversa da tarefa volta ao Início, sem ela nos recentes.
+  // desktop, e a conversa da tarefa volta ao Início, sem ela na lista.
   await page.getByRole("button", { name: "Mais ações da conversa", exact: true }).click();
   await page.getByRole("menuitem", { name: "Apagar a conversa…" }).click();
   const apagar = page.getByRole("alertdialog", {
@@ -356,8 +359,16 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
   expect(pastaParaLixeira).toHaveBeenCalledTimes(1);
   expect(pastaParaLixeira.mock.calls[0]![0]).toMatch(/Conferir a fundamentação normativa/);
+  // Em 1280 com o painel aberto, a lista fica recolhida; para conferir, ela abre por cima.
+  await expect.element(page.getByRole("complementary", { name: "Painel ao lado" })).toBeVisible();
+  expect(document.querySelector("[data-lista-trabalhos]")).toBeNull();
+  await abrirTrabalhos();
   await expect
-    .element(page.getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ }))
+    .poll(() => document.querySelector("[data-lista-trabalhos]")?.getAttribute("data-lista-trabalhos"))
+    .toBe("por-cima");
+  await expect.element(conversas.getByRole("link", { name: /Pode escrever um resumo da DCN/ })).toBeVisible();
+  await expect
+    .element(conversas.getByRole("link", { name: /Conferir a fundamentação normativa do parecer/ }))
     .not.toBeInTheDocument();
 });
 
@@ -461,6 +472,38 @@ it("Modo Servidor: a caixa do Início abre uma conversa numa pasta nova", async 
   await expect.element(page.getByText("A pasta está vazia.")).toBeVisible();
 });
 
+it("Início enxuto: os atalhos “Ou comece por” à vista também com conversas; Tarefas abre o “Catálogo de tarefas”", async () => {
+  await page.viewport(1280, 860);
+  await using app = await montarApp(servidor, "/");
+  await page.getByRole("textbox", { name: "O que você precisa hoje?" }).fill("Uma conversa antes dos atalhos");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("log", { name: "Mensagens" }).getByText("Uma conversa antes dos atalhos"))
+    .toBeVisible();
+  const trilho = page.getByRole("navigation", { name: "Lugares do app" });
+  await trilho.getByRole("link", { name: "Início", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
+
+  // A conversa está na lista "Seus trabalhos"; o Início não a repete e mostra os atalhos.
+  const conversa = /Uma conversa antes dos atalhos/;
+  await expect
+    .element(page.getByRole("navigation", { name: "Seus trabalhos" }).getByRole("link", { name: conversa }))
+    .toBeVisible();
+  const inicio = page.getByRole("main");
+  expect(inicio.getByRole("link", { name: conversa }).query()).toBeNull();
+  await expect.element(inicio.getByText("Ou comece por:")).toBeVisible();
+  await expect.element(inicio.getByRole("link", { name: "Explorar o IFPR" })).toBeVisible();
+
+  // O atalho Tarefas leva ao catálogo, com o título da tela; no trilho, o rótulo continua "Tarefas".
+  await inicio.getByRole("link", { name: "Tarefas", exact: true }).click();
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/tarefas");
+  await expect.element(page.getByRole("heading", { level: 1, name: "Catálogo de tarefas" })).toBeVisible();
+  await expect
+    .element(trilho.getByRole("link", { name: "Tarefas", exact: true }))
+    .toHaveAttribute("aria-current", "page");
+  semIngles();
+});
+
 it("Apagar várias conversas: Selecionar na barra, a prévia somada e o Início como destino", async () => {
   await page.viewport(1280, 860);
   await using app = await montarApp(servidor);
@@ -482,7 +525,7 @@ it("Apagar várias conversas: Selecionar na barra, a prévia somada e o Início 
   await expect.element(dialogo.getByText("2 mensagens suas e as respostas da IA, em 2 conversas")).toBeVisible();
   semIngles();
   await dialogo.getByRole("button", { name: "Apagar 2 conversas" }).click();
-  // A conversa aberta saiu: a tela vai para o Início, sem as duas nos recentes.
+  // A conversa aberta saiu: a tela vai para o Início, sem as duas na lista.
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/");
   await expect.element(page.getByRole("link", { name: /Primeira para apagar/ })).not.toBeInTheDocument();
@@ -554,6 +597,7 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
 
   // Passo 3: para a coordenação, revisar um PPC vem primeiro; a conversa de exemplo, depois.
   await expect.element(page.getByRole("heading", { name: "Experimente uma tarefa" })).toBeVisible();
+  await expect.element(page.getByText("As outras ficam em Tarefas, no catálogo.", { exact: false })).toBeVisible();
   const ppc = page.getByRole("region", { name: "Revisar um PPC" });
   await expect.element(ppc.getByText("Sugerida")).toBeVisible();
   await expect.element(ppc.getByText(/não gasta a sua cota/)).toBeVisible();
@@ -1102,7 +1146,7 @@ it("Cartão de tarefa: em janela estreita, o texto quebra, sem corte nem rolagem
   await page.viewport(1100, 760);
 });
 
-it("Ver todas as tarefas e os avisos de conexão, sem inglês nem jargão (M1.14)", async () => {
+it("O catálogo de tarefas e os avisos de conexão, sem inglês nem jargão (M1.14)", async () => {
   {
     await using app = await montarApp(servidor, "/tarefas");
     await expect.element(page.getByRole("link", { name: /^Revisar um PPC/ }).first()).toBeVisible();
@@ -1221,7 +1265,10 @@ it("Página da tarefa: link e módulo, o que a tarefa não faz e quem responde p
   await page.getByRole("link", { name: "Começar" }).click();
   await vi.waitFor(() => expect(app.roteador.state.location.pathname).toBe("/revisao-ppc"));
 
-  // A tarefa que não está no catálogo.
+  // A tarefa que não está no catálogo; o link de volta leva ao Catálogo de tarefas.
   await irPara("nao-existe");
   await expect.element(page.getByText("Esta tarefa não existe mais no app.")).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Catálogo de tarefas" }).click();
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/tarefas");
+  await expect.element(page.getByRole("heading", { level: 1, name: "Catálogo de tarefas" })).toBeVisible();
 });

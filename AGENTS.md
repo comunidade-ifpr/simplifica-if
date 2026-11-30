@@ -18,7 +18,7 @@ Este é o repositório do **Simplifica IF**, um app desktop para os servidores d
 - `packages/effect-acp` e `packages/effect-codex-app-server`: copiados do T3 Code ([`docs/upstream-t3.md`](docs/upstream-t3.md)).
 - `base-conhecimento/`: fonte publicada da base. Os dados institucionais (campi, cursos, processos seletivos, editais, ofertas, reuniões do Consepe) são um JSON por registro em `base-conhecimento/institucional/ifpr/`, fonte de verdade versionada no git.
 - `scripts/`: pipeline da base, aplicação de dado coletado fora do repositório, fábrica da atualização (que publica a base, as skills do app e o catálogo de tarefas), avaliação.
-- `catalogo/`: o que viaja para o app como dado. `catalogo/tarefas/<id>.yaml` é o catálogo de tarefas, um manifesto por tarefa: o cartão do Início e o que ele abre (um link, uma conversa ou um módulo do app). `catalogo/skills/<nome>/` são as skills do app (o `SKILL.md` com o bloco `simplifica:` e os arquivos dela), e `catalogo/skills/retiradas.yaml`, o registro das skills retiradas.
+- `catalogo/`: o que viaja para o app como dado. `catalogo/tarefas/<id>.yaml` é o catálogo de tarefas, um manifesto por tarefa: o cartão do Catálogo de tarefas e o que ele abre (um link, uma conversa ou um módulo do app). `catalogo/skills/<nome>/` são as skills do app (o `SKILL.md` com o bloco `simplifica:` e os arquivos dela), e `catalogo/skills/retiradas.yaml`, o registro das skills retiradas.
 - `.agents/skills/`: skills de quem mantém o repositório (curadoria da base); rodam no checkout e nunca vão para o app (`.claude/skills` é symlink para cá).
 
 ## Consulta da base

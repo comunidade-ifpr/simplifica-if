@@ -6,6 +6,8 @@ O desenho saiu de três opiniões feitas em separado (Opus, Fable e Gemini 4 Neo
 
 ## Problema
 
+Esta seção descreve a situação antes das etapas abaixo; o que cada etapa mudou está nas notas "Feito".
+
 A navegação está organizada pelo tipo técnico (conversa, módulo, catálogo), e a pessoa pensa em trabalhos ("a revisão do PPC de Enfermagem, com as conversas dela").
 
 - **Não há uma lista de tudo.**
@@ -56,7 +58,7 @@ A navegação está organizada pelo tipo técnico (conversa, módulo, catálogo)
    - A janela mínima (800×560) tem a lista sempre por cima.
    - A escolha de recolher fica na continuidade, como o "Prender ao lado" do painel.
 9. **O que acontece com as telas de hoje:**
-   - **Início:** vira a tela de começar. Ficam a caixa de pedido, os avisos e os atalhos "Ou comece por" (Tarefas, Explorar), que passam a aparecer sempre, para que os fluxos guiados não fiquem escondidos de quem só vê a caixa. Hoje eles só aparecem sem conversas. Saem "Continuar de onde parou" e "Conversas recentes", que a lista substitui. O "Para você" (M2.2 do [plano do app](app-simplifica-if.md)) entra aqui quando existir.
+   - **Início:** vira a tela de começar. Ficam a caixa de pedido, os avisos e os atalhos "Ou comece por" (Tarefas, Explorar), que passam a aparecer sempre, para que os fluxos guiados não fiquem escondidos de quem só vê a caixa. Até a etapa 5, eles só apareciam sem conversas. Saem "Continuar de onde parou" e "Conversas recentes", que a lista substitui. O "Para você" (M2.2 do [plano do app](app-simplifica-if.md)) entra aqui quando existir.
    - **"+ Novo pedido"**, no alto da lista, leva ao Início com o foco na caixa de pedido, também quando a pessoa já está nele. Não abre uma caixa na tela atual: na revisão, ela pareceria perguntar sobre o PPC, e para isso existe a conversa ao lado (⌘J). Além disso, uma caixa avulsa não comporta o formulário das tarefas de catálogo.
    - **Tarefas:** continua como o catálogo completo, e só dele se começa um trabalho novo a partir de um cartão.
    - **`/conversa`:** a `BarraConversas` sai, porque a lista está na moldura.
@@ -96,6 +98,7 @@ A navegação está organizada pelo tipo técnico (conversa, módulo, catálogo)
 5. **Enxugar:**
    - o Início sem "Continuar de onde parou" nem "Conversas recentes", com os atalhos "Ou comece por" sempre à vista;
    - "Catálogo de tarefas" como título da tela.
+   - **Feito** (30/11/2026, sem commit): o Início (`routes/index.tsx`) ficou com a linha do perfil, a data da base, a pergunta, a caixa, os avisos e os atalhos "Ou comece por", sempre à vista, e deixou de importar do módulo (saiu da lista de composição em `ferramentas/oxlint-plugin/modulos.ts`). Saíram, sem uso, `continuidade/ContinuarDeOndeParou.tsx`, `modulos/revisao-ppc/UltimasRevisoes.tsx`, a `ListaConversas` (com o `limite` e o `data-sem-conversas`) e o `data-continuar`; a linha de uma conversa e o que a lista usa dela passaram de `components/ListaConversas.tsx` para `trabalhos/LinhaConversa.tsx`. O título de `/tarefas` é "Catálogo de tarefas", e o trilho continua com "Tarefas". O "Abrir em tela cheia" do ⋯ e o clique na conversa de origem apagada ou antiga, que os testes faziam nas conversas recentes do Início, passaram à lista "Seus trabalhos" (`origem.browser.test.tsx`); o painel e a conversa ao lado que voltam ao reabrir seguem cobertos pela continuidade (`continuidade.browser.test.tsx`).
 6. **Piloto:** observar se a pessoa acha o que estava fazendo sem procurar, e se a lista recolhida no notebook atrapalha.
 
 Cada etapa sai com testes de navegador, como as da multitarefa. As etapas 2 e 3 podem ir juntas se a moldura nova pedir.

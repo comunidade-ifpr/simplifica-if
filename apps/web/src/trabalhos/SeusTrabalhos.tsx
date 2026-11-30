@@ -16,7 +16,7 @@ import type { Atividade, ResumoConversa } from "@simplifica-if/contratos-app";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { type Ref, useId, useState } from "react";
-import { estadoDaCarga, LinhaConversa, useApagarConversas } from "../components/ListaConversas.tsx";
+import { estadoDaCarga, LinhaConversa, useApagarConversas } from "./LinhaConversa.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { useConversaDaTela, useConversasGravadas } from "./ConversasGravadas.tsx";
 import { agruparPorData, ANTES_A_MAIS, ANTES_INICIAL, ROTULOS_GRUPO } from "./grupos.ts";

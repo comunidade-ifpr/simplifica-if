@@ -95,7 +95,7 @@ abre:
 | `abre` (a abertura) | sim | o clique no cartão |
 | `mantenedor` | sim | o relato de erro (no corpo da issue) e um CODEOWNERS gerado dos manifestos |
 | `situacao` | sim | `experimental` só aparece no canal beta; `descontinuada` sai do catálogo e continua nomeando as conversas antigas |
-| `publico` | não | a ordem e o filtro do Início; vazio serve a todos |
+| `publico` | não | a ordem e o destaque ("Para a sua função") no Catálogo de tarefas; vazio serve a todos |
 | `limites`, `autoria`, `duracao_estimada` | não | a página da tarefa, antes de começar |
 | `app_minimo`, `base_minima` | não | o servidor esconde a tarefa que o app ou a base instalada não atendem; `app_minimo` é X.Y.Z e `base_minima` é AAAA.MM.DD (os padrões do manifesto do canal), e versão malformada invalida o manifesto |
 
@@ -181,7 +181,7 @@ As fichas de `base-conhecimento/revisao-ppc/` ficam na base: o MCP (`pacote_cont
 | Camada | Código | Testes |
 |---|---|---|
 | Servidor | `apps/server/src/modulos/revisao-ppc/`: os serviços (`RevisorPpc`, `RevisaoIa`, `ListaViva` e as funções deles), `persistencia/` (`RevisoesPpc`, `CopiasComentadas`, `tabelas.ts`), `handlers.ts` (o `GrupoRevisaoPpc`) e `modulo.ts` (as layers sobre o banco das conversas e as fontes de ocupação) | `apps/server/test/modulos/revisao-ppc/`, com o `apoio.ts` do módulo sobre o comum; os scripts em `apps/server/scripts/modulos/revisao-ppc/` |
-| Interface | `apps/web/src/modulos/revisao-ppc/`: as telas (`Tela.tsx`, que a casca da rota usa), o `ControleRevisao` e o `useRevisao` (`contexto.ts`), o `LeitorRevisao`, o `UltimasRevisoes` e os textos | ao lado (`*.test.ts`, `*.browser.test.tsx`, com o fluxo pelo servidor de teste em `fluxo.browser.test.tsx`) |
+| Interface | `apps/web/src/modulos/revisao-ppc/`: as telas (`Tela.tsx`, que a casca da rota usa), o `ControleRevisao` e o `useRevisao` (`contexto.ts`), o `LeitorRevisao`, os trabalhos da lista "Seus trabalhos" (`trabalhos.ts`) e os textos | ao lado (`*.test.ts`, `*.browser.test.tsx`, com o fluxo pelo servidor de teste em `fluxo.browser.test.tsx`) |
 | Desktop | `apps/desktop/src/modulos/revisao-ppc/`: `ipc.ts` (os quatro canais), `preload.ts` (a parte em `window.simplifica`) e `seguranca.ts` (`docxEscolhido`, `copiaComentadaPermitida`, a mesma regra) | `apps/desktop/test/modulos/revisao-ppc/` |
 | Contratos | `packages/contratos-app/src/modulos/revisao-ppc.ts`, exportado como `@simplifica-if/contratos-app/modulos/revisao-ppc`; a raiz do pacote não o reexporta | `packages/contratos-app/test/modulos/revisao-ppc.test.ts` |
 | Banco | as tabelas `revisao_ppc_revisoes_ia`, `_blocos_ia`, `_tentativas_ia`, `_listas_pendencias`, `_pendencias_vivas`, `_eventos_pendencia`, `_acoes_ia` e `_copias_comentadas`, com os índices de mesmo prefixo, criadas por `tabelas.ts` | `tabelas.test.ts` |
@@ -200,13 +200,12 @@ As fichas de `base-conhecimento/revisao-ppc/` ficam na base: o MCP (`pacote_cont
 | `apps/web/src/routes/revisao-ppc.tsx` | o arquivo (6 linhas de código) | a casca da rota do TanStack |
 | `apps/web/src/inicializar.ts` | 4 | o import, o `new ControleRevisao`, o campo no contexto e o `encerrar`; e o registro do tipo de link `revisao-ppc` (`leitor/linksDeModulo.ts`), pelo qual o leitor despacha `ifpr://revisao-ppc/…` sem importar o módulo |
 | `apps/web/src/contexto.tsx` | 2 | o tipo e o campo `revisao` do `ContextoApp` |
-| `apps/web/src/routes/index.tsx` | 2 | o import e o `<UltimasRevisoes />` |
 | `apps/web/src/tarefas/abrir.ts` | 1 | a rota em `ROTAS_MODULO` (sem import) |
 | `apps/desktop/src/ipc.ts` | 2 | o import e o `registrarIpcRevisaoPpc` |
 | `apps/desktop/src/preload.ts` | 2 | o import e o `...ponteRevisaoPpc` |
 | `apps/desktop/scripts/construir.ts` | 1 | o Worker `trabalhador-ppc` (sem import) |
 
-Saíram da lista que o plano previa: `apps/desktop/src/seguranca.ts` (as regras foram para o módulo) e o diálogo de apagar (o módulo passa os textos dele ao `DialogoApagar`, sem composição). Entraram `contexto.tsx`, `routes/index.tsx`, `abrir.ts`, `modulos.ts` e a migração. Ao apagar o módulo, a lista em `ferramentas/oxlint-plugin/modulos.ts` e a linha do `revisao-ppc-base.test.ts` em `TESTES_BASE` (`vite.config.ts`) também saem.
+Saíram da lista que o plano previa: `apps/desktop/src/seguranca.ts` (as regras foram para o módulo) e o diálogo de apagar (o módulo passa os textos dele ao `DialogoApagar`, sem composição). Entraram `contexto.tsx`, `routes/index.tsx`, `abrir.ts`, `modulos.ts` e a migração; `routes/index.tsx` saiu em 30/11/2026, quando o Início deixou de mostrar as últimas revisões (a lista "Seus trabalhos" as mostra, [plano da navegação](navegacao.md), etapa 5). Ao apagar o módulo, a lista em `ferramentas/oxlint-plugin/modulos.ts` e a linha do `revisao-ppc-base.test.ts` em `TESTES_BASE` (`vite.config.ts`) também saem.
 
 **Superfície do núcleo que o módulo usa** (o rascunho do contrato da etapa 6):
 

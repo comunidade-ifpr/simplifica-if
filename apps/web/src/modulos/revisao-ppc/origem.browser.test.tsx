@@ -1,11 +1,11 @@
 /**
  * A volta à revisão pela origem de uma conversa (`conversa=<id>`, `conversa/origem.ts` e `conversaPedida.ts`)
  * no Chromium, com o `apps/server` de verdade e os drivers de demonstração: a conversa da revisão, pelo link
- * da origem na tela cheia e pela lista de conversas, volta à revisão com ela no painel, sem o parâmetro na
- * URL; o ⋯ dela a abre na tela cheia; a conversa antiga de uma continuação (fora da lista da revisão) cai na
- * tela cheia; a revisão A aberta dá lugar à B pedida com a conversa dela; a conversa que a lista em memória
- * ainda não tem abre depois de relê-la; a revisão apagada deixa a origem em texto, o clique na tela cheia e a
- * URL antiga também; e o Início lembra as três revisões mais recentes.
+ * da origem na tela cheia e pela lista "Seus trabalhos", volta à revisão com ela no painel, sem o parâmetro
+ * na URL; o ⋯ dela na lista a abre na tela cheia; a conversa antiga de uma continuação (fora da lista da
+ * revisão) cai na tela cheia; a revisão A aberta dá lugar à B pedida com a conversa dela; a conversa que a
+ * lista em memória ainda não tem abre depois de relê-la; e a revisão apagada deixa a origem em texto, o
+ * clique na tela cheia e a URL antiga também.
  */
 import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -25,6 +25,15 @@ afterEach(() => {
 });
 
 const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
+const trabalhos = () => page.getByRole("navigation", { name: "Seus trabalhos" });
+
+/** Mostra as conversas da revisão recolhida na lista ("N conversas"), se ainda não estão à vista. */
+async function mostrarConversas(): Promise<void> {
+  const botao = trabalhos().getByRole("button", { name: /^\d+ conversas?$/ });
+  await expect.element(botao).toBeVisible();
+  if (botao.element().getAttribute("aria-expanded") !== "true") await botao.click();
+  await expect.element(botao).toHaveAttribute("aria-expanded", "true");
+}
 const mensagensDoPainel = () => painelAoLado().getByRole("log", { name: "Mensagens" });
 
 function comPonte() {
@@ -106,10 +115,10 @@ it("a conversa da revisão volta a ela com a conversa no painel, pela origem na 
   await voltouComAConversa();
   await soltarPainel();
 
-  // No Início, o ⋯ da conversa abre a tela cheia.
+  // Fora da revisão, na lista "Seus trabalhos", o ⋯ da conversa abre a tela cheia.
   await roteador.navigate({ to: "/" });
-  const recentes = page.getByRole("region", { name: "Conversas recentes" });
-  await recentes.getByRole("button", { name: "Mais ações da conversa “Sobre a origem?”" }).click();
+  await mostrarConversas();
+  await trabalhos().getByRole("button", { name: "Mais ações da conversa “Sobre a origem?”" }).click();
   await page.getByRole("menuitem", { name: "Abrir em tela cheia" }).click();
   await expect.poll(() => roteador.state.location.pathname).toBe("/conversa");
   expect(roteador.state.location.search).toEqual({ id: conversa });
@@ -126,7 +135,10 @@ it("a conversa da revisão volta a ela com a conversa no painel, pela origem na 
   // A revisão fechada antes: a tela lê a lista como o servidor a tem agora.
   revisao.sair();
   await roteador.navigate({ to: "/" });
-  await recentes.getByRole("link", { name: /^Sobre a origem\?/ }).click();
+  await mostrarConversas();
+  await trabalhos()
+    .getByRole("link", { name: /^Sobre a origem\?/ })
+    .click();
   await expect.poll(() => roteador.state.location.search).toEqual({ id: conversa });
   expect(roteador.state.location.pathname).toBe("/conversa");
   expect(controle.obter().aberto).toBe(false);
@@ -186,34 +198,16 @@ it("a revisão apagada: a origem em texto na tela cheia, o clique na lista e a U
     expect(origem?.tagName).toBe("SPAN");
   });
 
-  // No Início, o clique abre a tela cheia, e o ⋯ só apaga.
+  // Na lista "Seus trabalhos", no primeiro nível, o clique abre a tela cheia, e o ⋯ só apaga.
   await roteador.navigate({ to: "/" });
-  const recentes = page.getByRole("region", { name: "Conversas recentes" });
-  await recentes.getByRole("button", { name: "Mais ações da conversa “Sobre a apagada?”" }).click();
+  await trabalhos().getByRole("button", { name: "Mais ações da conversa “Sobre a apagada?”" }).click();
   await expect.element(page.getByRole("menuitem", { name: "Apagar…" })).toBeVisible();
   await expect.element(page.getByRole("menuitem", { name: "Abrir em tela cheia" })).not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
-  await recentes.getByRole("link", { name: /^Sobre a apagada\?/ }).click();
+  await trabalhos()
+    .getByRole("link", { name: /^Sobre a apagada\?/ })
+    .click();
   await expect.poll(() => roteador.state.location.pathname).toBe("/conversa");
   expect(roteador.state.location.search).toEqual({ id: conversa });
   expect(achadosDaTela()).toEqual([]);
-});
-
-it("o Início lembra as três revisões mais recentes, da mais nova para a mais antiga", async () => {
-  comPonte();
-  await using app = await montarApp(servidor, "/");
-  const { revisao } = app.contexto;
-  const ids: Array<string | undefined> = [];
-  for (let i = 0; i < 4; i += 1) ids.push(await revisao.revisar(servidor.ppc));
-  revisao.sair();
-  // Remonta o Início, que lê as revisões ao abrir.
-  await app.roteador.navigate({ to: "/explorar" });
-  await app.roteador.navigate({ to: "/" });
-  const revisoes = page
-    .getByRole("region", { name: "Continuar de onde parou" })
-    .getByRole("link", { name: /^Revisão do PPC: / });
-  await vi.waitFor(() => expect(revisoes.elements()).toHaveLength(3));
-  expect(revisoes.elements().map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get("id"))).toEqual(
-    ids.slice(1).reverse(),
-  );
 });
