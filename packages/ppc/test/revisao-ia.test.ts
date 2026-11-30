@@ -21,6 +21,7 @@ import {
 import {
   componentesDaMatriz,
   componentesDoEmentario,
+  coberturaDoEmentario,
   comumDoBloco,
   ementarioInteiro,
   estruturaDoPpc,
@@ -1196,6 +1197,30 @@ describe("o ementário inteiro, componente a componente", () => {
     // O componente que não se separou não vai no ementário inteiro.
     expect(ementarioInteiro(c).texto).toContain(
       "não conseguiu separar dos vizinhos (estão no PPC, mas não vieram aqui): Biologia I.",
+    );
+  });
+
+  test("quando o código separa bem menos componentes do que o texto anuncia, o ementário não vai inteiro", () => {
+    const cartao = (nome: string) => [
+      `Componente curricular: ${nome}`,
+      `Ementa: Conteúdos de ${nome}.`,
+      "Bibliografia básica:",
+      "AUTOR, A. Livro. 2020.",
+    ];
+    // Cinco componentes, dois com o rótulo num formato que a leitura não separa (sem dois-pontos): a ementa
+    // deles cai no anterior, que deixa de estar separado.
+    const linhas = [
+      ...["Química I", "Química II", "Física I"].flatMap(cartao),
+      ...["Biologia I", "Biologia II"].flatMap((n) => [`COMPONENTE CURRICULAR ${n}`, `Ementa: Conteúdos de ${n}.`]),
+    ];
+    const md = linhas.join("\n");
+    expect(coberturaDoEmentario(md, componentesDoEmentario(md))).toEqual({ separados: 2, esperados: 5 });
+    expect(estruturaDoPpc(md, []).ementarioInteiro).toBe("");
+    // Com quase todos, vai, e diz quantos faltaram.
+    const nomes = ["Arte 1", "Arte 2", "Arte 3", "Arte 4", "Arte 5", "Arte 6", "Arte 7", "Arte 8", "Arte 9"];
+    const quase = [...nomes.flatMap(cartao), "COMPONENTE CURRICULAR Z", "Ementa: Outra."].join("\n");
+    expect(estruturaDoPpc(quase, []).ementarioInteiro).toContain(
+      "[O código reconheceu 9 de cerca de 10 componentes no ementário: os outros estão no PPC, mas não vieram aqui.]",
     );
   });
 

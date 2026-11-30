@@ -166,6 +166,8 @@ export type ComponenteDoEmentario = {
 
 /** O `<br>` antes dos dois-pontos do rótulo ("**Componente Curricular**<br>: X") não separa o rótulo do nome. */
 const BR_ANTES_DOS_DOIS_PONTOS = /<br\s*\/?>(?=[*_\s]*:)/gi;
+/** Nem o `<br>` depois deles ("**COMPONENTE CURRICULAR**:<br>Arte I"). */
+const BR_DEPOIS_DO_ROTULO = /((?:componente curricular|unidade curricular|disciplina)[*_\s]*:[*_\s]*)<br\s*\/?>/gi;
 const BR = /<br\s*\/?>/i;
 /** O rótulo das referências no meio do parágrafo ("… Ementa: … **Bibliografia Básica:** AUTOR…"), comum no PDF convertido. */
 const ANTES_DA_BIBLIOGRAFIA = /(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*bibliografia (?:b[aá]sica|complementar)[*_\s]*:)/i;
@@ -181,6 +183,7 @@ const ANTES_DO_COMPONENTE =
 const pedacos = (linha: string) =>
   linha
     .replace(BR_ANTES_DOS_DOIS_PONTOS, " ")
+    .replace(BR_DEPOIS_DO_ROTULO, "$1 ")
     .split(BR)
     .flatMap((p) => p.split(ANTES_DA_BIBLIOGRAFIA))
     .flatMap((p) => p.split(ANTES_DO_COMPONENTE));
@@ -205,6 +208,18 @@ const continuaReferencia = (anterior: string, linha: string) =>
     /[,;:–-]$/.test(anterior));
 
 /**
+ * O texto é a repetição do que a ementa já tem (o PDF convertido repete a linha da tabela no parágrafo
+ * seguinte): o começo dele (ou, com `doComeco` falso, ele inteiro) está na ementa.
+ */
+function ementaRepetida(ementa: string, texto: string, doComeco = true): boolean {
+  const a = dobrar(ementa);
+  const b = dobrar(texto);
+  if (!a || b.length < 15) return false;
+  const pedaco = doComeco ? b.slice(0, 40) : b;
+  return a.startsWith(pedaco) || pedaco.startsWith(a.slice(0, 40)) || (!doComeco && a.includes(pedaco));
+}
+
+/**
  * O ementário, componente a componente (o rótulo "Componente curricular:" abre cada um): a ementa e as
  * referências básicas e complementares (as linhas com texto depois de cada rótulo). O DOCX convertido
  * põe o rótulo e as referências numa célula só, separadas por `<br>`: cada `<br>` conta como quebra de
@@ -217,6 +232,7 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
   let aberto = false;
   let parte: "ementa" | "basica" | "complementar" | null = null;
   let rotulosDeEmenta = 0;
+  let ementaDuplicada = false;
   const linhasDoArquivo = markdown.split("\n");
   for (let indice = 0; indice < linhasDoArquivo.length; indice++) {
     const doArquivo = linhasDoArquivo[indice]!;
@@ -239,14 +255,21 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         aberto = true;
         parte = ementaNaLinha ? "ementa" : null;
         rotulosDeEmenta = ementaNaLinha ? 1 : 0;
+        ementaDuplicada = false;
         continue;
       }
       if (!atual || !linha || ehSeparador(linha) || !semBorda(linha)) continue;
       if (EMENTA.test(linha)) {
         parte = "ementa";
-        rotulosDeEmenta += 1;
-        if (rotulosDeEmenta > 1) atual.separado = false;
         const resto = semBorda(linha.replace(ROTULO_EMENTA, "")).replace(/^[:\s]+/, "");
+        rotulosDeEmenta += 1;
+        if (rotulosDeEmenta > 1 && ementaRepetida(atual.ementa, resto)) {
+          // O PDF convertido repete a ementa (a linha da tabela e o parágrafo): vale a mais longa.
+          if (resto.length > atual.ementa.trim().length) atual.ementa = resto;
+          ementaDuplicada = true;
+          continue;
+        }
+        if (rotulosDeEmenta > 1) atual.separado = false;
         if (resto) atual.ementa += ` ${resto}`;
         continue;
       }
@@ -282,6 +305,7 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
         continue;
       }
       if (parte !== null && COMPONENTE_NO_TEXTO.test(linha)) atual.separado = false;
+      if (parte === "ementa" && ementaDuplicada && ementaRepetida(atual.ementa, semBorda(linha), false)) continue;
       if (parte === "ementa") atual.ementa += ` ${semBorda(linha)}`;
       else if ((parte === "basica" || parte === "complementar") && temTexto(linha)) {
         const lista = atual[parte === "basica" ? "basicas" : "complementares"];
@@ -378,6 +402,44 @@ export function referenciaEnxuta(referencia: string): string {
   return enxuta.length >= 20 ? enxuta : referencia.trim();
 }
 
+/** O componente que o código separou com segurança dos vizinhos (vai no ementário inteiro). */
+const componenteSeparado = (c: ComponenteDoEmentario) =>
+  c.separado && c.basicas.length + c.complementares.length <= MAXIMO_REFERENCIAS && c.ementa.length <= MAXIMO_EMENTA;
+
+/**
+ * Abaixo disto (dos componentes que o texto anuncia), o código não entendeu o formato do ementário: ele
+ * não vai inteiro, e as fichas recebem o recorte, como antes. Na base, 9 PPCs ficam abaixo (de 176 com
+ * componente reconhecido), todos com o rótulo do componente num formato que a leitura não separa.
+ */
+export const COBERTURA_MINIMA = 0.8;
+
+/**
+ * Quantos componentes o ementário anuncia e quantos o código separou: os rótulos de componente e os de
+ * ementa (os repetidos pelo PDF contam uma vez), contra os que vão no ementário inteiro.
+ */
+export function coberturaDoEmentario(
+  markdown: string,
+  componentes: readonly ComponenteDoEmentario[],
+): { separados: number; esperados: number } {
+  let rotulos = 0;
+  const ementas = new Set<string>();
+  let semTexto = 0;
+  for (const linha of markdown.split("\n"))
+    for (const bruta of pedacos(linha)) {
+      const pedaco = bruta.trim();
+      if (COMPONENTE.test(pedaco)) rotulos += 1;
+      else if (EMENTA.test(pedaco) && /^[|#*\s_]*ementa[*_\s]*(?::|$)/i.test(pedaco)) {
+        const chave = dobrar(semBorda(pedaco.replace(ROTULO_EMENTA, ""))).slice(0, 40);
+        if (chave) ementas.add(chave);
+        else semTexto += 1;
+      }
+    }
+  return {
+    separados: componentes.filter(componenteSeparado).length,
+    esperados: Math.max(componentes.length, rotulos, ementas.size + semTexto),
+  };
+}
+
 /**
  * O ementário inteiro para a IA, componente a componente, até `limite`: o nome, a ementa literal e as
  * referências básicas e complementares, uma por linha (`referenciaEnxuta`). O componente que o código
@@ -389,6 +451,7 @@ export function referenciaEnxuta(referencia: string): string {
 export function ementarioInteiro(
   componentes: readonly ComponenteDoEmentario[],
   limite = LIMITE_EMENTARIO_INTEIRO,
+  esperados = componentes.length,
 ): { texto: string; linhas: number[]; incluidos: number } {
   const blocos: string[] = [];
   const linhas: number[] = [];
@@ -400,11 +463,7 @@ export function ementarioInteiro(
       : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
   let tamanho = 0;
   for (const c of componentes) {
-    if (
-      !c.separado ||
-      c.basicas.length + c.complementares.length > MAXIMO_REFERENCIAS ||
-      c.ementa.length > MAXIMO_EMENTA
-    ) {
+    if (!componenteSeparado(c)) {
       naoSeparados.push(c.nome);
       continue;
     }
@@ -423,6 +482,10 @@ export function ementarioInteiro(
     tamanho += bloco.length + 2;
   }
   if (!blocos.length) return { texto: "", linhas: [], incluidos: 0 };
+  if (esperados > componentes.length)
+    blocos.push(
+      `[O código reconheceu ${componentes.length} de cerca de ${esperados} componentes no ementário: os outros estão no PPC, mas não vieram aqui.]`,
+    );
   if (foraDoTeto.length)
     blocos.push(
       `[Componentes que não couberam neste pedido (estão no PPC, mas não vieram): ${foraDoTeto.join("; ")}.]`,
@@ -471,7 +534,11 @@ export function estruturaDoPpc(
   const referencias = secoes.filter((s) => s.tipo === "referencias").sort((a, b) => b.texto.length - a.texto.length)[0];
   const quadro = quadroDeIdentificacao(secoes, fatos);
   const componentes = componentesDoEmentario(markdown);
-  const inteiro = ementarioInteiro(componentes);
+  const cobertura = coberturaDoEmentario(markdown, componentes);
+  const inteiro =
+    cobertura.separados >= COBERTURA_MINIMA * cobertura.esperados
+      ? ementarioInteiro(componentes, LIMITE_EMENTARIO_INTEIRO, cobertura.esperados)
+      : { texto: "", linhas: [] };
   return {
     quadro: quadro.texto,
     quadroInteiras: [...quadro.inteiras],
