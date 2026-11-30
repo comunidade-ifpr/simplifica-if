@@ -61,7 +61,7 @@ Cada problema do PPC tem uma ficha responsável. Quando duas fichas olham para o
 - **Inclusão e AEE:** o AEE em si (público, procedimentos, distinção entre AEE, adaptação e flexibilização) é da CT-SUP-19, e o AEE na matriz, da CT-CURR-22; a CT-CURR-09 fica com a adaptação e a flexibilização no currículo, e a CT-SUP-04, com a inclusão e a acessibilidade na política de atendimento.
 - **Concepção × matriz:** a CT-TRANS-08 avalia a mediação da concepção e dos princípios; a cobertura entre objetivos, perfil e componentes é da CT-TRANS-01, e a integração entre formação geral e técnica, da CT-CURR-19.
 - **Governança:** a coordenação é da CT-SUP-23; a CT-SUP-06 fica com o colegiado e as demais instâncias.
-- **Ementário e bibliografias:** a CT-TRANS-03 avalia se as referências de cada componente dialogam com a ementa dele; a quantidade de referências é da CT-CURR-06, e a forma segundo a ABNT, da CT-SUP-13.
+- **Ementário e bibliografias:** a CT-TRANS-03 avalia se as referências de cada componente dialogam com a ementa dele; a quantidade e a forma (ABNT) das referências de cada componente são da CT-CURR-06; a CT-SUP-13 confere a forma da seção final de referências do PPC.
 
 Saíram as fichas repetidas e as de síntese, que viravam pendências que a pessoa não tinha como corrigir: CT-CURR-04 (coberta pela CT-TRANS-01), CT-CURR-07 (pela CT-CURR-12), CT-IDENT-07 (pelas CT-IDENT-10, 11 e 12), CT-SUP-05 (pela CT-SUP-15), CT-TRANS-05 e CT-TRANS-06 (cartões de síntese, não critérios). Um ID que saiu não volta a ser usado.
 
