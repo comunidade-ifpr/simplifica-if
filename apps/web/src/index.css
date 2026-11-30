@@ -507,6 +507,14 @@
   & .divisao + .divisao {
     margin-top: 0.15em;
   }
+  /*
+   * Dentro de um bloco, o mesmo respiro que o `.markdown > * + *` dá entre blocos: sem ele, duas
+   * tabelas seguidas (um componente do ementário e o próximo) se colam numa só. O `:where` deixa o
+   * espaço maior dos títulos valer.
+   */
+  & :where(.bloco-documento > * + *) {
+    margin-top: 0.75em;
+  }
   & .bloco-documento + .bloco-documento,
   & .espaco-reservado + .bloco-documento,
   & .bloco-documento + .espaco-reservado {
