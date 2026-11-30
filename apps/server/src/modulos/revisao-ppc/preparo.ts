@@ -15,7 +15,7 @@
  */
 import * as Effect from "effect/Effect";
 import * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
-import { comumDoBloco, estruturaDoPpc } from "@simplifica-if/ppc/revisao-ia/estrutura";
+import { comumDoBloco, estruturaDoPpc, opcoesDoRecorte } from "@simplifica-if/ppc/revisao-ia/estrutura";
 import {
   type AlvosDoBloco,
   alvosDoTema,
@@ -201,7 +201,7 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
       const recortes = new Map<string, RecorteFicha>();
       for (const ficha of doBloco) {
         const proprio = yield* pacote([ficha.id], 1);
-        recortes.set(ficha.id, recorteDaFicha(ficha, secoesTexto(proprio, false), comum));
+        recortes.set(ficha.id, recorteDaFicha(ficha, secoesTexto(proprio, false), opcoesDoRecorte(ficha, comum)));
       }
       const pedido = pedidoS(
         bloco,
@@ -220,7 +220,7 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
       const contexto = contextoDoPacote(p, entrada.curso);
       const comum = comumDoBloco(doBloco, estrutura);
       const secoes = secoesTexto(p, true).filter((x) => !comum.excluirLinhas.has(x.linhaInicio));
-      const secoesFormatadas = secoesDoTema(secoes, undefined, comum.semTabelaEm);
+      const secoesFormatadas = secoesDoTema(secoes, undefined, comum.semTabelaEm, comum.semLinhas);
       const pedido = pedidoJ(bloco, doBloco, secoesFormatadas, contexto, entrada.nonce, comum.texto, criterio);
       const alvos = alvosDoTema(doBloco, secoesFormatadas, comum.texto);
       blocos.push({ ...bloco, pedido, caracteres: pedido.length, fontes: [...fontesPermitidas(contexto)], alvos });
@@ -235,7 +235,10 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
         const proprio = yield* pacote([ficha.id], 0);
         recortes.set(
           ficha.id,
-          recorteDaFicha(ficha, secoesTexto(proprio, true), { ...comum, limite: LIMITE_RECORTE_T }),
+          recorteDaFicha(ficha, secoesTexto(proprio, true), {
+            ...opcoesDoRecorte(ficha, comum),
+            limite: LIMITE_RECORTE_T,
+          }),
         );
       }
       const trechos = trechosPorRecorte(doBloco, recortes, comum.texto);
@@ -294,7 +297,7 @@ export const contextoDaFicha = Effect.fn("RevisaoIa.contextoDaFicha")(function* 
   const pacote = yield* avulso.pacote([json], { cnctId: entrada.cnct, buscasPorFicha: 1 });
   const contexto = contextoDoPacote(pacote, entrada.curso);
   const comum = comumDoBloco([ficha], estrutura);
-  const r = recorteDaFicha(ficha, secoesTexto(pacote, false), comum);
+  const r = recorteDaFicha(ficha, secoesTexto(pacote, false), opcoesDoRecorte(ficha, comum));
   const recorte = [comum.texto, r.texto].filter(Boolean).join("\n\n");
   return {
     ficha,

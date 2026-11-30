@@ -228,12 +228,31 @@ const semTabela = (texto: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
+/**
+ * O texto da seção sem as linhas do Markdown (desde 1) que o comum do bloco já traz (o ementário
+ * inteiro). O texto da seção são as linhas do corpo até `linhaFim`, sem as vazias das pontas: a última
+ * linha dele é a `linhaFim`.
+ */
+export function semAsLinhas(secao: Pick<SecaoTexto, "texto" | "linhaFim">, linhas?: ReadonlySet<number>): string {
+  if (!linhas?.size || !secao.texto) return secao.texto;
+  const doTexto = secao.texto.split("\n");
+  const primeira = secao.linhaFim - doTexto.length + 1;
+  const restam = doTexto.filter((_, i) => !linhas.has(primeira + i));
+  if (restam.length === doTexto.length) return secao.texto;
+  return restam
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export type OpcoesRecorte = {
   limite?: number;
   /** Seções (pela linha do título) que o comum do bloco já traz inteiras (o quadro): ficam de fora aqui. */
   excluirLinhas?: ReadonlySet<number>;
   /** Tira as linhas de tabela das seções destes tipos (a matriz, que vai à parte em TSV). */
   semTabelaEm?: ReadonlySet<string>;
+  /** Linhas do Markdown que o comum do bloco já traz (o ementário inteiro): saem das seções. */
+  semLinhas?: ReadonlySet<number>;
 };
 
 const LIMITE_PRIMEIRO_PARAGRAFO = 1200;
@@ -259,6 +278,9 @@ export function recorteDaFicha(ficha: FichaIa, secoes: readonly SecaoTexto[], op
   const termos = [...new Set(ficha.termos.map(dobrar).filter((t) => t.length >= 4))];
   const candidatas = secoes
     .filter((s) => !opcoes.excluirLinhas?.has(s.linhaInicio))
+    .map((s) => ({ ...s, texto: semAsLinhas(s, opcoes.semLinhas), inteira: s.texto }))
+    // A seção que o comum já traz toda (o ementário) não entra nem pelo título.
+    .filter((s) => s.texto || !s.inteira)
     .map((s, ordem) => {
       const texto = s.tipo && opcoes.semTabelaEm?.has(s.tipo) ? semTabela(s.texto) : s.texto;
       // Seção de figura sem corpo (a representação gráfica): entra com a nota. Outro título vazio (um
@@ -339,8 +361,10 @@ export function secoesDoTema(
   secoesOriginais: readonly SecaoTexto[],
   limite = LIMITE_SECOES_J,
   semTabelaEm?: ReadonlySet<string>,
+  semLinhas?: ReadonlySet<number>,
 ): string {
   const secoes = secoesOriginais
+    .map((s) => ({ ...s, texto: semAsLinhas(s, semLinhas) }))
     .map((s) => (s.tipo && semTabelaEm?.has(s.tipo) ? { ...s, texto: semTabela(s.texto) } : s))
     .filter((s) => s.texto.length > 0);
   const total = secoes.reduce((t, s) => t + s.texto.length, 0);

@@ -114,74 +114,125 @@ const COMPONENTE = /^[|#*\s_]*(?:componente curricular|unidade curricular|discip
 const EMENTA = /^[|#*\s_]*ementa\b/i;
 const BASICA = /^[|#*\s_]*bibliografia b[aá]sica/i;
 const COMPLEMENTAR = /^[|#*\s_]*bibliografia complementar/i;
-const OUTRO_ROTULO = /^[|#*\s_]*(carga hor|objetivo|pr[eé]-requisito|per[ií]odo|m[oó]dulo|semestre|ano)\b/i;
+/** Metadados do componente, que a matriz já traz: não encerram a ementa, e a linha sai dos recortes. */
+const METADADO = /^[|#*\s_]*(carga hor|per[ií]odo|m[oó]dulo|semestre|ano)\b/i;
+/** Outros rótulos curtos ("Pré-requisito: nenhum"): não encerram a ementa, e a linha fica nos recortes. */
+const OUTRO_ROTULO = /^[|#*\s_]*(objetivo|pr[eé]-requisito)\b/i;
+/**
+ * Partes do componente que não são a ementa nem as referências (objetivos, metodologia, conteúdos): o
+ * rótulo sozinho na linha, ou seguido de dois-pontos, encerra a ementa.
+ */
+const FIM_DA_EMENTA =
+  /^[|#*\s_]*(objetivos?(\s+(gerais?|espec[ií]ficos?))?|metodologia|avalia[cç][aã]o|compet[eê]ncias|habilidades|conte[uú]dos?(\s+program[aá]ticos?)?|bases tecnol[oó]gicas)[*_\s]*(:|\|?\s*$)/i;
 
-export type ComponenteDoEmentario = { nome: string; ementa: string; basicas: number; complementares: number };
+export type ComponenteDoEmentario = {
+  nome: string;
+  /** A ementa inteira, com as linhas juntas por espaço; vazia quando o código não a achou. */
+  ementa: string;
+  /** As referências, uma por linha do PPC (ou por `<br>` da célula), sem a marca de lista. */
+  basicas: string[];
+  complementares: string[];
+  /**
+   * As linhas do Markdown (desde 1) que o componente extraído representa inteiras: o nome, a ementa, as
+   * referências, os metadados que a matriz traz e os separadores de tabela. Quando o ementário vai no
+   * comum do bloco, os recortes as deixam de fora; as de objetivos e outras partes ficam.
+   */
+  linhas: number[];
+};
 
 /**
- * O ementário, componente a componente (o rótulo "Componente curricular:" abre cada um): o começo da
- * ementa e quantas referências básicas e complementares há (linhas não vazias depois de cada rótulo).
- * O DOCX convertido põe o rótulo e as referências numa célula só, separadas por `<br>`: cada `<br>`
- * conta como quebra de linha.
+ * As quebras dentro de uma linha do Markdown: o `<br>` da célula do DOCX convertido e o rótulo das
+ * referências no meio do parágrafo ("… Ementa: … **Bibliografia Básica:** AUTOR…"), comum nos PPCs
+ * convertidos de PDF.
+ */
+const QUEBRA = /<br\s*\/?>|(?<=[^\s|#*_][\s*_]*)(?<![*_])(?=[*_]*bibliografia (?:b[aá]sica|complementar)[*_\s]*:)/i;
+const temTexto = (s: string) => /[a-z]{3}/i.test(s);
+const semBorda = (s: string) =>
+  limparCelula(s)
+    .replace(/^\|\s*/, "")
+    .replace(/\s*\|$/, "");
+const referencia = (s: string) => semBorda(s).replace(/^(?:[-*•]|\d{1,2}[.)])\s+/, "");
+
+/**
+ * O ementário, componente a componente (o rótulo "Componente curricular:" abre cada um): a ementa e as
+ * referências básicas e complementares (as linhas com texto depois de cada rótulo). O DOCX convertido
+ * põe o rótulo e as referências numa célula só, separadas por `<br>`: cada `<br>` conta como quebra de
+ * linha. Um título que não é rótulo do componente (o do semestre, o da seção seguinte) fecha as linhas
+ * dele (`linhas`), mas não a contagem, como antes.
  */
 export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[] {
   const saida: ComponenteDoEmentario[] = [];
   let atual: ComponenteDoEmentario | null = null;
+  let aberto = false;
   let parte: "ementa" | "basica" | "complementar" | null = null;
-  const temTexto = (s: string) => /[a-z]{3}/i.test(s);
-  const semBorda = (s: string) =>
-    limparCelula(s)
-      .replace(/^\|\s*/, "")
-      .replace(/\s*\|$/, "");
-  for (const bruta of markdown.split("\n").flatMap((l) => l.split(/<br\s*\/?>/i))) {
-    const linha = bruta.trim();
-    const componente = COMPONENTE.exec(linha);
-    if (componente) {
-      // O rótulo da carga horária ou a ementa podem vir na mesma linha do nome (comum no DOCX convertido).
-      const resto = limparCelula(componente[1]!).replace(/\|.*$/, "");
-      const ementaNaLinha = /\bementa\s*:?\s*(.*)$/i.exec(resto);
-      const nome = resto.replace(/\s+(carga hor[aá]ria|ementa|c[oó]digo|per[ií]odo|m[oó]dulo)\b.*$/i, "").trim();
-      atual = { nome, ementa: ementaNaLinha?.[1] ? `${ementaNaLinha[1]} ` : "", basicas: 0, complementares: 0 };
-      saida.push(atual);
-      parte = ementaNaLinha ? "ementa" : null;
-      continue;
+  const linhasDoArquivo = markdown.split("\n");
+  for (let indice = 0; indice < linhasDoArquivo.length; indice++) {
+    const doArquivo = linhasDoArquivo[indice]!;
+    // A linha sai dos recortes só se tudo nela está no que o código extraiu.
+    let inteira = true;
+    for (const bruta of doArquivo.split(QUEBRA)) {
+      const linha = bruta.trim();
+      const componente = COMPONENTE.exec(linha);
+      if (componente) {
+        // O rótulo da carga horária ou a ementa podem vir na mesma linha do nome (comum no DOCX convertido).
+        const resto = limparCelula(componente[1]!).replace(/\|.*$/, "");
+        const ementaNaLinha = /\bementa\s*:?\s*(.*)$/i.exec(resto);
+        const nome = resto.replace(/\s+(carga hor[aá]ria|ementa|c[oó]digo|per[ií]odo|m[oó]dulo)\b.*$/i, "").trim();
+        atual = { nome, ementa: ementaNaLinha?.[1] ?? "", basicas: [], complementares: [], linhas: [] };
+        saida.push(atual);
+        aberto = true;
+        parte = ementaNaLinha ? "ementa" : null;
+        continue;
+      }
+      if (!atual || !linha || ehSeparador(linha) || !semBorda(linha)) continue;
+      if (EMENTA.test(linha)) {
+        parte = "ementa";
+        const resto = semBorda(linha.replace(/^[|#*\s_]*ementa\s*:?/i, ""));
+        if (resto) atual.ementa += ` ${resto}`;
+        continue;
+      }
+      const basica = BASICA.exec(linha);
+      const complementar = basica ? null : COMPLEMENTAR.exec(linha);
+      if (basica || complementar) {
+        parte = basica ? "basica" : "complementar";
+        // A primeira referência pode vir na linha do rótulo ("Bibliografia básica: AUTOR. Título…").
+        const resto = referencia(linha.slice((basica ?? complementar)![0].length).replace(/^[*_\s]*:?/, ""));
+        if (temTexto(resto) && resto.length >= 20) atual[parte === "basica" ? "basicas" : "complementares"].push(resto);
+        continue;
+      }
+      if (FIM_DA_EMENTA.test(linha)) {
+        parte = null;
+        inteira = false;
+        continue;
+      }
+      const metadado = METADADO.test(linha);
+      if (metadado || OUTRO_ROTULO.test(linha)) {
+        if (parte !== "ementa") parte = null;
+        if (!metadado) inteira = false;
+        continue;
+      }
+      if (/^#{1,6}\s/.test(linha)) {
+        parte = null;
+        aberto = false;
+        inteira = false;
+        continue;
+      }
+      if (parte === "ementa") atual.ementa += ` ${semBorda(linha)}`;
+      else if (parte === "basica" && temTexto(linha)) atual.basicas.push(referencia(linha));
+      else if (parte === "complementar" && temTexto(linha)) atual.complementares.push(referencia(linha));
+      else if (parte === null) inteira = false;
     }
-    if (!atual || !linha) continue;
-    if (EMENTA.test(linha)) {
-      parte = "ementa";
-      const resto = limparCelula(linha.replace(/^[|#*\s_]*ementa\s*:?/i, ""));
-      if (resto) atual.ementa += `${resto} `;
-      continue;
-    }
-    const basica = BASICA.exec(linha);
-    const complementar = basica ? null : COMPLEMENTAR.exec(linha);
-    if (basica || complementar) {
-      parte = basica ? "basica" : "complementar";
-      // A primeira referência pode vir na linha do rótulo ("Bibliografia básica: AUTOR. Título…").
-      const resto = semBorda(linha.slice((basica ?? complementar)![0].length).replace(/^[*_\s]*:?/, ""));
-      if (temTexto(resto) && resto.length >= 20) atual[parte === "basica" ? "basicas" : "complementares"] += 1;
-      continue;
-    }
-    if (OUTRO_ROTULO.test(linha) || /^#{1,6}\s/.test(linha)) {
-      if (parte !== "ementa" || /^#{1,6}\s/.test(linha)) parte = null;
-      continue;
-    }
-    if (parte === "ementa" && atual.ementa.length < 300) atual.ementa += `${semBorda(linha)} `;
-    else if (parte === "basica" && temTexto(linha)) atual.basicas += 1;
-    else if (parte === "complementar" && temTexto(linha)) atual.complementares += 1;
+    if (atual && aberto && inteira && doArquivo.trim()) atual.linhas.push(indice + 1);
   }
-  return saida.filter((c) => c.nome.length >= 3);
+  return saida.filter((c) => c.nome.length >= 3).map((c) => ({ ...c, ementa: c.ementa.replace(/\s+/g, " ").trim() }));
 }
 
-/** O índice do ementário em TSV: componente, começo da ementa, nº de referências básicas e complementares. */
-export function indiceDoEmentario(markdown: string): string {
+function indiceDosComponentes(componentes: readonly ComponenteDoEmentario[]): string {
   const linhas = ["componente\tementa (começo)\tref. básicas\tref. complementares"];
   let tamanho = linhas[0]!.length;
-  for (const c of componentesDoEmentario(markdown)) {
-    const ementa = c.ementa.trim()
-      ? `${c.ementa.trim().slice(0, 90)}${c.ementa.trim().length > 90 ? "…" : ""}`
-      : "(sem ementa)";
-    const linha = `${c.nome}\t${ementa}\t${c.basicas}\t${c.complementares}`;
+  for (const c of componentes) {
+    const ementa = c.ementa ? `${c.ementa.slice(0, 90)}${c.ementa.length > 90 ? "…" : ""}` : "(sem ementa)";
+    const linha = `${c.nome}\t${ementa}\t${c.basicas.length}\t${c.complementares.length}`;
     if (tamanho + linha.length > LIMITE_EMENTARIO) {
       linhas.push("[… índice encurtado pelo Simplifica IF …]");
       break;
@@ -190,6 +241,103 @@ export function indiceDoEmentario(markdown: string): string {
     tamanho += linha.length + 1;
   }
   return linhas.length > 1 ? linhas.join("\n") : "";
+}
+
+/** O índice do ementário em TSV: componente, começo da ementa, nº de referências básicas e complementares. */
+export const indiceDoEmentario = (markdown: string): string => indiceDosComponentes(componentesDoEmentario(markdown));
+
+/**
+ * Teto do ementário inteiro no comum do bloco. Nos 67 PPCs técnicos da base com ementário reconhecido
+ * (5 componentes ou mais), o ementário extraído tem mediana de 69 mil caracteres e p75 de 93 mil: os
+ * integrados ao ensino médio passam de 40 componentes. Com 40 mil, o ementário iria inteiro em 23 dos 67
+ * e, em média, com 60% dos componentes, a amostra que deixou a revisão sem resposta no teste real; com
+ * 80 mil, inteiro em 41 e com 85% dos componentes. São até 40 mil tokens a mais (2 caracteres por token,
+ * medido), num bloco só por revisão, e só nos PPCs de ementário longo.
+ */
+export const LIMITE_EMENTARIO_INTEIRO = 80_000;
+
+/**
+ * Acima disto, o componente provavelmente engoliu outros (o rótulo "Componente curricular:" faltou nos
+ * seguintes): no p99 da base, 73 referências e 3 mil caracteres de ementa num componente só. Ele não vai
+ * no ementário inteiro, onde a IA leria as referências de um componente como se fossem de outro.
+ */
+const MAXIMO_REFERENCIAS = 40;
+const MAXIMO_EMENTA = 4000;
+
+/** O que vem depois do essencial da referência: o endereço eletrônico, a data de acesso e o ISBN. */
+const CAUDA_DA_REFERENCIA = /\s*(?:\bdispon[ií]vel em\b|\bacess(?:o|ado) em\b|\bisbn\b|<?\bhttps?:\/\/).*$/i;
+/** A paginação no fim ("263 p.", "p. 45-67."). */
+const PAGINACAO_FINAL = /\s+(?:\d+\s*p\.?|p\.\s*\d+(?:\s*-\s*\d+)?\.?)$/i;
+/** Mais que isto depois do "Disponível em" não é a cauda de uma referência, é o parágrafo com várias. */
+const CAUDA_MAXIMA = 250;
+
+/**
+ * A referência encurtada sem deixar de ser cópia do PPC: o começo dela, até antes de "Disponível em",
+ * "Acesso em", "ISBN" ou do endereço, e sem a paginação final. Um trecho copiado dela ainda se acha no
+ * documento. Num parágrafo com várias referências, não corta (a cauda seria o resto delas).
+ */
+export function referenciaEnxuta(referencia: string): string {
+  const cauda = CAUDA_DA_REFERENCIA.exec(referencia);
+  const semCauda =
+    cauda && referencia.length - cauda.index <= CAUDA_MAXIMA ? referencia.slice(0, cauda.index) : referencia;
+  const enxuta = semCauda.replace(PAGINACAO_FINAL, "").trim();
+  return enxuta.length >= 20 ? enxuta : referencia.trim();
+}
+
+/**
+ * O ementário inteiro para a IA, componente a componente, até `limite`: o nome, a ementa literal e as
+ * referências básicas e complementares, uma por linha (`referenciaEnxuta`). O componente que o código
+ * não separou com segurança fica de fora; os que não cabem também, inteiros, a partir do primeiro que
+ * passa do teto. As últimas linhas listam uns e outros pelo nome, para a IA saber o que não recebeu.
+ * `linhas` são as linhas do Markdown que os componentes incluídos representam (os recortes não as
+ * repetem).
+ */
+export function ementarioInteiro(
+  componentes: readonly ComponenteDoEmentario[],
+  limite = LIMITE_EMENTARIO_INTEIRO,
+): { texto: string; linhas: number[]; incluidos: number } {
+  const blocos: string[] = [];
+  const linhas: number[] = [];
+  const naoSeparados: string[] = [];
+  const foraDoTeto: string[] = [];
+  const referencias = (rotulo: string, lista: readonly string[]) =>
+    lista.length
+      ? [`${rotulo}:`, ...lista.map((r) => `- ${referenciaEnxuta(r)}`)]
+      : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
+  let tamanho = 0;
+  for (const c of componentes) {
+    if (c.basicas.length + c.complementares.length > MAXIMO_REFERENCIAS || c.ementa.length > MAXIMO_EMENTA) {
+      naoSeparados.push(c.nome);
+      continue;
+    }
+    const bloco = [
+      `#### ${c.nome}`,
+      `Ementa: ${c.ementa || "(o código não reconheceu a ementa; confira no PPC)"}`,
+      ...referencias("Bibliografia básica", c.basicas),
+      ...referencias("Bibliografia complementar", c.complementares),
+    ].join("\n");
+    if (foraDoTeto.length || tamanho + bloco.length > limite) {
+      foraDoTeto.push(c.nome);
+      continue;
+    }
+    blocos.push(bloco);
+    linhas.push(...c.linhas);
+    tamanho += bloco.length + 2;
+  }
+  if (!blocos.length) return { texto: "", linhas: [], incluidos: 0 };
+  if (foraDoTeto.length)
+    blocos.push(
+      `[Componentes que não couberam neste pedido (estão no PPC, mas não vieram): ${foraDoTeto.join("; ")}.]`,
+    );
+  if (naoSeparados.length)
+    blocos.push(
+      `[Componentes que o código não conseguiu separar dos vizinhos (estão no PPC, mas não vieram aqui): ${naoSeparados.join("; ")}.]`,
+    );
+  return {
+    texto: blocos.join("\n\n"),
+    linhas,
+    incluidos: componentes.length - foraDoTeto.length - naoSeparados.length,
+  };
 }
 
 /** A presença de cada nome no texto (ignorando acento, caixa e marcação). */
@@ -207,7 +355,12 @@ export type EstruturaPpc = {
   /** Linhas de título das seções que o quadro traz inteiras (os recortes não as repetem). */
   quadroInteiras: number[];
   matriz: string;
+  /** O índice do ementário (TSV com as contagens). */
   ementario: string;
+  /** O ementário inteiro, componente a componente (`ementarioInteiro`). */
+  ementarioInteiro: string;
+  /** As linhas do Markdown que o ementário inteiro traz (os recortes não as repetem). */
+  ementarioLinhas: number[];
   referencias: string;
 };
 
@@ -219,11 +372,15 @@ export function estruturaDoPpc(
   // A seção de referências mais longa (a do fim do PPC, não a de um componente).
   const referencias = secoes.filter((s) => s.tipo === "referencias").sort((a, b) => b.texto.length - a.texto.length)[0];
   const quadro = quadroDeIdentificacao(secoes, fatos);
+  const componentes = componentesDoEmentario(markdown);
+  const inteiro = ementarioInteiro(componentes);
   return {
     quadro: quadro.texto,
     quadroInteiras: [...quadro.inteiras],
     matriz: matrizEmTsv(secoes),
-    ementario: indiceDoEmentario(markdown),
+    ementario: indiceDosComponentes(componentes),
+    ementarioInteiro: inteiro.texto,
+    ementarioLinhas: inteiro.linhas,
     referencias: referencias
       ? `${referencias.texto.slice(0, LIMITE_REFERENCIAS)}${referencias.texto.length > LIMITE_REFERENCIAS ? "\n[… seção encurtada …]" : ""}`
       : "",
@@ -233,29 +390,61 @@ export function estruturaDoPpc(
 /** Tipos de seção da matriz, cuja tabela vai à parte em TSV. */
 export const TIPOS_MATRIZ = new Set(["matriz_curricular", "organizacao_curricular"]);
 
+/** O tópico das fichas do ementário: o comum do bloco delas leva o ementário inteiro. */
+export const TOPICO_EMENTARIO = "ementario_bibliografias";
+
+/** O comum de um bloco e o que os recortes por ficha deixam de repetir. */
+export type ComumDoBloco = {
+  texto: string;
+  /** Seções (pela linha do título) que o comum traz inteiras: o quadro. */
+  excluirLinhas: ReadonlySet<number>;
+  /** Tipos de seção cujas tabelas vão no comum (a matriz, em TSV). */
+  semTabelaEm: ReadonlySet<string>;
+  /** Linhas do Markdown que o comum traz (as do ementário inteiro). */
+  semLinhas: ReadonlySet<number>;
+};
+
+const AVISO_EMENTARIO = [
+  "As ementas vêm inteiras, e cada referência numa linha, copiadas do PPC; para caber, cada referência para antes de",
+  '"Disponível em", "Acesso em", "ISBN" e da paginação final. Esse corte é do código: não é falta do PPC.',
+].join(" ");
+
 /**
  * O comum de um bloco: as partes estruturais que as fichas dele pedem, uma vez por pedido. O quadro
  * vai sempre (curso, forma, formato, carga horária, vagas: a falta dele deixou 5 critérios
- * inconclusivos no teste real); a matriz, quando alguma ficha é de matriz; o índice do ementário,
- * quando alguma é de ementário; o começo das referências, quando alguma confere o padrão ABNT.
- * Devolve também o que os recortes por ficha deixam de repetir.
+ * inconclusivos no teste real); a matriz, quando alguma ficha é de matriz; o índice e o ementário
+ * inteiro, quando alguma é do ementário (no teste real, a ficha que julgava ementas e bibliografias viu
+ * 2 de 20 componentes e respondeu sobre a amostra, não sobre o PPC); o começo das referências, quando
+ * alguma confere o padrão ABNT. Devolve também o que os recortes por ficha deixam de repetir.
  */
 export function comumDoBloco(
   fichas: readonly { topicos: readonly string[]; termos: readonly string[] }[],
   e: EstruturaPpc,
-): { texto: string; excluirLinhas: ReadonlySet<number>; semTabelaEm: ReadonlySet<string> } {
+): ComumDoBloco {
   const termos = new Set(fichas.flatMap((f) => f.termos.map(dobrar)));
   const topicos = new Set(fichas.flatMap((f) => f.topicos));
   const partes: string[] = [];
   if (e.quadro) partes.push(`### Quadro de identificação\n${e.quadro}`);
   const comMatriz = Boolean(e.matriz) && (topicos.has("matriz_curricular") || termos.has("matriz curricular"));
   if (comMatriz) partes.push(`### Matriz curricular (tabela em TSV, colunas separadas por tabulação)\n${e.matriz}`);
-  if (e.ementario && topicos.has("ementario_bibliografias"))
+  const comEmentario = topicos.has(TOPICO_EMENTARIO);
+  if (e.ementario && comEmentario)
     partes.push(`### Índice do ementário (contagens feitas pelo código; confira no texto)\n${e.ementario}`);
+  const comInteiro = Boolean(e.ementarioInteiro) && comEmentario;
+  if (comInteiro) partes.push(`### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`);
   if (e.referencias && termos.has("abnt")) partes.push(`### Referências do PPC (começo da seção)\n${e.referencias}`);
   return {
     texto: partes.length ? `## Partes do PPC extraídas pelo código\n\n${partes.join("\n\n")}` : "",
     excluirLinhas: new Set(e.quadro ? e.quadroInteiras : []),
     semTabelaEm: comMatriz ? TIPOS_MATRIZ : new Set(),
+    semLinhas: new Set(comInteiro ? e.ementarioLinhas : []),
   };
 }
+
+/**
+ * As opções do recorte de uma ficha com o comum do bloco. Quem confere a forma das referências (ABNT)
+ * recebe as linhas do ementário como estão no PPC, com o endereço e a data de acesso que o ementário do
+ * comum corta; as outras fichas não as recebem de novo.
+ */
+export const opcoesDoRecorte = (ficha: { readonly termos: readonly string[] }, comum: ComumDoBloco): ComumDoBloco =>
+  ficha.termos.some((t) => dobrar(t).includes("abnt")) ? { ...comum, semLinhas: new Set() } : comum;

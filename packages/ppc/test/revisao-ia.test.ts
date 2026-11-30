@@ -22,11 +22,15 @@ import {
   componentesDaMatriz,
   componentesDoEmentario,
   comumDoBloco,
+  ementarioInteiro,
   estruturaDoPpc,
   indiceDoEmentario,
   matrizEmTsv,
+  opcoesDoRecorte,
   quadroDeIdentificacao,
+  referenciaEnxuta,
 } from "../src/revisao-ia/estrutura.ts";
+import { localizadorDeLinhas } from "../src/localizar-trecho.ts";
 import { avaliarRecorte } from "../src/revisao-ia/gabarito.ts";
 import {
   alvosDoTema,
@@ -759,8 +763,20 @@ describe("recortes guiados pela estrutura", () => {
 
   test("o índice do ementário conta as referências e aponta a ementa que falta", () => {
     expect(componentesDoEmentario(ementario)).toEqual([
-      { nome: "Anatomia e Fisiologia", ementa: "Estudo dos sistemas do corpo humano. ", basicas: 2, complementares: 1 },
-      { nome: "Noções de Farmacologia", ementa: "", basicas: 1, complementares: 0 },
+      {
+        nome: "Anatomia e Fisiologia",
+        ementa: "Estudo dos sistemas do corpo humano.",
+        basicas: ["AUTOR, A. Livro um. 2020.", "AUTOR, B. Livro dois. 2021."],
+        complementares: ["AUTOR, C. Livro três. 2019."],
+        linhas: [1, 2, 3, 4, 5, 6, 7, 8],
+      },
+      {
+        nome: "Noções de Farmacologia",
+        ementa: "",
+        basicas: ["AUTOR, D. Livro quatro. 2018."],
+        complementares: [],
+        linhas: [9, 10, 11],
+      },
     ]);
     expect(indiceDoEmentario(ementario)).toContain("Noções de Farmacologia\t(sem ementa)\t1\t0");
   });
@@ -840,9 +856,10 @@ describe("ajustes da segunda execução real", () => {
     expect(c).toEqual([
       {
         nome: "Enfermagem em Cuidado Cirúrgico II",
-        ementa: "Cuidados no perioperatório. ",
-        basicas: 0,
-        complementares: 0,
+        ementa: "Cuidados no perioperatório.",
+        basicas: [],
+        complementares: [],
+        linhas: [1],
       },
     ]);
   });
@@ -860,9 +877,10 @@ describe("ajustes da segunda execução real", () => {
     expect(c).toEqual([
       {
         nome: "Saúde Pública",
-        ementa: "Políticas de saúde no Brasil e organização do SUS. ",
-        basicas: 2,
-        complementares: 2,
+        ementa: "Políticas de saúde no Brasil e organização do SUS.",
+        basicas: ["AUTOR, A. Livro um. 2006.", "AUTOR, B. Livro dois. 2013."],
+        complementares: ["AUTOR, C. Livro três. 2012.", "AUTOR, D. Livro quatro. 2011."],
+        linhas: [1, 2, 3, 4, 5, 6],
       },
     ]);
   });
@@ -876,6 +894,145 @@ describe("ajustes da segunda execução real", () => {
       doTopico: true,
     };
     expect(recorteDaFicha(porId.get("CT-CURR-01")!, [vazio]).texto).not.toContain("figura");
+  });
+});
+
+describe("o ementário inteiro, componente a componente", () => {
+  const radiologia = [
+    "### 5.7 EMENTÁRIO",
+    "",
+    "| COMPONENTE CURRICULAR: Anatomia Humana |",
+    "|---|",
+    "| Período letivo: Primeiro Semestre |",
+    "| Carga horária total do componente: 80 horas-aula e 80 horas relógio |",
+    "| EMENTA<br>Estudo da anatomia humana geral, abrangendo a organização estrutural dos órgãos. |",
+    "| BIBLIOGRAFIA BÁSICA:<br>MOORE, K. L.; DALLEY, A. F. Anatomia orientada para a clínica. 8. ed. Rio de Janeiro: Guanabara Koogan, 2023.<br>NETTER, F. H. Atlas de anatomia humana. 5. ed. Rio de Janeiro: Elsevier, 2011. |",
+    "| BIBLIOGRAFIA COMPLEMENTAR:<br>SCHÜNKE, Michael. Prometheus: atlas de anatomia. 6. ed. Rio de Janeiro: Guanabara Koogan, 2024. 3 v. ISBN 9788527740524.<br>WEIR, Jamie. Atlas de anatomia humana em imagem. Rio de Janeiro: Elsevier, 2018. 263 p.<br>BRASIL. Ministério da Saúde. Guia de vigilância em saúde: volume 1. 6. ed. Brasília: Ministério da Saúde, 2024. Disponível em: https://www.gov.br/saude/guia. Acesso em: 3 mar. 2025. |",
+    "",
+    "| COMPONENTE CURRICULAR: Saúde Pública |",
+    "|---|",
+    "| Objetivos: compreender a organização do SUS. |",
+    "| EMENTA<br>Estudo das políticas de saúde no Brasil e organização do SUS. |",
+    "| BIBLIOGRAFIA BÁSICA:<br>ROUQUAYROL, Maria Zélia. Epidemiologia e saúde. 7. ed. Rio de Janeiro: MedBook, 2013. |",
+    "",
+    "## 6 AVALIAÇÃO",
+    "",
+    "| Carga horária | Instrumento |",
+  ].join("\n");
+  const secaoEmentario = {
+    titulo: "5.7 EMENTÁRIO",
+    linhaInicio: 1,
+    linhaFim: 15,
+    tipo: "ementas",
+    doTopico: true,
+    texto: radiologia.split("\n").slice(2, 15).join("\n"),
+  };
+  const componentes = componentesDoEmentario(radiologia);
+
+  test("a referência perde a cauda (endereço, acesso, ISBN, páginas), não o começo", () => {
+    expect(
+      referenciaEnxuta(
+        "SCHÜNKE, Michael. Prometheus: atlas de anatomia. 6. ed. Rio de Janeiro: Guanabara Koogan, 2024. 3 v. ISBN 9788527740524.",
+      ),
+    ).toBe("SCHÜNKE, Michael. Prometheus: atlas de anatomia. 6. ed. Rio de Janeiro: Guanabara Koogan, 2024. 3 v.");
+    expect(
+      referenciaEnxuta("WEIR, Jamie. Atlas de anatomia humana em imagem. Rio de Janeiro: Elsevier, 2018. 263 p."),
+    ).toBe("WEIR, Jamie. Atlas de anatomia humana em imagem. Rio de Janeiro: Elsevier, 2018.");
+    expect(
+      referenciaEnxuta(
+        "BRASIL. Guia de vigilância em saúde. Brasília: Ministério da Saúde, 2024. Disponível em: https://www.gov.br/saude/guia. Acesso em: 3 mar. 2025.",
+      ),
+    ).toBe("BRASIL. Guia de vigilância em saúde. Brasília: Ministério da Saúde, 2024.");
+    // Num parágrafo com várias referências, o "Disponível em" do meio não corta as seguintes.
+    const varias = `AUTOR, A. Livro um. 2020. Disponível em: https://exemplo.org/a. ${"AUTOR, B. Livro com título longo. São Paulo: Editora, 2019. ".repeat(5)}`;
+    expect(referenciaEnxuta(varias)).toBe(varias.trim());
+  });
+
+  test("o trecho copiado da forma enxuta passa na conferência e se acha no PPC", () => {
+    const { texto } = ementarioInteiro(componentes);
+    const trecho = "Ministério da Saúde. Guia de vigilância em saúde: volume 1. 6. ed. Brasília";
+    expect(texto).toContain(`- BRASIL. ${trecho}: Ministério da Saúde, 2024.\n`);
+    expect(trechoExiste(trecho, alvoDosTrechos(texto))).toBe(true);
+    const secoes = [{ titulo: "5.7 EMENTÁRIO", linhaInicio: 1, linhaFim: 15 }];
+    expect(localizadorDeLinhas(radiologia, secoes)(trecho, "5.7 EMENTÁRIO")).toEqual({ inicio: 9, fim: 9 });
+  });
+
+  test("cada componente com a ementa inteira e as referências uma por linha; objetivos ficam no PPC", () => {
+    expect(componentes.map((c) => [c.nome, c.basicas.length, c.complementares.length, c.linhas])).toEqual([
+      ["Anatomia Humana", 2, 3, [3, 4, 5, 6, 7, 8, 9]],
+      // A linha dos objetivos não está na extração: fica nos recortes.
+      ["Saúde Pública", 1, 0, [11, 12, 14, 15]],
+    ]);
+    expect(componentes[1]!.ementa).toBe("Estudo das políticas de saúde no Brasil e organização do SUS.");
+    // O título da seção seguinte fecha o componente: a tabela dela não sai dos recortes.
+    expect(componentes.flatMap((c) => c.linhas)).not.toContain(19);
+  });
+
+  test("o que passa do teto ou não se separou fica de fora, pelo nome", () => {
+    const so1 = ementarioInteiro(componentes, 900);
+    expect(so1.incluidos).toBe(1);
+    expect(so1.texto).toContain("#### Anatomia Humana");
+    expect(so1.texto).not.toContain("#### Saúde Pública");
+    expect(so1.texto.split("\n").at(-1)).toBe(
+      "[Componentes que não couberam neste pedido (estão no PPC, mas não vieram): Saúde Pública.]",
+    );
+    expect(so1.linhas).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    const engoliu = {
+      ...componentes[0]!,
+      nome: "Engoliu os vizinhos",
+      basicas: Array(41).fill("AUTOR, A. Livro. 2020."),
+    };
+    const r = ementarioInteiro([engoliu, componentes[1]!]);
+    expect(r.texto).not.toContain("#### Engoliu os vizinhos");
+    expect(r.texto).toContain(
+      "não conseguiu separar dos vizinhos (estão no PPC, mas não vieram aqui): Engoliu os vizinhos.",
+    );
+  });
+
+  test("o comum das fichas do ementário leva o índice e o ementário, e os recortes não o repetem", () => {
+    const e = estruturaDoPpc(radiologia, [secaoEmentario]);
+    const comum = comumDoBloco([porId.get("CT-CURR-05")!, porId.get("CT-TRANS-03")!], e);
+    expect(comum.texto).toContain("### Índice do ementário");
+    expect(comum.texto).toContain("### Ementário, componente a componente");
+    expect(comum.texto).toContain("Esse corte é do código: não é falta do PPC.");
+    expect(comum.texto).toContain(
+      "- ROUQUAYROL, Maria Zélia. Epidemiologia e saúde. 7. ed. Rio de Janeiro: MedBook, 2013.",
+    );
+    expect([...comum.semLinhas]).toEqual([3, 4, 5, 6, 7, 8, 9, 11, 12, 14, 15]);
+    const ementas = recorteDaFicha(
+      porId.get("CT-CURR-05")!,
+      [secaoEmentario],
+      opcoesDoRecorte(porId.get("CT-CURR-05")!, comum),
+    );
+    expect(ementas.texto).not.toContain("MOORE");
+    // Sobra no recorte só o que o comum não traz (os objetivos).
+    expect(ementas.texto).toContain("Objetivos: compreender a organização do SUS.");
+    // Quem confere a forma ABNT recebe as linhas como estão, com o endereço e o acesso.
+    const forma = recorteDaFicha(
+      porId.get("CT-CURR-06")!,
+      [secaoEmentario],
+      opcoesDoRecorte(porId.get("CT-CURR-06")!, comum),
+    );
+    expect(forma.texto).toContain("Acesso em: 3 mar. 2025.");
+    // Outros blocos não levam o ementário.
+    expect(comumDoBloco([porId.get("CT-IDENT-16")!], e).texto).not.toContain("### Ementário");
+  });
+
+  test("o rótulo das referências no meio do parágrafo abre a lista", () => {
+    const c = componentesDoEmentario(
+      "**Componente Curricular:** Arte I **Carga Horária (hora-aula):** 80 **Ementa:** Arte primitiva e moderna. **Bibliografia Básica:** AMARAL, A. Arte para quê? São Paulo: Nobel, 1987. **Bibliografia Complementar:** BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",
+    );
+    expect(c).toEqual([
+      {
+        nome: "Arte I",
+        ementa: "Arte primitiva e moderna.",
+        basicas: ["AMARAL, A. Arte para quê? São Paulo: Nobel, 1987."],
+        complementares: [
+          "BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",
+        ],
+        linhas: [1],
+      },
+    ]);
   });
 });
 

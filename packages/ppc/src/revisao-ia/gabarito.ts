@@ -3,8 +3,9 @@
  * contém a evidência que a ficha pede.
  *
  * Para cada ficha do modo rápido, a evidência esperada é um conjunto de requisitos (todos valem):
- * um padrão sobre o texto dobrado (sem acento, caixa e marcação), ou a presença de pelo menos 60% dos
- * componentes da matriz ou do ementário. A medida é **condicional**: só conta um PPC para uma ficha
+ * um padrão sobre o texto dobrado (sem acento, caixa e marcação), a presença de pelo menos 60% dos
+ * componentes da matriz ou do ementário, ou, nas fichas do ementário, o começo da ementa e da primeira
+ * referência de 80% dos componentes (o nome no índice não basta para julgar ementa e bibliografia). A medida é **condicional**: só conta um PPC para uma ficha
  * quando o próprio PPC contém a evidência; se nem o PPC tem, o "a conferir" (ou a pendência) é
  * legítimo e não é erro do recorte. Os padrões são heurísticos, escritos a partir dos critérios e do
  * diagnóstico do teste real; servem para comparar versões do recorte, não para julgar o PPC.
@@ -16,12 +17,17 @@ export type Requisito =
   | { tipo: "padrao"; padrao: RegExp; descricao: string }
   | { tipo: "matriz"; descricao: string }
   | { tipo: "ementario"; descricao: string }
+  | { tipo: "ementario-completo"; descricao: string }
   /** O conteúdo traz o começo (200 caracteres) de alguma seção de um destes tipos. */
   | { tipo: "secao"; tipos: readonly string[]; descricao: string };
 
 const p = (padrao: RegExp, descricao: string): Requisito => ({ tipo: "padrao", padrao, descricao });
 const MATRIZ: Requisito = { tipo: "matriz", descricao: "60% dos componentes da matriz" };
 const EMENTARIO: Requisito = { tipo: "ementario", descricao: "60% dos componentes do ementário" };
+const EMENTARIO_COMPLETO: Requisito = {
+  tipo: "ementario-completo",
+  descricao: "a ementa e a primeira referência de 80% dos componentes do ementário",
+};
 const secao = (...tipos: string[]): Requisito => ({ tipo: "secao", tipos, descricao: `seção ${tipos.join(" ou ")}` });
 
 const FORMA = p(
@@ -53,12 +59,12 @@ export const GABARITO: Readonly<Record<string, readonly Requisito[]>> = {
   "CT-CURR-10": [p(/representacao grafica/, 'representação gráfica (a seção; "fluxograma" aparece em ementas)')],
   "CT-CURR-12": [MATRIZ],
   "CT-CURR-19": [p(/pratica(s)? profissiona|estagio/, "prática profissional ou estágio")],
-  "CT-CURR-05": [EMENTARIO],
-  "CT-CURR-06": [EMENTARIO],
+  "CT-CURR-05": [EMENTARIO, EMENTARIO_COMPLETO],
+  "CT-CURR-06": [EMENTARIO, EMENTARIO_COMPLETO],
   "CT-SUP-13": [secao("referencias")],
   "CT-TRANS-01": [secao("objetivos"), secao("perfil_egresso"), MATRIZ],
   "CT-TRANS-02": [secao("concepcao_pedagogica", "organizacao_curricular"), secao("avaliacao")],
-  "CT-TRANS-03": [EMENTARIO],
+  "CT-TRANS-03": [EMENTARIO, EMENTARIO_COMPLETO],
   "CT-TRANS-04": [secao("corpo_docente"), secao("infraestrutura"), MATRIZ],
   "CT-TRANS-07": [
     p(/\b\d{1,3} vagas|vagas\W{0,25}\d{1,3}\b/, "número de vagas"),
@@ -68,11 +74,25 @@ export const GABARITO: Readonly<Record<string, readonly Requisito[]>> = {
 
 export type PpcParaGabarito = { markdown: string; secoes: readonly (SecaoTexto & { tipo: string })[] };
 
+/** O começo dobrado de um texto, sem a palavra cortada no fim. */
+const comeco = (texto: string, n: number) =>
+  dobrar(texto)
+    .slice(0, n)
+    .replace(/\s\S*$/, "");
+
 /** Os nomes que cada requisito estrutural procura, calculados uma vez por PPC. */
 export function nomesDoPpc(ppc: PpcParaGabarito) {
+  const ementario = componentesDoEmentario(ppc.markdown);
   return {
     matriz: componentesDaMatriz(ppc.secoes),
-    ementario: componentesDoEmentario(ppc.markdown).map((c) => c.nome),
+    ementario: ementario.map((c) => c.nome),
+    /** O começo da ementa e o da primeira referência de cada componente que tem as duas. */
+    ementarioCompleto: ementario.flatMap((c) => {
+      const primeira = c.basicas[0] ?? c.complementares[0];
+      return c.ementa.length >= 30 && primeira
+        ? [{ ementa: comeco(c.ementa, 60), referencia: comeco(primeira, 40) }]
+        : [];
+    }),
     /** O começo dobrado de cada seção com corpo (os primeiros 200 caracteres, sem as pontas cortadas). */
     secoes: ppc.secoes
       .map((s) => ({
@@ -94,6 +114,12 @@ function vale(r: Requisito, texto: string, dobrado: string, nomes: ReturnType<ty
     const inicios = nomes.secoes.filter((s) => r.tipos.includes(s.tipo)).map((s) => s.inicio);
     if (!inicios.length) return false;
     return inicios.some((i) => dobrado.includes(i));
+  }
+  if (r.tipo === "ementario-completo") {
+    const lista = nomes.ementarioCompleto;
+    if (lista.length < MINIMO_NOMES) return null;
+    const presentes = lista.filter((c) => dobrado.includes(c.ementa) && dobrado.includes(c.referencia)).length;
+    return presentes / lista.length >= 0.8;
   }
   const lista = r.tipo === "matriz" ? nomes.matriz : nomes.ementario;
   if (lista.length < MINIMO_NOMES) return null;
