@@ -154,6 +154,11 @@ describe("comentarDocx", () => {
     ]);
     const { documento } = conferir(comentado);
     expect(marcado(documento, "0")).toBe("4.2 EMENTÁRIO");
+    // O ordinal é parte do título: "1º Semestre" não é "Semestre" numerado.
+    const semestre = montarDocx({ corpo: [par("Semestre"), par("1º Semestre")].join("") });
+    expect(comentarDocx(semestre, [{ trechos: [], titulo: "1º Semestre", texto: "x" }], OPCOES).ancoradas).toEqual([
+      { indice: 0, paragrafo: "1º Semestre", noInicio: false },
+    ]);
     // O título que não está no arquivo não ancora em lugar nenhum.
     expect(comentarDocx(docx, [{ trechos: [], titulo: "9 ESTÁGIO", texto: "x" }], OPCOES).naoAncoradas).toHaveLength(1);
   });

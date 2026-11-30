@@ -31,7 +31,9 @@ import {
   opcoesDoRecorte,
   quadroDeIdentificacao,
   referenciaEnxuta,
+  secaoDoEmentario,
 } from "../src/revisao-ia/estrutura.ts";
+import { segmentarPpc } from "@simplifica-if/kb/ppcs/secoes";
 import { localizadorDeLinhas } from "../src/localizar-trecho.ts";
 import { avaliarRecorte } from "../src/revisao-ia/gabarito.ts";
 import {
@@ -883,6 +885,7 @@ describe("recortes guiados pela estrutura", () => {
         basicas: ["AUTOR, A. Livro um. 2020.", "AUTOR, B. Livro dois. 2021."],
         complementares: ["AUTOR, C. Livro três. 2019."],
         linhas: [1, 2, 3, 4, 5, 6, 7, 8],
+        linha: 1,
         separado: true,
       },
       {
@@ -891,6 +894,7 @@ describe("recortes guiados pela estrutura", () => {
         basicas: ["AUTOR, D. Livro quatro. 2018."],
         complementares: [],
         linhas: [9, 10, 11],
+        linha: 9,
         separado: true,
       },
     ]);
@@ -976,6 +980,7 @@ describe("ajustes da segunda execução real", () => {
         basicas: [],
         complementares: [],
         linhas: [1],
+        linha: 1,
         separado: true,
       },
     ]);
@@ -998,6 +1003,7 @@ describe("ajustes da segunda execução real", () => {
         basicas: ["AUTOR, A. Livro um. 2006.", "AUTOR, B. Livro dois. 2013."],
         complementares: ["AUTOR, C. Livro três. 2012.", "AUTOR, D. Livro quatro. 2011."],
         linhas: [1, 2, 3, 4, 5, 6],
+        linha: 1,
         separado: true,
       },
     ]);
@@ -1224,6 +1230,47 @@ describe("o ementário inteiro, componente a componente", () => {
     );
   });
 
+  test("a seção do ementário: a que contém a maioria dos componentes, pelo título dela", () => {
+    const cartao = (nome: string) => [
+      `| COMPONENTE CURRICULAR: ${nome} |`,
+      "|---|",
+      `| EMENTA<br>Conteúdos de ${nome}. |`,
+      "",
+    ];
+    const md = [
+      "## 6.5 MATRIZ CURRICULAR",
+      "",
+      // Um componente antes do ementário (na matriz) não o desloca.
+      ...cartao("Arte I"),
+      "## 6.6 ATIVIDADES COMPLEMENTARES",
+      "",
+      "Não há.",
+      "",
+      "## 6.7 EMENTÁRIO E BIBLIOGRAFIAS",
+      "",
+      "### 6.7.1 Ementas do 1º semestre",
+      "",
+      "### Primeiro Semestre",
+      "",
+      ...["Biologia I", "Química I"].flatMap(cartao),
+      "### Campus Avançado Arapongas do IFPR",
+      "",
+      "### 6.7.2 Ementas do 2º semestre",
+      "",
+      ...["Biologia II", "Química II"].flatMap(cartao),
+      "## 7 AVALIAÇÃO",
+      "",
+      "A avaliação é contínua.",
+    ].join("\n");
+    const secoes = segmentarPpc(md, "tecnico");
+    expect(secaoDoEmentario(md, secoes)?.titulo).toBe("6.7 EMENTÁRIO E BIBLIOGRAFIAS");
+    // Sem título de ementário (o PPC passa da matriz aos cartões), não há onde ancorar.
+    const semTitulo = ["## 6.5 MATRIZ CURRICULAR", "", ...["Arte I", "Biologia I", "Química I"].flatMap(cartao)].join(
+      "\n",
+    );
+    expect(secaoDoEmentario(semTitulo, segmentarPpc(semTitulo, "tecnico"))).toBeNull();
+  });
+
   test("o rótulo das referências no meio do parágrafo abre a lista", () => {
     const c = componentesDoEmentario(
       "**Componente Curricular:** Arte I **Carga Horária (hora-aula):** 80 **Ementa:** Arte primitiva e moderna. **Bibliografia Básica:** AMARAL, A. Arte para quê? São Paulo: Nobel, 1987. **Bibliografia Complementar:** BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",
@@ -1237,6 +1284,7 @@ describe("o ementário inteiro, componente a componente", () => {
           "BOAL, Augusto. Jogos para atores e não atores. Rio de Janeiro: Civilização Brasileira, 2007.",
         ],
         linhas: [1],
+        linha: 1,
         separado: true,
       },
     ]);

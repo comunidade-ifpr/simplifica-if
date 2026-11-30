@@ -17,6 +17,11 @@ const markdown = [
   "Componente curricular: Produção vegetal",
   "",
   "Ementa: Manejo de culturas anuais e perenes.",
+  "",
+  // Outra seção com o mesmo título (o anexo): a âncora é a do ementário, pela linha.
+  "## 4.2 EMENTÁRIO",
+  "",
+  "Anexo.",
 ].join("\n");
 
 const pendencia = (extra: Partial<PendenciaRevisao>): PendenciaRevisao => ({

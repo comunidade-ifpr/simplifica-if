@@ -9,6 +9,7 @@
 import type { DocumentoRevisado, PendenciaRevisao } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { segmentarPpc } from "@simplifica-if/kb/ppcs/secoes";
 import { localizadorDeLinhas } from "@simplifica-if/ppc/localizar-trecho";
+import { secaoDoEmentario } from "@simplifica-if/ppc/revisao-ia/estrutura";
 
 type Ancora = DocumentoRevisado["ancoras"][number];
 
@@ -23,6 +24,9 @@ export function documentoRevisado(entrada: {
   // A taxonomia do técnico, como na pré-conferência (`prepararPpc`).
   const secoes = segmentarPpc(entrada.markdown, "tecnico");
   const localizar = localizadorDeLinhas(entrada.markdown, secoes);
+  // A seção que uma pendência julga inteira é a do ementário, achada pela linha (outra seção pode ter o
+  // mesmo título).
+  const ementario = secaoDoEmentario(entrada.markdown, secoes);
   const ancoras: Ancora[] = secoes.map((s, i) => ({
     id: `secao-${i + 1}`,
     rotulo: s.titulo,
@@ -36,7 +40,7 @@ export function documentoRevisado(entrada: {
   for (const { chave, pendencia } of entrada.pendencias) {
     if (pendencia.trecho === null) {
       // A pendência sobre a seção inteira abre no título dela, sem trecho para destacar.
-      const secao = pendencia.secao === null ? undefined : secoes.find((s) => s.titulo === pendencia.secao);
+      const secao = ementario !== null && pendencia.secao === ementario.titulo ? ementario : undefined;
       if (secao !== undefined)
         ancoras.push({
           id: `p-${chave}`,

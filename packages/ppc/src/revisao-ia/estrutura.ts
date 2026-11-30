@@ -157,6 +157,8 @@ export type ComponenteDoEmentario = {
    * comum do bloco, os recortes as deixam de fora; as de objetivos e outras partes ficam.
    */
   linhas: number[];
+  /** A linha (desde 1) do rótulo do componente, com ou sem a linha em `linhas`. */
+  linha: number;
   /**
    * `false` quando a leitura achou sinal de que o componente engoliu outro (um segundo rótulo de ementa,
    * o rótulo de componente no meio do texto): ele não vai no ementário inteiro.
@@ -250,7 +252,7 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
           .replace(/\s+(carga hor[aá]ria|ementa|c[oó]digo|per[ií]odo|m[oó]dulo)\b.*$/i, "")
           .trim();
         const ementa = (ementaNaLinha?.[1] ?? "").replace(/^[:\s]+/, "");
-        atual = { nome, ementa, basicas: [], complementares: [], linhas: [], separado: true };
+        atual = { nome, ementa, basicas: [], complementares: [], linhas: [], linha: indice + 1, separado: true };
         saida.push(atual);
         aberto = true;
         parte = ementaNaLinha ? "ementa" : null;
@@ -329,20 +331,54 @@ export function componentesDoEmentario(markdown: string): ComponenteDoEmentario[
     }));
 }
 
+/** O título de seção que anuncia o ementário ("5.7 EMENTÁRIO", "Ementas dos componentes curriculares"). */
+const TITULO_DE_EMENTARIO = /\bement/;
+/** O título de seção que pode abrir o ementário ("3.11.1 Componentes curriculares", "Programa do curso"). */
+const TITULO_DE_COMPONENTES = /componentes curriculares|unidades curriculares|programas? d[aeo]s?/;
+/** Onde "componentes curriculares" no título é a matriz, não o ementário. */
+const TIPOS_FORA_DO_EMENTARIO = new Set(["matriz_curricular", "carga_horaria", "organizacao_curricular"]);
+
 /**
- * A seção do ementário no PPC: a de tipo `ementas` em que ele começa, antes do primeiro componente (a
- * segmentação pode abrir uma seção por componente: vale a do título do ementário). `null` sem ementário
- * reconhecido ou sem seção de ementas antes dele.
+ * A seção do ementário no PPC: entre as que se anunciam como ementário (o título fala de ementa, ou dos
+ * componentes, fora da matriz), a que contém a maioria dos
+ * componentes (de onde começa até a candidata seguinte que não é subseção dela). Não vale o rótulo de um componente, o cabeçalho
+ * do câmpus nem o subtítulo do semestre. `null` sem ementário reconhecido ou sem candidata que contenha
+ * a maioria: sem saber onde está o ementário, a pendência não se ancora nele.
  */
 export function secaoDoEmentario<
   S extends { readonly titulo: string; readonly linhaInicio: number; readonly tipo: string },
 >(markdown: string, secoes: readonly S[]): S | null {
-  const primeira = componentesDoEmentario(markdown).find((c) => c.linhas.length)?.linhas[0];
-  if (primeira === undefined) return null;
-  let achada: S | null = null;
-  for (const s of secoes)
-    if (s.linhaInicio <= primeira && s.tipo === "ementas" && !COMPONENTE.test(s.titulo)) achada = s;
-  return achada;
+  const inicios = componentesDoEmentario(markdown).map((c) => c.linha);
+  if (!inicios.length) return null;
+  const candidatas = secoes.filter((s) => {
+    // O cartão de um componente (rótulo, cabeçalho, carga horária, "Ementa:") não é o título do ementário.
+    if (COMPONENTE.test(s.titulo) || /^[|#*\s_]*componente curricular/i.test(s.titulo)) return false;
+    if (CABECALHO_DO_CAMPUS.test(s.titulo) || CABECALHO_DO_CARTAO.test(s.titulo) || METADADO.test(s.titulo))
+      return false;
+    const titulo = dobrar(s.titulo);
+    if (/\bementa\s*:|^ementa$/.test(titulo)) return false;
+    return (
+      TITULO_DE_EMENTARIO.test(titulo) || (!TIPOS_FORA_DO_EMENTARIO.has(s.tipo) && TITULO_DE_COMPONENTES.test(titulo))
+    );
+  });
+  // A candidata vai até a seguinte que não é subseção dela ("6.7.1 Ementas do 1º semestre" é de "6.7").
+  const numeracao = (titulo: string) => /^\s*(\d+(?:\.\d+)*)/.exec(titulo)?.[1] ?? null;
+  const subsecao = (pai: S, filha: S) => {
+    const p = numeracao(pai.titulo);
+    const f = numeracao(filha.titulo);
+    return p !== null && (f === null || f.startsWith(`${p}.`));
+  };
+  let melhor: S | null = null;
+  let contidos = 0;
+  candidatas.forEach((s, i) => {
+    const fim = candidatas.slice(i + 1).find((outra) => !subsecao(s, outra))?.linhaInicio ?? Number.POSITIVE_INFINITY;
+    const dentro = inicios.filter((l) => l > s.linhaInicio && l < fim).length;
+    if (dentro > contidos) {
+      melhor = s;
+      contidos = dentro;
+    }
+  });
+  return contidos * 2 > inicios.length ? melhor : null;
 }
 
 function indiceDosComponentes(componentes: readonly ComponenteDoEmentario[]): string {

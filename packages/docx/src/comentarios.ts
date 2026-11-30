@@ -79,7 +79,9 @@ function normalizar(texto: string): string {
 }
 
 /** O título sem a numeração do começo ("5.7 EMENTÁRIO" e "EMENTÁRIO" são o mesmo título). */
-const semNumeracao = (titulo: string) => normalizar(titulo).replace(/^\d+(?:\.\d+)*[.)]?\s*(?:[-–]\s*)?/, "");
+// O ordinal ("1º Semestre") é parte do título, não numeração.
+const semNumeracao = (titulo: string) =>
+  normalizar(titulo).replace(/^\d+(?:\.\d+)*(?![\dºª°])[.)]?\s+(?:[-–]\s*)?/, "");
 
 /** O parágrafo inteiro, do primeiro ao último caractere. */
 const paragrafoInteiro = (paragrafo: ParagrafoLido): { inicio: Local; fim: Local } => {
