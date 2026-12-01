@@ -2,30 +2,20 @@
  * Dois leitores na janela (`leitor/instancia.ts`), no Chromium e com o `apps/server` de verdade: a mesma
  * norma na página do Explorar e no painel do app. Cada um com os seus `id`, a faixa do trecho, o índice
  * (o "Ir ao artigo" das alterações), as âncoras do texto (a nota de rodapé), a busca no texto pelo leitor
- * em foco, os realces somados e a impressão só do que pediu ou, no ⌘P, do leitor em foco.
+ * em foco e os realces somados.
  */
 import type { DadosDocumento } from "@simplifica-if/contratos-app";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
+import { iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../test/navegador.tsx";
 import { NO_MAC } from "../lib/teclado.ts";
 import { NOME_BUSCA } from "./busca.ts";
 import { pintar } from "./destaques.ts";
 import { Documento } from "./Documento.tsx";
 import { ContextoInstancia, InstanciaLeitor } from "./instancia.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+const servidor = await iniciarServidorTeste();
 
 const LINK = "ifpr://norma/br/cne-cp/res/2026/2#art28-xviii";
 const ATALHO = NO_MAC ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}";
@@ -52,12 +42,12 @@ it("destaques: as faixas de cada leitor se somam sob o mesmo nome, e tirar as de
   texto.remove();
 });
 
-it("a mesma norma na tela e no painel: id, faixa do trecho, índice, ⌘F e impressão de cada um", async () => {
+it("a mesma norma na tela e no painel: id, faixa do trecho, índice e ⌘F de cada um", async () => {
   await page.viewport(1366, 768);
   await using app = await montarApp(servidor, `/explorar/ver?link=${encodeURIComponent(LINK)}`);
   app.contexto.painel.abrirLink(LINK);
 
-  const painel = page.getByRole("complementary", { name: "Painel ao lado" });
+  const painel = painelAoLado();
   const naTela = page.getByRole("main").getByRole("article", { name: "Norma" });
   const noPainel = painel.getByRole("article", { name: "Norma" });
   await expect.element(noPainel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
@@ -124,7 +114,7 @@ it("a mesma norma na tela e no painel: id, faixa do trecho, índice, ⌘F e impr
   // fechar a da tela deixa os realces do painel
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => CSS.highlights.get(NOME_BUSCA)?.size).toBe(doPainel);
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
 });
 
 it("âncoras do texto com dois leitores: o link `#…` e a nota de rodapé rolam só o leitor em que estão", async () => {

@@ -15,7 +15,6 @@ import { CartaoTarefa } from "./CartaoTarefa.tsx";
 const montados: Array<() => void> = [];
 afterEach(() => {
   for (const desmontar of montados.splice(0)) desmontar();
-  delete window.simplifica;
 });
 
 function montar(elemento: React.ReactNode) {
@@ -47,16 +46,17 @@ it("o cartão de link: ↗ no título, o domínio na dica, sem autoria, e abre p
   montar(<CartaoTarefa tarefa={{ ...tarefaDeLink(true), autoria: "Comissão de Teste" }} />);
 
   const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico \(abre no navegador\)/ });
-  await expect.element(cartao).toBeVisible();
-  expect(cartao.element().getAttribute("title")).toBe(
-    "Abre no navegador: calendario.example.org (pede o seu login de lá)",
-  );
+  await expect
+    .element(cartao)
+    .toHaveAttribute("title", "Abre no navegador: calendario.example.org (pede o seu login de lá)");
   // O cartão é só título e resumo: o domínio fica na dica; quem escreveu e quem mantém, na página da tarefa.
   expect(cartao.element().textContent).not.toMatch(/calendario\.example\.org|Pessoa de Teste|Comissão de Teste/);
   expect(palavrasSuspeitas(cartao.element().textContent ?? "")).toEqual([]);
 
   await cartao.click();
-  expect(abrirExterno).toHaveBeenCalledExactlyOnceWith("https://calendario.example.org/letivo?ano=2026");
+  await expect
+    .poll(() => abrirExterno)
+    .toHaveBeenCalledExactlyOnceWith("https://calendario.example.org/letivo?ano=2026");
   // O link não troca a página do app.
   expect(window.location.href).toBe(endereco);
 });
@@ -64,8 +64,7 @@ it("o cartão de link: ↗ no título, o domínio na dica, sem autoria, e abre p
 it("sem login no destino, a dica não fala em login", async () => {
   montar(<CartaoTarefa tarefa={tarefaDeLink(false)} />);
   const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico/ });
-  await expect.element(cartao).toBeVisible();
-  expect(cartao.element().getAttribute("title")).toBe("Abre no navegador: calendario.example.org");
+  await expect.element(cartao).toHaveAttribute("title", "Abre no navegador: calendario.example.org");
 });
 
 it("o cartão tem borda e fundo de cartão, e o foco do teclado aparece", async () => {
@@ -77,7 +76,7 @@ it("o cartão tem borda e fundo de cartão, e o foco do teclado aparece", async 
   expect(estilo.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   const semFoco = estilo.boxShadow;
   await userEvent.tab();
-  expect(document.activeElement).toBe(cartao.element());
+  await expect.element(cartao).toHaveFocus();
   // O anel do foco soma-se à sombra do cartão.
   await expect.poll(() => getComputedStyle(cartao.element()).boxShadow).not.toBe(semFoco);
 });
@@ -99,7 +98,7 @@ it("link que não abre: o cartão diz, e a falha vai para o log do app só com o
   await expect
     .element(page.getByRole("alert"))
     .toHaveTextContent("Não foi possível abrir calendario.example.org no navegador. Tente de novo.");
-  expect(registrarErro).toHaveBeenCalledOnce();
+  await expect.poll(() => registrarErro).toHaveBeenCalledOnce();
   const linha = registrarErro.mock.calls[0]![0];
   expect(linha).toContain("tarefa de link: não abriu calendario.example.org");
   expect(linha).toContain("sem navegador padrão");

@@ -5,10 +5,16 @@
  * uma tela com o painel aberto, os documentos marcados e a conversa usando o painel do app (trocar de
  * conversa não o fecha; a aba Pasta).
  */
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
+import {
+  abrirPaleta,
+  iniciarServidorTeste,
+  listaDeTrabalhos,
+  montarApp,
+  painelAoLado,
+  semIngles,
+} from "../../test/navegador.tsx";
 import { NO_MAC } from "../lib/teclado.ts";
 
 // Uma tela que quebra quando o teste pede: o "Catálogo de tarefas" usa o catálogo.
@@ -24,21 +30,12 @@ vi.mock("../tarefas/catalogo.ts", async (original) => {
   };
 });
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
+const servidor = await iniciarServidorTeste();
 
 afterEach(() => {
   falha.ligada = false;
 });
 
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
-
-const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 const linhaDaNorma = (nome: string) => page.getByRole("main").getByRole("link", { name: nome, exact: true });
 const larguraDaTela = () => page.getByRole("main").element().getBoundingClientRect().width;
 /** O botão ◨ do cabeçalho do app, o único jeito de fechar o painel fora da janela compacta. */
@@ -83,8 +80,7 @@ it("Explorar: ⌥-clique abre ao lado e a tela fica; o clique, ⇧↵ e “Abrir
   // Na paleta do Explorar, ↵ abre na tela, e ⇧↵, ao lado; a linha diz qual é qual.
   await botaoDoPainel().click();
   await expect.element(painel).not.toBeInTheDocument();
-  await userEvent.keyboard("{Control>}k{/Control}");
-  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  await (await abrirPaleta()).fill("Res. CNE/CP 1/2021, art. 20");
   const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await expect.element(dialogo.getByText("↵ abre na tela · ⇧↵ ao lado")).toBeVisible();
@@ -118,7 +114,7 @@ it("tela estreita: o painel vem por cima; Esc e o clique fora o recolhem, e “P
     expect(painel.element().closest("[data-painel-app]")?.hasAttribute("data-sobreposto")).toBe(true);
     expect(larguraDaTela()).toBe(larguraSemPainel);
     // o foco foi ao painel, sem prendê-lo (sem `aria-modal`)
-    expect(painel.element().contains(document.activeElement)).toBe(true);
+    await expect.poll(() => painel.element().contains(document.activeElement)).toBe(true);
     expect(document.querySelector('[aria-modal="true"]')).toBeNull();
     // na largura mínima (26rem), com "Prender ao lado", ainda uma fileira só
     expect(painel.element().getBoundingClientRect().width).toBeLessThanOrEqual(420);
@@ -168,8 +164,7 @@ it("tela estreita, pelo teclado e pelo mouse: a paleta, a busca no texto, a alç
 
   // Com a paleta aberta, ⌘\ (Ctrl+\) não abre o painel por baixo nem tira o foco dela.
   (linha.element() as HTMLElement).focus();
-  await userEvent.keyboard("{Control>}k{/Control}");
-  await expect.element(campo).toHaveFocus();
+  await abrirPaleta();
   await userEvent.keyboard("{Control>}\\{/Control}");
   await expect.element(campo).toHaveFocus();
   expect(painel.query()).toBeNull();
@@ -333,7 +328,7 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
 
   // Outra conversa: o painel é do app e continua aberto, com a mesma norma. Com o painel aberto, a lista
   // "Seus trabalhos" recolheu; ⌘B (Ctrl+B) a abre por cima.
-  const trabalhos = page.getByRole("navigation", { name: "Seus trabalhos" });
+  const trabalhos = listaDeTrabalhos();
   await expect.element(trabalhos).not.toBeInTheDocument();
   await userEvent.keyboard(NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}");
   await trabalhos.getByRole("button", { name: "Novo", exact: true }).click();

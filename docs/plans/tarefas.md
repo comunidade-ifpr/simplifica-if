@@ -155,7 +155,7 @@ O domínio da revisão já estava separado (`packages/ppc`, `packages/docx`). O 
 | Servidor | cinco layers e duas entradas na lista `fontesDeOcupacao` (`apps/server/src/servidor.ts`); `layerRevisaoPpc` (`handlers.ts`). Saíram na etapa 4 a rota `POST /revisao-ppc/liberar` (hoje `/arquivos/liberar`, que os anexos também usam) e a mensagem "Uma revisão está em andamento" do `Atualizador.ts` |
 | Banco | as tabelas da revisão em `0001_Inicial.ts` (`revisoes_ia`, `blocos_ia`, `tentativas_ia`, `listas_pendencias`, `pendencias_vivas`, `eventos_pendencia`, `acoes_ia`, `copias_comentadas`), sem chave estrangeira para `conversas` |
 | Build | o Worker `trabalhador-ppc` em `apps/desktop/scripts/construir.ts` |
-| Testes | o apoio comum importa o `RevisorPpc` (`apps/server/test/apoio.ts`); `apps/web/src/app.browser.test.tsx` cita a revisão |
+| Testes | o apoio comum importa o `RevisorPpc` (`apps/server/test/apoio.ts`); `apps/web/src/tarefas/tarefas.browser.test.tsx` cita a revisão |
 
 As fichas de `base-conhecimento/revisao-ppc/` ficam na base: o MCP (`pacote_contexto`, `impacto_da_norma`, `ifpr://ficha/`) e o Explorar também as leem.
 
@@ -307,7 +307,7 @@ O que a segunda e a terceira revisão de 26/11 (fronteira do módulo e canal) de
 
 O que a etapa 5 deixou de fora:
 
-- **Testes do catálogo com o único módulo.** Os testes do manifesto e do catálogo (`packages/mcp/test/tarefas.test.ts`, `apps/server/test/catalogo-tarefas.test.ts`, `apps/server/test/tarefas-rpc.test.ts`, `apps/server/test/atualizador.test.ts`, `apps/web/src/tarefas/catalogo.test.ts`, o servidor de teste da interface e o `app.browser.test.tsx`, que abre a tarefa de módulo de teste) usam `revisao-ppc` como o exemplo de módulo: `MODULOS` é uma lista fechada, e uma tarefa de módulo precisa de um módulo que existe. Sem o módulo, eles mudam de exemplo. Com o segundo módulo (etapa 6), ou com um módulo só de teste, deixam de depender deste.
+- **Testes do catálogo com o único módulo.** Os testes do manifesto e do catálogo (`packages/mcp/test/tarefas.test.ts`, `apps/server/test/catalogo-tarefas.test.ts`, `apps/server/test/tarefas-rpc.test.ts`, `apps/server/test/atualizador.test.ts`, `apps/web/src/tarefas/catalogo.test.ts`, o servidor de teste da interface e o `tarefas/tarefas.browser.test.tsx`, que abre a tarefa de módulo de teste) usam `revisao-ppc` como o exemplo de módulo: `MODULOS` é uma lista fechada, e uma tarefa de módulo precisa de um módulo que existe. Sem o módulo, eles mudam de exemplo. Com o segundo módulo (etapa 6), ou com um módulo só de teste, deixam de depender deste.
 - **Citações só pelo nome, fora da lista.** O exemplo das boas-vindas acha a tarefa do módulo pelo nome (`MODULO_EXEMPLO`, em `apps/web/src/tarefas/exemplo.ts`, um texto: sem o módulo, a tarefa não vem no catálogo e o exemplo sai); o nome curto do link `ifpr://revisao-ppc/` vem do módulo, pelo registro que a composição faz (`leitor/linksDeModulo.ts`, que o `nomeCurtoLink` de `apps/web/src/tarefas/textos.ts` consulta); o tipo de link `revisao-ppc` não é de nenhuma lista. Nenhum é import, e nenhum quebra sem o módulo.
 - **As fontes de ocupação mudaram de ordem.** As duas do módulo vêm antes das do núcleo na lista `fontesDeOcupacao`; só muda qual nome vai ao log quando duas estão ocupadas ao mesmo tempo.
 - **O contrato do módulo.** As peças que o módulo usa do núcleo estão em [O módulo hoje](#o-módulo-hoje-etapa-5); viram interface só com o segundo módulo (decisão 8).

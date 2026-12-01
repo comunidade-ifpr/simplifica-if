@@ -91,14 +91,22 @@ export function TelaRevisaoPpc() {
 
   // Sem a janela compacta (⤢, a página recarregada), o `compacto=1` sai, e a revisão volta à tela inteira
   // (com a conversa pedida que ainda não abriu). Saindo da revisão (o modo desliga porque a pessoa foi a
-  // outra tela), a navegação dela vale.
+  // outra tela, ou voltou no histórico), a navegação dela vale. Confere e refaz pela URL de agora, não só pela
+  // desta tela: o modo desliga antes de a tela ver a entrada nova, e o `id` dela traria de volta a revisão que
+  // a pessoa deixou.
   useEffect(() => {
-    if (compacto !== 1 || janelaCompacta.ligada || roteador.state.location.pathname !== "/revisao-ppc") return;
+    const local = roteador.state.location;
+    if (compacto !== 1 || janelaCompacta.ligada || local.pathname !== "/revisao-ppc") return;
+    const agora = validarBusca(local.search);
+    if (agora.compacto !== 1) return;
     void navegar({
-      search: id === undefined ? {} : { id, ...(conversa === undefined ? {} : { conversa }) },
+      search:
+        agora.id === undefined
+          ? {}
+          : { id: agora.id, ...(agora.conversa === undefined ? {} : { conversa: agora.conversa }) },
       replace: true,
     });
-  }, [compacto, janelaCompacta.ligada, id, conversa, navegar, roteador]);
+  }, [compacto, janelaCompacta.ligada, navegar, roteador]);
 
   if (estado.fase === "lendo" && estado.arquivoLendo !== undefined) {
     return <Lendo arquivo={estado.arquivoLendo} etapa={estado.etapaLendo} />;

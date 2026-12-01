@@ -9,11 +9,17 @@
  * (`falsas`), e o resto do app fala com o servidor.
  */
 import type { ResumoConversa } from "@simplifica-if/contratos-app";
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { type Locator, page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
-import { ponteTeste } from "../../test/ponte.ts";
+import {
+  abrirPaleta,
+  iniciarServidorTeste,
+  listaDeTrabalhos,
+  montarApp,
+  painelAoLado,
+  semIngles,
+} from "../../test/navegador.tsx";
+import { ponteDoServidor } from "../../test/ponte.ts";
 import type { Api } from "../conexao/api.ts";
 import { NO_MAC } from "../lib/teclado.ts";
 
@@ -41,32 +47,21 @@ vi.mock("../conexao/api.ts", async (original) => {
   };
 });
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
+const servidor = await iniciarServidorTeste();
 
 afterEach(() => {
   falsas.conversas = undefined;
   vi.useRealTimers();
-  delete window.simplifica;
   window.localStorage.removeItem("simplifica-if:largura-trabalhos");
 });
 
 /** ⌘B no macOS (Ctrl+B é da edição de texto), Ctrl+B nos outros sistemas. */
 const ATALHO_B = NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}";
 
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
-
 const trilho = () => page.getByRole("navigation", { name: "Lugares do app" });
 /** O botão ◧ do cabeçalho, que mostra e esconde a lista. */
 const botaoTrabalhos = () => page.getByRole("banner").getByRole("button", { name: "Seus trabalhos" });
-const trabalhos = () => page.getByRole("navigation", { name: "Seus trabalhos" });
 const caixaDoInicio = () => page.getByRole("textbox", { name: "O que você precisa hoje?" });
-const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 /** A lista ao lado ou por cima (`data-lista-trabalhos`), ou nada. */
 const formaDaLista = () => document.querySelector("[data-lista-trabalhos]")?.getAttribute("data-lista-trabalhos");
 
@@ -90,7 +85,7 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
   // O cabeçalho ficou com a busca, a conexão, a bandeja e o painel: os lugares saíram dele.
   expect(page.getByRole("banner").element().querySelectorAll("nav")).toHaveLength(0);
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "true");
-  expect(botaoTrabalhos().element().getAttribute("aria-controls")).toBe(trabalhos().element().id);
+  await expect.element(botaoTrabalhos()).toHaveAttribute("aria-controls", listaDeTrabalhos().element().id);
   // O trilho só tem lugares: quem mostra e esconde a lista é o botão do cabeçalho.
   expect(trilho().element().querySelectorAll("button")).toHaveLength(0);
   semIngles();
@@ -105,7 +100,7 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
   // O formulário de uma tarefa é do catálogo.
   await app.roteador.navigate({ to: "/tarefa/$nome", params: { nome: "conferir-fundamentacao-normativa" } });
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/tarefa/conferir-fundamentacao-normativa");
-  expect(marcado()).toBe("Tarefas");
+  await expect.poll(marcado).toBe("Tarefas");
   await app.roteador.navigate({ to: "/explorar/normas" });
   await expect.poll(marcado).toBe("Explorar");
   await trilho().getByRole("link", { name: "Configurações", exact: true }).click();
@@ -113,20 +108,20 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
 
   // A conversa (e a revisão) não marca nada no trilho: ela se marca na lista.
   await pedir("Onde está o regulamento de estágio?");
-  expect(marcado()).toBeNull();
+  await expect.poll(marcado).toBeNull();
   await expect
-    .element(trabalhos().getByRole("link", { name: /Onde está o regulamento de estágio/ }))
+    .element(listaDeTrabalhos().getByRole("link", { name: /Onde está o regulamento de estágio/ }))
     .toHaveAttribute("aria-current", "page");
   await app.roteador.navigate({ to: "/revisao-ppc" });
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/revisao-ppc");
-  expect(marcado()).toBeNull();
+  await expect.poll(marcado).toBeNull();
 });
 
 it("“+ Novo” leva ao Início com o foco na caixa, também já no Início, sem nada na URL", async () => {
   await page.viewport(1600, 900);
   await using app = await montarApp(servidor, "/explorar");
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
-  const novo = trabalhos().getByRole("button", { name: "Novo", exact: true });
+  const novo = listaDeTrabalhos().getByRole("button", { name: "Novo", exact: true });
   await novo.click();
   await expect.element(caixaDoInicio()).toHaveFocus();
   expect(app.roteador.state.location.href).toBe("/");
@@ -169,7 +164,7 @@ it("os grupos por data (Hoje, Esta semana, Antes), “Mostrar mais”, o estado 
     ...Array.from({ length: 35 }, (_, i) => conversa(`antes-${i}`, `Conversa antiga ${i + 1}`, dia(10 + i, 12))),
   ];
   await using _app = await montarApp(servidor, "/");
-  const lista = trabalhos();
+  const lista = listaDeTrabalhos();
   const grupo = (nome: string) => lista.getByRole("region", { name: nome });
   await expect.element(grupo("Hoje").getByRole("listitem")).toHaveLength(2);
   await expect.element(grupo("Esta semana").getByRole("listitem")).toHaveLength(1);
@@ -244,53 +239,53 @@ it("no notebook (1366), a lista recolhe sozinha com o painel aberto e volta quan
   await page.viewport(1366, 768);
   await using _app = await montarApp(servidor, "/");
   await pedir("Quais normas tratam da carga horária?");
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   expect(formaDaLista()).toBe("ao-lado");
   const larguraComLista = page.getByRole("main").element().getBoundingClientRect().width;
 
   // O painel aberto (⌘\): a lista recolhe, e o painel fica em coluna, com a tela de pé.
   await userEvent.keyboard("{Control>}\\{/Control}");
   await expect.element(painelAoLado()).toBeVisible();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   expect(painelAoLado().element().closest("[data-painel-app]")?.hasAttribute("data-sobreposto")).toBe(false);
   expect(page.getByRole("main").element().getBoundingClientRect().width).toBeGreaterThanOrEqual(760);
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
 
   // ⌘B (Ctrl+B) abre por cima, com o foco na lista e sem `aria-modal`; Esc fecha, e o foco volta.
   await botaoTrabalhos().click();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   expect(formaDaLista()).toBe("por-cima");
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "true");
-  expect(trabalhos().element().contains(document.activeElement)).toBe(true);
+  await expect.poll(() => listaDeTrabalhos().element().contains(document.activeElement)).toBe(true);
   expect(document.querySelector('[aria-modal="true"]')).toBeNull();
   semIngles();
   await userEvent.keyboard("{Escape}");
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   await expect.element(botaoTrabalhos()).toHaveFocus();
   await expect.element(painelAoLado()).toBeVisible();
 
   // Pelo teclado: ⌘B abre e fecha.
   await userEvent.keyboard(ATALHO_B);
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await userEvent.keyboard(ATALHO_B);
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
 
   // Escolher um item fecha a lista e navega.
   await userEvent.keyboard(ATALHO_B);
-  await trabalhos().getByRole("button", { name: "Novo", exact: true }).click();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await listaDeTrabalhos().getByRole("button", { name: "Novo", exact: true }).click();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   await expect.element(caixaDoInicio()).toHaveFocus();
 
   // O clique fora (na tela) também fecha.
   await userEvent.keyboard(ATALHO_B);
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await page.getByRole("heading", { name: "O que você precisa hoje?" }).click();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
 
   // O painel fechado: a lista volta ao lado sozinha.
   await userEvent.keyboard("{Control>}\\{/Control}");
   await expect.element(painelAoLado()).not.toBeInTheDocument();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   expect(formaDaLista()).toBe("ao-lado");
   expect(page.getByRole("main").element().getBoundingClientRect().width).toBe(larguraComLista);
 });
@@ -300,59 +295,59 @@ it("recolhida à mão, a lista não volta sozinha, e a escolha fica lembrada ao 
   const LIGADA = { continuidade: true } as const;
   {
     await using _app = await montarApp(servidor, "/", LIGADA);
-    await expect.element(trabalhos()).toBeVisible();
+    await expect.element(listaDeTrabalhos()).toBeVisible();
     await botaoTrabalhos().click();
-    await expect.element(trabalhos()).not.toBeInTheDocument();
+    await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
     await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
     // O painel abre e fecha: a lista recolhida à mão não volta.
     await userEvent.keyboard("{Control>}\\{/Control}");
     await expect.element(painelAoLado()).toBeVisible();
     await userEvent.keyboard("{Control>}\\{/Control}");
     await expect.element(painelAoLado()).not.toBeInTheDocument();
-    await expect.element(trabalhos()).not.toBeInTheDocument();
+    await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   }
   {
     // Reaberto: continua recolhida. O botão ◧, com espaço, a traz de volta ao lado.
     await using _app = await montarApp(servidor, "/", LIGADA);
     await expect.element(caixaDoInicio()).toBeVisible();
     await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
-    await expect.element(trabalhos()).not.toBeInTheDocument();
+    await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
     await botaoTrabalhos().click();
-    await expect.element(trabalhos()).toBeVisible();
+    await expect.element(listaDeTrabalhos()).toBeVisible();
     expect(formaDaLista()).toBe("ao-lado");
   }
   // E a volta ao lado também fica lembrada.
   await using _app = await montarApp(servidor, "/", LIGADA);
   await expect.element(caixaDoInicio()).toBeVisible();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
 });
 
 it("na janela mínima (800 × 560), a lista fica sempre por cima", async () => {
   await page.viewport(800, 560);
   await using app = await montarApp(servidor, "/explorar");
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
   const larguraDaTela = page.getByRole("main").element().getBoundingClientRect().width;
 
   await botaoTrabalhos().click();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   expect(formaDaLista()).toBe("por-cima");
   // Por cima: a tela não se espreme.
   expect(page.getByRole("main").element().getBoundingClientRect().width).toBe(larguraDaTela);
   semIngles();
   // O botão ◧ fecha de novo.
   await botaoTrabalhos().click();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
 
   // Uma conversa escolhida na lista por cima abre, e a lista fecha.
   await pedir("O que diz a LDB sobre a frequência mínima?");
   await app.roteador.navigate({ to: "/explorar" });
   await userEvent.keyboard(ATALHO_B);
-  await trabalhos()
+  await listaDeTrabalhos()
     .getByRole("link", { name: /O que diz a LDB sobre a frequência mínima/ })
     .click();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/conversa");
 });
 
@@ -368,7 +363,7 @@ it("em 1280 (Full HD a 150%), o painel padrão encolhe e continua coluna, e a li
   expect(caixaDoPainel.hasAttribute("data-sobreposto")).toBe(false);
   expect(caixaDoPainel.getBoundingClientRect().width).toBe(436);
   expect(page.getByRole("main").element().getBoundingClientRect().width).toBeGreaterThanOrEqual(760);
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -380,21 +375,21 @@ it("na janela estreita, o botão ◧ abre a lista por cima sem fechar o painel p
   await expect.element(painelAoLado()).toBeVisible();
   expect(painelAoLado().element().closest("[data-painel-app]")?.hasAttribute("data-sobreposto")).toBe(true);
   await botaoTrabalhos().click();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await expect.element(painelAoLado()).toBeVisible();
 
   // O foco volta ao botão ◧: ela fica aberta, e o Esc a fecha.
   (botaoTrabalhos().element() as HTMLElement).focus();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
 
   // O foco que sai para a tela fecha a lista, sem voltar para ela.
   await botaoTrabalhos().click();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   const linkDaTela = page.getByRole("main").getByRole("link").first();
   (linkDaTela.element() as HTMLElement).focus();
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
   await expect.element(linkDaTela).toHaveFocus();
 });
 
@@ -403,8 +398,8 @@ it("por cima, o diálogo de apagar fica: o clique fora e ⌘B não fecham a list
   await using _app = await montarApp(servidor, "/");
   await pedir("Uma conversa para o diálogo de apagar");
   await userEvent.keyboard(ATALHO_B);
-  await expect.element(trabalhos()).toBeVisible();
-  await trabalhos()
+  await expect.element(listaDeTrabalhos()).toBeVisible();
+  await listaDeTrabalhos()
     .getByRole("button", { name: "Mais ações da conversa “Uma conversa para o diálogo de apagar”" })
     .click();
   await page.getByRole("menuitem", { name: "Apagar…" }).click();
@@ -419,33 +414,32 @@ it("por cima, o diálogo de apagar fica: o clique fora e ⌘B não fecham a list
   expect(formaDaLista()).toBe("por-cima");
   await dialogo.getByRole("button", { name: "Cancelar" }).click();
   await expect.element(dialogo).not.toBeInTheDocument();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
 
   // Com a paleta aberta, ⌘B não fecha a lista; fechada a paleta, ⌘B volta a agir.
-  await userEvent.keyboard("{Control>}k{/Control}");
+  await abrirPaleta();
   const paleta = page.getByRole("dialog", { name: "Buscar ou ir para…" });
-  await expect.element(paleta).toBeVisible();
   await userEvent.keyboard(ATALHO_B);
   await expect.element(paleta).toBeVisible();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(paleta).not.toBeInTheDocument();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await userEvent.keyboard(ATALHO_B);
-  await expect.element(trabalhos()).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos()).not.toBeInTheDocument();
 });
 
 it("ajustar a largura não muda a forma da lista no meio do gesto; ao soltar, a que não cabe vai para cima, com o foco", async () => {
   // 1100 − 84 = 1016: a lista padrão cabe ao lado na conta exata (1016 − 256 = 760).
   await page.viewport(1100, 760);
   await using _app = await montarApp(servidor, "/explorar");
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   expect(formaDaLista()).toBe("ao-lado");
   const alca = page.getByRole("separator", { name: "Largura de seus trabalhos" });
   (alca.element() as HTMLElement).focus();
   // Pelas setas, mais larga: não cabe mais ao lado, mas a lista fica enquanto o foco está na alça.
   await userEvent.keyboard("{ArrowRight}");
-  await expect.poll(() => trabalhos().element().getBoundingClientRect().width).toBeGreaterThan(256);
+  await expect.poll(() => listaDeTrabalhos().element().getBoundingClientRect().width).toBeGreaterThan(256);
   expect(formaDaLista()).toBe("ao-lado");
   await expect.element(alca).toHaveFocus();
   await userEvent.keyboard("{ArrowRight}");
@@ -465,10 +459,7 @@ it("ajustar a largura não muda a forma da lista no meio do gesto; ao soltar, a 
 });
 
 it("apagar a revisão atualiza “Seus trabalhos” sem navegar: mantendo as conversas e com a Lixeira", async () => {
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-  });
+  ponteDoServidor(servidor, { escolherDocx: async () => servidor.ppc });
   await page.viewport(1600, 900);
   await using app = await montarApp(servidor, "/");
   const { api, revisao } = app.contexto;
@@ -496,7 +487,7 @@ it("apagar a revisão atualiza “Seus trabalhos” sem navegar: mantendo as con
   // lista, sem sair da tela.
   await conversaDaRevisao("Sobre a revisão que fica sem PPC?");
   await app.roteador.navigate({ to: "/revisao-ppc" });
-  const linha = trabalhos().getByRole("link", { name: /Sobre a revisão que fica sem PPC/ });
+  const linha = listaDeTrabalhos().getByRole("link", { name: /Sobre a revisão que fica sem PPC/ });
   await expect.poll(() => linha.element().closest("[data-trabalho]")).not.toBeNull();
   expect(linha.element().querySelector("[data-origem]")).toBeNull();
   await apagarARevisao(false);
@@ -507,7 +498,7 @@ it("apagar a revisão atualiza “Seus trabalhos” sem navegar: mantendo as con
   await conversaDaRevisao("Sobre a revisão que vai para a Lixeira?");
   await app.roteador.navigate({ to: "/" });
   await app.roteador.navigate({ to: "/revisao-ppc" });
-  const daLixeira = trabalhos().getByRole("link", { name: /Sobre a revisão que vai para a Lixeira/ });
+  const daLixeira = listaDeTrabalhos().getByRole("link", { name: /Sobre a revisão que vai para a Lixeira/ });
   await expect.element(daLixeira).toBeVisible();
   await apagarARevisao(true);
   await expect.element(daLixeira).not.toBeInTheDocument();
@@ -519,26 +510,26 @@ it("botão direito e Arquivados: arquiva e desarquiva conversas, também com a l
   await page.viewport(1600, 900);
   await using _app = await montarApp(servidor, "/");
   await pedir("Conversa para arquivar no contexto");
-  const item = trabalhos().getByRole("link", { name: /Conversa para arquivar no contexto/ });
+  const item = listaDeTrabalhos().getByRole("link", { name: /Conversa para arquivar no contexto/ });
   await expect.element(item).toBeVisible();
-  expect(trabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
+  expect(listaDeTrabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
 
   // Botão direito abre o menu de contexto; Arquivar tira da lista ativa e mostra o rodapé "Arquivados".
   await userEvent.click(item, { button: "right" });
   await page.getByRole("menuitem", { name: "Arquivar" }).click();
   await expect.element(item).not.toBeInTheDocument();
-  const rodape = trabalhos().getByRole("button", { name: /Arquivados/ });
+  const rodape = listaDeTrabalhos().getByRole("button", { name: /Arquivados/ });
   await expect.element(rodape).toBeVisible();
   semIngles();
 
   // Abre Arquivados, desarquiva pelo botão direito e volta automaticamente para "Seus trabalhos".
   await rodape.click();
-  await expect.element(trabalhos().getByRole("heading", { name: "Arquivados" })).toBeVisible();
-  const arquivado = trabalhos().getByRole("link", { name: /Conversa para arquivar no contexto/ });
+  await expect.element(listaDeTrabalhos().getByRole("heading", { name: "Arquivados" })).toBeVisible();
+  const arquivado = listaDeTrabalhos().getByRole("link", { name: /Conversa para arquivar no contexto/ });
   await expect.element(arquivado).toBeVisible();
   await userEvent.click(arquivado, { button: "right" });
   await page.getByRole("menuitem", { name: "Desarquivar" }).click();
-  await expect.element(trabalhos().getByRole("heading", { name: "Arquivados" })).not.toBeInTheDocument();
+  await expect.element(listaDeTrabalhos().getByRole("heading", { name: "Arquivados" })).not.toBeInTheDocument();
   await expect.element(item).toBeVisible();
   semIngles();
 
@@ -546,21 +537,21 @@ it("botão direito e Arquivados: arquiva e desarquiva conversas, também com a l
   await page.viewport(800, 560);
   await expect.poll(formaDaLista).toBeUndefined();
   await userEvent.keyboard(ATALHO_B);
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await userEvent.click(item, { button: "right" });
   await expect.element(page.getByRole("menuitem", { name: "Arquivar" })).toBeVisible();
   expect(formaDaLista()).toBe("por-cima");
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("menuitem", { name: "Arquivar" })).not.toBeInTheDocument();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   expect(formaDaLista()).toBe("por-cima");
 
   // Pelo botão ⋯ (descoberta/teclado), arquiva sem fechar a lista por cima.
-  await trabalhos()
+  await listaDeTrabalhos()
     .getByRole("button", { name: "Mais ações da conversa “Conversa para arquivar no contexto”" })
     .click();
   await page.getByRole("menuitem", { name: "Arquivar" }).click();
-  await expect.element(trabalhos()).toBeVisible();
+  await expect.element(listaDeTrabalhos()).toBeVisible();
   await expect.element(item).not.toBeInTheDocument();
-  await expect.element(trabalhos().getByRole("button", { name: /Arquivados/ })).toBeVisible();
+  await expect.element(listaDeTrabalhos().getByRole("button", { name: /Arquivados/ })).toBeVisible();
 });

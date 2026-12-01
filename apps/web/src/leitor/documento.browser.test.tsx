@@ -23,7 +23,6 @@ const buscarNoTexto = (nos: ReadonlyArray<Text>, termo: string) => ocorrencias(i
 const montados: Array<() => void> = [];
 afterEach(() => {
   for (const desmontar of montados.splice(0)) desmontar();
-  delete window.simplifica;
 });
 
 function montar(elemento: React.ReactNode, altura = 400, largura = 500) {
@@ -82,6 +81,7 @@ it("documento de vários blocos: o trecho primeiro, à vista, e no lugar enquant
   await expect.poll(distancia).toBeLessThan(40);
   expect(distancia()).toBeGreaterThanOrEqual(0);
   // todos os blocos se montam, e a ancoragem da rolagem deixa o trecho onde estava
+  // o prazo maior: os blocos se montam no tempo ocioso do navegador, que falta com os arquivos rodando juntos
   await expect.poll(() => conteiner.querySelectorAll(".espaco-reservado").length, { timeout: 10_000 }).toBe(0);
   expect(conteiner.querySelectorAll(".bloco-documento").length).toBeGreaterThan(5);
   expect(distancia()).toBeGreaterThanOrEqual(0);
@@ -344,14 +344,7 @@ it("índice da norma: rola até o item, marca o que está em leitura, abre as se
   // o último título: o texto rola até ele, e o índice o marca
   await indice.getByRole("button", { name: /Título III/ }).click();
   await expect.poll(() => Math.abs(distancia(item(titulo3!.linha)))).toBeLessThan(40);
-  await expect
-    .poll(() =>
-      indice
-        .getByRole("button", { name: /Título III/ })
-        .element()
-        .getAttribute("aria-current"),
-    )
-    .toBe("location");
+  await expect.element(indice.getByRole("button", { name: /Título III/ })).toHaveAttribute("aria-current", "location");
 
   // o capítulo com seções: elas aparecem no índice; a seção marcada quando o texto chega nela
   await indice.getByRole("button", { name: /Cap\. I · DAS FORMAS DE ACESSO/ }).click();
@@ -360,13 +353,8 @@ it("índice da norma: rola até o item, marca o que está em leitura, abre as se
   await indice.getByRole("button", { name: /Seção I · Das Vagas/ }).click();
   await expect.poll(() => Math.abs(distancia(item(secao1!.linha)))).toBeLessThan(40);
   await expect
-    .poll(() =>
-      indice
-        .getByRole("button", { name: /Seção I · Das Vagas/ })
-        .element()
-        .getAttribute("aria-current"),
-    )
-    .toBe("location");
+    .element(indice.getByRole("button", { name: /Seção I · Das Vagas/ }))
+    .toHaveAttribute("aria-current", "location");
   expect(document.getElementById(item(titulo2!.linha))).not.toBeNull();
 
   // "Ir ao art.": o artigo no alto; o que a norma não tem, avisado
@@ -395,16 +383,17 @@ it("norma sem divisões: o índice é a grade com os números dos artigos", asyn
     1200,
   );
   const indice = page.getByRole("navigation", { name: "Neste documento" });
+  const artigo7 = indice.getByRole("button", { name: "Artigo 7", exact: true });
+  await expect.element(artigo7).toBeVisible();
+  // a grade no lugar do campo "Ir ao artigo"
   expect(indice.getByRole("textbox").elements()).toHaveLength(0);
-  await indice.getByRole("button", { name: "Artigo 7", exact: true }).click();
+  await artigo7.click();
   await expect
     .poll(() =>
       Math.abs(document.getElementById("art7")!.getBoundingClientRect().top - conteiner.getBoundingClientRect().top),
     )
     .toBeLessThan(40);
-  await expect
-    .poll(() => indice.getByRole("button", { name: "Artigo 7", exact: true }).element().getAttribute("aria-current"))
-    .toBe("location");
+  await expect.element(artigo7).toHaveAttribute("aria-current", "location");
 });
 
 it("índice de seções do PPC: acompanha a rolagem, abre o link e permite esconder a barra lateral", async () => {
@@ -434,8 +423,8 @@ it("índice de seções do PPC: acompanha a rolagem, abre o link e permite escon
   conteiner.scrollTop = secao5.offsetTop;
   conteiner.dispatchEvent(new Event("scroll"));
   await expect
-    .poll(() => indice.getByRole("button", { name: "Seção 5", exact: true }).element().getAttribute("aria-current"))
-    .toBe("location");
+    .element(indice.getByRole("button", { name: "Seção 5", exact: true }))
+    .toHaveAttribute("aria-current", "location");
 
   // clicar numa seção chama `aoAbrirLink` com o link da seção
   await indice.getByRole("button", { name: "Seção 2", exact: true }).click();

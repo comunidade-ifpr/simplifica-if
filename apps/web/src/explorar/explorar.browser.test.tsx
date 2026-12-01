@@ -5,29 +5,13 @@
  * enviar); as coleções com os filtros; a busca no texto (⌘F/Ctrl+F) da página de uma norma; e, em cada
  * tela, nada em inglês nem jargão (M1.14).
  */
-import { beforeAll, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
 import { NO_MAC } from "../lib/teclado.ts";
 import { NOME_BUSCA, NOME_BUSCA_ATUAL } from "../leitor/busca.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
+import { abrirPaleta, iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../test/navegador.tsx";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
-
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
-
-async function abrirPaleta() {
-  await userEvent.keyboard("{Control>}k{/Control}");
-  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
-  await expect.element(campo).toHaveFocus();
-  return campo;
-}
+const servidor = await iniciarServidorTeste();
 
 it("paleta: uma citação vai direto ao dispositivo destacado na norma", async () => {
   await using app = await montarApp(servidor, "/explorar");
@@ -53,7 +37,7 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   await userEvent.keyboard("{Enter}");
   await expect.element(dialogo).not.toBeInTheDocument();
 
-  expect(app.roteador.state.location.pathname).toBe("/explorar/ver");
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/explorar/ver");
   const norma = page.getByRole("article", { name: "Norma" });
   await expect.element(norma.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
   await expect.element(norma.getByText(/Trecho citado: art\. 20, destacado no texto/)).toBeVisible();
@@ -79,10 +63,8 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   await longo.fill("estágio supervisionado ".repeat(30));
   expect((longo.element() as HTMLInputElement).value.length).toBeLessThanOrEqual(300);
   const janela = page.getByRole("dialog", { name: "Buscar ou ir para…" });
-  await expect
-    .poll(() => janela.element().textContent ?? "")
-    .toMatch(/Nada encontrado|Trechos de normas|Seções de PPC/);
-  expect(janela.element().querySelector('[role="alert"]')).toBeNull();
+  await expect.element(janela).toMatchTextContent(/Nada encontrado|Trechos de normas|Seções de PPC/);
+  expect(janela.getByRole("alert").query()).toBeNull();
   semIngles();
   await userEvent.keyboard("{Escape}");
 });
@@ -111,14 +93,14 @@ it("página de norma: ⌘F (macOS) ou Ctrl+F busca no texto, com a contagem, o p
   // sem acento nem caixa
   await busca.fill("EDUCACAO PROFISSIONAL");
   await expect.element(page.getByText(/^1 de \d+$/)).toBeVisible();
-  expect(CSS.highlights.get(NOME_BUSCA)?.size).toBeGreaterThan(1);
+  await expect.poll(() => CSS.highlights.get(NOME_BUSCA)?.size).toBeGreaterThan(1);
   expect(CSS.highlights.get(NOME_BUSCA_ATUAL)?.size).toBe(1);
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByText(/^2 de \d+$/)).toBeVisible();
   // a atual fica à vista, abaixo da barra presa ao topo
   const barra = document.querySelector("search")!.getBoundingClientRect();
   const atual = [...CSS.highlights.get(NOME_BUSCA_ATUAL)!][0] as Range;
-  expect(atual.getBoundingClientRect().top).toBeGreaterThanOrEqual(barra.bottom);
+  await expect.poll(() => atual.getBoundingClientRect().top).toBeGreaterThanOrEqual(barra.bottom);
   await busca.fill("termo que não existe na norma");
   await expect.element(page.getByText("Nenhum resultado")).toBeVisible();
   semIngles();
@@ -204,7 +186,7 @@ it("paleta: um curso abre a ficha, com a divergência marcada, o Consepe e Pergu
   const antes = await conversas();
   const pagina = app.roteador.state.location.href;
   await page.getByRole("button", { name: "Perguntar à IA sobre isto" }).click();
-  const painel = page.getByRole("complementary", { name: "Painel ao lado" });
+  const painel = painelAoLado();
   const caixa = painel.getByRole("textbox", { name: "Pergunta à IA" });
   await expect.element(caixa).toHaveFocus();
   const fichas = painel.getByRole("region", { name: "Vai junto com a pergunta" });
@@ -251,18 +233,19 @@ it("coleções: a linha do tempo, filtros de cursos, normas, CNCT e Consepe; cam
     .element(tempo.getByText("Define as Diretrizes Curriculares Nacionais Gerais", { exact: false }))
     .not.toBeInTheDocument();
   await tempo.getByRole("link", { name: /^Normas de 2021/ }).click();
-  expect(app.roteador.state.location.search).toMatchObject({ ano: "2021" });
+  await expect.poll(() => app.roteador.state.location.search).toMatchObject({ ano: "2021" });
   await expect.element(page.getByRole("region", { name: "Normas de 2021" })).toBeVisible();
   await expect
     .element(page.getByRole("link", { name: "Resolução CNE/CP nº 2/2026", exact: true }))
     .not.toBeInTheDocument();
   await expect.element(tempo.getByRole("link", { name: /^Normas de 2021/ })).toHaveAttribute("aria-current", "page");
   await tempo.getByRole("link", { name: /^Normas de 2021/ }).click();
-  expect(app.roteador.state.location.search).not.toHaveProperty("ano");
+  await expect.poll(() => app.roteador.state.location.search).not.toHaveProperty("ano");
   await expect.element(page.getByRole("link", { name: "Resolução CNE/CP nº 2/2026", exact: true })).toBeVisible();
   await tempo.getByRole("link", { name: /^Normas de 2021/ }).click();
+  await expect.poll(() => app.roteador.state.location.search).toMatchObject({ ano: "2021" });
   await tempo.getByRole("link", { name: "Todos os anos" }).click();
-  expect(app.roteador.state.location.search).not.toHaveProperty("ano");
+  await expect.poll(() => app.roteador.state.location.search).not.toHaveProperty("ano");
 
   // Cursos: campus, turno e limpar
   await page
@@ -275,7 +258,7 @@ it("coleções: a linha do tempo, filtros de cursos, normas, CNCT e Consepe; cam
   await expect.element(page.getByText("1 de 2 cursos")).toBeVisible();
   await filtros.getByLabelText("Turno").selectOptions("noturno");
   await expect.element(page.getByRole("link", { name: "Técnico em Enfermagem" })).toBeVisible();
-  expect(app.roteador.state.location.search).toMatchObject({ campus: "curitiba", turno: "noturno" });
+  await expect.poll(() => app.roteador.state.location.search).toMatchObject({ campus: "curitiba", turno: "noturno" });
   await filtros.getByLabelText("Filtrar pelo nome").fill("física");
   await expect.element(page.getByText("Nada com esses filtros.")).toBeVisible();
   semIngles();
@@ -398,7 +381,9 @@ it("comparar normas: do leitor e da paleta, com o aviso de rascunho, a relação
 
   // o rótulo abre o dispositivo no leitor
   await novos.getByRole("button", { name: "Art. 71" }).click();
-  expect(app.roteador.state.location.search).toEqual({ link: "ifpr://norma/br/cne-cp/res/2026/2#art71" });
+  await expect
+    .poll(() => app.roteador.state.location.search)
+    .toEqual({ link: "ifpr://norma/br/cne-cp/res/2026/2#art71" });
 
   // pela paleta, de uma norma rolada para baixo: a comparação abre no topo
   const rolagem = document.querySelector<HTMLElement>("[data-rolagem-explorar]")!;
@@ -420,7 +405,7 @@ it("comparar normas: do leitor e da paleta, com o aviso de rascunho, a relação
   await comparar.getByRole("option").click();
   await expect.element(page.getByRole("heading", { level: 2, name: titulo })).toBeVisible();
   expect(app.roteador.state.location.search).toEqual({ a: "br/cne-cp/res/2021/1", b: "br/cne-cp/res/2026/2" });
-  expect(rolagem.scrollTop).toBe(0);
+  await expect.poll(() => rolagem.scrollTop).toBe(0);
   // a aba Normas fica marcada na comparação
   await expect
     .element(page.getByRole("navigation", { name: "Coleções" }).getByRole("link", { name: /^Normas/ }))
@@ -432,7 +417,7 @@ it("comparar normas pelo leitor do painel: o link troca a tela, e o painel segue
   await using app = await montarApp(servidor, "/explorar");
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
   app.contexto.painel.abrirLink("ifpr://norma/br/cne-cp/res/2026/2");
-  const painel = page.getByRole("complementary", { name: "Painel ao lado" });
+  const painel = painelAoLado();
   await painel.getByRole("link", { name: "Comparar com a anterior" }).click();
 
   const titulo = "Resolução CNE/CP nº 1/2021 ⇄ Resolução CNE/CP nº 2/2026";

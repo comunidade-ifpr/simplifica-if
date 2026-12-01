@@ -6,37 +6,18 @@
  * a revisão apagada, que tira os links de critério dela do painel. O "Neste PPC" acompanha a pendência
  * marcada como feita, e "Ir à pendência" vale de outra tela, sem a revisão aberta e na coluna compacta.
  */
-import type { JanelaDesktop } from "@simplifica-if/contratos-app/ponte";
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../../test/navegador.tsx";
-import { ponteTeste } from "../../../test/ponte.ts";
+import { iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../../test/navegador.tsx";
+import { escolherOPpc, ponteDaRevisao } from "./apoio-navegador.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
-});
-
-afterEach(() => {
-  delete window.simplifica;
-});
-
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
-
-const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
+const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 
 it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pendência; some com a revisão apagada", async () => {
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-  });
+  ponteDaRevisao(servidor);
   await page.viewport(1440, 900);
   await using app = await montarApp(servidor, "/revisao-ppc");
-  await page.getByRole("button", { name: "Escolher o PPC" }).click();
+  const lista = (await escolherOPpc(app.contexto.revisao)).id;
   const linha = page.getByRole("button", { name: /O AEE aparece como componente/ });
   await linha.click();
 
@@ -62,7 +43,6 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   // As normas do "Por que" são da base: abrem no Ler.
   const porQue = ficha.getByRole("region", { name: "Por que" });
   await expect.element(porQue.getByRole("button", { name: /^Nota/ })).toBeVisible();
-  const lista = app.contexto.revisao.obter().lista!.id;
   expect(app.contexto.painel.obter().historico.links).toContain(`ifpr://revisao-ppc/${lista}/criterio/CT-CURR-22`);
   expect(page.getByRole("heading", { name: "Revisar um PPC" }).element()).toBeTruthy();
   semIngles();
@@ -107,20 +87,13 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
 });
 
 it("Neste PPC: a pendência feita; Ir à pendência de outra tela, sem a revisão aberta e na coluna compacta", async () => {
-  const compacta = vi.fn(async (ligar: boolean) => ligar);
-  const janela: JanelaDesktop = { ...ponteTeste().janela, compacta };
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-    abrirDocumento: async () => {},
-    janela,
-  });
+  // A janela da ponte de teste liga o modo compacto, como o desktop.
+  ponteDaRevisao(servidor, { abrirDocumento: async () => {} });
   await page.viewport(1440, 900);
   await using app = await montarApp(servidor, "/revisao-ppc");
-  await page.getByRole("button", { name: "Escolher o PPC" }).click();
+  const lista = (await escolherOPpc(app.contexto.revisao)).id;
   const linha = page.getByRole("button", { name: /O AEE aparece como componente/ });
   await linha.click();
-  const lista = app.contexto.revisao.obter().lista!.id;
 
   // Marcada como feita com a ficha aberta, a pendência passa a dizer "Feito" no "Neste PPC".
   await page.getByRole("button", { name: "CT-CURR-22 · O que este critério confere" }).click();
@@ -135,7 +108,7 @@ it("Neste PPC: a pendência feita; Ir à pendência de outra tela, sem a revisã
   await app.roteador.navigate({ to: "/" });
   await expect.element(linha).not.toBeInTheDocument();
   await neste.getByRole("button", { name: "Ir à pendência" }).click();
-  await vi.waitFor(() => expect(app.roteador.state.location.pathname).toBe("/revisao-ppc"));
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/revisao-ppc");
   await expect.element(linha).toHaveAttribute("aria-expanded", "true");
   await expect.element(linha).toHaveFocus();
 
@@ -143,7 +116,7 @@ it("Neste PPC: a pendência feita; Ir à pendência de outra tela, sem a revisã
   app.contexto.revisao.sair();
   await app.roteador.navigate({ to: "/" });
   await neste.getByRole("button", { name: "Ir à pendência" }).click();
-  await vi.waitFor(() => expect(app.roteador.state.location.search).toMatchObject({ id: lista }));
+  await expect.poll(() => app.roteador.state.location.search).toMatchObject({ id: lista });
   await expect.element(linha).toHaveAttribute("aria-expanded", "true");
   await expect.element(linha).toHaveFocus();
 
@@ -151,7 +124,7 @@ it("Neste PPC: a pendência feita; Ir à pendência de outra tela, sem a revisã
   app.contexto.revisao.alternarPendencia(app.contexto.revisao.obter().aberta!);
   app.contexto.painel.fechar();
   await page.getByRole("button", { name: "Corrigir no Word" }).click();
-  await vi.waitFor(() => expect(app.roteador.state.location.search).toMatchObject({ compacto: 1 }));
+  await expect.poll(() => app.roteador.state.location.search).toMatchObject({ compacto: 1 });
   await page.viewport(380, 760);
   app.contexto.painel.abrirLink(`ifpr://revisao-ppc/${lista}/criterio/CT-CURR-22`);
   await neste.getByRole("button", { name: "Ir à pendência" }).click();

@@ -4,41 +4,26 @@
  * (`salvarNoWord`) e a lista se atualiza sozinha, pelo vigia do servidor e sem IA, com a linha do que mudou e
  * a pendência resolvida riscada e realçada; "Abrir no Word" passa a abrir o arquivo acompanhado.
  */
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp, salvarNoWord } from "../../../test/navegador.tsx";
-import { ponteTeste } from "../../../test/ponte.ts";
+import { iniciarServidorTeste, montarApp, salvarNoWord, semIngles } from "../../../test/navegador.tsx";
+import { escolherOPpc, ponteDaRevisao } from "./apoio-navegador.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
-});
-
-afterEach(() => {
-  delete window.simplifica;
-});
+const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 
 it("Acompanhar no Word: o salvamento é conferido sem IA, e a lista mostra o que mudou", async () => {
   const abrirDocumento = vi.fn(async (_caminho: string) => {});
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-    abrirDocumento,
-  });
+  ponteDaRevisao(servidor, { abrirDocumento });
   await page.viewport(1280, 900);
-  await using _app = await montarApp(servidor, "/revisao-ppc");
-  await page.getByRole("button", { name: "Escolher o PPC" }).click();
-  await expect.element(page.getByText("PPC de teste.docx", { exact: true })).toBeVisible();
+  await using app = await montarApp(servidor, "/revisao-ppc");
+  await escolherOPpc(app.contexto.revisao);
   const aee = page.getByRole("button", { name: /O AEE aparece como componente/ });
-  await expect.element(aee).toBeVisible();
 
   // "Corrigir no Word": a cópia comentada abre no Word, e a linha do acompanhamento aparece.
   await page.getByRole("button", { name: "Corrigir no Word" }).click();
   const copiaDaRevisao =
     /\/PPC de teste - revisão prévia \(Simplifica IF\) \d{4}-\d{2}-\d{2} \d{2}h\d{2}( \(\d+\))?\.docx$/;
-  await vi.waitFor(() => expect(abrirDocumento).toHaveBeenCalledWith(expect.stringMatching(copiaDaRevisao)));
+  await expect.poll(() => abrirDocumento).toHaveBeenCalledWith(expect.stringMatching(copiaDaRevisao));
   const copia = abrirDocumento.mock.calls.at(-1)![0] as string;
   // No desktop, a revisão vira a coluna ao lado do Word (`compacta.browser.test.tsx`); ⤢ volta à tela inteira.
   await page.getByRole("button", { name: "Voltar ao app inteiro" }).click();
@@ -49,15 +34,15 @@ it("Acompanhar no Word: o salvamento é conferido sem IA, e a lista mostra o que
   await expect.element(page.getByRole("button", { name: "Corrigir no Word" })).toBeVisible();
 
   // O Word salva a versão sem o AEE na matriz. Sem a volta à janela: quem vê o salvamento é o vigia do servidor
-  // (o `fs.watch` da pasta, com a espera de 2 s).
+  // (o `fs.watch` da pasta, com a espera de 2 s): o prazo dela mais o da conferência, com a suíte rodando junto.
   await salvarNoWord(servidor.ppcSalvo, copia);
   const linha = acompanhamento.getByRole("status");
-  await vi.waitFor(() => expect(linha.element().textContent).toMatch(/^Salvo às \d{2}:\d{2} · 1 ponto resolvido/), {
-    timeout: 20_000,
-  });
+  await expect
+    .poll(() => linha.query()?.textContent, { timeout: 15_000 })
+    .toMatch(/^Salvo às \d{2}:\d{2} · 1 ponto resolvido/);
   // A pendência que o salvamento resolveu sai riscada, com o realce.
   await expect.element(aee.getByText("Resolvido ao salvar")).toBeVisible();
-  await vi.waitFor(() => expect(aee.element().querySelector(".line-through")).not.toBeNull());
+  await expect.poll(() => aee.element().querySelector(".line-through")).not.toBeNull();
   // O arquivo revisado continua o mesmo, no cabeçalho.
   await expect.element(page.getByText("PPC de teste.docx", { exact: true })).toBeVisible();
 
@@ -65,6 +50,6 @@ it("Acompanhar no Word: o salvamento é conferido sem IA, e a lista mostra o que
   abrirDocumento.mockClear();
   await page.getByRole("button", { name: "Mais ações do documento" }).click();
   await page.getByRole("menuitem", { name: "Abrir cópia comentada" }).click();
-  await vi.waitFor(() => expect(abrirDocumento).toHaveBeenCalledWith(copia));
-  expect(achadosDaTela()).toEqual([]);
+  await expect.poll(() => abrirDocumento).toHaveBeenCalledWith(copia);
+  semIngles();
 });

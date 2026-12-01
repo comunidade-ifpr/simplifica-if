@@ -132,9 +132,8 @@ const viva: PendenciaViva = {
   julgadaPor: null,
 };
 
-const abertos: string[] = [];
-
 it("a linha recolhida mostra só o título, em até duas linhas; aberta, a explicação com as quebras, o que falta em lista e o trecho com 'Copiar trecho'", async () => {
+  const abertos: string[] = [];
   const revisao = new ControleRevisao({} as Api, {
     inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
   });

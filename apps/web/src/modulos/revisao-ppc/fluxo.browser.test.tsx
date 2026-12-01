@@ -3,38 +3,18 @@
  * a revisão prévia sem IA, com o Worker de verdade e a ponte do desktop simulada (o diálogo devolve o PPC
  * sintético do servidor de teste), do cartão do Início ao resultado, e o arquivo que não existe.
  */
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../../test/navegador.tsx";
-import { ponteTeste } from "../../../test/ponte.ts";
+import { abrirPaleta, iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../../test/navegador.tsx";
 import { NO_MAC } from "../../lib/teclado.ts";
+import { ponteDaRevisao } from "./apoio-navegador.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
-});
-
-// A ponte do desktop simulada só vale no teste que a monta.
-afterEach(() => {
-  delete window.simplifica;
-});
-
-/** Nenhum texto em inglês nem jargão técnico na tela (M1.14; `achadosDaTela`, em `test/ingles.ts`). */
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
+const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 
 it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, a lista por tema e a cópia comentada", async () => {
   const abrirDocumento = vi.fn(async (_caminho: string) => {});
   const mostrarNaPasta = vi.fn(async (_caminho: string) => {});
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-    abrirDocumento,
-    mostrarNaPasta,
-  });
+  ponteDaRevisao(servidor, { abrirDocumento, mostrarNaPasta });
   await page.viewport(1366, 900);
   await using app = await montarApp(servidor);
 
@@ -100,7 +80,7 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/explorar/ver");
   app.roteador.history.back();
   await fonte.click();
-  await expect.element(page.getByRole("complementary", { name: "Painel ao lado" })).toBeVisible();
+  await expect.element(painelAoLado()).toBeVisible();
   // "Ver no PPC": o texto convertido do arquivo, no painel, com o trecho da pendência destacado.
   await page.getByRole("button", { name: "Ver no PPC" }).click();
   const revisado = page.getByRole("article", { name: "PPC em revisão" });
@@ -159,11 +139,11 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   const copiaDaRevisao = new RegExp(
     `^${servidor.pasta.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/PPC de teste - revisão prévia \\(Simplifica IF\\) \\d{4}-\\d{2}-\\d{2} \\d{2}h\\d{2}\\.docx$`,
   );
-  await vi.waitFor(() => expect(abrirDocumento).toHaveBeenCalledWith(expect.stringMatching(copiaDaRevisao)));
+  await expect.poll(() => abrirDocumento).toHaveBeenCalledWith(expect.stringMatching(copiaDaRevisao));
   const comentado = abrirDocumento.mock.calls.at(-1)![0] as string;
   await page.getByRole("button", { name: "Mais ações do documento" }).click();
   await page.getByRole("menuitem", { name: "Mostrar na pasta" }).click();
-  await vi.waitFor(() => expect(mostrarNaPasta).toHaveBeenCalledWith(comentado));
+  await expect.poll(() => mostrarNaPasta).toHaveBeenCalledWith(comentado);
 
   // "Qual é o curso?": a escolha no CNCT revisa de novo, e o bloqueio sai.
   await page.getByRole("combobox", { name: "Qual é o curso?" }).fill("enferm");
@@ -184,23 +164,20 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await expect.element(confirmacao).not.toBeInTheDocument();
   // Com o PPC no painel, apagar o tira de lá também.
   await page.getByRole("button", { name: "Ver PPC" }).click();
-  const painelLeitura = page.getByRole("complementary", { name: "Painel ao lado" });
+  const painelLeitura = painelAoLado();
   await expect.element(painelLeitura.getByRole("article", { name: "PPC em revisão" })).toBeVisible();
   await page.getByRole("button", { name: "Mais ações do documento" }).click();
   await page.getByRole("menuitem", { name: "Apagar esta revisão" }).click();
   await page.getByRole("button", { name: "Apagar a revisão" }).click();
   await expect.element(page.getByRole("button", { name: "Escolher o PPC" })).toBeVisible();
   await expect.element(painelLeitura).not.toBeInTheDocument();
-  // A revisão apagada sai das revisões recentes.
+  // A revisão apagada sai das revisões recentes (este é o primeiro teste do arquivo: não há outras no servidor).
   await expect.element(page.getByRole("heading", { name: "Revisões recentes" })).not.toBeInTheDocument();
   semIngles();
 });
 
 it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a revisão fica na tela", async () => {
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-  });
+  ponteDaRevisao(servidor);
   await page.viewport(1366, 768);
   await using app = await montarApp(servidor, "/revisao-ppc");
   await page.getByRole("button", { name: "Escolher o PPC" }).click();
@@ -211,10 +188,7 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
   await expect.element(primeira).toBeVisible();
   expect(primeira.element().getBoundingClientRect().bottom).toBeLessThan(768);
 
-  await userEvent.keyboard("{Control>}k{/Control}");
-  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
-  await expect.element(campo).toHaveFocus();
-  await campo.fill("Res. 2/2026");
+  await (await abrirPaleta()).fill("Res. 2/2026");
   const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   // a dica diz onde Enter abre, e como abrir na tela
@@ -224,7 +198,7 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
   await expect.element(dialogo).not.toBeInTheDocument();
 
   // A norma no painel do app; a revisão continua na tela, na mesma rota.
-  const painel = page.getByRole("complementary", { name: "Painel ao lado" });
+  const painel = painelAoLado();
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/revisao-ppc");
   await expect.element(frase).toBeVisible();
@@ -238,18 +212,14 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
   await expect.element(painel).toBeVisible();
 
   // Shift+Enter abre na página do Explorar, como fora da revisão.
-  await userEvent.keyboard("{Control>}k{/Control}");
-  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  await (await abrirPaleta()).fill("Res. CNE/CP 1/2021, art. 20");
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/explorar/ver");
 });
 
 it("Revisar um PPC: arquivo que não existe, com a mensagem do servidor em português", async () => {
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => `${servidor.pasta}/não existe.docx`,
-  });
+  ponteDaRevisao(servidor, { escolherDocx: async () => `${servidor.pasta}/não existe.docx` });
   await using app = await montarApp(servidor, "/revisao-ppc");
   await page.getByRole("button", { name: "Escolher o PPC" }).click();
   await expect.element(page.getByText("O arquivo não foi encontrado ou não pode ser lido.")).toBeVisible();

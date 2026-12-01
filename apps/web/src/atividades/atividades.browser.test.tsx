@@ -9,50 +9,27 @@
  * a bandeja que esvaziou aberta não reabre sozinha; o cartão de um limite antigo não oferece outra IA; e a
  * ficha tirada da caixa da continuação não volta.
  */
-import type { AvisoSistema, JanelaDesktop } from "@simplifica-if/contratos-app/ponte";
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import type { AvisoSistema } from "@simplifica-if/contratos-app/ponte";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
 import type { Api } from "../conexao/api.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
-import { ponteTeste } from "../../test/ponte.ts";
+import { conversaDaAtividade } from "./ControleAtividades.ts";
+import { iniciarServidorTeste, listaDeTrabalhos, montarApp, painelAoLado, semIngles } from "../../test/navegador.tsx";
+import { ponteDoServidor } from "../../test/ponte.ts";
 import { avisosDoSistemaLigados } from "../tarefas/perfil.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste({ atrasoLogin: 50 });
-});
-
-afterEach(() => {
-  delete window.simplifica;
-  vi.restoreAllMocks();
-});
-
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
+const servidor = await iniciarServidorTeste({ atrasoLogin: 50 });
 
 /** A ponte do desktop com o aviso e o selo do sistema guardados para o teste. */
 function ponteComAvisos() {
   const avisos: Array<AvisoSistema> = [];
   const selos: Array<number> = [];
-  const janela: JanelaDesktop = {
-    plataforma: "darwin",
-    continuidade: "completa",
-    abrirJanela: async () => {},
-    telaCheia: async () => false,
-    aoMudarTelaCheia: () => () => {},
-    temaDoApp: async () => {},
-    aoAtalhoDoMenu: () => () => {},
+  const ponte = ponteDoServidor(servidor);
+  ponte.janela = {
+    ...ponte.janela,
     avisar: async (aviso) => void avisos.push(aviso),
     selo: async (contagem) => void selos.push(contagem),
-    aoAbrirRota: () => () => {},
-    compacta: async () => false,
-    naFrente: async () => {},
-    antesDeSair: () => () => {},
   };
-  window.simplifica = ponteTeste({ janela });
   return { avisos, selos };
 }
 
@@ -105,7 +82,7 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
   const itemEscreve = bandeja.getByRole("button", { name: /Conversa “Pode escrever o resumo\?”/ });
   await expect.element(itemDemorada).toBeVisible();
   expect(itemDemorada.element().textContent).toMatch(/respondendo há \d+ s$/);
-  await expect.poll(() => itemEscreve.element().textContent).toMatch(/pede permissão$/);
+  await expect.element(itemEscreve).toMatchTextContent(/pede permissão$/);
   // O mesmo texto do pedido na conversa.
   await expect.element(bandeja.getByText("A IA pede permissão: Alterar arquivos")).toBeVisible();
   await expect.element(bandeja.getByText("Escrever resumo.md na pasta de trabalho")).toBeVisible();
@@ -124,7 +101,7 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
 
   // Permitir pela bandeja: a conversa termina e fica "resposta pronta", sem trocar de tela.
   await bandeja.getByRole("button", { name: "Permitir" }).click();
-  await expect.poll(() => itemEscreve.element().textContent).toMatch(/resposta pronta$/);
+  await expect.element(itemEscreve).toMatchTextContent(/resposta pronta$/);
   await expect.poll(() => avisos).toContainEqual({ tipo: "resposta", rota: `/conversa?id=${escreve}` });
   expect(app.roteador.state.location.pathname).toBe("/explorar");
   const conversa = await api.chamar((c) => c["conversa.carregar"]({ sessao: escreve }));
@@ -135,10 +112,9 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
   await expect.element(page.getByRole("log", { name: "Mensagens" }).getByText("Escrevi o resumo.md.")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Em andamento: 1 em andamento" })).toBeVisible();
   // A lista "Seus trabalhos" diz o que a demorada faz.
-  const lista = page.getByRole("navigation", { name: "Seus trabalhos" });
   await expect
-    .poll(() => lista.getByRole("link", { name: /Esta resposta demora/ }).element().textContent)
-    .toMatch(/Respondendo/);
+    .element(listaDeTrabalhos().getByRole("link", { name: /Esta resposta demora/ }))
+    .toMatchTextContent(/Respondendo/);
 
   await api.chamar((c) => c["conversa.interromper"]({ sessao: demorada }));
   await expect.element(page.getByRole("button", { name: /^Em andamento/ })).not.toBeInTheDocument();
@@ -210,9 +186,9 @@ it("a conversa ao lado levada à tela cheia e continuada com outra IA: o painel 
   expect(nova).not.toBe(sessao);
 
   // O painel segue a conversa nova: a aba não reabre a antiga ao lado da nova, e "Trazer de volta" vale.
-  expect(painel.obter().conversa).toMatchObject({ id: nova, voltarPara: "/explorar" });
+  await expect.poll(() => painel.obter().conversa).toMatchObject({ id: nova, voltarPara: "/explorar" });
   painel.mostrar("conversar");
-  const aoLado = page.getByRole("complementary", { name: "Painel ao lado" });
+  const aoLado = painelAoLado();
   await expect.element(aoLado.getByText("Aberta na tela cheia.")).toBeVisible();
   semIngles();
   await aoLado.getByRole("button", { name: "Trazer de volta" }).click();
@@ -259,10 +235,16 @@ it("o aviso desligado não sai numa tela que não lê as preferências, e a band
     expect(await avisosDoSistemaLigados(api)).toBe(false);
     expect(avisos).toEqual([]);
 
-    // As respostas prontas dos testes anteriores saem (vistas): a bandeja fica só com o pedido.
+    // O que os testes anteriores deixaram na bandeja sai (o que responde para, o resto fica visto): ela
+    // fica só com o pedido.
     for (const atividade of app.contexto.atividades.obter().atividades) {
-      const id = atividade.id.replace(/^conversa:/, "");
-      if (id !== escreve) await api.chamar((c) => c["conversa.marcarVista"]({ sessao: id }));
+      const sessao = conversaDaAtividade(atividade);
+      if (sessao === undefined || sessao === escreve) continue;
+      await api.chamar((c) =>
+        atividade.situacao === "andamento"
+          ? c["conversa.interromper"]({ sessao })
+          : c["conversa.marcarVista"]({ sessao }),
+      );
     }
     const botao = page.getByRole("button", { name: "Em andamento: 1 pede permissão" });
     await botao.click();
@@ -315,5 +297,5 @@ it("o cartão de um limite antigo não oferece outra IA; a ficha tirada da caixa
   await app.roteador.navigate({ to: "/" });
   await app.roteador.navigate({ to: "/conversa", search: { id: nova } });
   await expect.element(page.getByRole("textbox", { name: "Mensagem" })).toHaveValue("Chegou ao limite de uso agora?");
-  expect(page.getByRole("region", { name: "Vai junto com a pergunta" }).elements()).toEqual([]);
+  expect(page.getByRole("region", { name: "Vai junto com a pergunta" }).query()).toBeNull();
 });

@@ -7,7 +7,7 @@
 import { type ReactNode, useRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it } from "vite-plus/test";
 import "../index.css";
 import { Pagina } from "../components/Pagina.tsx";
 import { esquecerRolagens, useRolagemLembrada } from "./rolagem.ts";
@@ -61,9 +61,9 @@ async function crescerEEsperar(mudar: () => void): Promise<void> {
   let avisos = 0;
   const medidor = new ResizeObserver(() => void (avisos += 1));
   medidor.observe(rolagem().firstElementChild!);
-  await vi.waitFor(() => expect(avisos).toBe(1));
+  await expect.poll(() => avisos).toBe(1);
   mudar();
-  await vi.waitFor(() => expect(avisos).toBe(2));
+  await expect.poll(() => avisos).toBe(2);
   medidor.disconnect();
 }
 

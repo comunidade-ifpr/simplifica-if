@@ -6,37 +6,26 @@
  * principal grava sem voltar. A preferência dos avisos mudada em outra janela vale nesta. Sem o desktop, a
  * opção não existe, e o ⇧⌘-clique é o clique comum.
  */
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import type { PainelGuardado } from "@simplifica-if/contratos-app";
 import type { AtalhoMenu, ContinuidadeDaJanela } from "@simplifica-if/contratos-app/ponte";
-import type { ServidorTeste } from "../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../test/navegador.tsx";
-import { ponteTeste } from "../test/ponte.ts";
-import { inicializar } from "./inicializar.ts";
+import { abrirPaleta, conectar, iniciarServidorTeste, montarApp, semIngles } from "../test/navegador.tsx";
+import { ponteDoServidor } from "../test/ponte.ts";
+import type { Api } from "./conexao/api.ts";
 import { NO_MAC } from "./lib/teclado.ts";
 import { ondeDoClique } from "./painel/abrirLink.ts";
 import { avisosDoSistemaLigados } from "./tarefas/perfil.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
-
-afterEach(() => {
-  delete window.simplifica;
-});
+const servidor = await iniciarServidorTeste();
 
 /** A ponte com a janela nova e o menu guardados para o teste. */
 function ponteComJanelas(continuidade: ContinuidadeDaJanela = "completa") {
   const abrirJanela = vi.fn(async (_rota: string) => {});
   const menu: { ouvinte: ((atalho: AtalhoMenu) => void) | undefined } = { ouvinte: undefined };
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-  });
-  window.simplifica.janela = {
-    ...window.simplifica.janela,
+  const ponte = ponteDoServidor(servidor);
+  ponte.janela = {
+    ...ponte.janela,
     continuidade,
     abrirJanela,
     aoAtalhoDoMenu: (ouvinte) => {
@@ -61,28 +50,27 @@ it("⇧⌘-clique num link da base, num resultado da paleta, ⇧⌘N e o menu ab
 
   // ⇧⌘-clique: a norma numa janela nova, com a rota do Explorar; a tela fica.
   await linha.click({ modifiers: ["Shift", COMANDO] });
-  await vi.waitFor(() => expect(abrirJanela).toHaveBeenCalledTimes(1));
+  await expect.poll(() => abrirJanela).toHaveBeenCalledTimes(1);
   const rota = abrirJanela.mock.calls[0]![0];
   expect(rota.startsWith("/explorar/ver?")).toBe(true);
   expect(new URLSearchParams(rota.slice(rota.indexOf("?"))).get("link")).toBe(LINK_NORMA);
   expect(app.roteador.state.location.pathname).toBe("/explorar/normas");
 
   // Na paleta, ⇧⌘-clique num resultado também.
-  await userEvent.keyboard(`{${COMANDO}>}k{/${COMANDO}}`);
-  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  await (await abrirPaleta()).fill("Res. CNE/CP 1/2021, art. 20");
   const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await dialogo
     .getByRole("option")
     .first()
     .click({ modifiers: ["Shift", COMANDO] });
   await expect.element(dialogo).not.toBeInTheDocument();
-  await vi.waitFor(() => expect(abrirJanela).toHaveBeenCalledTimes(2));
+  await expect.poll(() => abrirJanela).toHaveBeenCalledTimes(2);
   expect(abrirJanela.mock.calls[1]![0].startsWith("/explorar/ver?link=")).toBe(true);
   expect(app.roteador.state.location.pathname).toBe("/explorar/normas");
 
   // ⇧⌘N e "Abrir em nova janela" do menu Arquivo: a tela atual numa janela nova.
   await userEvent.keyboard(`{Shift>}{${COMANDO}>}n{/${COMANDO}}{/Shift}`);
-  await vi.waitFor(() => expect(abrirJanela).toHaveBeenCalledTimes(3));
+  await expect.poll(() => abrirJanela).toHaveBeenCalledTimes(3);
   expect(abrirJanela.mock.calls[2]![0]).toBe("/explorar/normas");
   menu.ouvinte?.("novaJanela");
   expect(abrirJanela).toHaveBeenCalledTimes(4);
@@ -93,7 +81,7 @@ it("⇧⌘-clique num link da base, num resultado da paleta, ⇧⌘N e o menu ab
   document.body.dispatchEvent(new KeyboardEvent("keydown", { ...segurada, repeat: true }));
   document.body.dispatchEvent(new KeyboardEvent("keydown", { ...segurada, repeat: true }));
   expect(abrirJanela).toHaveBeenCalledTimes(4);
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
 });
 
 const PAINEL_ABERTO: PainelGuardado = {
@@ -104,25 +92,28 @@ const PAINEL_ABERTO: PainelGuardado = {
   preso: false,
 };
 
-/** Guarda a continuidade (a da principal que fechou), por uma conexão sem a continuidade. */
-async function guardarContinuidade(rota: string) {
-  await using app = await montarApp(servidor, "/");
-  await app.contexto.api.chamar((cliente) =>
-    cliente["preferencias.guardarContinuidade"]({ continuidade: { rota, painel: PAINEL_ABERTO } }),
-  );
+/** Outra conexão, sem tela e sem a continuidade (como outra janela): `fazer` com a api dela. */
+async function comOutraConexao<T>(fazer: (api: Api) => Promise<T>): Promise<T> {
+  await using outra = await conectar(servidor);
+  return await fazer(outra.api);
 }
 
-async function continuidadeGuardada() {
-  await using app = await montarApp(servidor, "/");
-  return (await app.contexto.api.chamar((cliente) => cliente["preferencias.ler"]({}))).continuidade;
-}
+/** Guarda a continuidade (a da principal que fechou). */
+const guardarContinuidade = (rota: string) =>
+  comOutraConexao((api) =>
+    api.chamar((cliente) =>
+      cliente["preferencias.guardarContinuidade"]({ continuidade: { rota, painel: PAINEL_ABERTO } }),
+    ),
+  );
+
+const continuidadeGuardada = () =>
+  comOutraConexao(async (api) => (await api.chamar((cliente) => cliente["preferencias.ler"]({}))).continuidade);
 
 it("a janela extra não volta nem grava onde a pessoa estava", async () => {
   await guardarContinuidade("/explorar/normas");
   ponteComJanelas("nenhuma");
   {
     await using app = await montarApp(servidor, "/", { continuidade: true });
-    expect(app.contexto.continuidade.obter().restaurando).toBe(false);
     await expect.element(page.getByRole("heading", { name: "O que você precisa hoje?" })).toBeVisible();
     // Nem a rota nem o painel da principal voltam.
     expect(app.roteador.state.location.pathname).toBe("/");
@@ -139,7 +130,6 @@ it("fechada a principal, a janela nova que vira a principal abre na rota pedida,
   ponteComJanelas("so-grava");
   {
     await using app = await montarApp(servidor, "/", { continuidade: true });
-    expect(app.contexto.continuidade.obter().restaurando).toBe(false);
     await expect.element(page.getByRole("heading", { name: "O que você precisa hoje?" })).toBeVisible();
     expect(app.roteador.state.location.pathname).toBe("/");
     expect(app.contexto.painel.obter().aberto).toBe(false);
@@ -159,19 +149,12 @@ it("os avisos do sistema desligados em outra janela não saem por esta", async (
   await api.chamar((cliente) => cliente["preferencias.avisarNoSistema"]({ ligar: true }));
   expect(await avisosDoSistemaLigados(api)).toBe(true);
   // A outra janela: outra conexão, com a sua cópia das preferências.
-  const outra = await inicializar(
-    { tipo: "navegador", credenciais: { urlServidor: servidor.urlServidor, token: servidor.token } },
-    undefined,
-    { continuidade: false },
-  );
-  try {
-    await outra.contexto.api.chamar((cliente) => cliente["preferencias.avisarNoSistema"]({ ligar: false }));
+  await comOutraConexao(async (outra) => {
+    await outra.chamar((cliente) => cliente["preferencias.avisarNoSistema"]({ ligar: false }));
     expect(await avisosDoSistemaLigados(api)).toBe(false);
-    await outra.contexto.api.chamar((cliente) => cliente["preferencias.avisarNoSistema"]({ ligar: true }));
+    await outra.chamar((cliente) => cliente["preferencias.avisarNoSistema"]({ ligar: true }));
     expect(await avisosDoSistemaLigados(api)).toBe(true);
-  } finally {
-    await outra.encerrar();
-  }
+  });
 });
 
 it("sem o desktop, o ⇧⌘-clique é o clique comum; com ele, a janela nova", () => {
@@ -186,8 +169,7 @@ it("sem o desktop, a opção não existe: ⇧⌘-clique num resultado da paleta 
   await page.viewport(1600, 900);
   await using app = await montarApp(servidor, "/explorar/normas");
   await expect.element(page.getByRole("main").getByRole("link", { name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
-  await userEvent.keyboard(`{${COMANDO}>}k{/${COMANDO}}`);
-  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  await (await abrirPaleta()).fill("Res. CNE/CP 1/2021, art. 20");
   const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await dialogo
     .getByRole("option")

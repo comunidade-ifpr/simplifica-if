@@ -21,6 +21,7 @@ import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 import { defineProject, type TestProjectInlineConfiguration } from "vite-plus/test/config";
 import "vite-plus/test/config";
+import { PRAZO_ESPERA } from "./test/prazo.ts";
 
 /** A porta do `vp dev`; o servidor local precisa aceitar esta origem (`--origem`). */
 export const PORTA_DEV = 5190;
@@ -63,6 +64,12 @@ export interface OpcoesServidorTeste {
   readonly tarefasDeTeste?: boolean;
 }
 
+/**
+ * O intervalo, em ms, entre os pedaços da resposta e os passos da instalação simulados nos testes: curto, para a
+ * suíte não esperar o texto chegar aos poucos (o `servidor:teste` à mão fica com os 60 ms do padrão).
+ */
+const PASSO_TESTE = 10;
+
 /** Sobe o `apps/server` de teste aceitando `origem` e devolve a linha de partida dele. */
 function iniciarServidorTeste(origem: string, opcoes: OpcoesServidorTeste) {
   const processo = NodeChildProcess.spawn(
@@ -73,6 +80,8 @@ function iniciarServidorTeste(origem: string, opcoes: OpcoesServidorTeste) {
       origem,
       "--atraso-login",
       String(opcoes.atrasoLogin ?? 1500),
+      "--passo",
+      String(PASSO_TESTE),
       ...(opcoes.primeiroUso === true ? ["--primeiro-uso"] : []),
       ...(opcoes.claudeAusente === true ? ["--claude-ausente"] : []),
       ...(opcoes.curadoria === undefined ? [] : ["--curadoria", opcoes.curadoria]),
@@ -102,6 +111,9 @@ process.once("exit", pararServidores);
 
 const navegador = {
   extends: true,
+  // O servidor dos testes herda o `strictPort` do `vp dev`: com outra execução em curso (outro terminal, outro
+  // agente), ele fica com a porta seguinte, em vez de falhar.
+  server: { strictPort: false },
   // Como no T3: as dependências pré-empacotadas antes do primeiro teste, para o Vite não recarregar a página
   // no meio da execução quando descobre uma nova.
   optimizeDeps: {
@@ -131,6 +143,11 @@ const navegador = {
   test: {
     name: "navegador",
     include: ["src/**/*.browser.test.{ts,tsx}"],
+    setupFiles: ["./test/preparacao-navegador.ts"],
+    // O prazo de `expect.element` e `expect.poll` (o padrão é 1 s): com os arquivos rodando juntos, a revisão
+    // prévia de um PPC e a primeira resposta passam de 1 s, e o teste falhava sem defeito. O que já está na
+    // tela continua resolvendo na hora; só a falha de verdade demora mais a aparecer.
+    expect: { poll: { timeout: PRAZO_ESPERA } },
     browser: {
       enabled: true,
       headless: true,

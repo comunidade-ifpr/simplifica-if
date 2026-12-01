@@ -5,29 +5,11 @@
  * que o contenha, ele escapava da área de rolagem do leitor, esticava a página, e a rolagem até o
  * trecho levava a janela junto, com o cabeçalho para cima.
  */
-import { beforeAll, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
+import { capturar, iniciarServidorTeste, montarApp, painelAoLado } from "../../test/navegador.tsx";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
-
-/** Com `VITE_CAPTURAS=<pasta dentro do checkout>`, grava a tela; sem a variável, nada. */
-const CAPTURAS = import.meta.env.VITE_CAPTURAS as string | undefined;
-async function capturar(nome: string) {
-  if (CAPTURAS === undefined || CAPTURAS === "") return;
-  // `target: "page"`, do provedor do Playwright e fora do tipo público: a tela como está, com a rolagem
-  // da janela (sem ele, sai o `body` inteiro, do topo).
-  const opcoes: Parameters<typeof page.screenshot>[0] & { readonly target: "page" } = {
-    path: `${CAPTURAS}/${nome}.png`,
-    target: "page",
-  };
-  await page.screenshot(opcoes);
-}
+const servidor = await iniciarServidorTeste();
 
 /** A janela não rola: nem a roda do mouse sobre a tela (aqui, rolar a janela até o fim) a tira do lugar. */
 function conferirJanelaParada() {
@@ -52,7 +34,7 @@ it.each([
       .fill("Abra no leitor o que a DCN pede sobre egressos");
     await page.getByRole("button", { name: "Enviar" }).click();
     await page.getByRole("button", { name: "Res. CNE/CP nº 2/2026, art. 28, XVIII" }).click();
-    const painel = page.getByRole("complementary", { name: "Painel ao lado" });
+    const painel = painelAoLado();
     await expect
       .poll(() => document.getElementById("painel-art28-xviii")?.querySelector("mark.trecho-citado"))
       .toBeTruthy();

@@ -5,7 +5,8 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { commands } from "vite-plus/test/browser";
+import { expect, vi } from "vite-plus/test";
+import { commands, page, userEvent } from "vite-plus/test/browser";
 import type { OpcoesServidorTeste, ServidorTeste } from "../vite.config.ts";
 import { App } from "../src/App.tsx";
 import type { OpcoesConexao } from "../src/conexao/Conexao.ts";
@@ -13,6 +14,7 @@ import type { OrigemConexao } from "../src/conexao/origem.ts";
 import { inicializar, type OpcoesApp } from "../src/inicializar.ts";
 import { criarRoteador } from "../src/router.ts";
 import { type Achado, palavrasSuspeitas } from "./ingles.ts";
+import { PRAZO_ESPERA } from "./prazo.ts";
 import "@fontsource-variable/hanken-grotesk";
 import "@fontsource-variable/source-serif-4";
 import "../src/index.css";
@@ -31,8 +33,8 @@ declare module "vite-plus/test/browser" {
 }
 
 /**
- * Um servidor de teste para o arquivo (no `beforeAll`). Ele sai com o processo dos testes, nunca no fim do
- * arquivo: os arquivos rodam em paralelo (`vite.config.ts`).
+ * Um servidor de teste para o arquivo (no topo dele: `const servidor = await iniciarServidorTeste()`). Ele sai
+ * com o processo dos testes, nunca no fim do arquivo: os arquivos rodam em paralelo (`vite.config.ts`).
  */
 export const iniciarServidorTeste = (opcoes: OpcoesServidorTeste = {}) => commands.iniciarServidorTeste(opcoes);
 export const simularInstalacaoClaude = (sinal: string) => commands.simularInstalacaoClaude(sinal);
@@ -40,9 +42,30 @@ export const editarArquivoDeTarefa = (caminho: string, texto: string) => command
 export const salvarNoWord = (de: string, para: string) => commands.salvarNoWord(de, para);
 
 /**
+ * `vi.waitFor` com o prazo da suíte (`test/prazo.ts`), o mesmo de `expect.element`: o padrão do Vitest, 1 s,
+ * é curto com os arquivos rodando juntos. Para o que só confere, `expect.poll` já tem esse prazo; `aguardar` é
+ * para quando a espera devolve um valor.
+ */
+export const aguardar = <T,>(conferir: () => T | Promise<T>): Promise<T> =>
+  vi.waitFor(conferir, { timeout: PRAZO_ESPERA, interval: 50 });
+
+/** Os lugares da tela que vários arquivos procuram, pelo nome acessível. */
+export const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
+export const listaDeTrabalhos = () => page.getByRole("navigation", { name: "Seus trabalhos" });
+
+/** Abre a paleta (Ctrl+K) e devolve o campo dela, já com o foco. */
+export async function abrirPaleta() {
+  await userEvent.keyboard("{Control>}k{/Control}");
+  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
+  await expect.element(campo).toHaveFocus();
+  return campo;
+}
+
+/**
  * Monta o app conectado ao servidor; `Symbol.asyncDispose` desmonta e fecha a conexão (como o app fechando:
  * a continuidade, se ligada, grava antes). A continuidade vem desligada: o servidor é de todos os testes do
- * arquivo, e um não deve voltar onde o outro parou; quem a testa a liga (`{ continuidade: true }`).
+ * arquivo, e um não deve voltar onde o outro parou; quem a testa a liga (`{ continuidade: true }`), e o app
+ * volta depois de ela restaurar o que guardou.
  */
 export async function montarApp(servidor: ServidorTeste, rota = "/", opcoesApp: OpcoesApp = {}) {
   return montarAppComOrigem(
@@ -51,6 +74,19 @@ export async function montarApp(servidor: ServidorTeste, rota = "/", opcoesApp: 
     undefined,
     opcoesApp,
   );
+}
+
+/**
+ * Outra conexão com o servidor, sem tela e sem a continuidade (não volta nem grava): como outra janela, ou para
+ * preparar e ler pelo RPC o que o teste confere. `Symbol.asyncDispose` a fecha.
+ */
+export async function conectar(servidor: ServidorTeste) {
+  const conexao = await inicializar(
+    { tipo: "navegador", credenciais: { urlServidor: servidor.urlServidor, token: servidor.token } },
+    undefined,
+    { continuidade: false },
+  );
+  return { contexto: conexao.contexto, api: conexao.contexto.api, [Symbol.asyncDispose]: conexao.encerrar };
 }
 
 /**
@@ -73,7 +109,7 @@ export async function montarAppComOrigem(
       <App contexto={iniciado.contexto} roteador={roteador} />
     </StrictMode>,
   );
-  return {
+  const app = {
     contexto: iniciado.contexto,
     roteador,
     async [Symbol.asyncDispose]() {
@@ -82,6 +118,34 @@ export async function montarAppComOrigem(
       await iniciado.encerrar();
     },
   };
+  // Com a continuidade, o app só volta depois de ela decidir o que volta: antes disso, fechar não grava nada,
+  // e o que ela restaura viria por cima das primeiras ações do teste (com os arquivos rodando juntos, a
+  // decisão pode demorar).
+  if (opcoesApp.continuidade === true) {
+    try {
+      await expect.poll(() => iniciado.contexto.continuidade.obter().restaurando).toBe(false);
+    } catch (erro) {
+      await app[Symbol.asyncDispose]();
+      throw erro;
+    }
+  }
+  return app;
+}
+
+/**
+ * Com `VITE_CAPTURAS=<pasta dentro do checkout>` no ambiente, grava a tela em `<pasta>/<nome>.png`, para a
+ * revisão visual; sem a variável, nada.
+ */
+export async function capturar(nome: string): Promise<void> {
+  const pasta = import.meta.env.VITE_CAPTURAS as string | undefined;
+  if (pasta === undefined || pasta === "") return;
+  // `target: "page"`, do provedor do Playwright e fora do tipo público: a tela como está, com a rolagem da
+  // janela (sem ele, sai o `body` inteiro, do topo).
+  const opcoes: Parameters<typeof page.screenshot>[0] & { readonly target: "page" } = {
+    path: `${pasta}/${nome}.png`,
+    target: "page",
+  };
+  await page.screenshot(opcoes);
 }
 
 /** Os atributos acessíveis cujo texto a pessoa ouve ou vê (leitor de tela, dica, campo vazio, imagem). */
@@ -108,7 +172,7 @@ const TECNICO =
  * acessíveis, mais o título da janela. Cada pedaço diz se é conteúdo (`[data-conteudo]`: a resposta
  * da IA, o texto da base, a mensagem da pessoa), onde só se confere o inglês, não o jargão.
  */
-export function textosDaTela(): ReadonlyArray<{ readonly texto: string; readonly conteudo: boolean }> {
+function textosDaTela(): ReadonlyArray<{ readonly texto: string; readonly conteudo: boolean }> {
   const textos: Array<{ texto: string; conteudo: boolean }> = [{ texto: document.title, conteudo: false }];
   const caminhante = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let no = caminhante.nextNode(); no !== null; no = caminhante.nextNode()) {
@@ -130,8 +194,16 @@ export function textosDaTela(): ReadonlyArray<{ readonly texto: string; readonly
 }
 
 /** Os achados de inglês e jargão da tela atual (vazio se está tudo em português). */
-export function achadosDaTela(): ReadonlyArray<Achado> {
+function achadosDaTela(): ReadonlyArray<Achado> {
   return textosDaTela().flatMap(({ texto, conteudo }) =>
     palavrasSuspeitas(texto).filter((achado) => !conteudo || achado.motivo === "inglês"),
   );
+}
+
+/**
+ * Nenhum texto em inglês nem jargão técnico na tela (M1.14): o visível, o só para leitor de tela e os
+ * atributos acessíveis (`achadosDaTela`, com a lista de palavras e as exceções em `test/ingles.ts`).
+ */
+export function semIngles(): void {
+  expect(achadosDaTela()).toEqual([]);
 }

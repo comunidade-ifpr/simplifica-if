@@ -6,35 +6,24 @@
  * clique na aba não preenche (e o convite), "⤢" e "Trazer de volta", e a conversa apagada; a barra da seleção no leitor (pelo teclado também, na primeira linha e com a cópia que
  * falha) e a paleta (⌘J); a aba Pasta que diz de qual conversa é; e a conversa apagada em outra janela.
  */
-import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
-import { ponteTeste } from "../../test/ponte.ts";
-import { inicializar } from "../inicializar.ts";
+import {
+  abrirPaleta,
+  aguardar,
+  conectar,
+  iniciarServidorTeste,
+  montarApp,
+  painelAoLado,
+  semIngles,
+} from "../../test/navegador.tsx";
+import { ponteDoServidor } from "../../test/ponte.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
-});
-
-afterEach(() => {
-  delete window.simplifica;
-});
-
-function semIngles() {
-  expect(achadosDaTela()).toEqual([]);
-}
-
-const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
+const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 const DCN_2026 = "ifpr://norma/br/cne-cp/res/2026/2";
 
 it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volta com a ficha nova; ⤢, voltar e apagar", async () => {
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-  });
+  ponteDoServidor(servidor, { escolherDocx: async () => servidor.ppc });
   await page.viewport(1440, 900);
   await using app = await montarApp(servidor, "/revisao-ppc");
   const { api } = app.contexto;
@@ -82,7 +71,7 @@ it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volt
 
   // A conversa é da revisão, com a pasta dela, e nada do PPC foi para lá.
   const listaId = app.contexto.revisao.obter().lista!.id;
-  const ligada = await vi.waitFor(async () => {
+  const ligada = await aguardar(async () => {
     const lista = await api.chamar((c) => c["revisaoPpc.lista"]({ lista: listaId }));
     expect(lista.conversas).toHaveLength(1);
     return lista.conversas[0]!;
@@ -128,11 +117,9 @@ it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volt
   await mensagens.getByRole("button", { name: "Permitir" }).click();
   await expect.element(mensagens.getByRole("button", { name: "Res. CNE/CP nº 1/2021" }).last()).toBeVisible();
   // O Markdown do PPC, a nota e a cópia do .docx entraram na pasta só agora.
-  await vi.waitFor(async () =>
-    expect(await arquivos()).toEqual(
-      expect.arrayContaining(["PPC de teste.docx", "PPC em revisão.md", "Sobre o PPC.md"]),
-    ),
-  );
+  await expect
+    .poll(arquivos)
+    .toEqual(expect.arrayContaining(["PPC de teste.docx", "PPC em revisão.md", "Sobre o PPC.md"]));
   semIngles();
 
   // ⤢: a conversa vai à tela cheia, e a aba diz isso; "Trazer de volta" volta à revisão.
@@ -161,7 +148,7 @@ it("no leitor: a barra da seleção leva o trecho, com o dispositivo; a paleta l
   await expect.element(texto).toBeVisible();
 
   // A seleção (do mouse ou do teclado, a mesma `Selection`) num inciso do art. 28.
-  const alvo = await vi.waitFor(() => {
+  const alvo = await aguardar(() => {
     const inciso = texto.element().querySelector('[id="art28-xviii"]');
     expect(inciso).not.toBeNull();
     return inciso!.closest("p, li") ?? inciso!;
@@ -198,11 +185,9 @@ it("no leitor: a barra da seleção leva o trecho, com o dispositivo; a paleta l
   primeiro.scrollIntoView({ block: "start" });
   window.getSelection()!.selectAllChildren(primeiro);
   await expect.element(barra).toBeVisible();
-  await vi.waitFor(() =>
-    expect(barra.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      primeiro.getBoundingClientRect().bottom - 1,
-    ),
-  );
+  await expect
+    .poll(() => barra.element().getBoundingClientRect().top - primeiro.getBoundingClientRect().bottom)
+    .toBeGreaterThanOrEqual(-1);
 
   window.getSelection()!.selectAllChildren(alvo);
   await expect.element(barra).toBeVisible();
@@ -214,9 +199,7 @@ it("no leitor: a barra da seleção leva o trecho, com o dispositivo; a paleta l
   expect(app.roteador.state.location.pathname).toBe("/explorar/ver");
 
   // A paleta: o texto digitado vira a pergunta da conversa ao lado.
-  await userEvent.keyboard("{Control>}k{/Control}");
-  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
-  await campo.fill("egressos");
+  await (await abrirPaleta()).fill("egressos");
   await expect.element(page.getByRole("dialog").getByRole("group", { name: "Perguntar à IA" })).toBeVisible();
   await userEvent.keyboard("{Control>}j{/Control}");
   const caixa = painelAoLado().getByRole("textbox", { name: "Pergunta à IA" });
@@ -252,15 +235,9 @@ it("a aba Pasta diz de qual conversa é a pasta; a conversa ao lado apagada em o
   // Outra janela (outra conexão) apaga a conversa ao lado: esta fica sabendo pelo fim do acompanhamento.
   await painel.getByRole("tab", { name: "Conversar" }).click();
   await expect.element(mensagens).toBeVisible();
-  const outra = await inicializar(
-    { tipo: "navegador", credenciais: { urlServidor: servidor.urlServidor, token: servidor.token } },
-    undefined,
-    { continuidade: false },
-  );
-  try {
-    await outra.contexto.api.chamar((c) => c["conversa.apagar"]({ sessao: aoLado }));
-  } finally {
-    await outra.encerrar();
+  {
+    await using outra = await conectar(servidor);
+    await outra.api.chamar((c) => c["conversa.apagar"]({ sessao: aoLado }));
   }
   await expect.element(painel.getByText("Conversa apagada.")).toBeVisible();
   expect(app.contexto.conversas.foiApagada(aoLado)).toBe(true);

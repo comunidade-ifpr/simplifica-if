@@ -1,4 +1,5 @@
 import type { JanelaDesktop, PonteDesktop } from "@simplifica-if/contratos-app/ponte";
+import type { ServidorTeste } from "../vite.config.ts";
 
 const JANELA_PADRAO: JanelaDesktop = {
   plataforma: "darwin",
@@ -41,4 +42,17 @@ export function ponteTeste(parcial: Partial<PonteDesktop> = {}): PonteDesktop {
   return new Proxy(ponte, {
     get: (alvo, chave) => (chave in alvo ? Reflect.get(alvo, chave) : async () => null),
   }) as PonteDesktop;
+}
+
+/**
+ * A ponte do desktop ligada ao servidor de teste (`conexao`), já em `window.simplifica` (que a preparação
+ * apaga depois de cada teste); `parcial` sobrescreve o resto, como os métodos de um módulo. Devolve a ponte.
+ */
+export function ponteDoServidor(servidor: ServidorTeste, parcial: Partial<PonteDesktop> = {}): PonteDesktop {
+  const ponte = ponteTeste({
+    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
+    ...parcial,
+  });
+  window.simplifica = ponte;
+  return ponte;
 }

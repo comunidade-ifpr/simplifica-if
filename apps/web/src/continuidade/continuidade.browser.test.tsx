@@ -6,18 +6,13 @@
  * painel reaberto que não toma o foco; e a rolagem lembrada ao voltar de outra tela.
  */
 import type { PainelGuardado } from "@simplifica-if/contratos-app";
-import type { JanelaDesktop } from "@simplifica-if/contratos-app/ponte";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
-import { ponteTeste } from "../../test/ponte.ts";
+import type { Api } from "../conexao/api.ts";
+import { conectar, iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../test/navegador.tsx";
+import { ponteDoServidor } from "../../test/ponte.ts";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
-});
+const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 
 const PAINEL_VAZIO: PainelGuardado = {
   aberto: false,
@@ -27,23 +22,24 @@ const PAINEL_VAZIO: PainelGuardado = {
   preso: false,
 };
 
-/** O que está guardado agora, lido com a continuidade desligada (que não volta nem grava). */
-async function guardada() {
-  await using app = await montarApp(servidor, "/");
-  return (await app.contexto.api.chamar((cliente) => cliente["preferencias.ler"]({}))).continuidade;
+/** Uma conexão sem tela e com a continuidade desligada (não volta nem grava), para ler e gravar o guardado. */
+async function comConexao<T>(fazer: (api: Api) => Promise<T>): Promise<T> {
+  await using conexao = await conectar(servidor);
+  return await fazer(conexao.api);
 }
 
-// Cada teste começa do Início, com o painel vazio guardado, sem depender do que o anterior deixou.
-beforeEach(async () => {
-  await using app = await montarApp(servidor, "/");
-  await app.contexto.api.chamar((cliente) =>
-    cliente["preferencias.guardarContinuidade"]({ continuidade: { rota: "/", painel: PAINEL_VAZIO } }),
-  );
-});
+/** O que está guardado agora. */
+const guardada = () =>
+  comConexao(async (api) => (await api.chamar((cliente) => cliente["preferencias.ler"]({}))).continuidade);
 
-afterEach(() => {
-  delete window.simplifica;
-});
+// Cada teste começa do Início, com o painel vazio guardado, sem depender do que o anterior deixou.
+beforeEach(() =>
+  comConexao((api) =>
+    api.chamar((cliente) =>
+      cliente["preferencias.guardarContinuidade"]({ continuidade: { rota: "/", painel: PAINEL_VAZIO } }),
+    ),
+  ),
+);
 
 const LIGADA = { continuidade: true } as const;
 
@@ -62,7 +58,6 @@ function revisaoNoResultado(revisao: {
     conferir();
   });
 }
-const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 const NORMA_2026 = "ifpr://norma/br/cne-cp/res/2026/2";
 
 it("reabrir volta à última rota e ao painel (a trilha, os marcados, a aba)", async () => {
@@ -90,7 +85,7 @@ it("reabrir volta à última rota e ao painel (a trilha, os marcados, a aba)", a
   expect(app.contexto.painel.obter().marcados).toEqual([NORMA_2026]);
   // Reaberto sem gesto da pessoa, o painel não toma o foco da tela.
   expect(painel.element().contains(document.activeElement)).toBe(false);
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
 });
 
 it("a rota que não existe mais vai ao Início", async () => {
@@ -103,19 +98,12 @@ it("a rota que não existe mais vai ao Início", async () => {
   // Gravada; é a conferência ao reabrir que a descarta.
   expect((await guardada())?.rota).toBe("/conversa?id=conversa-que-nao-existe");
   await using app = await montarApp(servidor, "/", LIGADA);
-  await expect.element(page.getByRole("heading", { name: "O que você precisa hoje?" })).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/");
+  await expect.element(page.getByRole("heading", { name: "O que você precisa hoje?" })).toBeVisible();
 });
 
 it("a revisão volta sem o compacto=1; apagada, sai da rota e do painel com “Esta revisão foi apagada”", async () => {
-  const compacta = vi.fn(async (ligar: boolean) => ligar);
-  const janela: JanelaDesktop = { ...ponteTeste().janela, plataforma: "darwin", compacta };
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-    abrirDocumento: async () => {},
-    janela,
-  });
+  ponteDoServidor(servidor, { escolherDocx: async () => servidor.ppc });
   await page.viewport(1280, 900);
   let lista: string;
   {
@@ -130,7 +118,7 @@ it("a revisão volta sem o compacto=1; apagada, sai da rota e do painel com “E
     await page.getByRole("button", { name: "Ver PPC" }).click();
     await expect.element(page.getByRole("article", { name: "PPC em revisão" })).toBeVisible();
     await page.getByRole("button", { name: "Corrigir no Word" }).click();
-    await vi.waitFor(() => expect(app.roteador.state.location.search).toMatchObject({ compacto: 1 }));
+    await expect.poll(() => app.roteador.state.location.search).toMatchObject({ compacto: 1 });
   }
 
   {
@@ -152,16 +140,13 @@ it("a revisão volta sem o compacto=1; apagada, sai da rota e do painel com “E
   expect(app.contexto.painel.obter().historico.links.some((link) => link.startsWith("ifpr://revisao-ppc/"))).toBe(
     false,
   );
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
   await page.getByRole("button", { name: "Fechar o aviso" }).click();
   await expect.element(page.getByText("Esta revisão foi apagada")).not.toBeInTheDocument();
 });
 
 it("'Qual é o curso?' com a conversa ao lado e o PPC no Ler: o painel segue a lista nova, e reabrir não diz que ela foi apagada", async () => {
-  window.simplifica = ponteTeste({
-    conexao: async () => ({ urlServidor: servidor.urlServidor, token: servidor.token }),
-    escolherDocx: async () => servidor.ppc,
-  });
+  ponteDoServidor(servidor, { escolherDocx: async () => servidor.ppc });
   await page.viewport(1440, 900);
   let nova: string;
   {
@@ -190,10 +175,10 @@ it("'Qual é o curso?' com a conversa ao lado e o PPC no Ler: o painel segue a l
     await expect.poll(() => app.roteador.state.location.search.id).not.toBe(antiga);
     nova = String(app.roteador.state.location.search.id);
     // A conversa da pendência segue com a lista nova (a origem dela, `revisao-ppc:<lista>#<pendência>`).
-    expect(painel.obter().conversa.origem?.chave).toMatch(new RegExp(`^revisao-ppc:${nova}#`));
-    const links = [...painel.obter().historico.links, ...painel.obter().marcados];
-    expect(links.some((link) => link.startsWith(`ifpr://revisao-ppc/${nova}/`))).toBe(true);
-    expect(links.some((link) => link.startsWith(`ifpr://revisao-ppc/${antiga}/`))).toBe(false);
+    await expect.poll(() => painel.obter().conversa.origem?.chave).toMatch(new RegExp(`^revisao-ppc:${nova}#`));
+    const links = () => [...painel.obter().historico.links, ...painel.obter().marcados];
+    await expect.poll(() => links().some((link) => link.startsWith(`ifpr://revisao-ppc/${nova}/`))).toBe(true);
+    expect(links().some((link) => link.startsWith(`ifpr://revisao-ppc/${antiga}/`))).toBe(false);
 
     // A pergunta seguinte, escrita direto na aba, sai pela revisão nova (a antiga não existe mais).
     await caixa.fill("E com o curso certo?");
@@ -209,7 +194,7 @@ it("'Qual é o curso?' com a conversa ao lado e o PPC no Ler: o painel segue a l
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC" })).toBeVisible();
   await expect.element(page.getByText("Esta revisão foi apagada")).not.toBeInTheDocument();
   expect(app.contexto.painel.obter().conversa.origem?.chave).toMatch(new RegExp(`^revisao-ppc:${nova}#`));
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
 });
 
 it("a rolagem do documento fica lembrada ao voltar de outra tela", async () => {

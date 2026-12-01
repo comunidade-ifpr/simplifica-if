@@ -4,16 +4,11 @@
  * destacado no texto da norma, "Copiar citação", a navegação entre normas pelas relações com voltar e
  * avançar, e o PPC aberto na seção, sem o HTML cru do arquivo.
  */
-import { beforeAll, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import type { ServidorTeste } from "../../vite.config.ts";
-import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
+import { iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../test/navegador.tsx";
 
-let servidor: ServidorTeste;
-
-beforeAll(async () => {
-  servidor = await iniciarServidorTeste();
-});
+const servidor = await iniciarServidorTeste();
 
 declare global {
   interface Window {
@@ -45,16 +40,16 @@ it("do chip ao dispositivo destacado, copiar citação, navegar entre normas e a
   const chip = page.getByRole("button", { name: "Res. CNE/CP nº 2/2026, art. 28, XVIII" });
   await expect.element(chip).toBeVisible();
   await chip.click();
-  const painel = page.getByRole("complementary", { name: "Painel ao lado" });
-  // Com um documento só, o título dele basta: sem a fileira das abas dos documentos.
-  expect(painel.getByRole("navigation", { name: "Documentos abertos" }).query()).toBeNull();
+  const painel = painelAoLado();
   const norma = painel.getByRole("article", { name: "Norma" });
   await expect.element(norma.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
+  // Com um documento só, o título dele basta: sem a fileira das abas dos documentos.
+  expect(painel.getByRole("navigation", { name: "Documentos abertos" }).query()).toBeNull();
   await expect
     .element(norma.getByRole("group", { name: "Situação" }).getByText("Revogada em parte", { exact: true }))
     .toBeVisible();
   // o foco foi para o leitor do painel, que um chip da conversa abriu
-  expect(document.activeElement).toBe(painel.element().querySelector(".painel-leitura"));
+  await expect.poll(() => document.activeElement).toBe(painel.element().querySelector(".painel-leitura"));
   // a data do ato e a publicação registrada, cada uma com o seu nome
   await expect.element(norma.getByText("Ato de 11/11/2026")).toBeVisible();
   await expect.element(norma.getByText("Publicação no DOU: 12/11/2026")).toBeVisible();
@@ -98,7 +93,7 @@ it("do chip ao dispositivo destacado, copiar citação, navegar entre normas e a
   expect(copiado).toContain("Disponível em: https://www.in.gov.br/dcnept-2026.");
   escrever.mockRestore();
   // Nada em inglês nem jargão no leitor (M1.14).
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
 
   // Pelas relações, a norma revogada: outro selo; voltar e avançar. No painel estreito, elas vêm recolhidas.
   await norma.getByText(/^Relações com outras normas \(\d+\)$/).click();
@@ -130,7 +125,7 @@ it("do chip ao dispositivo destacado, copiar citação, navegar entre normas e a
   // a fonte: o PDF publicado de onde veio o texto
   const pdf = ppc.getByRole("link", { name: "Ver o PDF original" });
   await expect.element(pdf).toBeVisible();
-  expect(pdf.element().getAttribute("href")).toMatch(/^https:\/\//);
+  await expect.element(pdf).toHaveAttribute("href", expect.stringMatching(/^https:\/\//));
   const textoPpc = ppc.getByRole("document", { name: "Texto do PPC" }).element();
   expect(textoPpc.querySelector("script, img, [onerror]")).toBeNull();
   expect(window.__invasao).toBeUndefined();
@@ -141,5 +136,5 @@ it("do chip ao dispositivo destacado, copiar citação, navegar entre normas e a
     .poll(() => document.getElementById("painel-estagio-2")?.querySelector("mark.trecho-citado"))
     .toBeTruthy();
   expect(document.getElementById("painel-avaliacao-1")?.querySelector("mark.trecho-citado")).toBeNull();
-  expect(achadosDaTela()).toEqual([]);
+  semIngles();
 });
