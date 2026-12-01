@@ -5,6 +5,7 @@
  * - Uma sessão é um `query()` com entrada em stream: cada `enviar` empurra uma mensagem do usuário.
  * - O MCP entra em `mcpServers`, por stdio ou por HTTP, só nesta sessão; `settingSources: []` deixa
  *   de fora as configurações, os MCP, as skills, os hooks e o `CLAUDE.md` do usuário e do projeto.
+ *   Os conectores do claude.ai vêm da conta, não de arquivo: `ENABLE_CLAUDEAI_MCP_SERVERS` os desliga.
  * - As ferramentas de servidores `preAprovado` entram em `allowedTools` (`mcp__<servidor>`), se a
  *   política permite; as demais passam por `canUseTool`, que as classifica (`classificarClaude`) e
  *   aplica a política: `perguntar` vira `PedidoAprovacao`.
@@ -236,13 +237,22 @@ function mensagemDoUsuario(texto: string): SDKUserMessage {
   return { type: "user", message: { role: "user", content: texto }, parent_tool_use_id: null };
 }
 
-/** Ambiente passado ao SDK do Claude na sessão (nova, retomada ou sem ferramentas), preservando telemetria desligada. */
+/**
+ * Ambiente de todo processo `claude` do app: telemetria desligada e sem os conectores do claude.ai
+ * (Gmail, Drive, Notion…), que chegariam ao modelo em toda sessão, já que `settingSources: []` não
+ * os alcança.
+ */
+export function ambienteClaude(ambiente: Ambiente): Record<string, string | undefined> {
+  return { ...ambienteSemTelemetria(PROVIDER, limparAmbiente(ambiente)), ENABLE_CLAUDEAI_MCP_SERVERS: "false" };
+}
+
+/** Ambiente passado ao SDK do Claude na sessão (nova, retomada ou sem ferramentas), a partir de `ambienteClaude`. */
 export function envSessaoClaude(
   ambiente: Ambiente,
   opcoes: { readonly retomar?: string | undefined; readonly semFerramentas?: boolean | undefined },
 ): Record<string, string | undefined> {
   return {
-    ...ambienteSemTelemetria(PROVIDER, limparAmbiente(ambiente)),
+    ...ambienteClaude(ambiente),
     // Como o T3 (`claudeQueryEnvironment`): na retomada, o primeiro pedido espera os MCP conectarem;
     // sem isso, o Claude diz ao modelo que o servidor `ifpr` caiu.
     ...(opcoes.retomar === undefined ? {} : { MCP_CONNECTION_NONBLOCKING: "0" }),
@@ -255,7 +265,7 @@ export function envSessaoClaude(
 const opcoesBase = (ambiente: Ambiente, executavel: string) =>
   ({
     pathToClaudeCodeExecutable: executavel,
-    env: ambienteSemTelemetria(PROVIDER, limparAmbiente(ambiente)),
+    env: ambienteClaude(ambiente),
     // Isolamento: sem settings, CLAUDE.md, hooks nem MCP do usuário ou do projeto.
     settingSources: [],
     persistSession: false,

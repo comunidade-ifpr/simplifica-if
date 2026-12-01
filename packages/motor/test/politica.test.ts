@@ -16,7 +16,7 @@ import {
   FERRAMENTAS_NAVEGADOR_ANTIGRAVITY,
   ferramentasDesligadasAntigravity,
 } from "../src/drivers/antigravity.ts";
-import { classificarClaude, envSessaoClaude, opcoesWebClaude } from "../src/drivers/claude.ts";
+import { ambienteClaude, classificarClaude, envSessaoClaude, opcoesWebClaude } from "../src/drivers/claude.ts";
 import {
   classificarComandoCodex,
   configThreadCodex,
@@ -77,6 +77,18 @@ describe("política de fábrica", () => {
     assert.strictEqual(julgamento.DISABLE_PROMPT_CACHING, "1");
     for (const [chave, valor] of Object.entries(semTelemetria)) {
       if (!(chave in base)) assert.strictEqual(julgamento[chave], valor, chave);
+    }
+  });
+
+  it("Claude: os conectores do claude.ai ficam desligados em todo processo, mesmo ligados no ambiente", () => {
+    const base = { PATH: "/usr/bin", HOME: "/home/u", ENABLE_CLAUDEAI_MCP_SERVERS: "true" };
+    for (const env of [
+      ambienteClaude(base),
+      envSessaoClaude(base, {}),
+      envSessaoClaude(base, { retomar: "sessao-1" }),
+      envSessaoClaude(base, { semFerramentas: true }),
+    ]) {
+      assert.strictEqual(env.ENABLE_CLAUDEAI_MCP_SERVERS, "false");
     }
   });
 
