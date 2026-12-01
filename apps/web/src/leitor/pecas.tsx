@@ -12,10 +12,11 @@ import {
   PanelRightCloseIcon,
   PanelRightOpenIcon,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { abrirFora } from "../components/Markdown.tsx";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
-import { Button } from "../components/ui/button.tsx";
+import { Button, buttonVariants } from "../components/ui/button.tsx";
 import { Spinner } from "../components/ui/spinner.tsx";
 import { cn } from "../lib/utils.ts";
 import { nomeCurtoLink } from "../tarefas/textos.ts";
@@ -75,23 +76,35 @@ export function ComCarga<T>({
   }
 }
 
-/** Um link `ifpr://` como botão que abre no leitor (relações, sucessoras, seções). */
+/**
+ * A classe das ações do cabeçalho do leitor (copiar a citação, a fonte oficial, comparar, abrir o PPC): todas
+ * no mesmo feitio, botão pequeno com contorno, seja botão ou link.
+ */
+export const classeAcao = buttonVariants({ size: "sm", variant: "outline" });
+
+/**
+ * Um link `ifpr://` como botão que abre no leitor (relações, sucessoras, seções). Com `icone`, é uma ação
+ * do cabeçalho (`classeAcao`), com o ícone à esquerda.
+ */
 export function BotaoLink({
   link,
   aoAbrirLink,
+  icone: Icone,
   children,
 }: {
   readonly link: string;
   readonly aoAbrirLink: AoAbrirLink;
+  readonly icone?: LucideIcon;
   readonly children?: ReactNode;
 }) {
   return (
     <button
       type="button"
-      className="link-ifpr"
+      className={Icone === undefined ? "link-ifpr" : classeAcao}
       data-link={link}
       onClick={(evento) => aoAbrirLink(link, ondeDoClique(evento))}
     >
+      {Icone === undefined ? null : <Icone aria-hidden />}
       <span>{children ?? nomeCurtoLink(link)}</span>
     </button>
   );
@@ -141,14 +154,25 @@ export function Secao({ titulo, children }: { readonly titulo: string; readonly 
   );
 }
 
-/** Um endereço fora da base (site do campus, publicação oficial), aberto no navegador do sistema. */
-export function LinkExterno({ href, children }: { readonly href: string; readonly children: ReactNode }) {
+/**
+ * Um endereço fora da base (site do campus, publicação oficial), aberto no navegador do sistema. Com
+ * `acao`, no feitio das ações do cabeçalho (`classeAcao`).
+ */
+export function LinkExterno({
+  href,
+  acao = false,
+  children,
+}: {
+  readonly href: string;
+  readonly acao?: boolean;
+  readonly children: ReactNode;
+}) {
   return (
     <a
       href={href}
       rel="noopener noreferrer"
       target="_blank"
-      className="inline-flex items-center gap-1 link-grifo text-small"
+      className={acao ? classeAcao : "inline-flex items-center gap-1 link-grifo text-small"}
       onClick={(evento) => {
         evento.preventDefault();
         abrirFora(href);
@@ -210,14 +234,15 @@ export function Cabecalho({
 }) {
   return (
     <header className="@container space-y-5">
-      {/* As ações vêm embaixo do título, numa linha só: ao lado, espremiam o título em duas linhas. */}
+      {/* As ações vêm embaixo do título, numa linha só: ao lado, espremiam o título em duas linhas. Todas no
+          feitio de `classeAcao`. */}
       <div className="space-y-3">
         <div className="min-w-0 space-y-1.5">
           <p className="font-semibold text-muted-foreground text-small">{tipo}</p>
           <h2 className="break-words text-title @3xl:text-display">{titulo}</h2>
           {resumo}
         </div>
-        {acoes ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-small">{acoes}</div> : null}
+        {acoes ? <div className="flex flex-wrap items-center gap-2">{acoes}</div> : null}
       </div>
       {children}
     </header>

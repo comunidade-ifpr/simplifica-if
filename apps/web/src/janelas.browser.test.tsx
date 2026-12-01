@@ -69,8 +69,8 @@ it("⇧⌘-clique num link da base, num resultado da paleta, ⇧⌘N e o menu ab
 
   // Na paleta, ⇧⌘-clique num resultado também.
   await userEvent.keyboard(`{${COMANDO}>}k{/${COMANDO}}`);
-  await page.getByRole("combobox", { name: "Buscar na base" }).fill("Res. CNE/CP 1/2021, art. 20");
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await dialogo
     .getByRole("option")
     .first()
@@ -187,8 +187,8 @@ it("sem o desktop, a opção não existe: ⇧⌘-clique num resultado da paleta 
   await using app = await montarApp(servidor, "/explorar/normas");
   await expect.element(page.getByRole("main").getByRole("link", { name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
   await userEvent.keyboard(`{${COMANDO}>}k{/${COMANDO}}`);
-  await page.getByRole("combobox", { name: "Buscar na base" }).fill("Res. CNE/CP 1/2021, art. 20");
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await dialogo
     .getByRole("option")
     .first()

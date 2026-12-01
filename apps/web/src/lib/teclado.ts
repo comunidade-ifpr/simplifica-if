@@ -13,7 +13,7 @@ export const eAtalhoBusca = (e: KeyboardEvent) =>
   !e.shiftKey &&
   e.key.toLowerCase() === "f";
 
-/** Buscar na base (a paleta). */
+/** Buscar ou ir para… (a paleta). */
 export const ATALHO_PALETA = NO_MAC ? "⌘K" : "Ctrl+K";
 
 /** Mostra e esconde o painel do app. */
@@ -39,6 +39,7 @@ export const eComando = (e: KeyboardEvent, tecla: string) =>
   (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === tecla;
 
 /** Abrir em nova janela (no desktop): ⇧⌘N, Ctrl+Shift+N. */
+export const ATALHO_NOVA_JANELA = NO_MAC ? "⇧⌘N" : "Ctrl+Shift+N";
 export const eNovaJanela = (e: KeyboardEvent) =>
   !e.repeat && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "n";
 

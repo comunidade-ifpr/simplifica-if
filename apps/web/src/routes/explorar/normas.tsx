@@ -1,7 +1,8 @@
 /**
  * As normas da base: no alto, a linha do tempo (um sinal por norma, que acompanha os filtros, e o ano que
- * filtra a lista); embaixo, a lista agrupada por ano (o mais recente primeiro), com o sinal da situação de
- * vigência na data da base e filtros por órgão, tipo, ano e situação. Cada uma abre no leitor do M1.6.
+ * filtra a lista: é o filtro do ano, que por isso não se repete entre os outros); embaixo, a lista agrupada
+ * por ano (o mais recente primeiro), com o sinal da situação de vigência e filtros por órgão, tipo e
+ * situação. Cada uma abre no leitor do M1.6.
  */
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -25,6 +26,7 @@ import {
 } from "../../explorar/componentes.tsx";
 import { LinhaDoTempo } from "../../explorar/LinhaDoTempo.tsx";
 import { SinalVigencia, SituacaoVigencia } from "../../explorar/Vigencia.tsx";
+import { cn } from "../../lib/utils.ts";
 
 const CAMPOS = ["texto", "orgao", "tipo", "ano", "vigencia"] as const;
 
@@ -73,12 +75,6 @@ function Normas() {
                 aoMudar={mudar("tipo")}
               />
               <CampoFiltro
-                rotulo="Ano"
-                valor={filtros.ano}
-                opcoes={opcoes(d.normas.map((n) => (n.ano === null ? null : String(n.ano)))).reverse()}
-                aoMudar={mudar("ano")}
-              />
-              <CampoFiltro
                 rotulo="Situação de vigência"
                 todos="Todas"
                 valor={filtros.vigencia}
@@ -97,7 +93,12 @@ function Normas() {
                     aria-label={grupo.ano === null ? "Normas sem ano" : `Normas de ${grupo.ano}`}
                     className="grid border-border border-b sm:grid-cols-[6rem_minmax(0,1fr)]"
                   >
-                    <h3 className="px-3 pt-3 font-bold text-muted-foreground text-title tabular-nums sm:sticky sm:top-0 sm:self-start">
+                    <h3
+                      className={cn(
+                        "whitespace-nowrap px-3 pt-3 font-bold text-muted-foreground tabular-nums sm:sticky sm:top-0 sm:self-start",
+                        grupo.ano === null ? "text-small sm:pt-4" : "text-title",
+                      )}
+                    >
                       {grupo.ano ?? "Sem ano"}
                     </h3>
                     <ul className="divide-y divide-border">

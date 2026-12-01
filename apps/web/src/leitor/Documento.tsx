@@ -18,6 +18,9 @@
  * `id` (`sumario-<linha>`) e os de divisão, a classe `divisao`. Todo `id` leva o prefixo da instância do
  * leitor, para a mesma norma poder estar aberta na tela e no painel.
  *
+ * Na norma, o começo do texto que repete o cabeçalho da página (o título e a ementa iguais aos de lá) não
+ * aparece (`remarkSemRepetir`, `remarkLeitor.ts`); o resto do texto, as linhas e as âncoras ficam como estão.
+ *
  * Selecionar texto mostra a barra da seleção (`BarraSelecao.tsx`): "Perguntar sobre este trecho" e "Copiar
  * citação", com o dispositivo do começo da seleção.
  */
@@ -34,7 +37,7 @@ import { pintar } from "./destaques.ts";
 import { useInstanciaLeitor } from "./instancia.ts";
 import { faixasDoRealce, NOME_REALCE, rolarAte, textosDe } from "./realce.ts";
 import { ancorasPorLinha, linhasDoTrecho, rehypeDispositivos } from "./rehypeDispositivos.ts";
-import { remarkMarcadores, remarkQuebras } from "./remarkLeitor.ts";
+import { type NoCabecalho, remarkMarcadores, remarkQuebras, remarkSemRepetir } from "./remarkLeitor.ts";
 import { ancorasDoSumario, linhasDeDivisao } from "./sumario.ts";
 import type { AoAbrirLink } from "../painel/abrirLink.ts";
 
@@ -60,13 +63,28 @@ const BlocoMarkdown = memo(
     destaque,
     divisoes,
     prefixo,
+    noCabecalho,
   }: {
     readonly bloco: Bloco;
     readonly ancoras: ReadonlyMap<number, ReadonlyArray<string>>;
     readonly destaque: Trecho | null;
     readonly divisoes: ReadonlySet<number>;
     readonly prefixo: string;
+    /** No primeiro bloco da norma, o que o cabeçalho da página já mostra (`remarkSemRepetir`). */
+    readonly noCabecalho: NoCabecalho | null;
   }) {
+    const titulo = noCabecalho?.titulo;
+    const ementa = noCabecalho?.ementa ?? null;
+    const pluginsRemark = useMemo(
+      (): Options["remarkPlugins"] =>
+        titulo === undefined
+          ? PLUGINS_REMARK
+          : [
+              ...PLUGINS_REMARK,
+              [remarkSemRepetir, { noCabecalho: { titulo, ementa }, ancoras, deslocamento: bloco.linhaInicial - 1 }],
+            ],
+      [titulo, ementa, ancoras, bloco.linhaInicial],
+    );
     const plugins = useMemo(
       (): Options["rehypePlugins"] => [
         [
@@ -91,7 +109,7 @@ const BlocoMarkdown = memo(
         data-linha={bloco.linhaInicial}
       >
         <ReactMarkdown
-          remarkPlugins={PLUGINS_REMARK}
+          remarkPlugins={pluginsRemark}
           rehypePlugins={plugins}
           remarkRehypeOptions={opcoesRehype}
           components={COMPONENTES}
@@ -108,6 +126,8 @@ const BlocoMarkdown = memo(
     antes.ancoras === depois.ancoras &&
     antes.divisoes === depois.divisoes &&
     antes.prefixo === depois.prefixo &&
+    antes.noCabecalho?.titulo === depois.noCabecalho?.titulo &&
+    antes.noCabecalho?.ementa === depois.noCabecalho?.ementa &&
     antes.destaque?.inicio === depois.destaque?.inicio &&
     antes.destaque?.fim === depois.destaque?.fim,
 );
@@ -139,6 +159,7 @@ export function Documento({
   aoAbrirLink,
   rotulo,
   realce = null,
+  noCabecalho = null,
 }: {
   /** Uma norma ou um PPC da base, ou o PPC revisado (`ifpr://revisao-ppc/…`): o texto, as âncoras e o link sem fragmento. */
   readonly documento: Pick<DadosDocumento, "markdown" | "ancoras"> & {
@@ -153,6 +174,8 @@ export function Documento({
   readonly rotulo: string;
   /** A frase a realçar dentro do trecho destacado (o trecho da pendência); `null` destaca só o bloco. */
   readonly realce?: string | null;
+  /** O título e a ementa que o cabeçalho da página mostra: o começo do texto que os repete não aparece. */
+  readonly noCabecalho?: NoCabecalho | null;
 }) {
   const instancia = useInstanciaLeitor();
   const blocos = useMemo(() => dividirEmBlocos(documento.markdown), [documento.markdown]);
@@ -268,6 +291,7 @@ export function Documento({
                 ancoras={ancoras}
                 divisoes={divisoes}
                 prefixo={instancia.prefixo}
+                noCabecalho={i === 0 ? noCabecalho : null}
                 destaque={trecho !== null && i >= primeiro && i <= ultimo ? trecho : null}
               />
             ) : (

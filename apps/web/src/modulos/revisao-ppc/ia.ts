@@ -20,27 +20,37 @@ import { plural } from "../../lib/texto.ts";
 const porcento = (n: number) => `${n} %`;
 
 /**
- * A segunda frase da faixa: "O Claude confere em cerca de 6 minutos, usando perto de 14 % do limite de 5
- * horas do plano Pro." No escopo menor, diz quantos confere: "O Claude confere os 30 que mais devolvem PPC em cerca de…".
+ * A segunda frase da faixa, só o tempo: "O Claude lê em cerca de 6 minutos." No escopo menor, quando ele
+ * não cobre tudo o que falta, diz quantos lê: "O Claude lê os 30 que mais devolvem PPC em cerca de…". O
+ * quanto usa do plano e o modelo ficam nas opções (`textoUso`, `textoModelo`).
  */
-export function textoEstimativa(e: EstimativaRevisaoIa, modo: ModoRevisaoIa, nomeIa: string): string {
+export function textoEstimativa(e: EstimativaRevisaoIa, modo: ModoRevisaoIa, nomeIa: string, faltam: number): string {
   const quais =
-    modo === "rapido" ? ` ${e.fichas === 1 ? "o que mais devolve" : `os ${e.fichas} que mais devolvem`} PPC` : "";
-  return `O ${nomeIa} confere${quais} em cerca de ${plural(e.minutos, "minuto", "minutos")}, usando perto de ${porcento(e.percentualJanela)} ${e.limiteDoPlano}.`;
+    modo === "rapido" && e.fichas < faltam
+      ? ` ${e.fichas === 1 ? "o que mais devolve" : `os ${e.fichas} que mais devolvem`} PPC`
+      : "";
+  return `O ${nomeIa} lê${quais} em cerca de ${plural(e.minutos, "minuto", "minutos")}.`;
 }
+
+/** Quanto a conferência usa do plano: "Usa perto de 14 % do limite de 5 horas do plano Pro." */
+export const textoUso = (e: EstimativaRevisaoIa): string =>
+  `Usa perto de ${porcento(e.percentualJanela)} ${e.limiteDoPlano}.`;
 
 /**
  * O modelo que a conferência usa, antes de começar: "Modelo: Sonnet 5.5, o mesmo em toda conferência com o
  * Claude." O modelo é fixo por IA (`MODELO_PADRAO` do servidor), para o resultado e a estimativa
- * valerem de uma revisão para outra; sem modelo fixo, o padrão da conta, pelo nome quando ela o diz.
+ * valerem de uma revisão para outra; sem modelo fixo, o padrão da conta, pelo nome quando ela o diz. O
+ * identificador técnico do modelo não aparece: sem o nome, a frase fala só do modelo fixo.
  */
 export function textoModelo(modelo: string | null, modelos: ReadonlyArray<ModeloProvider>, nomeIa: string): string {
   if (modelo === null) {
     const padrao = modelos.find((m) => m.padrao === true)?.nome;
     return padrao === undefined ? "Modelo: o padrão da sua conta." : `Modelo: ${padrao}, o padrão da sua conta.`;
   }
-  const nome = modelos.find((m) => m.id === modelo)?.nome ?? modelo;
-  return `Modelo: ${nome}, o mesmo em toda conferência com o ${nomeIa}.`;
+  const nome = modelos.find((m) => m.id === modelo)?.nome;
+  return nome === undefined
+    ? `Modelo: sempre o mesmo, em toda conferência com o ${nomeIa}.`
+    : `Modelo: ${nome}, o mesmo em toda conferência com o ${nomeIa}.`;
 }
 
 /** "Cerca de 10 segundos." ("Reconferir com a IA" as feitas, no acompanhamento); sem IA, nada a estimar. */
@@ -180,11 +190,15 @@ export function linhasAndamento(
 
 const MILHAR = new Intl.NumberFormat("pt-BR");
 
-/** O rodapé do painel: o modelo e o uso somado até aqui, sem nada técnico além disso. */
-export function rodapeAndamento(estado: Pick<EstadoRevisaoIa, "modelo" | "uso">): string {
+/** O rodapé do painel: o modelo, pelo nome (sem o identificador técnico), e o uso somado até aqui. */
+export function rodapeAndamento(
+  estado: Pick<EstadoRevisaoIa, "modelo" | "uso">,
+  modelos: ReadonlyArray<ModeloProvider> = [],
+): string {
   const u = estado.uso;
   const uso = `${MILHAR.format(u.entrada + u.cacheLeitura + u.cacheEscrita)} tokens de entrada e ${MILHAR.format(u.saida)} de saída até aqui`;
-  return estado.modelo === null ? `Uso: ${uso}.` : `Modelo ${estado.modelo}. Uso: ${uso}.`;
+  const nome = modelos.find((m) => m.id === estado.modelo)?.nome;
+  return nome === undefined ? `Uso: ${uso}.` : `Modelo ${nome}. Uso: ${uso}.`;
 }
 
 /** "O Claude conferiu 72 critérios e encontrou mais 5 pontos." */

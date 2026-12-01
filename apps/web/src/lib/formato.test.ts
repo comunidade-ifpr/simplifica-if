@@ -8,6 +8,7 @@ import {
   inteiro,
   megabytes,
   numeroMegabytes,
+  quandoNaLista,
   tamanhoArquivo,
 } from "./formato.ts";
 
@@ -40,5 +41,18 @@ describe("formato em pt-BR (M1.14)", () => {
     assert.match(dataHora("2026-11-12T15:05:00"), /^12\/11\/2026,? 15:05$/);
     assert.strictEqual(diaDe(new Date(2026, 10, 12, 23, 30)), "12/11/2026");
     assert.strictEqual(dataHora("não é data"), "não é data");
+  });
+
+  it("a data curta de uma lista: a hora hoje, ontem, o dia da semana, o dia e o mês, e o ano antes deste", () => {
+    // Segunda, 30/11/2026, às 9h.
+    const agora = new Date(2026, 10, 30, 9);
+    assert.strictEqual(quandoNaLista(new Date(2026, 10, 30, 0, 5), agora), "00:05");
+    assert.strictEqual(quandoNaLista(new Date(2026, 10, 30, 14, 5), agora), "14:05");
+    assert.strictEqual(quandoNaLista(new Date(2026, 10, 29, 23, 59), agora), "ontem");
+    assert.strictEqual(quandoNaLista(new Date(2026, 10, 27, 12), agora), "sex.");
+    assert.strictEqual(quandoNaLista(new Date(2026, 10, 24, 12), agora), "ter.");
+    assert.strictEqual(quandoNaLista(new Date(2026, 10, 23, 12), agora), "23/11");
+    assert.strictEqual(quandoNaLista(new Date(2025, 11, 31, 12), agora), "31/12/2025");
+    assert.strictEqual(quandoNaLista("não é data", agora), "não é data");
   });
 });

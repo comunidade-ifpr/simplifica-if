@@ -2,7 +2,9 @@
  * Um provider em Configurações › Sua IA e nas boas-vindas: detecção (instalado, login, versão, plano),
  * "Instalar" com a barra de progresso e "Entrar" com o link da página de login (Codex e Antigravity).
  * Os botões só aparecem quando o app oferece a operação para o provider (`podeInstalar`,
- * `podeEntrar`, o Codex e o Antigravity); o Claude tem o passo guiado (`PassoClaude`). Em Configurações, "Não usar no app" tira a IA da escolha das conversas sem sair da conta.
+ * `podeEntrar`, o Codex e o Antigravity); o Claude tem o passo guiado (`PassoClaude`). Em Configurações, "Não
+ * usar no app" tira a IA da escolha das conversas sem sair da conta. O cartão mostra o nome curto da IA e,
+ * numa linha menor, o programa por onde o app fala com ela: o nome com parênteses quebrava o cartão estreito.
  */
 import type { EstadoInstalacao, EstadoLogin, EstadoProvider, Provider } from "@simplifica-if/contratos-app";
 import { CheckCircle2Icon, CircleAlertIcon, CircleDashedIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
@@ -134,15 +136,12 @@ export function CartaoProvider({
   provider,
   aoMudarEstado,
   uso,
-  avisoPendente = false,
 }: {
   readonly provider: Provider;
   /** Cada detecção concluída (as boas-vindas seguem quando a IA fica pronta). */
   readonly aoMudarEstado?: (estado: EstadoProvider) => void;
   /** Em Configurações: o "Não usar no app" / "Voltar a usar". */
   readonly uso?: UsoNoApp;
-  /** O aviso de uso ainda não foi aceito: sem "Entrar" até lá (M1.8). */
-  readonly avisoPendente?: boolean;
 }) {
   const api = useApi();
   const descricao = DESCRICOES[provider];
@@ -213,15 +212,16 @@ export function CartaoProvider({
 
   return (
     <section
-      aria-labelledby={`provider-${provider}`}
-      className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground"
+      aria-label={descricao.nome}
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground"
     >
       <header className="flex items-start justify-between gap-2">
-        <div>
-          <h2 id={`provider-${provider}`} className="flex items-center gap-2 text-heading">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="flex items-center gap-2 text-heading">
             <MarcaIa provider={provider} className="size-5" />
-            {descricao.nome}
+            {descricao.curto}
           </h2>
+          <p className="text-muted-foreground text-micro">Pelo {descricao.programa}</p>
           <p className="text-muted-foreground text-sm">{descricao.conta}</p>
         </div>
         <Button
@@ -319,16 +319,10 @@ export function CartaoProvider({
             </Button>
           ) : null}
           {estado.instalado && !estado.autenticado && estado.podeEntrar ? (
-            avisoPendente ? (
-              <p className="text-muted-foreground text-sm">
-                Para entrar, leia o aviso de uso acima e clique em "Entendi".
-              </p>
-            ) : (
-              <Button className="self-start" onClick={entrar} disabled={entrando}>
-                {entrando ? <Spinner /> : null}
-                Entrar
-              </Button>
-            )
+            <Button className="self-start" onClick={entrar} disabled={entrando}>
+              {entrando ? <Spinner /> : null}
+              Entrar
+            </Button>
           ) : null}
         </footer>
       )}

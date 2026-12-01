@@ -68,7 +68,7 @@ describe("selosDaNorma", () => {
     expect(selo!.detalhe).toContain("É o que o texto consolidado mostra; os atos estão em “Alterada por”.");
   });
 
-  it("o estado é o da data da base, e a data do evento vem à parte", () => {
+  it("cada data com o seu nome: desde quando o estado vale e o dia em que foi calculado", () => {
     const revogada = ficha({ status: "revogada" });
     const comEvento: FichaNorma = {
       ...revogada,
@@ -88,10 +88,10 @@ describe("selosDaNorma", () => {
       },
     };
     expect(selosDaNorma(comEvento)[0]!.detalhe).toBe(
-      "Em 13/11/2026: revogada. Revogação com efeito em 12/11/2026. Norma revogada ainda pode valer em situações de transição: veja as regras abaixo.",
+      "Revogada desde 12/11/2026. Norma revogada ainda pode valer em situações de transição: veja as regras de transição. Situação no dia da consulta, 13/11/2026.",
     );
     expect(selosDaNorma(ficha({ status: "vigente" }))[0]!.detalhe).toBe(
-      "Em 13/11/2026: em vigor. Início da vigência: 12/11/2026.",
+      "Em vigor desde 12/11/2026. Situação no dia da consulta, 13/11/2026.",
     );
   });
 
@@ -99,16 +99,22 @@ describe("selosDaNorma", () => {
     expect(selosDaNorma(ficha({ status: "vigente" })).map((s) => s.rotulo)).toEqual(["Em vigor"]);
     const revogada = selosDaNorma(ficha({ status: "revogada" }));
     expect(revogada.map((s) => [s.rotulo, s.variante])).toEqual([["Revogada", "error"]]);
-    expect(revogada[0]!.detalhe).toContain("regras abaixo");
+    expect(revogada[0]!.detalhe).toContain("regras de transição");
     const aguardando = selosDaNorma(ficha({ status: "ainda-nao-vigente", aguardando: true }));
     expect(aguardando.map((s) => [s.rotulo, s.sinal])).toEqual([["Ainda não está em vigor", "ainda-nao-vigente"]]);
     expect(aguardando[0]!.detalhe).toBe(
-      "Em 13/11/2026: ainda não está em vigor. Assinada e ainda não publicada: entra em vigor com a publicação.",
+      "Assinada e ainda não publicada: entra em vigor com a publicação. Situação no dia da consulta, 13/11/2026.",
     );
   });
 
   it("status não conferido (stub) vira só 'a confirmar'", () => {
     expect(selosDaNorma(ficha({ status: "a confirmar" })).map((s) => s.rotulo)).toEqual(["Vigência a confirmar"]);
+  });
+
+  it("ainda não vigente com data: quando entra em vigor", () => {
+    expect(selosDaNorma(ficha({ status: "ainda-nao-vigente" }))[0]!.detalhe).toBe(
+      "Entra em vigor em 12/11/2026. Situação no dia da consulta, 13/11/2026.",
+    );
   });
 });
 

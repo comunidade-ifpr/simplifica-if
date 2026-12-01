@@ -38,7 +38,13 @@ describe("textos da seção Atualizações", () => {
       ...estado,
       base: { ...estado.base, versao: "dev-ab12cd34", commit: null, origem: "empacotada" as const },
     };
-    expect(descreverBase(dev)).toBe("Base de desenvolvimento (dev-ab12cd34) (a que veio com o app).");
+    expect(descreverBase(dev)).toBe("Base de desenvolvimento (a que veio com o app).");
+    // A base de fora do app, sem versão conhecida: nem "desconhecida" nem o nome da variável na frase.
+    const externa = {
+      ...estado,
+      base: { ...estado.base, versao: "desconhecida", commit: null, origem: "externa" as const },
+    };
+    expect(descreverBase(externa)).toBe("Base de desenvolvimento (uma cópia neste computador, para testes).");
   });
 
   it("a situação: desligada, pronta, erro", () => {

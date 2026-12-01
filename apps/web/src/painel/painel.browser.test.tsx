@@ -41,6 +41,17 @@ function semIngles() {
 const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 const linhaDaNorma = (nome: string) => page.getByRole("main").getByRole("link", { name: nome, exact: true });
 const larguraDaTela = () => page.getByRole("main").element().getBoundingClientRect().width;
+/** O botão ◨ do cabeçalho do app, o único jeito de fechar o painel fora da janela compacta. */
+const botaoDoPainel = () => page.getByRole("banner").getByRole("button", { name: "Painel ao lado" });
+
+/** As abas do painel e as ferramentas do Ler na mesma fileira, sem o ✕ (o painel fecha pelo cabeçalho). */
+function umaFileira() {
+  const painel = painelAoLado();
+  const abas = painel.getByRole("tablist", { name: "Abas do painel" }).element().getBoundingClientRect();
+  const telaCheia = painel.getByRole("button", { name: "Abrir em tela cheia" }).element().getBoundingClientRect();
+  expect(Math.abs(abas.top + abas.height / 2 - (telaCheia.top + telaCheia.height / 2))).toBeLessThan(4);
+  expect(painel.getByRole("button", { name: "Fechar o painel" }).query()).toBeNull();
+}
 
 it("Explorar: ⌥-clique abre ao lado e a tela fica; o clique, ⇧↵ e “Abrir ao lado” trocam de lugar", async () => {
   await page.viewport(1600, 900);
@@ -55,6 +66,9 @@ it("Explorar: ⌥-clique abre ao lado e a tela fica; o clique, ⇧↵ e “Abrir
   expect(app.roteador.state.location.pathname).toBe("/explorar/normas");
   // com espaço, o painel é coluna, ao lado da tela
   expect(painel.element().closest("[data-painel-app]")?.hasAttribute("data-sobreposto")).toBe(false);
+  umaFileira();
+  // com um documento só, o título dele basta: sem a fileira de abas dos documentos
+  expect(painel.getByRole("navigation", { name: "Documentos abertos" }).query()).toBeNull();
   semIngles();
 
   // O clique simples abre na tela, como sempre no Explorar.
@@ -67,11 +81,11 @@ it("Explorar: ⌥-clique abre ao lado e a tela fica; o clique, ⇧↵ e “Abrir
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
 
   // Na paleta do Explorar, ↵ abre na tela, e ⇧↵, ao lado; a linha diz qual é qual.
-  await painel.getByRole("button", { name: "Fechar o painel" }).click();
+  await botaoDoPainel().click();
   await expect.element(painel).not.toBeInTheDocument();
   await userEvent.keyboard("{Control>}k{/Control}");
-  await page.getByRole("combobox", { name: "Buscar na base" }).fill("Res. CNE/CP 1/2021, art. 20");
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await expect.element(dialogo.getByText("↵ abre na tela · ⇧↵ ao lado")).toBeVisible();
   semIngles();
@@ -106,6 +120,9 @@ it("tela estreita: o painel vem por cima; Esc e o clique fora o recolhem, e “P
     // o foco foi ao painel, sem prendê-lo (sem `aria-modal`)
     expect(painel.element().contains(document.activeElement)).toBe(true);
     expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+    // na largura mínima (26rem), com "Prender ao lado", ainda uma fileira só
+    expect(painel.element().getBoundingClientRect().width).toBeLessThanOrEqual(420);
+    umaFileira();
     semIngles();
 
     // Esc recolhe, e o foco volta ao link de onde o painel saiu.
@@ -146,8 +163,8 @@ it("tela estreita, pelo teclado e pelo mouse: a paleta, a busca no texto, a alç
   const linha = linhaDaNorma("Resolução CNE/CP nº 2/2026");
   await expect.element(linha).toBeVisible();
   const painel = painelAoLado();
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
-  const campo = page.getByRole("combobox", { name: "Buscar na base" });
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
+  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
 
   // Com a paleta aberta, ⌘\ (Ctrl+\) não abre o painel por baixo nem tira o foco dela.
   (linha.element() as HTMLElement).focus();
@@ -170,10 +187,10 @@ it("tela estreita, pelo teclado e pelo mouse: a paleta, a busca no texto, a alç
   // Fora da janela compacta, o painel não repete a busca do cabeçalho do app; ⇧↵ manda o resultado ao Ler.
   await userEvent.keyboard("{Control>}\\{/Control}");
   await expect.element(painel).toBeVisible();
-  expect(painel.getByRole("button", { name: "Buscar na base" }).query()).toBeNull();
+  expect(painel.getByRole("button", { name: "Buscar ou ir para…" }).query()).toBeNull();
   await page
     .getByRole("banner")
-    .getByRole("button", { name: /^Buscar na base/ })
+    .getByRole("button", { name: /^Buscar ou ir para/ })
     .click();
   await campo.fill("Res. 2/2026");
   await expect.element(dialogo.getByText("↵ abre na tela · ⇧↵ ao lado")).toBeVisible();
@@ -249,19 +266,24 @@ it("o erro de uma tela fica na área dela: o cabeçalho e o painel continuam de 
   await expect.element(painel).toBeVisible();
 });
 
-it("documentos abertos e fixados: cada documento vira aba, fixar leva ao início e fechar troca para a vizinha", async () => {
+it("documentos abertos e fixados: com mais de um, cada documento vira aba, fixar leva ao início e fechar troca para a vizinha", async () => {
   await page.viewport(1600, 900);
   await using _app = await montarApp(servidor, "/explorar/normas");
   await linhaDaNorma("Resolução CNE/CP nº 2/2026").click({ modifiers: ["Alt"] });
   const painel = painelAoLado();
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
+  // Um documento só: o título dele basta, sem a fileira das abas; fechá-lo fica nas ferramentas.
   const abas = painel.getByRole("navigation", { name: "Documentos abertos" });
-  await expect.element(abas.getByRole("button", { name: "Res. CNE/CP 2/2026" })).toBeVisible();
+  expect(abas.query()).toBeNull();
+  const fecharDocumento = painel.getByRole("button", { name: "Fechar documento" });
+  await expect.element(fecharDocumento).toBeVisible();
 
   // Outra norma no painel: as duas aparecem como abas abertas.
   await linhaDaNorma("Resolução CNE/CP nº 1/2021").click({ modifiers: ["Alt"] });
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
   await expect.element(abas.getByRole("listitem")).toHaveLength(2);
+  await expect.element(abas.getByRole("button", { name: "Res. CNE/CP 2/2026" })).toBeVisible();
+  await expect.element(fecharDocumento).not.toBeInTheDocument();
 
   // Fixar a segunda norma leva a aba dela para o início, com o ícone de desafixar.
   const fixar = painel.getByRole("button", { name: "Fixar este documento" });
@@ -277,17 +299,21 @@ it("documentos abertos e fixados: cada documento vira aba, fixar leva ao início
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   await expect.element(fixar).toHaveAttribute("aria-pressed", "false");
 
-  // Fechar a aba ativa volta para a outra aba aberta.
-  await abas.getByRole("button", { name: "Fechar Res. CNE/CP 2/2026" }).click();
-  await expect.element(abas.getByRole("listitem")).toHaveLength(1);
-  await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
-  await expect.element(fixar).toHaveAttribute("aria-pressed", "true");
-
   // Desafixar pela aba mantém o documento aberto, agora com o botão de fechar.
   await abas.getByRole("button", { name: "Desafixar Res. CNE/CP 1/2021" }).click();
-  await expect.element(fixar).toHaveAttribute("aria-pressed", "false");
-  await expect.element(abas.getByRole("listitem")).toHaveLength(1);
+  await expect.element(abas.getByRole("listitem")).toHaveLength(2);
   await expect.element(abas.getByRole("button", { name: "Fechar Res. CNE/CP 1/2021" })).toBeVisible();
+
+  // Fechar a aba ativa volta para a outra, e com ela só, a fileira das abas sai.
+  await abas.getByRole("button", { name: "Fechar Res. CNE/CP 2/2026" }).click();
+  await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
+  await expect.element(abas).not.toBeInTheDocument();
+  await expect.element(fixar).toHaveAttribute("aria-pressed", "false");
+
+  // E o último sai pelo "Fechar documento" das ferramentas: o painel fica, sem nada para ler.
+  await fecharDocumento.click();
+  await expect.element(painel.getByText("Nada aberto para ler", { exact: false })).toBeVisible();
+  await expect.element(fecharDocumento).not.toBeInTheDocument();
 });
 
 it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conversa; a aba Pasta mostra a da tela", async () => {
@@ -300,9 +326,8 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   const chip = page.getByRole("button", { name: "Res. CNE/CP nº 2/2026, art. 28, XVIII" });
   await chip.click();
   const painel = painelAoLado();
-  const abaNorma = () =>
-    painel.getByRole("navigation", { name: "Documentos abertos" }).getByRole("button", { name: "Res. CNE/CP 2/2026" });
-  await expect.element(abaNorma()).toHaveAttribute("title", "Res. CNE/CP 2/2026, art. 28, XVIII");
+  const norma = () => painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" });
+  await expect.element(norma()).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/conversa");
   const primeira = app.roteador.state.location.search;
 
@@ -317,7 +342,7 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   await expect
     .element(page.getByRole("log", { name: "Mensagens" }).getByText("Quais normas tratam do estágio?"))
     .toBeVisible();
-  await expect.element(abaNorma()).toHaveAttribute("title", "Res. CNE/CP 2/2026, art. 28, XVIII");
+  await expect.element(norma()).toBeVisible();
 
   // "Pasta" abre a aba Pasta, com a pasta da conversa da tela.
   await page.getByRole("button", { name: "Pasta", exact: true }).click();
@@ -326,6 +351,16 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   await expect
     .element(page.getByRole("button", { name: "Pasta", exact: true }))
     .toHaveAttribute("aria-pressed", "true");
+  // Na conversa, a tela já tem a caixa dela: a aba Conversar não abre outra caixa ao lado até a pessoa pedir.
+  await painel.getByRole("tab", { name: "Conversar" }).click();
+  await expect
+    .element(painel.getByText(/^Para continuar a conversa aberta na tela, escreva na caixa dela/))
+    .toBeVisible();
+  expect(painel.getByRole("textbox", { name: "Pergunta à IA" }).query()).toBeNull();
+  await painel.getByRole("button", { name: "Nova conversa" }).click();
+  await expect.element(painel.getByRole("textbox", { name: "Pergunta à IA" })).toHaveFocus();
+  semIngles();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   // trocar de conversa pela lista troca a pasta, e o painel fica
   await userEvent.keyboard(NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}");
   await trabalhos.getByRole("link", { name: /Abra no leitor o que a DCN pede/ }).click();
@@ -333,7 +368,7 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   await expect.element(pasta.getByText(/^Documentos › Simplifica IF › Abra no leitor/)).toBeVisible();
   // a aba Ler guardou a norma
   await painel.getByRole("tab", { name: "Ler" }).click();
-  await expect.element(abaNorma()).toHaveAttribute("title", "Res. CNE/CP 2/2026, art. 28, XVIII");
+  await expect.element(norma()).toBeVisible();
 
   // ⌥-clique no chip abre na página do Explorar.
   await chip.click({ modifiers: ["Alt"] });

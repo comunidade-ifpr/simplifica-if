@@ -1,6 +1,7 @@
 /**
- * A faixa da IA, enquanto a leitura não leu tudo: quantos critérios faltam ler, a estimativa já
- * calculada e "Conferir com o Claude"; as opções (a IA, o escopo e o detalhe do uso) ficam num popover.
+ * A faixa da IA, enquanto a leitura não leu tudo: numa linha, quantos critérios faltam ler, o tempo
+ * estimado e "Conferir com o Claude"; as opções (a IA, o escopo, quanto usa do plano e o modelo) ficam
+ * num popover. O botão é secundário: a ação principal da tela é "Corrigir no Word", no cabeçalho.
  * Durante a leitura, a faixa vira o andamento, com "Pausar"; pausada, diz por quê e oferece "Retomar"
  * e, com algum tema já lido, "Encerrar conferência por aqui"; se falhar, diz o que fazer. "Ver andamento"
  * abre, sob demanda, o painel bloco a bloco (a tela continua quieta). O fim fica na tela
@@ -32,11 +33,13 @@ import {
   textoAndamento,
   textoEstimativa,
   textoModelo,
+  textoUso,
 } from "./ia.ts";
 import { useModelos } from "../../tarefas/modelos.ts";
 import { plural } from "../../lib/texto.ts";
 
-export const nomeIa = (provider: Provider) => DESCRICOES[provider].nome;
+/** O nome curto da IA, o das frases ("Conferir com o ChatGPT"), como nas outras telas. */
+export const nomeIa = (provider: Provider) => DESCRICOES[provider].curto;
 
 function Caixa({
   children,
@@ -49,8 +52,8 @@ function Caixa({
   readonly abaixo?: React.ReactNode;
 }) {
   return (
-    <section aria-label={rotulo} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">{children}</div>
+    <section aria-label={rotulo} className="flex flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">{children}</div>
       {abaixo}
     </section>
   );
@@ -83,6 +86,7 @@ const ROTULO_SITUACAO: Readonly<Record<LinhaAndamento["situacao"], string>> = {
 
 /** O painel "Ver andamento": um tema por linha, na ordem do parecer, e o uso no rodapé. */
 export function PainelAndamento({ estado }: { readonly estado: EstadoRevisaoIa }) {
+  const modelos = useModelos(estado.provider);
   const lendo = estado.blocos.some((b) => b.estado === "em_andamento");
   const agora = useAgora(lendo);
   const linhas = linhasAndamento(estado, agora);
@@ -114,7 +118,7 @@ export function PainelAndamento({ estado }: { readonly estado: EstadoRevisaoIa }
           </li>
         ))}
       </ol>
-      <p className="text-micro text-muted-foreground">{rodapeAndamento(estado)}</p>
+      <p className="text-micro text-muted-foreground">{rodapeAndamento(estado, modelos)}</p>
     </div>
   );
 }
@@ -185,7 +189,7 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
             </Button>
           ) : null}
           {pausada ? (
-            <Button disabled={ia.ocupada} onClick={() => void revisao.iniciarIa()}>
+            <Button variant="outline" disabled={ia.ocupada} onClick={() => void revisao.iniciarIa()}>
               <PlayIcon /> Retomar
             </Button>
           ) : (
@@ -210,7 +214,9 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {verAndamento}
-          <Button onClick={() => void revisao.tentarDeNovoIa()}>Tentar de novo</Button>
+          <Button variant="outline" onClick={() => void revisao.tentarDeNovoIa()}>
+            Tentar de novo
+          </Button>
         </div>
       </Caixa>
     );
@@ -218,10 +224,10 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
   if (semIaDisponivel(ia))
     return (
       <Caixa rotulo={rotulo}>
-        <p className="max-w-[68ch] text-body">
+        <p className="max-w-[68ch] text-small">
           {faltamTexto} Para conferi-los, conecte uma IA (Claude, ChatGPT ou Gemini) em Configurações › Sua IA.
         </p>
-        <Link to="/configuracoes" className={buttonVariants({ variant: "outline", className: "shrink-0" })}>
+        <Link to="/configuracoes" className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}>
           Abrir Configurações
         </Link>
       </Caixa>
@@ -230,46 +236,49 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
   if (ia.avisoPendente)
     return (
       <Caixa rotulo={rotulo}>
-        <p className="max-w-[68ch] text-body">
-          {faltamTexto} Antes de usar a IA, leia o aviso de uso e clique em “Entendi” em Configurações › Sua IA.
+        <p className="max-w-[68ch] text-small">
+          {faltamTexto} Antes de usar a IA, leia o aviso de uso nas boas-vindas.
         </p>
-        <Link to="/configuracoes" className={buttonVariants({ variant: "outline", className: "shrink-0" })}>
-          Abrir Configurações
+        <Link to="/boas-vindas" className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}>
+          Abrir as boas-vindas
         </Link>
       </Caixa>
     );
 
   const preparada = estado?.situacao === "preparada" ? estado : undefined;
+  const calculando = ia.estimando || (preparada === undefined && ia.erro === undefined);
   return (
     <Caixa rotulo={rotulo}>
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="max-w-[68ch] text-body">
-          {faltamTexto}{" "}
-          {preparada === undefined ? null : (
-            <span className={ia.estimando ? "text-muted-foreground" : undefined}>
-              {textoEstimativa(preparada.estimativa, ia.modo, nome)}
+        <p className="flex flex-wrap items-center gap-x-1.5 text-small">
+          <span className="font-semibold">{faltamTexto}</span>
+          {calculando ? (
+            <span role="status" className="inline-flex items-center gap-1.5 text-muted-foreground">
+              <Spinner className="size-3.5" /> Calculando o tempo…
+            </span>
+          ) : preparada === undefined ? null : (
+            <span className="text-muted-foreground">
+              {textoEstimativa(preparada.estimativa, ia.modo, nome, faltam)}
             </span>
           )}
         </p>
-        {preparada === undefined ? null : (
-          <p className="text-muted-foreground text-small">{textoModelo(preparada.modelo, modelos, nome)}</p>
-        )}
-        {ia.estimando || (preparada === undefined && ia.erro === undefined) ? (
-          <p role="status" className="flex items-center gap-2 text-muted-foreground text-small">
-            <Spinner className="size-3.5" /> Calculando quanto a conferência usa do seu plano…
-          </p>
-        ) : null}
         <ErroDaLeitura />
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1">
         <Button
+          variant="outline"
+          size="sm"
           disabled={preparada === undefined || ia.estimando || ia.ocupada}
           onClick={() => void revisao.iniciarIa()}
         >
           {ia.ocupada ? <Spinner /> : <MarcaIa provider={estado?.provider ?? provider} />}
           Conferir com o {nome}
         </Button>
-        <Opcoes faltam={faltam} />
+        <Opcoes
+          faltam={faltam}
+          uso={preparada === undefined || ia.estimando ? null : textoUso(preparada.estimativa)}
+          modelo={preparada === undefined ? null : textoModelo(preparada.modelo, modelos, nome)}
+        />
       </div>
     </Caixa>
   );
@@ -293,14 +302,24 @@ function ErroDaLeitura() {
   );
 }
 
-function Opcoes({ faltam }: { readonly faltam: number }) {
+function Opcoes({
+  faltam,
+  uso,
+  modelo,
+}: {
+  readonly faltam: number;
+  /** "Usa perto de 14 % do limite de 5 horas do plano Pro."; nulo enquanto calcula. */
+  readonly uso: string | null;
+  /** "Modelo: Sonnet 5.5, o mesmo em toda conferência com o Claude."; nulo antes da estimativa. */
+  readonly modelo: string | null;
+}) {
   const [estado, revisao] = useRevisao();
   const ia = estado.ia;
   const usaveis = ia.usaveis ?? [];
   const provider = providerEfetivoIa(ia);
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="ghost" />}>
+      <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
         <SlidersHorizontalIcon /> Opções
       </PopoverTrigger>
       <PopoverContent className="flex w-[22rem] flex-col gap-5 p-5">
@@ -329,15 +348,24 @@ function Opcoes({ faltam }: { readonly faltam: number }) {
             aoMudar={(modo) => revisao.escolherModo(modo)}
             opcoes={[
               { valor: "rapido", rotulo: "O que mais devolve PPC" },
-              { valor: "completo", rotulo: `Todos os ${faltam}` },
+              { valor: "completo", rotulo: faltam === 1 ? "O único que falta" : `Todos os ${faltam}` },
             ]}
           />
           <p className="text-muted-foreground text-small">
             {ia.modo === "rapido"
               ? "Os critérios que impedem o envio e os temas que a PROENS mais devolve."
-              : `Os ${plural(faltam, "critério que pede", "critérios que pedem")} leitura.`}
+              : faltam === 1
+                ? "O critério que pede leitura."
+                : `Os ${plural(faltam, "critério que pede", "critérios que pedem")} leitura.`}
           </p>
         </div>
+        {uso === null && modelo === null ? null : (
+          <div className="flex flex-col gap-1 border-border border-t pt-4">
+            <p className="font-medium text-muted-foreground text-micro">Quanto usa</p>
+            {uso === null ? null : <p className="text-small">{uso}</p>}
+            {modelo === null ? null : <p className="text-muted-foreground text-small">{modelo}</p>}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

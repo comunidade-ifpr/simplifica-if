@@ -243,7 +243,12 @@ export function LinhaPendencia({
               <Undo2Icon /> Desfazer
             </Button>
           ) : (
-            <Button size="sm" disabled={marcando} onClick={() => void revisao.marcar(viva.chave, "resolvida")}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={marcando}
+              onClick={() => void revisao.marcar(viva.chave, "resolvida")}
+            >
               {marcando ? <Spinner /> : <CheckIcon />} Feito
             </Button>
           )}

@@ -1,7 +1,9 @@
 /**
  * A vista de uma conversa (`docs/plans/multitarefa.md`, "A vista"): as mensagens, as etapas da tarefa, as
- * ferramentas recolhidas em "Detalhes técnicos", a avaliação de cada resposta com "Isto está errado" e, presa
- * ao pé da rolagem, a caixa que quem a usa põe (a da tela cheia, com anexos; a do painel, com as fichas).
+ * ferramentas recolhidas em "Detalhes técnicos", um bloco por resposta (`blocos.ts`), a avaliação de cada
+ * resposta com "Isto está errado" e, presa ao pé da rolagem, a caixa que quem a usa põe (a da tela cheia,
+ * com anexos; a do painel, com as fichas). O espaço da barra de rolagem fica reservado: a coluna não
+ * desloca quando ela aparece.
  * Recebe o controle da conversa por prop: a rota `/conversa` e a aba Conversar do painel usam a mesma vista,
  * cada uma com o controle que pegou no `GerenteConversas`. Os itens (a aprovação, em `ItemConversa`) acham o
  * controle pelo contexto da vista, e o cartão do limite e o "Continuada com…", o que fazer com a conversa que
@@ -25,6 +27,7 @@ import { useCatalogo } from "../tarefas/catalogo.ts";
 import type { ControleConversa } from "./ControleConversa.ts";
 import { type AoContinuar, ContextoContinuar, ContextoControle } from "./controleDaVista.ts";
 import { DESCRICOES } from "../providers.ts";
+import { emBlocos, itemAVista } from "./blocos.ts";
 import { type Item, rotuloFerramenta } from "./estado.ts";
 import { etapasVistas } from "./etapas.ts";
 
@@ -37,42 +40,7 @@ function RolarParaOFim({ sinal }: { readonly sinal: string }) {
   return <div ref={fim} />;
 }
 
-type Bloco =
-  | { readonly tipo: "item"; readonly item: Item; readonly turno: number }
-  | {
-      readonly tipo: "ferramentas";
-      readonly chave: string;
-      readonly itens: ReadonlyArray<Extract<Item, { tipo: "ferramenta" }>>;
-    }
-  | { readonly tipo: "avaliacao"; readonly chave: string; readonly turno: number };
-
-/**
- * Os itens em blocos para a tela: as chamadas de ferramenta seguidas viram um grupo (os "detalhes
- * técnicos"), e depois da última resposta de cada turno fechado vem a avaliação. O turno é o do item
- * (o do servidor).
- */
-function emBlocos(itens: ReadonlyArray<Item>, turnoAberto: number | undefined): ReadonlyArray<Bloco> {
-  const ultimaResposta = new Map<number, string>();
-  for (const item of itens) if (item.tipo === "resposta") ultimaResposta.set(item.turno, item.chave);
-  const blocos: Array<Bloco> = [];
-  for (const item of itens) {
-    const { turno } = item;
-    const anterior = blocos.at(-1);
-    if (item.tipo === "ferramenta") {
-      if (anterior?.tipo === "ferramentas")
-        blocos[blocos.length - 1] = { ...anterior, itens: [...anterior.itens, item] };
-      else blocos.push({ tipo: "ferramentas", chave: item.chave, itens: [item] });
-      continue;
-    }
-    blocos.push({ tipo: "item", item, turno });
-    if (item.tipo === "resposta" && ultimaResposta.get(turno) === item.chave && turno !== turnoAberto) {
-      blocos.push({ tipo: "avaliacao", chave: `avaliacao-${turno}`, turno });
-    }
-  }
-  return blocos;
-}
-
-/** As chamadas de ferramenta de um trecho do turno, recolhidas; enquanto uma roda, o nome dela à vista. */
+/** As chamadas de ferramenta de um turno, recolhidas; enquanto uma roda, o nome dela à vista. */
 function DetalhesTecnicos({
   itens,
   aoAbrirLink,
@@ -118,6 +86,8 @@ export function VistaConversa({
   const estado = useEstadoConversa(controle);
   const catalogo = useCatalogo();
   const ultimo = estado.itens.at(-1);
+  // As chamadas de `etapa` não aparecem: a mensagem seguida só delas ainda é "Pensando…".
+  const ultimoAVista = estado.itens.findLast(itemAVista);
   const tamanhoUltimo = ultimo?.tipo === "resposta" ? ultimo.texto.length : 0;
   const emTurno = estado.fase === "respondendo" || estado.fase === "interrompendo";
   const turnoAberto = emTurno ? estado.turno : undefined;
@@ -162,15 +132,13 @@ export function VistaConversa({
       <ContextoContinuar value={aoContinuar}>
         {/* A caixa de pedido flutua sobre o fim da conversa: fica presa ao pé da rolagem (sticky), e a conversa
           passa por baixo dela; rolada até o fim, a última mensagem fica acima da caixa. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
           <div
             className={cn(coluna, "flex shrink-0 grow flex-col gap-4 pb-4", estreita ? "pt-3" : "pt-6")}
             role="log"
             aria-label="Mensagens"
           >
-            {etapas === undefined || tarefa === undefined ? null : (
-              <IndicadorEtapas titulo={tarefa.titulo} etapas={etapas} />
-            )}
+            {etapas === undefined || tarefa === undefined ? null : <IndicadorEtapas etapas={etapas} />}
             {estado.itens.length === 0 ? (
               <p className="text-center text-muted-foreground">Conversa aberta. Escreva sua pergunta abaixo.</p>
             ) : null}
@@ -227,7 +195,7 @@ export function VistaConversa({
                 </button>
               </p>
             )}
-            {estado.fase === "respondendo" && (ultimo?.tipo === "pessoa" || ultimo?.tipo === "pasta") ? (
+            {estado.fase === "respondendo" && (ultimoAVista?.tipo === "pessoa" || ultimoAVista?.tipo === "pasta") ? (
               <p className="flex items-center gap-2 text-muted-foreground text-sm">
                 <Spinner size="sm" /> Pensando…
               </p>

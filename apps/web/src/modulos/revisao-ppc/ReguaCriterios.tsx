@@ -12,7 +12,7 @@ import type { CriterioRevisao, EstadoCriterio } from "@simplifica-if/contratos-a
 import { cn } from "~/lib/utils";
 import { type OndeAbrir, ondeDoClique } from "../../painel/abrirLink.ts";
 import { nomeEstadoCriterio } from "./criterio.ts";
-import { gruposDaRegua, resumoGrupo, resumoRegua } from "./lista.ts";
+import { gruposDaRegua, resumoGrupo, resumoRegua, tituloRegua } from "./lista.ts";
 
 const TRACO: Readonly<Record<EstadoCriterio, string>> = {
   nao_atende: "bg-grav-corrigir",
@@ -22,7 +22,11 @@ const TRACO: Readonly<Record<EstadoCriterio, string>> = {
   nao_lido: "border border-grav-nao-lido",
 };
 
-/** Uma marca: o botão que abre a ficha do critério ("CT-SUP-17 · Formação pedagógica…: para conferir"). */
+/**
+ * Uma marca: o botão que abre a ficha do critério ("CT-SUP-17 · Formação pedagógica…: para conferir"). O
+ * botão é maior que o traço (1 px de cada lado, no lugar do vão entre as marcas, e 8 px acima e abaixo):
+ * as áreas de clique se tocam sem se cobrir, e o desenho fica o mesmo.
+ */
 function Traco({
   criterio,
   aoAbrir,
@@ -37,7 +41,7 @@ function Traco({
       title={nome}
       aria-label={nome}
       onClick={(evento) => aoAbrir(criterio.ficha, ondeDoClique(evento))}
-      className="-my-1 flex cursor-pointer rounded-[2px] py-1 outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-ring"
+      className="-my-2 flex cursor-pointer rounded-[2px] px-px py-2 outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         aria-hidden
@@ -73,10 +77,7 @@ export function ReguaCriterios({
               role="group"
               title={resumo}
               aria-label={resumo}
-              className={cn(
-                "-mx-[1px] flex gap-0.5 rounded-sm px-[5px] py-1",
-                tema === g.ordem && "bg-muted ring-1 ring-border",
-              )}
+              className={cn("-mx-[1px] flex rounded-sm px-1 py-1", tema === g.ordem && "bg-muted ring-1 ring-border")}
             >
               {g.criterios.map((c) => (
                 <Traco key={c.ficha} criterio={c} aoAbrir={aoAbrirCriterio} />
@@ -85,12 +86,17 @@ export function ReguaCriterios({
           );
         })}
       </div>
-      <ul aria-hidden className="flex flex-wrap gap-x-4 gap-y-1 text-micro text-muted-foreground">
-        <Legenda classe="bg-grav-corrigir">corrigir</Legenda>
-        <Legenda classe="bg-grav-conferir">conferir</Legenda>
-        <Legenda classe="bg-grav-ok">em ordem</Legenda>
-        <Legenda classe="border border-grav-nao-lido">ainda não lido</Legenda>
-      </ul>
+      {/* A legenda diz que a régua conta critérios: a frase-resultado, acima, conta pendências. */}
+      <div aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-1 text-micro text-muted-foreground">
+        <span>{tituloRegua(criterios.length)}:</span>
+        <ul className="contents">
+          <Legenda classe={TRACO.nao_atende}>para corrigir</Legenda>
+          <Legenda classe={TRACO.a_conferir}>para conferir</Legenda>
+          <Legenda classe={TRACO.atende}>em ordem</Legenda>
+          <Legenda classe={TRACO.nao_se_aplica}>não se aplica</Legenda>
+          <Legenda classe={TRACO.nao_lido}>ainda não lido</Legenda>
+        </ul>
+      </div>
     </div>
   );
 }

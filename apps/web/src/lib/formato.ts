@@ -59,6 +59,8 @@ const DATA_EXTENSO = new Intl.DateTimeFormat(LINGUA, {
 const DATA_HORA = new Intl.DateTimeFormat(LINGUA, { dateStyle: "short", timeStyle: "short" });
 const HORA = new Intl.DateTimeFormat(LINGUA, { hour: "2-digit", minute: "2-digit" });
 const DATA_LOCAL = new Intl.DateTimeFormat(LINGUA, { day: "2-digit", month: "2-digit", year: "numeric" });
+const DIA_SEMANA = new Intl.DateTimeFormat(LINGUA, { weekday: "short" });
+const DIA_MES = new Intl.DateTimeFormat(LINGUA, { day: "2-digit", month: "2-digit" });
 
 /** A data no começo de um texto ISO (`2026-11-12`, `2026-11-12T03:00:00Z`), em UTC; `null` se não é data. */
 function dataIso(iso: string): Date | null {
@@ -100,4 +102,29 @@ export function horaDe(quando: string | number | Date): string {
 export function diaDe(quando: string | number | Date): string {
   const data = instante(quando);
   return data === null ? String(quando) : DATA_LOCAL.format(data);
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** Quantos dias do calendário local vão da data até `agora` (0 no mesmo dia, 1 na véspera; negativo no futuro). */
+export function diasAte(data: Date, agora: Date): number {
+  const dia = new Date(data.getFullYear(), data.getMonth(), data.getDate());
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  // Arredondado: a troca do horário de verão faz um dia de 23 ou 25 horas.
+  return Math.round((hoje.getTime() - dia.getTime()) / DIA_MS);
+}
+
+/**
+ * A data curta de um item numa lista por data (a "Seus trabalhos"), no fuso do computador: a hora no
+ * mesmo dia (ou no futuro), "ontem", o dia da semana até seis dias antes ("sex."), o dia e o mês no mesmo
+ * ano ("12/11") e a data inteira antes dele ("12/11/2025").
+ */
+export function quandoNaLista(quando: string | number | Date, agora: Date): string {
+  const data = instante(quando);
+  if (data === null) return String(quando);
+  const dias = diasAte(data, agora);
+  if (dias <= 0) return HORA.format(data);
+  if (dias === 1) return "ontem";
+  if (dias < 7) return DIA_SEMANA.format(data);
+  return data.getFullYear() === agora.getFullYear() ? DIA_MES.format(data) : DATA_LOCAL.format(data);
 }

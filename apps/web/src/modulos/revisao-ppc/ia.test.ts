@@ -18,6 +18,7 @@ import {
   textoEstimativa,
   textoEstimativaAcao,
   textoModelo,
+  textoUso,
 } from "./ia.ts";
 
 const estimativa = {
@@ -56,24 +57,26 @@ const bloco = (
 });
 
 describe("a estimativa na faixa", () => {
-  test("todos os critérios: tempo e fração do limite, sem etapas nem 'referência provisória'", () => {
-    const texto = textoEstimativa(estimativa, "completo", "Claude");
-    expect(texto).toBe(
-      "O Claude confere em cerca de 3 minutos, usando perto de 5 % do limite de 5 horas do plano Pro.",
-    );
-    expect(texto).not.toMatch(/etapa|provisória|janela/);
+  test("todos os critérios: só o tempo, sem etapas nem 'referência provisória'; o uso do plano à parte", () => {
+    const texto = textoEstimativa(estimativa, "completo", "Claude", 20);
+    expect(texto).toBe("O Claude lê em cerca de 3 minutos.");
+    expect(texto).not.toMatch(/etapa|provisória|janela|limite/);
+    expect(textoUso(estimativa)).toBe("Usa perto de 5\u00a0% do limite de 5 horas do plano Pro.");
   });
 
-  test("o escopo menor diz quantos lê, com plural", () => {
-    expect(textoEstimativa(estimativa, "rapido", "Claude")).toBe(
-      "O Claude confere os 20 que mais devolvem PPC em cerca de 3 minutos, usando perto de 5 % do limite de 5 horas do plano Pro.",
+  test("o escopo menor diz quantos lê, com plural, só quando não cobre tudo o que falta", () => {
+    expect(textoEstimativa(estimativa, "rapido", "Claude", 40)).toBe(
+      "O Claude lê os 20 que mais devolvem PPC em cerca de 3 minutos.",
     );
-    expect(textoEstimativa({ ...estimativa, fichas: 1, minutos: 1 }, "rapido", "Claude")).toBe(
-      "O Claude confere o que mais devolve PPC em cerca de 1 minuto, usando perto de 5 % do limite de 5 horas do plano Pro.",
+    expect(textoEstimativa({ ...estimativa, fichas: 1, minutos: 1 }, "rapido", "Claude", 5)).toBe(
+      "O Claude lê o que mais devolve PPC em cerca de 1 minuto.",
+    );
+    expect(textoEstimativa({ ...estimativa, fichas: 1, minutos: 1 }, "rapido", "Claude", 1)).toBe(
+      "O Claude lê em cerca de 1 minuto.",
     );
   });
 
-  test("o modelo, pelo nome que a conta dá, ou o padrão da conta", () => {
+  test("o modelo, pelo nome que a conta dá, ou o padrão da conta; nunca o identificador técnico", () => {
     const modelos = [
       { id: "claude-opus-5-5", nome: "Opus 5.5", padrao: true },
       { id: "claude-sonnet-5-5", nome: "Sonnet 5.5" },
@@ -82,7 +85,7 @@ describe("a estimativa na faixa", () => {
       "Modelo: Sonnet 5.5, o mesmo em toda conferência com o Claude.",
     );
     expect(textoModelo("claude-sonnet-5-5", [], "Claude")).toBe(
-      "Modelo: claude-sonnet-5-5, o mesmo em toda conferência com o Claude.",
+      "Modelo: sempre o mesmo, em toda conferência com o Claude.",
     );
     expect(textoModelo(null, modelos, "ChatGPT")).toBe("Modelo: Opus 5.5, o padrão da sua conta.");
     expect(textoModelo(null, [], "ChatGPT")).toBe("Modelo: o padrão da sua conta.");
@@ -164,11 +167,21 @@ describe("o andamento", () => {
     expect(linhas[1]!.criterios).toEqual(["Critério um", "Critério dois"]);
     expect(duracao(60)).toBe("1 min");
     expect(
+      rodapeAndamento(
+        {
+          modelo: "claude-sonnet-5-5",
+          uso: { entrada: 1000, saida: 250, cacheLeitura: 0, cacheEscrita: 500, custoUsd: 0 },
+        },
+        [{ id: "claude-sonnet-5-5", nome: "Sonnet 5.5" }],
+      ),
+    ).toBe("Modelo Sonnet 5.5. Uso: 1.500 tokens de entrada e 250 de saída até aqui.");
+    // Sem o nome do modelo, o identificador técnico não aparece.
+    expect(
       rodapeAndamento({
         modelo: "claude-sonnet-5-5",
-        uso: { entrada: 1000, saida: 250, cacheLeitura: 0, cacheEscrita: 500, custoUsd: 0 },
+        uso: { entrada: 10, saida: 2, cacheLeitura: 0, cacheEscrita: 0, custoUsd: 0 },
       }),
-    ).toBe("Modelo claude-sonnet-5-5. Uso: 1.500 tokens de entrada e 250 de saída até aqui.");
+    ).toBe("Uso: 10 tokens de entrada e 2 de saída até aqui.");
   });
 
   test("o tema dividido em blocos numera as linhas", () => {

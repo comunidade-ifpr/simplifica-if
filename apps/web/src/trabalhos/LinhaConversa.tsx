@@ -1,17 +1,22 @@
 /**
  * A linha de uma conversa gravada (`ConversasGravadas.tsx`) na lista "Seus trabalhos" da moldura
- * (`SeusTrabalhos.tsx` e, sob uma revisão, `LinhaTrabalho.tsx`): o título, a IA, a data e, quando importa, o
- * estado escrito ("Respondendo", "Pede permissão", "Resposta pronta"; o da atividade da conversa, que vale
- * mais que o estado gravado). A conversa nascida de um cartão do catálogo leva o ícone de Tarefas (o do
- * trilho), a tarefa como subtítulo e, no título, a entrada principal (`trabalhos/titulo.ts`), quando o
- * título gravado ainda é o pedido montado; a conversa livre, o balão. É a regra das linhas que vêm de uma
- * tarefa, a mesma do trabalho de um módulo (`LinhaTrabalho.tsx`): o objeto no título, a tarefa embaixo. Cada
- * uma abre a conversa em `/conversa?id=…`. A conversa que nasceu de outra tela (a conversa ao lado de uma
- * revisão de PPC) mostra a origem ("da revisão do PPC de Enfermagem"; "revisão apagada" depois) e, enquanto a
- * origem existe, abre nela, com a conversa no painel (`rotaDaOrigem`).
+ * (`SeusTrabalhos.tsx` e, sob uma revisão, `LinhaTrabalho.tsx`), em duas linhas no máximo, como a do
+ * trabalho de um módulo: em cima, o título e, à direita, a data curta (`DataDaLinha`); embaixo, o subtítulo
+ * e, quando importa, o estado escrito ("Respondendo", "Pede permissão", "Resposta pronta"; o da atividade da
+ * conversa, que vale mais que o estado gravado). A IA e a data inteira ficam na dica e, para o leitor de
+ * tela, no nome do link (a data curta fica fora dele).
+ *
+ * A conversa nascida de um cartão do catálogo leva o ícone de Tarefas (o do trilho), a tarefa de subtítulo
+ * e, no título, a entrada principal (`trabalhos/titulo.ts`), quando o título gravado ainda é o pedido
+ * montado; a conversa livre, o balão. É a regra das linhas que vêm de uma tarefa, a mesma do trabalho de um
+ * módulo (`LinhaTrabalho.tsx`): o objeto no título, a tarefa embaixo. Cada uma abre a conversa em
+ * `/conversa?id=…`. A conversa que nasceu de outra tela (a conversa ao lado de uma revisão de PPC) tem a
+ * origem de subtítulo ("da revisão do PPC de Enfermagem"; "revisão apagada" depois), salvo sob o trabalho
+ * dela, que já a diz, e, enquanto a origem existe, abre nela, com a conversa no painel (`rotaDaOrigem`).
  *
  * O clique com o botão direito (menu de contexto) e o botão ⋯ no hover abrem o mesmo menu de ações:
- * "Abrir em tela cheia" (quando há origem), "Arquivar" / "Desarquivar" e "Apagar…".
+ * "Abrir em tela cheia" (quando há origem), "Arquivar" / "Desarquivar" e "Apagar…". O ⋯ toma o lugar da
+ * data enquanto aparece.
  */
 import type { Atividade, EstadoConversa, ResumoConversa } from "@simplifica-if/contratos-app";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -38,12 +43,12 @@ import {
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu.tsx";
 import { Spinner } from "../components/ui/spinner.tsx";
 import { rotaDaOrigem } from "../conversa/origem.ts";
-import { dataHora } from "../lib/formato.ts";
+import { dataHora, quandoNaLista } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
 import { DESCRICOES } from "../providers.ts";
-import { type Catalogo, tituloDaTarefa } from "../tarefas/catalogo.ts";
+import type { Catalogo } from "../tarefas/catalogo.ts";
 import { type ListaGravadas, useConversasGravadas } from "./ConversasGravadas.tsx";
-import { entradaDoTitulo } from "./titulo.ts";
+import { nomeDaConversa } from "./titulo.ts";
 
 type Tom = "info" | "warning" | "success";
 
@@ -73,12 +78,46 @@ export function estadoDaAtividade(atividade: Atividade): { readonly rotulo: stri
   return atividade.detalhe === undefined ? daSituacao : { ...daSituacao, rotulo: atividade.detalhe };
 }
 
-/** O estado escrito na linha de um item da lista. */
+/** O estado escrito na linha de um item da lista; o subtítulo ao lado encolhe antes dele. */
 export function EstadoEscrito({ estado }: { readonly estado: { readonly rotulo: string; readonly tom: Tom } }) {
   return (
-    <span className={cn("font-semibold", CORES[estado.tom])} data-estado>
+    <span className={cn("max-w-full shrink-0 truncate font-semibold", CORES[estado.tom])} data-estado>
       {estado.rotulo}
     </span>
+  );
+}
+
+/**
+ * A data curta à direita do título (`quandoNaLista`: a hora hoje, o dia da semana nesta semana, o dia e o
+ * mês antes), pelo "agora" dos grupos. Fora do nome do link, que leva a data inteira num `sr-only` (e a dica
+ * também). Com `daLugarAoMenu`, some quando o ⋯ da linha aparece (hover, foco do teclado nele, menu aberto), que fica por cima dela.
+ */
+export function DataDaLinha({ quando, daLugarAoMenu }: { readonly quando: string; readonly daLugarAoMenu: boolean }) {
+  const { agora } = useConversasGravadas();
+  return (
+    <time
+      aria-hidden
+      dateTime={quando}
+      data-quando
+      className={cn(
+        "shrink-0 font-normal text-muted-foreground text-micro tabular-nums",
+        daLugarAoMenu &&
+          "group-hover:invisible group-has-[[data-popup-open]]:invisible group-has-[[data-menu-linha]:focus-visible]:invisible",
+      )}
+    >
+      {quandoNaLista(quando, agora)}
+    </time>
+  );
+}
+
+/** O ⋯ da linha: no canto de cima, sobre a data, visível no hover, no foco do teclado e com o menu aberto. */
+export const CLASSE_MENU_LINHA =
+  "absolute top-1 right-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100";
+
+/** A segunda linha de um item: o subtítulo, que encolhe, e o estado escrito ao lado. */
+export function SegundaLinha({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center gap-x-2 font-normal text-muted-foreground text-micro">{children}</span>
   );
 }
 
@@ -101,21 +140,17 @@ function rotuloDaConversa(
   conversa: ResumoConversa,
   catalogo: Catalogo,
 ): { readonly titulo: string; readonly subtitulo?: string; readonly conteudo: boolean } {
-  const gravado = { titulo: conversa.titulo || "Conversa sem mensagens", conteudo: conversa.titulo !== "" };
-  if (conversa.tarefa === undefined || catalogo.fase !== "pronto") return gravado;
-  const subtitulo = tituloDaTarefa(catalogo, conversa.tarefa);
-  if (subtitulo === undefined) return gravado;
-  const abre = catalogo.tarefas.find((tarefa) => tarefa.id === conversa.tarefa)?.abre;
-  const entrada = abre?.tipo === "conversa" ? entradaDoTitulo(conversa.titulo, abre.pedido) : undefined;
-  return entrada === undefined ? { ...gravado, subtitulo } : { titulo: entrada, subtitulo, conteudo: true };
+  // O mesmo nome do cabeçalho da conversa (`nomeDaConversa`).
+  const { titulo, tarefa } = nomeDaConversa(conversa, catalogo);
+  return {
+    titulo: titulo ?? "Conversa sem mensagens",
+    conteudo: titulo !== undefined,
+    ...(tarefa === undefined ? {} : { subtitulo: tarefa }),
+  };
 }
 
 /** O item da tela na lista: o fundo do hover, que fica (sem barra nem borda). */
 export const CLASSE_ATUAL = "bg-accent";
-
-/** O nome da tarefa de uma conversa aberta por um cartão, do catálogo; da conversa livre, nada. */
-export const tarefaDaConversa = (conversa: ResumoConversa, catalogo: Catalogo): string | undefined =>
-  conversa.tarefa === undefined || catalogo.fase !== "pronto" ? undefined : tituloDaTarefa(catalogo, conversa.tarefa);
 
 /** As mesmas ações de uma conversa no menu de contexto (botão direito) e no menu ⋯. */
 function AcoesConversa({
@@ -165,6 +200,7 @@ function AcoesConversa({
 export function LinhaConversa({
   conversa,
   atual,
+  sobOTrabalho = false,
   aoArquivar,
   aoApagar,
   aoEscolher,
@@ -172,6 +208,8 @@ export function LinhaConversa({
   readonly conversa: ResumoConversa;
   /** É a conversa da tela: fica marcada (`aria-current`). */
   readonly atual: boolean;
+  /** Está sob o trabalho de que nasceu (`LinhaTrabalho`), que já diz a origem. */
+  readonly sobOTrabalho?: boolean | undefined;
   /** Arquiva (`true`) ou desarquiva; ausente nas filhas de um trabalho já arquivado. */
   readonly aoArquivar?: ((arquivar: boolean) => void) | undefined;
   readonly aoApagar: () => void;
@@ -194,25 +232,29 @@ export function LinhaConversa({
     aoEscolher?.();
     void navegar({ to: "/conversa", search: { id: conversa.id } });
   };
+  const origem = sobOTrabalho ? undefined : conversa.origem?.rotulo;
   const corpo: ReactNode = (
     <>
-      <span className="truncate" data-conteudo={conteudo ? "" : undefined}>
-        {titulo}
-      </span>
-      {subtitulo === undefined ? null : (
-        <span className="truncate text-foreground/80 text-micro" data-tarefa-da-conversa>
-          {subtitulo}
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate" data-conteudo={conteudo ? "" : undefined}>
+          {titulo}
         </span>
-      )}
-      <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground text-micro">
-        <span>{DESCRICOES[conversa.provider].nome}</span>
-        <span>{dataHora(conversa.atualizadaEm)}</span>
-        {estado === undefined ? null : <EstadoEscrito estado={estado} />}
+        <DataDaLinha quando={conversa.atualizadaEm} daLugarAoMenu />
       </span>
-      {conversa.origem === undefined ? null : (
-        <span className="truncate text-muted-foreground text-micro" data-origem>
-          {conversa.origem.rotulo}
-        </span>
+      {subtitulo === undefined && origem === undefined && estado === undefined ? null : (
+        <SegundaLinha>
+          {subtitulo === undefined ? null : (
+            <span className="min-w-0 truncate text-foreground/80" data-tarefa-da-conversa>
+              {subtitulo}
+            </span>
+          )}
+          {subtitulo !== undefined || origem === undefined ? null : (
+            <span className="min-w-0 truncate" data-origem>
+              {origem}
+            </span>
+          )}
+          {estado === undefined ? null : <EstadoEscrito estado={estado} />}
+        </SegundaLinha>
       )}
     </>
   );
@@ -227,20 +269,27 @@ export function LinhaConversa({
   return (
     <ContextMenu>
       <ContextMenuTrigger
-        render={<li className={cn("group flex items-start gap-1 rounded-md hover:bg-accent", atual && CLASSE_ATUAL)} />}
+        render={<li className={cn("group relative rounded-md hover:bg-accent", atual && CLASSE_ATUAL)} />}
       >
         <LinkDaRota
           href={destino}
           aria-current={atual ? "page" : undefined}
+          // A IA e a data inteira, que saíram da linha.
+          title={`Conversa com o ${DESCRICOES[conversa.provider].curto} · ${dataHora(conversa.atualizadaEm)}`}
           onClick={() => aoEscolher?.()}
-          className="flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {conversa.tarefa === undefined ? (
             <MessageSquareTextIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ListChecksIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground" />
           )}
-          <span className={cn("flex min-w-0 flex-col gap-0.5 font-medium", atual && "font-semibold")}>{corpo}</span>
+          <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5 font-medium", atual && "font-semibold")}>
+            {corpo}
+          </span>
+          <span className="sr-only">
+            , conversa com o {DESCRICOES[conversa.provider].curto}, atualizada em {dataHora(conversa.atualizadaEm)}
+          </span>
         </LinkDaRota>
 
         <Menu>
@@ -253,7 +302,8 @@ export function LinhaConversa({
                 // O rótulo leva o título, que é texto da pessoa.
                 data-conteudo={conteudo ? "" : undefined}
                 title="Mais ações"
-                className="mt-1 mr-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
+                data-menu-linha
+                className={CLASSE_MENU_LINHA}
               />
             }
           >

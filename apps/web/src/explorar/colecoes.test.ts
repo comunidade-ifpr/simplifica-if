@@ -1,6 +1,7 @@
 import type { CnctDoIndice, CursoDoIndice, NormaDoIndice, PpcDoIndice } from "@simplifica-if/contratos-app";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  anoDaNorma,
   cursosPorCnct,
   dataBr,
   filtrarCnct,
@@ -165,6 +166,19 @@ describe("filtros", () => {
       [1996, 1],
       [null, 1],
     ]);
+  });
+
+  it("sem a data, o ano vem do identificador ou do título; sem ano só o que não o tem em lugar nenhum", () => {
+    const stub = norma({ id: "br/cne-ceb/res/2012/6", titulo: "Resolução CNE/CEB nº 6/2012" });
+    expect(anoDaNorma(stub)).toBe(2012);
+    expect(anoDaNorma(norma({ id: "externo:cft/res/2019/89", titulo: "Resolução CFT" }))).toBe(2019);
+    expect(anoDaNorma(norma({ id: "br/lei/ldb", titulo: "Lei nº 9.394, de 20 de dezembro de 1996" }))).toBe(1996);
+    expect(anoDaNorma(norma({ id: "br/decreto-lei/x", titulo: "Decreto-Lei nº 1.044/1969" }))).toBe(1969);
+    expect(anoDaNorma(norma({ id: "externo:abnt/nbr/6023", titulo: "ABNT NBR 6023" }))).toBeNull();
+    // o ano do índice vale primeiro
+    expect(anoDaNorma(norma({ id: "br/cne-ceb/res/2012/6", titulo: "x", ano: 2013 }))).toBe(2013);
+    expect(normasPorAno([stub, ...normas]).map((g) => g.ano)).toEqual([2026, 2021, 2012, 1996]);
+    expect(filtrarNormas([stub, ...normas], { ano: "2012" }).map((n) => n.id)).toEqual(["br/cne-ceb/res/2012/6"]);
   });
 
   it("a vigência que a tela mostra: a publicada, ou a confirmar", () => {

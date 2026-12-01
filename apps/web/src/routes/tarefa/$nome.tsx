@@ -1,6 +1,7 @@
 /**
- * A página de uma tarefa do catálogo (M1.9): o título, o resumo, o que ela não faz (`limites`), a
- * duração estimada, quem a escreveu e quem a mantém, e o começo dela conforme a abertura:
+ * A página de uma tarefa do catálogo (M1.9), na coluna estreita (a de formulário, `components/Pagina.tsx`):
+ * o título, o resumo, o que ela não faz (`limites`), a duração estimada, quem a escreveu e quem a mantém,
+ * e o começo dela conforme a abertura:
  *
  * - **conversa:** o formulário curto gerado das `entradas` do manifesto (arquivo, curso, texto, norma).
  *   O formulário monta o pedido, que a pessoa pode editar antes de enviar; "Começar" cria a pasta da
@@ -27,7 +28,7 @@ import { useCatalogo } from "../../tarefas/catalogo.ts";
 import { nomeDoArquivo } from "../../lib/texto.ts";
 import { Anexos, comecarTarefa, EscolhaIa } from "../../tarefas/comecar.tsx";
 import type { EscolhaDaIa } from "../../tarefas/modelos.ts";
-import { duracaoPorExtenso, faltando, montarPedido, type Valores } from "../../tarefas/textos.ts";
+import { creditoDaTarefa, duracaoPorExtenso, faltando, montarPedido, type Valores } from "../../tarefas/textos.ts";
 
 export const Route = createFileRoute("/tarefa/$nome")({ component: TelaTarefa });
 
@@ -118,8 +119,7 @@ function Apresentacao({ tarefa, nota }: { readonly tarefa: ResumoTarefa; readonl
         </p>
       )}
       <p className="text-muted-foreground text-small" data-mantenedor>
-        {tarefa.autoria === undefined ? null : `Escrita por ${tarefa.autoria}. `}
-        Mantida por {tarefa.mantenedor.nome} (@{tarefa.mantenedor.github} no GitHub).
+        {creditoDaTarefa(tarefa)}
       </p>
     </div>
   );
@@ -196,9 +196,7 @@ function Formulario({
         </label>
         <p className="text-micro text-muted-foreground">
           Você pode mudar o texto antes de começar.
-          {[...anexos.values()].some((lista) => lista.length > 0)
-            ? " A lista dos arquivos anexados vai junto, no fim, com o caminho da versão em texto de cada documento do Word."
-            : null}
+          {[...anexos.values()].some((lista) => lista.length > 0) ? " Os arquivos que você anexou vão junto." : null}
         </p>
         <Textarea id={idPedido} rows={4} value={pedido} onChange={(evento) => setEditado(evento.currentTarget.value)} />
       </div>
@@ -213,7 +211,11 @@ function Formulario({
           {enviando ? <Spinner /> : <PlayIcon />}
           {enviando ? "Abrindo…" : "Começar"}
         </Button>
-        <EscolhaIa valor={ia} aoMudar={setIa} />
+        {/* O mesmo controle da caixa do Início: "Começar com Claude ▾". */}
+        <span className="flex items-center gap-1 text-muted-foreground text-sm">
+          com
+          <EscolhaIa valor={ia} aoMudar={setIa} />
+        </span>
       </div>
     </form>
   );

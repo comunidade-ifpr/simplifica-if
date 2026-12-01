@@ -33,7 +33,7 @@ const botaoRedondo =
 export function CaixaPedido({
   rotulo,
   rotuloFormulario,
-  placeholder = "O que você precisa?",
+  placeholder,
   valor,
   aoMudar,
   aoEnviar,
@@ -52,7 +52,8 @@ export function CaixaPedido({
   readonly rotulo: string;
   /** O nome acessível do formulário, quando a tela quer um (o Início). */
   readonly rotuloFormulario?: string;
-  readonly placeholder?: string;
+  /** O convite do campo vazio, de cada tela: a pergunta do Início, a continuação da conversa. */
+  readonly placeholder: string;
   readonly valor: string;
   readonly aoMudar: (valor: string) => void;
   /** Chamado com texto que não está em branco e fora de envio ou resposta. */

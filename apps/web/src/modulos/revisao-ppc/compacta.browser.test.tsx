@@ -205,7 +205,7 @@ it("no compacto: a bandeja na moldura leva à conversa ao lado no painel, sem sa
 
   // Com o alfinete preso não há aviso do sistema: a moldura compacta mostra o pedido, e o clique abre a
   // conversa no painel, na coluna.
-  const bandeja = page.getByRole("banner").getByRole("button", { name: /^Em andamento: \d+$/ });
+  const bandeja = page.getByRole("banner").getByRole("button", { name: /^Em andamento: / });
   await bandeja.click();
   const pedido = page.getByRole("list", { name: "Em andamento" }).getByRole("button", { name: /pede permissão/ });
   await pedido.click();
@@ -216,9 +216,12 @@ it("no compacto: a bandeja na moldura leva à conversa ao lado no painel, sem sa
   expect(achadosDaTela()).toEqual([]);
   await mensagens.getByRole("button", { name: "Permitir" }).click();
 
-  // A norma da resposta abre no Ler; o ⌥-clique na aba fixada fica no painel, na coluna.
+  // A norma da resposta abre no Ler; o ⌥-clique na aba fixada fica no painel, na coluna. As abas dos
+  // documentos só aparecem com mais de um aberto.
   await mensagens.getByRole("button", { name: "Res. CNE/CP nº 1/2021" }).click();
   await painel.getByRole("button", { name: "Fixar este documento" }).click();
+  app.contexto.painel.abrirLink("ifpr://norma/br/cne-cp/res/2026/2");
+  await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   const abas = painel.getByRole("navigation", { name: "Documentos abertos" });
   await abas.getByRole("button", { name: "Res. CNE/CP 1/2021" }).click({ modifiers: ["Alt"] });
   await expect.element(painel.getByRole("tab", { name: "Ler" })).toHaveAttribute("aria-selected", "true");

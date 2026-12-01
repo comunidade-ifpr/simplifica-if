@@ -85,7 +85,8 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
   const demorada = await conversaComMensagem(api, "Esta resposta demora");
   const escreve = await conversaComMensagem(api, "Pode escrever o resumo?");
 
-  const botao = page.getByRole("button", { name: "Em andamento: 2" });
+  // O botão diz o mais urgente e quantas outras há, por escrito.
+  const botao = page.getByRole("button", { name: /^Em andamento: / });
   await expect.element(botao).toBeVisible();
   await expect.element(botao).toHaveAttribute("aria-expanded", "false");
   // O pedido de permissão é anunciado ao leitor de tela e vai ao aviso do sistema, sem o título da conversa.
@@ -94,6 +95,8 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
     .toBe("A IA pede permissão: Conversa “Pode escrever o resumo?”");
   await expect.poll(() => avisos).toContainEqual({ tipo: "permissao", rota: `/conversa?id=${escreve}` });
   await expect.poll(() => selos.at(-1)).toBe(1);
+  await expect.element(botao).toHaveAccessibleName("Em andamento: 1 pede permissão e mais 1");
+  expect(botao.element().textContent).toBe("1 pede permissão+1");
 
   await botao.click();
   await expect.element(botao).toHaveAttribute("aria-expanded", "true");
@@ -130,7 +133,7 @@ it("a bandeja: duas conversas em segundo plano, a aprovação pela bandeja e a r
   // O clique leva à conversa, que, vista, sai da bandeja; a demorada continua.
   await itemEscreve.click();
   await expect.element(page.getByRole("log", { name: "Mensagens" }).getByText("Escrevi o resumo.md.")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Em andamento: 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Em andamento: 1 em andamento" })).toBeVisible();
   // A lista "Seus trabalhos" diz o que a demorada faz.
   const lista = page.getByRole("navigation", { name: "Seus trabalhos" });
   await expect
@@ -162,7 +165,7 @@ it("o limite da assinatura: o cartão continua com outra IA, com o histórico nu
   await cartao.getByRole("button", { name: "Continuar com Gemini" }).click();
 
   // A conversa nova, com o Gemini: o histórico numa ficha à vista e removível, e a pergunta escrita, não enviada.
-  await expect.element(page.getByText("· Gemini (Antigravity)")).toBeVisible();
+  await expect.element(page.getByText("· Gemini", { exact: true })).toBeVisible();
   const fichas = page.getByRole("region", { name: "Vai junto com a pergunta" });
   await expect.element(fichas.getByText("Histórico da conversa com o Claude (2 mensagens)")).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: "Mensagem" })).toHaveValue("Chegou ao limite de uso?");
@@ -202,7 +205,7 @@ it("a conversa ao lado levada à tela cheia e continuada com outra IA: o painel 
   await page.getByRole("button", { name: "Enviar" }).click();
   const cartao = mensagens.getByRole("alert").filter({ hasText: "O Claude chegou ao limite da sua assinatura" });
   await cartao.getByRole("button", { name: "Continuar com Gemini" }).click();
-  await expect.element(page.getByText("· Gemini (Antigravity)")).toBeVisible();
+  await expect.element(page.getByText("· Gemini", { exact: true })).toBeVisible();
   const nova = (app.roteador.state.location.search as { readonly id?: string }).id;
   expect(nova).not.toBe(sessao);
 
@@ -261,7 +264,7 @@ it("o aviso desligado não sai numa tela que não lê as preferências, e a band
       const id = atividade.id.replace(/^conversa:/, "");
       if (id !== escreve) await api.chamar((c) => c["conversa.marcarVista"]({ sessao: id }));
     }
-    const botao = page.getByRole("button", { name: "Em andamento: 1" });
+    const botao = page.getByRole("button", { name: "Em andamento: 1 pede permissão" });
     await botao.click();
     await expect.element(botao).toHaveAttribute("aria-expanded", "true");
     // Apagada com o pedido pendente, sai da bandeja aberta, que fica vazia.
@@ -270,7 +273,7 @@ it("o aviso desligado não sai numa tela que não lê as preferências, e a band
 
     // Outra conversa começa: o botão volta, fechado, sem abrir a bandeja sozinho.
     const demorada = await conversaComMensagem(api, "Outra resposta que demora");
-    const deNovo = page.getByRole("button", { name: "Em andamento: 1" });
+    const deNovo = page.getByRole("button", { name: "Em andamento: 1 em andamento" });
     await expect.element(deNovo).toBeVisible();
     await expect.element(deNovo).toHaveAttribute("aria-expanded", "false");
     await expect.element(page.getByRole("list", { name: "Em andamento" })).not.toBeInTheDocument();
@@ -300,7 +303,7 @@ it("o cartão de um limite antigo não oferece outra IA; a ficha tirada da caixa
   await page.getByRole("button", { name: "Enviar" }).click();
   const ultimo = mensagens.getByRole("alert").filter({ hasText: "O Claude chegou ao limite da sua assinatura" }).last();
   await ultimo.getByRole("button", { name: "Continuar com Gemini" }).click();
-  await expect.element(page.getByText("· Gemini (Antigravity)")).toBeVisible();
+  await expect.element(page.getByText("· Gemini", { exact: true })).toBeVisible();
   const nova = (app.roteador.state.location.search as { readonly id?: string }).id!;
   const fichas = page.getByRole("region", { name: "Vai junto com a pergunta" });
   const tirar = fichas.getByRole("button", { name: /^Tirar “Histórico da conversa com o Claude/ });

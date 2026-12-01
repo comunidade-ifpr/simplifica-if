@@ -1,13 +1,12 @@
 /*
  * Tema do Simplifica IF: Tailwind 4 com a paleta própria do app (grafite sobre branco e o amarelo do
  * marca-texto, a mesma do logo em `docs/marca/`) e a Hanken Grotesk, num tema claro e num escuro.
- * O sistema visual está em `docs/plans/revisao-ppc-interface.md` ("Sistema visual").
  *
  * Os nomes dos tokens (`--primary`, `--muted-foreground`, `--warning-surface`…) são os do T3
  * (`apps/web/src/index.css`), porque os componentes copiados para `components/ui` os usam. A interface é
  * neutra; a cor da marca é o grifo (`--grifo`), só no que aponta para uma fonte da base: o link
  * `ifpr://`, o trecho citado, o link de texto (no risco do sublinhado) e a aba em que se está. No tema
- * escuro, o amarelo é também o botão principal. A cor da gravidade (`--grav-*`) é só da revisão de PPC; o
+ * escuro também: o botão principal é neutro nos dois temas. A cor da gravidade (`--grav-*`) é só da revisão de PPC; o
  * azul `info`, só do estado do sistema (conexão, atualização).
  */
 @import "tailwindcss";
@@ -223,8 +222,11 @@
   --card-foreground: #f1f1f3;
   --popover: #1b1b1f;
   --popover-foreground: #f1f1f3;
-  /* O botão principal é o próprio marca-texto, com o texto em grafite (14:1). */
-  --primary: var(--marca-texto);
+  /*
+   * O botão principal é neutro, como no claro (o inverso do grafite): o amarelo fica só para o que aponta
+   * para uma fonte da base, e a tela não ganha vários botões amarelos competindo com os links grifados.
+   */
+  --primary: #f1f1f3;
   --primary-foreground: var(--grafite);
   --secondary: #222226;
   --secondary-foreground: #f1f1f3;
@@ -236,7 +238,7 @@
   --destructive-foreground: #ff8a80;
   --border: #2f2f36;
   --input: #45454e;
-  --ring: var(--marca-texto);
+  --ring: #c4c4cc;
   --info: #4fc3f7;
   --info-foreground: #81d4fa;
   --success: var(--verde-ok-claro);

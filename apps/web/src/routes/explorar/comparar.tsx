@@ -4,7 +4,8 @@
  * norma de origem, com a relação de cada linha no meio (= equivalente, ≈ parcial, − sem equivalente) e,
  * no fim, os artigos novos da sucessora. Num par, só as palavras que mudaram levam o grifo. O aviso de
  * que a tabela é rascunho fica preso no topo enquanto ela não tiver revisão. Cada linha tem "Perguntar à IA
- * sobre a diferença", que leva os dispositivos da linha à conversa ao lado, como fichas.
+ * sobre a diferença", que leva os dispositivos da linha à conversa ao lado, como fichas; ele só aparece na
+ * linha sob o ponteiro ou com o foco, para não se repetir em todas.
  */
 import type { LadoComparado, LinhaComparada, NormaComparada, TrechoComparado } from "@simplifica-if/contratos-app";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
@@ -183,7 +184,7 @@ function Linha({ linha, origem }: { readonly linha: LinhaComparada; readonly ori
   const { painel } = useApp();
   const tambem = (d: LinhaComparada["destinos"][number]) => textoTambem(d.tambem, origem);
   return (
-    <li className={cn(classeGrade, "py-4")} data-relacao={linha.tipo}>
+    <li className={cn(classeGrade, "group/linha py-4")} data-relacao={linha.tipo}>
       <div className="min-w-0 space-y-1.5">
         <Lado lado={linha.origem} />
         {linha.herdado_de ? <Nota>{textoHerdado(linha.herdado_de)}</Nota> : null}
@@ -198,10 +199,12 @@ function Linha({ linha, origem }: { readonly linha: LinhaComparada; readonly ori
           </div>
         ))}
         {linha.nota ? <Nota italico>Nota da tabela: {linha.nota}</Nota> : null}
+        {/* Escondido fica no lugar (opacidade, não `hidden`): a linha não muda de altura sob o ponteiro, e o Tab
+            o alcança. */}
         <Button
           size="sm"
           variant="ghost"
-          className="-ml-2.5"
+          className="-ml-2.5 opacity-0 focus-visible:opacity-100 group-focus-within/linha:opacity-100 group-hover/linha:opacity-100 pointer-coarse:opacity-100"
           onClick={() =>
             painel.conversar({
               fichas: [linha.origem, ...linha.destinos].map((lado) => fichaDoLink(lado.link)),

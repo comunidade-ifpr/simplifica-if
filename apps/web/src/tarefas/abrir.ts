@@ -25,6 +25,10 @@ export function dominioDoLink(url: string): string {
   return host.startsWith("www.") && host.slice(4).split(":")[0]!.split(".").length >= 2 ? host.slice(4) : host;
 }
 
+/** A dica de uma tarefa de link (o cartão, a paleta): aonde ela leva e se pede login lá. */
+export const dicaDoLink = (abertura: { readonly url: string; readonly requerLogin: boolean }): string =>
+  `Abre no navegador: ${dominioDoLink(abertura.url)}${abertura.requerLogin ? " (pede o seu login de lá)" : ""}`;
+
 /**
  * Abre o link de uma tarefa pelo caminho de link externo do app (no desktop, o navegador do sistema).
  * A falha não some: vai para o log do app, só com o destino (a URL pode trazer consulta), e volta como a

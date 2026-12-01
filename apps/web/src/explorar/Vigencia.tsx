@@ -1,6 +1,6 @@
 /**
  * O sinal de vigência de uma norma: uma forma por situação (cheio, com anel, meio, vazado e riscado,
- * vazado, tracejado), para que a cor nunca vá sozinha, e a palavra ao lado quando há espaço. É o mesmo sinal na
+ * vazado, com interrogação), para que a cor nunca vá sozinha, e a palavra ao lado quando há espaço. É o mesmo sinal na
  * linha do tempo, nas linhas da coleção de normas e no cabeçalho da norma.
  */
 import { cn } from "../lib/utils.ts";
@@ -75,8 +75,19 @@ function Forma({ vigencia }: { readonly vigencia: Vigencia }) {
     case "ainda-nao-vigente":
       return <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />;
     case "a confirmar":
+      // Um ponto de interrogação no anel: o tracejado de antes parecia um indicador de carregamento.
       return (
-        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.4 2.5" />
+        <>
+          <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path
+            d="M6.1 6.3a1.95 1.95 0 1 1 2.75 1.78c-.55.25-.85.62-.85 1.2v.32"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <circle cx="8" cy="11.35" r=".95" fill="currentColor" />
+        </>
       );
   }
 }

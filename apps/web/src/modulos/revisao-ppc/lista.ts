@@ -124,9 +124,11 @@ export const criteriosLidos = (r: ResultadoRevisaoPpc): number =>
   r.criterios.filter((c) => c.estado !== "nao_lido").length;
 
 /**
- * A frase-resultado, honesta sobre a cobertura: "3 para corrigir e 8 para conferir, nos 12 critérios que
- * o app confere sozinho." Depois da IA, "… em 84 critérios" (ou "em 60 de 84", se a leitura deixou
- * critérios de fora). Sem pendências, diz que nada apareceu nos critérios lidos, sem afirmar aprovação.
+ * A frase-resultado, honesta sobre a cobertura: "3 pendências para corrigir e 8 para conferir, nos 12
+ * critérios que o app confere sozinho." Conta pendências (as da lista principal), e a régua, critérios:
+ * um critério pode dar mais de uma pendência, e uma pendência, valer para mais de um critério. Depois da
+ * IA, "… em 84 critérios" (ou "em 60 de 84", se a leitura deixou critérios de fora). Sem pendências, diz
+ * que nada apareceu nos critérios lidos, sem afirmar aprovação.
  */
 export function fraseResultado(lista: ListaPendencias): string {
   const r = lista.resultado;
@@ -143,9 +145,10 @@ export function fraseResultado(lista: ListaPendencias): string {
     return c.total === 0
       ? `Nada apareceu para corrigir nem para conferir ${onde}.`
       : `Nada mais para corrigir nem para conferir ${onde}.`;
-  if (c.corrigir === 0) return `Nada para corrigir e ${c.conferir} para conferir, ${onde}.`;
-  if (c.conferir === 0) return `${c.corrigir} para corrigir, ${onde}.`;
-  return `${c.corrigir} para corrigir e ${c.conferir} para conferir, ${onde}.`;
+  const pendencias = (n: number) => plural(n, "pendência", "pendências");
+  if (c.corrigir === 0) return `Nada para corrigir e ${pendencias(c.conferir)} para conferir, ${onde}.`;
+  if (c.conferir === 0) return `${pendencias(c.corrigir)} para corrigir, ${onde}.`;
+  return `${pendencias(c.corrigir)} para corrigir e ${c.conferir} para conferir, ${onde}.`;
 }
 
 /** "4 de 11 feitas". */
@@ -201,16 +204,24 @@ function partes(criterios: ReadonlyArray<CriterioRevisao>): string[] {
   n("a_conferir", "para conferir", "para conferir");
   n("atende", "em ordem", "em ordem");
   n("nao_se_aplica", "não se aplica", "não se aplicam");
-  n("nao_lido", "não lido", "não lidos");
+  n("nao_lido", "ainda não lido", "ainda não lidos");
   return p;
 }
 
-/** O título de um grupo da régua: "Estágio curricular: 2 para corrigir, 1 para conferir, 5 não lidos". */
-export const resumoGrupo = (g: GrupoRegua): string => `${g.tema}: ${partes(g.criterios).join(", ")}`;
+/**
+ * O título de um grupo da régua, que diz que conta critérios (a frase-resultado conta pendências):
+ * "Estágio curricular, 8 critérios: 2 para corrigir, 1 para conferir, 5 ainda não lidos".
+ */
+export const resumoGrupo = (g: GrupoRegua): string =>
+  `${g.tema}, ${plural(g.criterios.length, "critério", "critérios")}: ${partes(g.criterios).join(", ")}`;
 
 /** O rótulo da régua inteira, para o leitor de tela. */
 export const resumoRegua = (criterios: ReadonlyArray<CriterioRevisao>): string =>
-  `${plural(criterios.length, "critério", "critérios")}: ${partes(criterios).join(", ")}.`;
+  `${tituloRegua(criterios.length)}: ${partes(criterios).join(", ")}.`;
+
+/** "Os 84 critérios da revisão", o que a régua mostra (na legenda e no rótulo). */
+export const tituloRegua = (total: number): string =>
+  total === 1 ? "O critério da revisão" : `Os ${total} critérios da revisão`;
 
 /* ---------------------------------------------------------------- temas */
 

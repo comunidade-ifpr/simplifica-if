@@ -1,9 +1,12 @@
 /**
- * Um trabalho de módulo na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisões 4 a 6): o ícone de
- * Tarefas (o do trilho), o objeto no título (o curso do PPC), o nome da tarefa que abre o módulo de
- * subtítulo (do catálogo, como na conversa aberta por um cartão), o arquivo na dica e o estado escrito pela
- * atividade da rota dele ("IA: 7 de 12 partes"); o clique leva à rota. O botão direito (menu de contexto) e o ⋯ no hover oferecem "Arquivar" / "Desarquivar" e
- * "Apagar…", sobre o cabeçalho do trabalho (as conversas filhas embaixo têm o próprio menu).
+ * Um trabalho de módulo na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisões 4 a 6), nas duas
+ * linhas da conversa (`LinhaConversa.tsx`): o ícone de Tarefas (o do trilho), o objeto no título (o curso do
+ * PPC) e a data curta à direita (a do uso mais recente, dele ou de uma conversa dele, a mesma que o põe no
+ * grupo); embaixo, o nome da tarefa que abre o módulo (do catálogo, como na conversa aberta por um cartão) e
+ * o estado escrito pela atividade da rota dele ("IA: 7 de 12 partes"). O arquivo e a data inteira ficam na
+ * dica, e a data inteira também no nome do link, para o leitor de tela; o clique leva à rota. O botão direito
+ * (menu de contexto) e o ⋯ no hover, que toma o lugar da data, oferecem "Arquivar" / "Desarquivar" e "Apagar…", sobre o cabeçalho do trabalho (as conversas filhas
+ * embaixo têm o próprio menu).
  *
  * Embaixo, as conversas que nasceram dele, recuadas numa lista aninhada, quando aparecem (`filhasAparecem`),
  * e o botão "N conversas", que as mostra e esconde. Quando as conversas recolhem sozinhas com o foco numa
@@ -29,11 +32,20 @@ import {
   ContextMenuTrigger,
 } from "../components/ui/context-menu.tsx";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu.tsx";
+import { dataHora } from "../lib/formato.ts";
 import { cn } from "../lib/utils.ts";
 import { tituloDaTarefaDoModulo } from "../tarefas/catalogo.ts";
 import { useConversasGravadas } from "./ConversasGravadas.tsx";
 import type { TrabalhoDeModulo } from "./itens.ts";
-import { CLASSE_ATUAL, EstadoEscrito, estadoDaAtividade, LinhaConversa } from "./LinhaConversa.tsx";
+import {
+  CLASSE_ATUAL,
+  CLASSE_MENU_LINHA,
+  DataDaLinha,
+  EstadoEscrito,
+  estadoDaAtividade,
+  LinhaConversa,
+  SegundaLinha,
+} from "./LinhaConversa.tsx";
 
 const contagem = (n: number) => (n === 1 ? "1 conversa" : `${n} conversas`);
 
@@ -77,6 +89,7 @@ function AcoesTrabalho({
 export function LinhaTrabalho({
   trabalho,
   filhas,
+  usadoEm,
   atividade,
   bloqueadoArquivar = false,
   atual,
@@ -91,6 +104,8 @@ export function LinhaTrabalho({
 }: {
   readonly trabalho: TrabalhoDeModulo;
   readonly filhas: ReadonlyArray<ResumoConversa>;
+  /** O uso mais recente, dele ou de uma conversa dele (`separarTrabalhos`, em `itens.ts`). */
+  readonly usadoEm: string;
   /** A atividade cuja rota é a do trabalho (a leitura com IA da revisão), se há. */
   readonly atividade: Atividade | undefined;
   /** Alguma atividade da revisão ou conversa filha impede arquivar agora. */
@@ -131,20 +146,23 @@ export function LinhaTrabalho({
   const corpo: ReactNode = (
     <>
       <ListChecksIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground" />
-      <span className={cn("flex min-w-0 flex-col gap-0.5 font-semibold", atual && "font-bold")}>
-        {/* O título pode ser o nome do arquivo, que é da pessoa. */}
-        <span id={idTitulo} className="truncate" data-conteudo>
-          {trabalho.titulo}
+      <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5 font-semibold", atual && "font-bold")}>
+        <span className="flex min-w-0 items-baseline gap-2">
+          {/* O título pode ser o nome do arquivo, que é da pessoa. */}
+          <span id={idTitulo} className="min-w-0 flex-1 truncate" data-conteudo>
+            {trabalho.titulo}
+          </span>
+          <DataDaLinha quando={usadoEm} daLugarAoMenu={temAcoes} />
         </span>
         {tarefa === undefined && estado === undefined ? null : (
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 font-normal text-muted-foreground text-micro">
+          <SegundaLinha>
             {tarefa === undefined ? null : (
-              <span className="max-w-full truncate text-foreground/80" data-tarefa-do-trabalho>
+              <span className="min-w-0 truncate text-foreground/80" data-tarefa-do-trabalho>
                 {tarefa}
               </span>
             )}
             {estado === undefined ? null : <EstadoEscrito estado={estado} />}
-          </span>
+          </SegundaLinha>
         )}
       </span>
     </>
@@ -160,12 +178,13 @@ export function LinhaTrabalho({
       <LinkDaRota
         href={trabalho.rota}
         aria-current={atual ? "page" : undefined}
-        // O arquivo, que saiu da linha, fica na dica.
-        title={trabalho.arquivo}
+        // O arquivo e a data inteira, que saíram da linha, ficam na dica.
+        title={[trabalho.arquivo, dataHora(usadoEm)].filter((parte) => parte !== undefined).join(" · ")}
         onClick={() => aoEscolher?.()}
-        className="flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {corpo}
+        <span className="sr-only">, usado em {dataHora(usadoEm)}</span>
       </LinkDaRota>
       {temAcoes ? (
         <Menu>
@@ -178,7 +197,8 @@ export function LinhaTrabalho({
                 // O rótulo leva o título, que é texto da pessoa.
                 data-conteudo
                 title="Mais ações"
-                className="mt-1 mr-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
+                data-menu-linha
+                className={CLASSE_MENU_LINHA}
               />
             }
           >
@@ -191,7 +211,7 @@ export function LinhaTrabalho({
       ) : null}
     </>
   );
-  const classeCabecalho = cn("group flex items-start gap-1 rounded-md hover:bg-accent", atual && CLASSE_ATUAL);
+  const classeCabecalho = cn("group relative rounded-md hover:bg-accent", atual && CLASSE_ATUAL);
   return (
     <li className="flex flex-col" data-trabalho={trabalho.id}>
       {temAcoes ? (
@@ -246,6 +266,7 @@ export function LinhaTrabalho({
                   key={conversa.id}
                   conversa={conversa}
                   atual={conversa.id === conversaDaTela}
+                  sobOTrabalho
                   // Filha de trabalho já arquivado segue o arquivamento do pai; de trabalho ativo, arquiva à parte.
                   aoArquivar={arquivado ? undefined : (sim) => aoArquivarConversa(conversa, sim)}
                   aoApagar={() => aoApagarConversa(conversa)}

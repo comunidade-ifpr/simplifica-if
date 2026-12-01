@@ -14,6 +14,10 @@
  *   contexto da tela, antes do envio): se a tela declarou um convite (a revisão: "Conversar sobre esta
  *   revisão"), ele fica acima da caixa e leva o contexto dela, com o que já estava escrito. A conversa
  *   apagada sai da aba, que diz "Conversa apagada".
+ * - Em `/conversa`, a tela já tem a caixa da conversa dela. Com o rascunho intocado, a aba não mostra uma
+ *   segunda caixa: diz que a conversa da tela se responde na caixa dela e oferece "Nova conversa",
+ *   que abre o rascunho de uma livre (o plano prevê as duas conversas, a da tela e a ao lado). O que chega
+ *   pedindo a conversa ao lado (⌘J com um documento no Ler, "Perguntar sobre este trecho") abre a caixa.
  * - A mensagem que não sai (o aviso de uso não aceito, a conversa que não estava pronta) volta à caixa com
  *   as fichas; o que a pessoa escreveu ou o que chegou enquanto ela se preparava não se perde. Se a origem já
  *   abriu a conversa (e a pasta) e a mensagem não saiu, a caixa fica com ela (`preparada`): o reenvio não
@@ -39,7 +43,12 @@ import { EscolhaIa } from "../tarefas/comecar.tsx";
 import type { EscolhaDaIa } from "../tarefas/modelos.ts";
 import { tituloDoPedido } from "../tarefas/textos.ts";
 import { useAbrirLink } from "./abrirLink.ts";
-import type { ConversaDoPainel, MensagemAoLado, MensagemPreparada } from "./ControlePainel.ts";
+import {
+  type ConversaDoPainel,
+  type MensagemAoLado,
+  type MensagemPreparada,
+  rascunhoIntocado,
+} from "./ControlePainel.ts";
 import { aceitarConvite } from "./conversar.ts";
 
 /**
@@ -56,7 +65,8 @@ async function prepararLivre(api: Api, mensagem: MensagemAoLado): Promise<Mensag
   return { conversa: sessao, fichas: prontas };
 }
 
-export function AbaConversar() {
+/** `naConversa`: a tela é uma conversa (`/conversa`), com a caixa dela. */
+export function AbaConversar({ naConversa }: { readonly naConversa: boolean }) {
   const [estado, painel] = usePainel();
   const conversa = estado.conversa;
   const navegar = useNavigate();
@@ -87,6 +97,7 @@ export function AbaConversar() {
       </div>
     );
   }
+  if (naConversa && rascunhoIntocado(conversa)) return <OutraConversa />;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 border-border border-b px-2 py-1">
@@ -114,6 +125,31 @@ const jaLivre = (conversa: ConversaDoPainel): boolean =>
   conversa.origem === undefined &&
   conversa.fichas.length === 0 &&
   conversa.ofertas.length === 0;
+
+/**
+ * Em `/conversa`, sem nada no rascunho ao lado: em vez de uma segunda caixa, o convite para outra conversa.
+ * O pedido que chegou sem nada para levar (⌘J) põe o foco no botão.
+ */
+function OutraConversa() {
+  const [estado, painel] = usePainel();
+  const botao = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (estado.conversa.focar !== true) return;
+    botao.current?.focus();
+    painel.focou();
+  }, [estado.conversa.focar, painel]);
+  return (
+    <div className="flex flex-col items-start gap-3 px-4 py-6 text-sm">
+      <p className="text-muted-foreground">
+        Para continuar a conversa aberta na tela, escreva na caixa dela. Aqui você pode começar outra conversa, ao lado,
+        sem sair desta.
+      </p>
+      <Button ref={botao} size="sm" variant="outline" onClick={painel.novaConversa}>
+        <PlusIcon /> Nova conversa
+      </Button>
+    </div>
+  );
+}
 
 /** "⤢": a conversa vai à tela cheia, e a aba passa a dizer "Aberta na tela cheia". */
 function BotaoTelaCheia({ id }: { readonly id: string }) {
@@ -294,7 +330,7 @@ function CaixaAoLado({
         aoEnviar={() => void enviar()}
         enviando={enviando}
         rotuloEnviando={conversa.id === undefined ? "Abrindo a conversa…" : "Enviando…"}
-        direita={conversa.id === undefined ? <EscolhaIa compacta valor={ia} aoMudar={setIa} /> : undefined}
+        direita={conversa.id === undefined ? <EscolhaIa valor={ia} aoMudar={setIa} /> : undefined}
         abaixo={
           conversa.avisoUso === true ? <AvisoUsoPendente /> : erro === undefined ? undefined : <AvisoErro erro={erro} />
         }

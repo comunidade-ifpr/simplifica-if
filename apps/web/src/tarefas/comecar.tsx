@@ -6,7 +6,7 @@
  */
 import type { ModeloProvider, Provider } from "@simplifica-if/contratos-app";
 import { ChevronDownIcon, PaperclipIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MarcaIa } from "../components/MarcaIa.tsx";
 import { Button } from "../components/ui/button.tsx";
 import {
@@ -112,12 +112,10 @@ function EscolhaModelo({
   valor,
   aoMudar,
   modelos,
-  compacta,
 }: {
   readonly valor: EscolhaDaIa;
   readonly aoMudar: (escolha: EscolhaDaIa) => void;
   readonly modelos: ReadonlyArray<ModeloProvider>;
-  readonly compacta: boolean;
 }) {
   const rotulo = rotuloDaEscolha(valor, modelos);
   const padrao = modeloEfetivo(modelos, undefined);
@@ -126,12 +124,7 @@ function EscolhaModelo({
     <Menu>
       <MenuTrigger
         render={
-          <Button
-            type="button"
-            size="sm"
-            variant={compacta ? "ghost" : "outline"}
-            className={compacta ? "rounded-full font-medium text-muted-foreground" : undefined}
-          />
+          <Button type="button" size="sm" variant="ghost" className="rounded-full font-medium text-muted-foreground" />
         }
         aria-label={`Modelo: ${rotulo}`}
         title={`Modelo: ${rotulo}`}
@@ -189,29 +182,24 @@ function EscolhaModelo({
  * A escolha da IA, com a marca de cada uma ao lado do nome (no botão e na lista), e, ao lado, a do
  * modelo (`EscolhaModelo`). A da IA é o `Select` do Base UI (combobox com teclado e leitor de tela),
  * não o `<select>` nativo, cujas opções não aceitam ícone. Trocar de IA volta o modelo ao padrão da conta.
- * A lista só traz as IAs prontas (`useIasProntas`).
- * `compacta` (na caixa de pedido): só a marca, o nome e um chevron, discretos, e o rótulo "IA" só para o
- * leitor de tela.
+ * A lista só traz as IAs prontas (`useIasProntas`). O mesmo controle em toda tela (a caixa de pedido, a
+ * página da tarefa): só a marca, o nome e um chevron, discretos, em pílula, e "IA: " antes do nome só para
+ * o leitor de tela.
  */
 export function EscolhaIa({
   valor: escolhida,
   aoMudar: aoEscolher,
-  compacta = false,
 }: {
   readonly valor: EscolhaDaIa;
   readonly aoMudar: (escolha: EscolhaDaIa) => void;
-  readonly compacta?: boolean;
 }) {
-  const id = useId();
   const valor = escolhida.provider;
   const aoMudar = (provider: Provider) => provider !== valor && aoEscolher({ provider });
   // Antes dos modelos: a detecção nova já está em andamento quando `useModelos` pede a dele.
   const prontas = useIasProntas();
   const modelos = useModelos(valor);
   const modelo =
-    modelos.length === 0 ? null : (
-      <EscolhaModelo valor={escolhida} aoMudar={aoEscolher} modelos={modelos} compacta={compacta} />
-    );
+    modelos.length === 0 ? null : <EscolhaModelo valor={escolhida} aoMudar={aoEscolher} modelos={modelos} />;
   // Só entra na lista a IA pronta (instalada e com login) que a pessoa não deixou de usar no app
   // (Configurações › Sua IA), além da escolhida. Antes de a detecção terminar, só a escolhida.
   const desligadas = usePreferencias().preferencias?.iasDesligadas ?? [];
@@ -222,54 +210,41 @@ export function EscolhaIa({
   useEffect(() => {
     if (troca !== undefined) aoEscolher({ provider: troca });
   }, [troca, aoEscolher]);
-  const escolha = (
-    <Select
-      value={valor}
-      onValueChange={(provider) => provider !== null && aoMudar(provider)}
-      itemToStringLabel={(provider: Provider) => NOMES_IA[provider]}
-    >
-      <SelectTrigger
-        id={id}
-        variant={compacta ? "ghost" : "default"}
-        size="sm"
-        className={compacta ? "w-auto rounded-full font-medium" : "w-auto min-w-0"}
-        title={`IA: ${DESCRICOES[valor].nome}`}
-        {...(compacta ? { "aria-label": "IA" } : {})}
-      >
-        <SelectValue className="flex items-center gap-1.5">
-          {(provider: Provider) => (
-            <>
-              <MarcaIa provider={provider} />
-              {NOMES_IA[provider]}
-            </>
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectPopup alignItemWithTrigger={false}>
-        {opcoes.map((provider) => (
-          <SelectItem key={provider} value={provider}>
-            <span className="flex items-center gap-2">
-              <MarcaIa provider={provider} />
-              {NOMES_IA[provider]}
-            </span>
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-  if (compacta)
-    return (
-      <span className="flex items-center">
-        {escolha}
-        {modelo}
-      </span>
-    );
   return (
-    <span className="flex flex-wrap items-center gap-1.5 text-sm">
-      <label htmlFor={id} className="text-muted-foreground">
-        IA
-      </label>
-      {escolha}
+    <span className="flex items-center">
+      <Select
+        value={valor}
+        onValueChange={(provider) => provider !== null && aoMudar(provider)}
+        itemToStringLabel={(provider: Provider) => NOMES_IA[provider]}
+      >
+        <SelectTrigger
+          variant="ghost"
+          size="sm"
+          className="w-auto rounded-full font-medium"
+          title={`IA: ${DESCRICOES[valor].nome}`}
+          // O nome contém o texto à vista (critério "rótulo no nome"): "IA: Claude".
+          aria-label={`IA: ${NOMES_IA[valor]}`}
+        >
+          <SelectValue className="flex items-center gap-1.5">
+            {(provider: Provider) => (
+              <>
+                <MarcaIa provider={provider} />
+                {NOMES_IA[provider]}
+              </>
+            )}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectPopup alignItemWithTrigger={false}>
+          {opcoes.map((provider) => (
+            <SelectItem key={provider} value={provider}>
+              <span className="flex items-center gap-2">
+                <MarcaIa provider={provider} />
+                {NOMES_IA[provider]}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
       {modelo}
     </span>
   );

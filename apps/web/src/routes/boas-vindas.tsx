@@ -1,13 +1,15 @@
 /**
- * Boas-vindas (M1.8): o aviso de uso, com "Entendi" gravado, e três passos que se podem pular:
+ * Boas-vindas (M1.8): o aviso de uso (as três frases de `AvisoUso`, o resto em "Saber mais"), com
+ * "Entendi" gravado, e três passos que se podem pular:
  *
- * 1. **Conectar a IA:** Claude, ChatGPT (Codex) ou Gemini (Antigravity), com o cartão de
- *    Configurações (o app instala e faz o login do Codex e do Antigravity; o Claude tem o passo guiado);
+ * 1. **Conectar a IA:** Claude, ChatGPT ou Gemini, com o cartão de Configurações (o app instala e faz o
+ *    login do Codex e do Antigravity; o Claude tem o passo guiado);
  * 2. **Seu perfil:** campus ou pró-reitoria, categoria, cargo e função, só neste computador;
- * 3. **Uma tarefa de exemplo:** a mais útil para o perfil, com o tempo e o gasto da cota.
+ * 3. **Uma tarefa de exemplo:** a mais útil para o perfil, com o tempo e o gasto do limite da assinatura.
  *
- * O Início traz a pessoa para cá enquanto o aviso não foi aceito ou as boas-vindas não terminaram
- * (concluídas ou puladas); Configurações tem "Rever as boas-vindas".
+ * Abre em tela cheia, só com o logo (`MolduraDasBoasVindas`, em `routes/__root.tsx`), e a moldura traz a
+ * pessoa para cá de qualquer rota enquanto o aviso não foi aceito ou as boas-vindas não terminaram
+ * (concluídas ou puladas). Configurações tem "Rever as boas-vindas"; revistas, o cabeçalho tem "Fechar".
  */
 import type { Provider } from "@simplifica-if/contratos-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -20,6 +22,7 @@ import { CartaoProvider } from "../components/CartaoProvider.tsx";
 import { FormPerfil } from "../components/FormPerfil.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Spinner } from "../components/ui/spinner.tsx";
+import { cn } from "../lib/utils.ts";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useApp, useEstadoConexao } from "../contexto.tsx";
 import { DESCRICOES, PROVIDERS } from "../providers.ts";
@@ -43,30 +46,25 @@ const PASSOS: ReadonlyArray<{ readonly passo: Exclude<Passo, "aviso">; readonly 
   { passo: "exemplo", rotulo: "Uma tarefa de exemplo" },
 ];
 
+/** O progresso: uma barra por passo, cheia até o atual, com o nome embaixo; não é botão. */
 function Etapas({ atual }: { readonly atual: Passo }) {
   const indice = PASSOS.findIndex((item) => item.passo === atual);
   return (
-    <ol aria-label="Passos das boas-vindas" className="flex flex-wrap gap-2 text-sm">
+    <ol aria-label="Passos das boas-vindas" className="grid grid-cols-3 gap-3">
       {PASSOS.map((item, i) => (
-        <li
-          key={item.passo}
-          aria-current={i === indice ? "step" : undefined}
-          className={
-            i === indice
-              ? "rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground"
-              : i < indice
-                ? "rounded-full bg-primary/10 px-3 py-1 text-primary"
-                : "rounded-full bg-muted px-3 py-1 text-muted-foreground"
-          }
-        >
-          {i + 1}. {item.rotulo}
+        <li key={item.passo} aria-current={i === indice ? "step" : undefined} className="flex flex-col gap-1.5">
+          <span aria-hidden className={cn("h-1 rounded-full", i <= indice ? "bg-primary" : "bg-border")} />
+          <span className={cn("text-micro", i === indice ? "font-semibold text-foreground" : "text-muted-foreground")}>
+            {item.rotulo}
+            {i < indice ? <span className="sr-only"> (feito)</span> : null}
+          </span>
         </li>
       ))}
     </ol>
   );
 }
 
-function Moldura({
+function Tela({
   passo,
   titulo,
   children,
@@ -77,7 +75,7 @@ function Moldura({
 }) {
   const indice = PASSOS.findIndex((item) => item.passo === passo);
   return (
-    <Pagina largura="estreita">
+    <Pagina largura="estreita" className="pt-10 pb-16">
       {passo === "aviso" ? null : <Etapas atual={passo} />}
       <header className="flex flex-col gap-1">
         {indice < 0 ? null : (
@@ -96,12 +94,11 @@ function PassoAviso({ aoSeguir }: { readonly aoSeguir: () => Promise<unknown> })
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<MensagemErro>();
   return (
-    <Moldura passo="aviso" titulo="Boas-vindas ao Simplifica IF">
+    <Tela passo="aviso" titulo="Boas-vindas ao Simplifica IF">
       <p className="max-w-prose text-muted-foreground">
-        Consulte normas, PPCs e cursos usando a base pública do IFPR com a IA da sua conta pessoal. Antes de começar,
-        veja como seus dados circulam.
+        Consulte normas, PPCs e cursos do IFPR com a IA que você já usa. Antes de começar:
       </p>
-      <AvisoUso />
+      <AvisoUso forma="aberto" />
       {erro === undefined ? null : <AvisoErro erro={erro} />}
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -120,11 +117,9 @@ function PassoAviso({ aoSeguir }: { readonly aoSeguir: () => Promise<unknown> })
           Entendi, continuar
           <ArrowRightIcon />
         </Button>
-        <p className="text-muted-foreground text-sm">
-          Depois: 3 passos rápidos (IA, perfil e exemplo). Você pode rever este aviso em Configurações.
-        </p>
+        <p className="text-muted-foreground text-sm">Depois, 3 passos rápidos: a IA, o seu perfil e um exemplo.</p>
       </div>
-    </Moldura>
+    </Tela>
   );
 }
 
@@ -143,7 +138,7 @@ function PassoIa({
 }) {
   const pronta = prontas.has(escolhida);
   return (
-    <Moldura passo="ia" titulo="Conecte a sua IA">
+    <Tela passo="ia" titulo="Conecte a sua IA">
       <p className="max-w-prose text-muted-foreground">
         Escolha a IA da sua conta pessoal. Você pode conectar outra depois, em Configurações.
       </p>
@@ -159,12 +154,12 @@ function PassoIa({
           >
             <span className="flex items-center gap-1.5 font-semibold">
               <MarcaIa provider={provider} />
-              {DESCRICOES[provider].nome}
+              {DESCRICOES[provider].curto}
               {prontas.has(provider) ? (
                 <CheckCircle2Icon aria-label="conectada" className="size-4 text-success" />
               ) : null}
             </span>
-            <span className="text-muted-foreground text-micro">{DESCRICOES[provider].conta}</span>
+            <span className="text-muted-foreground text-micro">Pelo {DESCRICOES[provider].programa}</span>
           </button>
         ))}
       </div>
@@ -182,16 +177,16 @@ function PassoIa({
         <Button variant={pronta ? "ghost" : "outline"} onClick={aoSeguir}>
           {pronta ? "Pular" : "Pular, conecto depois"}
         </Button>
-        {pronta ? <p className="text-success text-sm">Pronto: {DESCRICOES[escolhida].nome} conectado.</p> : null}
+        {pronta ? <p className="text-success text-sm">Pronto: {DESCRICOES[escolhida].curto} conectado.</p> : null}
       </div>
-    </Moldura>
+    </Tela>
   );
 }
 
 function PassoPerfil({ aoSeguir }: { readonly aoSeguir: () => void }) {
   const { preferencias, gravarPerfil } = usePreferencias();
   return (
-    <Moldura passo="perfil" titulo="Conte quem você é">
+    <Tela passo="perfil" titulo="Conte quem você é">
       {preferencias === undefined ? (
         <EsperaPreferencias telaInteira={false} />
       ) : (
@@ -209,7 +204,7 @@ function PassoPerfil({ aoSeguir }: { readonly aoSeguir: () => void }) {
           }
         />
       )}
-    </Moldura>
+    </Tela>
   );
 }
 
@@ -306,7 +301,7 @@ function PassoExemplo({
   };
 
   return (
-    <Moldura passo="exemplo" titulo="Experimente uma tarefa">
+    <Tela passo="exemplo" titulo="Experimente uma tarefa">
       <p className="max-w-prose text-muted-foreground">
         Uma tarefa curta para ver como o Simplifica IF trabalha. As outras ficam em Tarefas, no catálogo.
       </p>
@@ -333,7 +328,7 @@ function PassoExemplo({
       >
         Pular e ir para o Início
       </Button>
-    </Moldura>
+    </Tela>
   );
 }
 

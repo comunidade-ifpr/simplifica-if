@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { dominioDoLink } from "./abrir.ts";
+import { dicaDoLink, dominioDoLink } from "./abrir.ts";
 
 describe("destino de uma tarefa de link", () => {
   it.each([
@@ -15,5 +15,14 @@ describe("destino de uma tarefa de link", () => {
     ["não é URL", "não é URL"],
   ])("%s → %s", (url, destino) => {
     expect(dominioDoLink(url)).toBe(destino);
+  });
+});
+
+describe("dica de uma tarefa de link", () => {
+  it("diz aonde leva e, se for o caso, que pede o login de lá", () => {
+    expect(dicaDoLink({ url: "https://www.suap.ifpr.edu.br/", requerLogin: true })).toBe(
+      "Abre no navegador: suap.ifpr.edu.br (pede o seu login de lá)",
+    );
+    expect(dicaDoLink({ url: "https://ifpr.edu.br/x", requerLogin: false })).toBe("Abre no navegador: ifpr.edu.br");
   });
 });

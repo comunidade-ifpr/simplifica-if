@@ -20,18 +20,20 @@ const ficha: FichaCriterio = {
 };
 
 describe("a ficha do critério em linguagem de quem revisa", () => {
-  test("como o app confere, pelo modo", () => {
+  test("como o critério é conferido, pelo modo, sem o nome técnico do modo", () => {
     expect(comoConfere({ modo: "hibrido", secoes: [] })).toBe(
-      "Híbrido — O app confere primeiro em código; se não conseguir concluir, a IA analisa o trecho.",
+      "O app confere primeiro sozinho; se não conseguir concluir, a IA lê o trecho.",
     );
     expect(comoConfere({ modo: "focal", secoes: ["X"] })).toBe(
-      "Focal — O app localiza os trechos relevantes no PPC e a IA confirma o que eles dizem.",
+      "O app acha no PPC os trechos que tratam disso, e a IA confirma o que eles dizem.",
     );
     expect(comoConfere(ficha)).toBe(
-      "Temático — A IA julga as seções de Corpo docente e Gestão do curso; o app confere o trecho e as normas citadas.",
+      "A IA lê as seções de Corpo docente e Gestão do curso; o app confere o trecho e as normas que ela cita.",
     );
-    expect(comoConfere({ modo: "tematico", secoes: [] })).toMatch(/^Temático — A IA julga as seções inteiras/);
-    expect(comoConfere({ modo: "transversal", secoes: [] })).toMatch(/^Transversal — A IA cruza os resumos/);
+    expect(comoConfere({ modo: "tematico", secoes: [] })).toMatch(/^A IA lê as seções inteiras do tema/);
+    expect(comoConfere({ modo: "transversal", secoes: [] })).toMatch(/^No fim da revisão, a IA compara os temas/);
+    for (const modo of ["hibrido", "focal", "tematico", "transversal"] as const)
+      expect(comoConfere({ modo, secoes: [] })).not.toMatch(/Híbrido|Focal|Temático|Transversal|código/);
   });
 
   test("a criticidade e o estado por extenso", () => {

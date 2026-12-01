@@ -1,8 +1,14 @@
 /**
- * O contêiner de uma tela: a rolagem e a coluna centrada, numa de duas larguras (`--page-narrow`, 720 px,
- * para conversa, formulários e boas-vindas; `--page-wide`, 1120 px, para Início, Explorar, revisão e
- * Configurações). Com as duas larguras fixas, o título não pula de lugar ao trocar de aba. Com `rolagem`,
- * a rolagem fica lembrada por essa chave ao sair e voltar (`lib/rolagem.ts`).
+ * O contêiner de uma tela: a rolagem e a coluna centrada, numa de duas larguras. A regra:
+ *
+ * - `estreita` (`--page-narrow`, 720 px): o que se lê ou preenche de cima a baixo, uma coisa por vez. O
+ *   Início, o Catálogo de tarefas e a página da tarefa (o caminho de começar um trabalho, com o título no
+ *   mesmo lugar nas três), a conversa, os formulários, as boas-vindas e a Ajuda;
+ * - `larga` (`--page-wide`, 1120 px): o que se consulta e compara lado a lado (tabelas, o índice ao lado do
+ *   texto). O Explorar e a leitura da revisão.
+ *
+ * As duas são centradas: quando a área da tela é mais estreita que a coluna, ela ocupa a largura toda. Com
+ * `rolagem`, a rolagem fica lembrada por essa chave ao sair e voltar (`lib/rolagem.ts`).
  */
 import { type ReactNode, useRef } from "react";
 import { useRolagemLembrada } from "~/lib/rolagem";

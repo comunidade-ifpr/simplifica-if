@@ -109,6 +109,20 @@ export function ressalvaDoFato(status: string): string | null {
   return "Precisa de revisão";
 }
 
+const DICAS_RESSALVA: Readonly<Record<string, string>> = {
+  "Extraído, conferir":
+    "Valor tirado do texto do PPC por uma regra automática, sem revisão de uma pessoa. Confira o trecho no PPC antes de afirmar uma divergência.",
+  "Evidência conferida por regra":
+    "O ano saiu do texto do PPC, e o trecho que o traz foi conferido automaticamente; uma pessoa ainda não o revisou.",
+  "Precisa de revisão":
+    "Uma pessoa ainda não conferiu este valor. Confira o trecho no PPC antes de afirmar uma divergência.",
+};
+
+/** O que a ressalva (`ressalvaDoFato`) quer dizer, para a dica do selo. */
+export function dicaDaRessalva(ressalva: string): string {
+  return DICAS_RESSALVA[ressalva] ?? DICAS_RESSALVA["Precisa de revisão"]!;
+}
+
 const UNIDADES: Readonly<Record<string, string>> = {
   "hora-relogio": "h (hora-relógio)",
   "hora-aula": "hora-aula (sem a duração da aula)",
@@ -192,13 +206,27 @@ export function vigenciaDaNorma(norma: Pick<NormaDoIndice, "status_vigencia">): 
     : "a confirmar";
 }
 
+/**
+ * O ano da norma: o do índice ou, quando falta a data (o stub, a referência externa), o do identificador
+ * (`br/cne-ceb/res/2012/6`) ou o do título ("Resolução CNE/CEB nº 6/2012"); `null` só para o que não tem
+ * ano em lugar nenhum.
+ */
+export function anoDaNorma(norma: Pick<NormaDoIndice, "ano" | "id" | "titulo">): number | null {
+  if (norma.ano !== null) return norma.ano;
+  const doId = /(?:^|[/:])((?:1[89]|20)\d{2})(?:\/|$)/.exec(norma.id)?.[1];
+  const doTitulo = /\b\d+[./-]((?:1[89]|20)\d{2})\b|\bde ((?:1[89]|20)\d{2})\b/.exec(norma.titulo);
+  const ano = doId ?? doTitulo?.[1] ?? doTitulo?.[2];
+  return ano === undefined ? null : Number(ano);
+}
+
 /** As normas por ano, do mais recente ao mais antigo; as sem ano (referências externas) ficam no fim. */
-export function normasPorAno<N extends Pick<NormaDoIndice, "ano">>(
+export function normasPorAno<N extends Pick<NormaDoIndice, "ano" | "id" | "titulo">>(
   normas: ReadonlyArray<N>,
 ): ReadonlyArray<{ readonly ano: number | null; readonly normas: ReadonlyArray<N> }> {
   const grupos = new Map<number | null, N[]>();
   for (const n of normas) {
-    grupos.set(n.ano, [...(grupos.get(n.ano) ?? []), n]);
+    const ano = anoDaNorma(n);
+    grupos.set(ano, [...(grupos.get(ano) ?? []), n]);
   }
   return [...grupos].sort(([a], [b]) => (b ?? -1) - (a ?? -1)).map(([ano, doAno]) => ({ ano, normas: doAno }));
 }
@@ -209,11 +237,11 @@ export function filtrarNormas(normas: ReadonlyArray<NormaDoIndice>, f: FiltrosNo
       (n) =>
         (f.orgao === undefined || n.orgao === f.orgao) &&
         (f.tipo === undefined || n.tipo === f.tipo) &&
-        (f.ano === undefined || String(n.ano) === f.ano) &&
+        (f.ano === undefined || String(anoDaNorma(n)) === f.ano) &&
         (f.vigencia === undefined || n.status_vigencia === f.vigencia) &&
         (f.texto === undefined || respondeAoTexto(f.texto, [n.titulo, n.ementa, n.numero, ...n.apelidos])),
     )
-    .sort((a, b) => (b.ano ?? 0) - (a.ano ?? 0) || comparar(a.titulo, b.titulo));
+    .sort((a, b) => (anoDaNorma(b) ?? 0) - (anoDaNorma(a) ?? 0) || comparar(a.titulo, b.titulo));
 }
 
 /* ================================================================== cursos */

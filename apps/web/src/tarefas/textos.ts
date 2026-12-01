@@ -206,6 +206,21 @@ export function duracaoPorExtenso(duracao: string | undefined): string | undefin
   return `cerca de ${n} ${n === 1 ? "minuto" : "minutos"}`;
 }
 
+/**
+ * Quem responde pela tarefa, na página dela: "Escrita por A e mantida por B.", "Escrita e mantida por
+ * B." (a mesma pessoa) ou "Mantida por B." (sem autoria declarada). O usuário do GitHub do mantenedor
+ * não aparece: é o contato para o relato de erro, não informação para quem usa a tarefa.
+ */
+export function creditoDaTarefa(tarefa: {
+  readonly autoria?: string | undefined;
+  readonly mantenedor: { readonly nome: string };
+}): string {
+  const mantenedor = tarefa.mantenedor.nome;
+  if (tarefa.autoria === undefined) return `Mantida por ${mantenedor}.`;
+  if (tarefa.autoria === mantenedor) return `Escrita e mantida por ${mantenedor}.`;
+  return `Escrita por ${tarefa.autoria} e mantida por ${mantenedor}.`;
+}
+
 /* ================================================================== pedido */
 
 /**

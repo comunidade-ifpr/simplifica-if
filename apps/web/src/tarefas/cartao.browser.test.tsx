@@ -1,12 +1,12 @@
 /**
- * O cartão de uma tarefa de link no Chromium, sem servidor: ele diz que abre o navegador, mostra o
- * domínio de destino e abre pelo caminho de link externo do app (a ponte do desktop), sem navegar a
- * janela do app; se o link não abre, o cartão diz e a falha vai para o log.
+ * O cartão de uma tarefa de link no Chromium, sem servidor: ↗ junto ao título, o domínio de destino só na
+ * dica, sem autoria; abre pelo caminho de link externo do app (a ponte do desktop), sem navegar a janela
+ * do app; se o link não abre, o cartão diz e a falha vai para o log.
  */
 import type { ResumoTarefa } from "@simplifica-if/contratos-app";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { palavrasSuspeitas } from "../../test/ingles.ts";
 import { ponteTeste } from "../../test/ponte.ts";
 import "../index.css";
@@ -40,18 +40,19 @@ const tarefaDeLink = (requerLogin: boolean): ResumoTarefa => ({
   abre: { tipo: "link", url: "https://calendario.example.org/letivo?ano=2026", requerLogin },
 });
 
-it("o cartão de link diz que abre o navegador, mostra o domínio e abre pela ponte do desktop", async () => {
+it("o cartão de link: ↗ no título, o domínio na dica, sem autoria, e abre pela ponte do desktop", async () => {
   const abrirExterno = vi.fn(async (_url: string) => {});
   window.simplifica = ponteTeste({ abrirExterno });
   const endereco = window.location.href;
-  montar(<CartaoTarefa tarefa={tarefaDeLink(true)} />);
+  montar(<CartaoTarefa tarefa={{ ...tarefaDeLink(true), autoria: "Comissão de Teste" }} />);
 
-  const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico/ });
+  const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico \(abre no navegador\)/ });
   await expect.element(cartao).toBeVisible();
-  await expect
-    .element(cartao.getByText("Abre no navegador: calendario.example.org (pede o seu login de lá)"))
-    .toBeVisible();
-  await expect.element(cartao.getByText("por Pessoa de Teste", { exact: true })).toBeVisible();
+  expect(cartao.element().getAttribute("title")).toBe(
+    "Abre no navegador: calendario.example.org (pede o seu login de lá)",
+  );
+  // O cartão é só título e resumo: o domínio fica na dica; quem escreveu e quem mantém, na página da tarefa.
+  expect(cartao.element().textContent).not.toMatch(/calendario\.example\.org|Pessoa de Teste|Comissão de Teste/);
   expect(palavrasSuspeitas(cartao.element().textContent ?? "")).toEqual([]);
 
   await cartao.click();
@@ -60,23 +61,25 @@ it("o cartão de link diz que abre o navegador, mostra o domínio e abre pela po
   expect(window.location.href).toBe(endereco);
 });
 
-it("escrita por uma pessoa e mantida por outra: o cartão diz só a autoria", async () => {
-  montar(<CartaoTarefa tarefa={{ ...tarefaDeLink(false), autoria: "Comissão de Teste" }} />);
-  const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico/ });
-  await expect.element(cartao.getByText("por Comissão de Teste", { exact: true })).toBeVisible();
-});
-
-it("autoria igual ao mantenedor: o cartão diz o nome uma vez", async () => {
-  montar(<CartaoTarefa tarefa={{ ...tarefaDeLink(false), autoria: "Pessoa de Teste" }} />);
-  const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico/ });
-  await expect.element(cartao.getByText("por Pessoa de Teste", { exact: true })).toBeVisible();
-});
-
-it("sem login no destino, o cartão não fala em login", async () => {
+it("sem login no destino, a dica não fala em login", async () => {
   montar(<CartaoTarefa tarefa={tarefaDeLink(false)} />);
   const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico/ });
-  await expect.element(cartao.getByText("Abre no navegador: calendario.example.org", { exact: true })).toBeVisible();
-  expect(cartao.element().textContent).not.toMatch(/login/);
+  await expect.element(cartao).toBeVisible();
+  expect(cartao.element().getAttribute("title")).toBe("Abre no navegador: calendario.example.org");
+});
+
+it("o cartão tem borda e fundo de cartão, e o foco do teclado aparece", async () => {
+  montar(<CartaoTarefa tarefa={tarefaDeLink(false)} />);
+  const cartao = page.getByRole("link", { name: /^Consultar o calendário acadêmico/ });
+  await expect.element(cartao).toBeVisible();
+  const estilo = getComputedStyle(cartao.element());
+  expect(estilo.borderTopWidth).toBe("1px");
+  expect(estilo.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  const semFoco = estilo.boxShadow;
+  await userEvent.tab();
+  expect(document.activeElement).toBe(cartao.element());
+  // O anel do foco soma-se à sombra do cartão.
+  await expect.poll(() => getComputedStyle(cartao.element()).boxShadow).not.toBe(semFoco);
 });
 
 it("link que não abre: o cartão diz, e a falha vai para o log do app só com o destino", async () => {

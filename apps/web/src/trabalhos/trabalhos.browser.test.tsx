@@ -10,7 +10,7 @@
  */
 import type { ResumoConversa } from "@simplifica-if/contratos-app";
 import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { type Locator, page, userEvent } from "vite-plus/test/browser";
 import type { ServidorTeste } from "../../vite.config.ts";
 import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
 import { ponteTeste } from "../../test/ponte.ts";
@@ -187,6 +187,33 @@ it("os grupos por data (Hoje, Esta semana, Antes), “Mostrar mais”, o estado 
   await expect.element(doCartao).toBeVisible();
   await expect.element(doCartao.getByText("Conferir a fundamentação normativa", { exact: true })).toBeVisible();
   expect(doCartao.element().textContent).not.toContain("que está na pasta da tarefa");
+
+  // Duas linhas no máximo: em cima, o título e a data curta (a hora hoje, o dia da semana nesta semana, o dia
+  // e o mês antes); embaixo, a tarefa e o estado. A IA e a data inteira vão na dica e, só para o leitor de
+  // tela, no nome do link, que não leva a data curta.
+  const quando = (link: Locator) => link.element().querySelector("[data-quando]")?.textContent;
+  const aVista = (link: Locator) =>
+    [...link.element().children]
+      .filter((filho) => !filho.classList.contains("sr-only"))
+      .map((filho) => filho.textContent)
+      .join(" ");
+  const respondendo = grupo("Hoje").getByRole("link", { name: /Calendário acadêmico 2027/ });
+  expect(quando(respondendo)).toBe("00:00");
+  await expect
+    .element(respondendo)
+    .toHaveAccessibleName(
+      /^Calendário acadêmico 2027\s*Respondendo\s*, conversa com o Claude, atualizada em 30\/11\/2026,? 00:00$/,
+    );
+  expect(respondendo.element().getAttribute("title")).toMatch(/^Conversa com o Claude · 30\/11\/2026,? 00:00$/);
+  expect(aVista(respondendo)).not.toContain("Claude");
+  await expect
+    .element(doCartao)
+    .toHaveAccessibleName(
+      /edital-monitoria\.docx\s*Conferir a fundamentação normativa\s*, conversa com o ChatGPT, atualizada em /,
+    );
+  expect(doCartao.element().getAttribute("title")).toMatch(/^Conversa com o ChatGPT · /);
+  expect(quando(grupo("Esta semana").getByRole("link", { name: /Ementa de Ética e Legislação/ }))).toBe("sex.");
+  expect(quando(grupo("Antes").getByRole("link", { name: /Conversa antiga 1\s*,/ }))).toBe("20/11");
   semIngles();
 
   // "Mostrar mais" acrescenta 20; com os 35 à vista, ele sai.
@@ -396,7 +423,7 @@ it("por cima, o diálogo de apagar fica: o clique fora e ⌘B não fecham a list
 
   // Com a paleta aberta, ⌘B não fecha a lista; fechada a paleta, ⌘B volta a agir.
   await userEvent.keyboard("{Control>}k{/Control}");
-  const paleta = page.getByRole("dialog", { name: "Buscar na base" });
+  const paleta = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await expect.element(paleta).toBeVisible();
   await userEvent.keyboard(ATALHO_B);
   await expect.element(paleta).toBeVisible();
@@ -465,11 +492,13 @@ it("apagar a revisão atualiza “Seus trabalhos” sem navegar: mantendo as con
     await confirmacao.getByRole("button", { name: "Apagar a revisão" }).click();
   };
 
-  // Mantendo as conversas: a origem dela passa a "revisão apagada", na lista, sem sair da tela.
+  // Mantendo as conversas: sob a revisão, a conversa não repete a origem; solta, diz "revisão apagada", na
+  // lista, sem sair da tela.
   await conversaDaRevisao("Sobre a revisão que fica sem PPC?");
   await app.roteador.navigate({ to: "/revisao-ppc" });
   const linha = trabalhos().getByRole("link", { name: /Sobre a revisão que fica sem PPC/ });
-  await expect.poll(() => linha.element().querySelector("[data-origem]")?.textContent).toMatch(/^da revisão/);
+  await expect.poll(() => linha.element().closest("[data-trabalho]")).not.toBeNull();
+  expect(linha.element().querySelector("[data-origem]")).toBeNull();
   await apagarARevisao(false);
   await expect.poll(() => linha.element().querySelector("[data-origem]")?.textContent).toBe("revisão apagada");
   expect(app.roteador.state.location.pathname).toBe("/revisao-ppc");

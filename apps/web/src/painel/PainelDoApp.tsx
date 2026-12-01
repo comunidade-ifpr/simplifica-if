@@ -4,30 +4,25 @@
  * `<Outlet />` (`routes/__root.tsx`), que segue aberta de uma tela a outra e de uma conversa a outra.
  *
  * - Abas: Ler (o leitor `ifpr://`, com a trilha e os documentos marcados), Conversar (a conversa ao lado,
- *   `AbaConversar.tsx`; o clique nela, ou a escolha pelas setas, que deixa o foco na aba, com o rascunho intocado, traz o contexto da tela) e Pasta (a pasta da conversa da aba Conversar; sem ela, a da conversa da tela).
- *   Na janela compacta, sem o cabeçalho do app, "Buscar na base" abre a paleta (⌘K), com os resultados indo para o Ler.
+ *   `AbaConversar.tsx`; o clique nela, ou a escolha pelas setas, que deixa o foco na aba, com o rascunho
+ *   intocado, traz o contexto da tela, salvo em `/conversa`, que já tem a caixa dela) e Pasta (a pasta da
+ *   conversa da aba Conversar; sem ela, a da conversa da tela). Uma fileira só: as abas à esquerda e, à
+ *   direita, as ferramentas do Ler. O painel se fecha pelo botão do cabeçalho do app (⌘\).
+ *   Na janela compacta, sem o cabeçalho do app, "Buscar ou ir para…" abre a paleta (⌘K), com os resultados indo para o Ler.
  * - Coluna ou sobreposição: quando a tela principal ficaria com menos de `MINIMO_TELA` px, a lista "Seus
  *   trabalhos" recolhe primeiro; depois, o painel na largura padrão encolhe até 26rem para continuar coluna
  *   (`largura`); só então ele vem por cima, da borda direita, com sombra (`estreito`). "Prender ao lado" o
  *   fixa como coluna, e o app lembra. Quem decide é a moldura (`trabalhos/ListaNaMoldura.tsx`).
  * - No modo compacto da janela (`janela-compacta.ts`), o painel cobre a coluna inteira, e fechá-lo é
  *   "Voltar" (←, à esquerda) à tela que estava embaixo (a lista da revisão); as abas vão sem ícone e a busca
- *   só com a lupa, para a barra caber em 320 px.
+ *   só com a lupa, e as ferramentas do Ler descem para uma segunda linha quando não cabem em 320 px.
  * - Teclado: ao abrir, o foco vem ao painel; ao fechar, volta para onde estava. Por cima, Esc (depois de
  *   fechar a busca no texto) e um clique fora recolhem. Sem `aria-modal`: a tela continua usável, e o ⌘F
  *   dela também (`BuscaPainel.tsx` cede o atalho a um modal).
  */
 import { useRouterState } from "@tanstack/react-router";
-import {
-  ArrowLeftIcon,
-  BookOpenIcon,
-  FolderIcon,
-  MessageSquareIcon,
-  PanelRightIcon,
-  SearchIcon,
-  XIcon,
-} from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { ArrowLeftIcon, BookOpenIcon, FolderIcon, MessageSquareIcon, PanelRightIcon, SearchIcon } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CHAVE_LARGURA_LEITURA, ColunaLateral } from "../components/ColunaLateral.tsx";
 import { PainelLeitura } from "../components/PainelLeitura.tsx";
 import { PainelPasta } from "../components/PainelPasta.tsx";
@@ -84,6 +79,11 @@ function Painel({
   const abrirLink = useAbrirLink();
   const app = useApp();
   const id = useId();
+  // Onde a aba Ler põe as ferramentas dela, na fileira das abas.
+  const [ferramentas, setFerramentas] = useState<HTMLDivElement | null>(null);
+  // Em `/conversa`, a tela já tem a caixa da conversa dela: escolher a aba Conversar não traz o contexto da
+  // tela para o rascunho ao lado, que fica vazio até a pessoa pedir outra conversa (`AbaConversar`).
+  const naConversa = useRouterState({ select: (s) => s.location.pathname === "/conversa" });
 
   // O foco vem ao painel ao abrir e volta, ao fechar, para onde estava (se ainda está na tela e o foco não
   // foi para outro lugar no meio tempo). A origem se lê antes dos efeitos de dentro, porque o leitor puxa
@@ -143,16 +143,18 @@ function Painel({
     painel.fechar();
   };
 
-  // As setas andam entre as abas, que se escolhem ao receber o foco, como no clique (Conversar traz o
-  // contexto da tela), mas o foco fica na aba.
+  // Conversar, com o rascunho intocado, traz o contexto da tela (`mostrarConversar`), salvo em `/conversa`.
+  const escolher = (aba: AbaPainel, opcoes?: { readonly focar: false }) =>
+    aba === "conversar" && !naConversa ? mostrarConversar(app, opcoes) : painel.mostrar(aba);
+
+  // As setas andam entre as abas, que se escolhem ao receber o foco, como no clique, mas o foco fica na aba.
   const aoTeclarAbas = (evento: KeyboardEvent<HTMLDivElement>) => {
     const passo = { ArrowLeft: -1, ArrowRight: 1 }[evento.key];
     if (passo === undefined) return;
     evento.preventDefault();
     const i = ABAS.findIndex((a) => a.aba === estado.aba);
     const proxima = ABAS[(i + passo + ABAS.length) % ABAS.length]!.aba;
-    if (proxima === "conversar") mostrarConversar(app, { focar: false });
-    else painel.mostrar(proxima);
+    escolher(proxima, { focar: false });
     document.getElementById(`${id}-aba-${proxima}`)?.focus();
   };
 
@@ -172,9 +174,15 @@ function Painel({
           ref={raiz}
           tabIndex={-1}
           aria-label="Painel ao lado"
+          // A raiz do leitor do Ler (`leitor/instancia.ts`) é o painel inteiro: as ferramentas dele, na fileira
+          // das abas, contam como dele para o ⌘F (`BuscaPainel.tsx`).
+          data-leitor={estado.aba === "ler" ? "" : undefined}
           className="@container/painel flex h-full w-full flex-col border-border border-l bg-card text-card-foreground outline-none"
         >
-          <header className="flex items-center gap-1 border-border border-b px-2 py-1.5">
+          {/* Uma fileira só: as abas à esquerda; à direita, as ferramentas da aba Ler (`PainelLeitura` as põe em
+              `ferramentas`) e as do painel. Fechar é pelo botão do cabeçalho do app (⌘\); na janela compacta, sem
+              ele, pelo "Voltar". Sem espaço (a coluna compacta), as ferramentas descem para uma segunda linha. */}
+          <header className="flex flex-wrap items-center gap-1 border-border border-b px-2 py-1.5">
             {compacta ? (
               // Na coluna de 320 a 380 px, só o ícone: o nome fica para o leitor de tela e na dica.
               <Button
@@ -182,6 +190,7 @@ function Painel({
                 size="icon-sm"
                 aria-label="Voltar"
                 title={`Fechar o painel e voltar à tela (${ATALHO_PAINEL})`}
+                aria-keyshortcuts={ariaAtalho("\\")}
                 onClick={painel.fechar}
               >
                 <ArrowLeftIcon />
@@ -197,23 +206,24 @@ function Painel({
                   aria-selected={estado.aba === aba}
                   aria-controls={`${id}-conteudo`}
                   tabIndex={estado.aba === aba ? 0 : -1}
-                  // Conversar, com o rascunho intocado, traz o contexto da tela (`mostrarConversar`).
-                  onClick={() => (aba === "conversar" ? mostrarConversar(app) : painel.mostrar(aba))}
+                  onClick={() => escolher(aba)}
                   className="flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-muted-foreground text-sm hover:bg-muted hover:text-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"
                 >
-                  {compacta ? null : <Icone aria-hidden className="size-3.5" />}
+                  {/* No painel estreito, só o nome: a fileira guarda o lugar das ferramentas do Ler. */}
+                  {compacta ? null : <Icone aria-hidden className="hidden size-3.5 @[30rem]/painel:block" />}
                   {nome}
                 </button>
               ))}
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <div ref={setFerramentas} className="contents" />
               {/* Só na janela compacta, que não tem o cabeçalho do app com a busca (⌘K). */}
               {compacta ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Buscar na base"
-                  title={`Buscar na base (${ATALHO_PALETA})`}
+                  aria-label="Buscar ou ir para…"
+                  title={`Buscar ou ir para… (${ATALHO_PALETA})`}
                   aria-keyshortcuts={ariaAtalho("K")}
                   onClick={() => abrirPaleta("", { aoLado: true })}
                 >
@@ -236,17 +246,6 @@ function Painel({
                   <PanelRightIcon />
                 </Button>
               ) : null}
-              {compacta ? null : (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Fechar o painel"
-                  title={`Fechar o painel (${ATALHO_PAINEL})`}
-                  onClick={painel.fechar}
-                >
-                  <XIcon />
-                </Button>
-              )}
             </div>
           </header>
           <div
@@ -276,9 +275,10 @@ function Painel({
                   abrirLink(link, "tela");
                 }}
                 semFoco={painel.abertoPelaContinuidade}
+                ferramentas={ferramentas}
               />
             ) : estado.aba === "conversar" ? (
-              <AbaConversar />
+              <AbaConversar naConversa={naConversa} />
             ) : (
               <AbaPasta conversaDoPainel={estado.conversa.id} pedida={estado.pastaDe} />
             )}

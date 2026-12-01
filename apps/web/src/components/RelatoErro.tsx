@@ -29,6 +29,7 @@ import {
 } from "@simplifica-if/contratos-app";
 import { CopyIcon, ExternalLinkIcon, FlagIcon, SaveIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { EMAIL_CONTATO } from "../ajuda/conteudo.ts";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi } from "../contexto.tsx";
 import { abrirExterno } from "../ponte-desktop.ts";
@@ -48,11 +49,14 @@ const alternar = <A,>(conjunto: ReadonlySet<A>, valor: A): ReadonlySet<A> => {
 /** Os trechos de um texto, cada um com a caixa "Incluir". */
 function Trechos({
   titulo,
+  deQue,
   texto,
   retirados,
   aoAlternar,
 }: {
   readonly titulo: string;
+  /** O complemento do nome de cada caixa: "Incluir o trecho 1 da sua pergunta". */
+  readonly deQue: string;
   readonly texto: string;
   readonly retirados: ReadonlySet<number>;
   readonly aoAlternar: (indice: number) => void;
@@ -70,7 +74,7 @@ function Trechos({
             type="checkbox"
             className="mt-0.5 accent-primary"
             checked={!retirados.has(indice)}
-            aria-label={`Incluir o trecho ${indice + 1} de ${titulo.toLowerCase()}`}
+            aria-label={`Incluir o trecho ${indice + 1} ${deQue}`}
             onChange={() => aoAlternar(indice)}
           />
           <span data-conteudo className="line-clamp-4 whitespace-pre-wrap">
@@ -177,12 +181,12 @@ function Formulario({
           return;
         }
         await registrar(via);
-        mensagem = "Relato copiado. Cole-o no e-mail ou na mensagem para a equipe que cuida da base.";
+        mensagem = `Relato copiado. Cole-o num e-mail para ${EMAIL_CONTATO}.`;
       } else {
         const registrado = await registrar(via);
         mensagem = `Relato salvo em Documentos › Simplifica IF › Relatos de erro: ${
           registrado.arquivo?.split(/[\\/]/).at(-1) ?? ""
-        }. Ele fica fora da pasta da tarefa, e a IA não o lê.`;
+        }. Ele fica fora da pasta da tarefa, e a IA não o lê. Para mandá-lo à equipe, anexe-o num e-mail para ${EMAIL_CONTATO}.`;
       }
       setEnvio({ fase: "feito", mensagem });
       aoRegistrado();
@@ -214,12 +218,14 @@ function Formulario({
       <div className="flex flex-col gap-3" role="group" aria-label="O que vai no relato">
         <Trechos
           titulo="Sua pergunta"
+          deQue="da sua pergunta"
           texto={rascunho.pergunta}
           retirados={escolhas.retiradosPergunta}
           aoAlternar={(indice) => mudar({ retiradosPergunta: alternar(escolhas.retiradosPergunta, indice) })}
         />
         <Trechos
           titulo="A resposta da IA"
+          deQue="da resposta da IA"
           texto={rascunho.resposta}
           retirados={escolhas.retiradosResposta}
           aoAlternar={(indice) => mudar({ retiradosResposta: alternar(escolhas.retiradosResposta, indice) })}
@@ -298,8 +304,8 @@ function Formulario({
       </section>
       {rascunho.repositorio === null ? (
         <p className="text-muted-foreground text-sm">
-          O envio direto para a equipe da base ainda não está disponível neste app. Salve ou copie o relato e mande para
-          a equipe.
+          O envio direto para a equipe da base ainda não está disponível neste app. Salve ou copie o relato e mande por
+          e-mail para <span className="font-medium text-foreground">{EMAIL_CONTATO}</span>.
         </p>
       ) : (
         <Alert variant="warning" aria-label="O relato fica público">
@@ -312,7 +318,7 @@ function Formulario({
             </p>
             <p>
               “Abrir no GitHub” abre a página da equipe no navegador, já preenchida; você revisa e envia com a sua
-              conta. Sem conta, ou para não publicar, salve ou copie o relato e mande à equipe.
+              conta. Sem conta, ou para não publicar, salve ou copie o relato e mande por e-mail para {EMAIL_CONTATO}.
             </p>
           </AlertDescription>
         </Alert>

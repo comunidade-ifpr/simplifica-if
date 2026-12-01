@@ -170,8 +170,11 @@ it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida for
       .query(),
   ).toBeNull();
   const link = linkDaRevisao(item);
-  // O objeto no título e, embaixo, a tarefa do catálogo que abre o módulo, com o ícone de Tarefas.
-  await expect.element(link).toHaveTextContent("PPC de testeRevisar um PPC");
+  // O objeto no título e, embaixo, a tarefa do catálogo que abre o módulo, com o ícone de Tarefas; a data
+  // curta à direita do título fica fora do nome, que leva a data inteira (para o leitor de tela).
+  await expect
+    .element(link)
+    .toHaveAccessibleName(/^PPC de teste\s*Revisar um PPC\s*, usado em \d{2}\/\d{2}\/\d{4},? \d{2}:\d{2}$/);
   expect(link.element().getAttribute("aria-current")).toBeNull();
 
   // A pessoa abre e fecha (fechadas à mão).
@@ -346,8 +349,13 @@ it("“Qual é o curso?” refaz a revisão com outro id, e as conversas continu
   await daRevisao(item, nova);
   await expect.element(itemAntigo).not.toBeInTheDocument();
   await expect.element(linkDaRevisao(item)).toHaveAttribute("aria-current", "page");
-  // Quando o título é o curso, o arquivo vai na dica, e a tarefa continua de subtítulo.
-  await expect.element(linkDaRevisao(item)).toHaveAttribute("title", "PPC de teste.docx");
+  // Quando o título é o curso, o arquivo vai na dica, com a data inteira, e a tarefa continua de subtítulo; a
+  // data curta (a hora, de hoje) fica à direita do título, fora do nome do link.
+  expect(linkDaRevisao(item).element().getAttribute("title")).toMatch(
+    /^PPC de teste\.docx · \d{2}\/\d{2}\/\d{4},? \d{2}:\d{2}$/,
+  );
+  expect(linkDaRevisao(item).element().querySelector("[data-quando]")?.textContent).toMatch(/^\d{2}:\d{2}$/);
+  await expect.element(linkDaRevisao(item)).toHaveAccessibleName(/^PPC Técnico em Enfermagem\s*Revisar um PPC/);
   await expect.element(linkDaRevisao(item).getByText("Revisar um PPC", { exact: true })).toBeVisible();
   await expect
     .element(

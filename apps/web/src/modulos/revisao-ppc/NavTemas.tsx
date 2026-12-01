@@ -1,11 +1,12 @@
 /**
  * A coluna de temas, à esquerda da lista: "Tudo" e cada tema na ordem do parecer, com o glifo da
- * gravidade mais alta e quantas ficam por fazer; ✓ no tema sem nada por fazer; "não lido" no tema que
+ * gravidade mais alta e quantas ficam por fazer; ✓ no tema sem nada por fazer; "ainda não lido" no tema que
  * ninguém leu ainda. No rodapé, "4 de 11 feitas" e a nota "Sobre esta revisão". Abaixo de 960 px, a
  * coluna dá lugar a um seletor acima da lista (`SeletorTema`).
  */
 import { CheckIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../components/ui/select.tsx";
 import { cn } from "~/lib/utils";
 import { GlifoGravidade } from "./IndicadorGravidade.tsx";
 import type { TemaNavegacao } from "./lista.ts";
@@ -66,7 +67,7 @@ export function NavTemas({
             key={t.ordem}
             atual={tema === t.ordem}
             aoEscolher={() => aoEscolher(t.ordem)}
-            fim={t.abertas ? t.abertas : t.naoLido ? "não lido" : null}
+            fim={t.abertas ? t.abertas : t.naoLido ? "ainda não lido" : null}
           >
             {t.gravidade !== null ? (
               <GlifoGravidade gravidade={t.gravidade} className="pt-0.5" />
@@ -89,7 +90,13 @@ export function NavTemas({
   );
 }
 
-/** O seletor de tema da tela estreita (abaixo de 960 px). */
+/** O valor de "Todos os temas" no seletor (os temas são a ordem deles, em texto). */
+const TUDO = "tudo";
+
+/**
+ * O seletor de tema da tela estreita (abaixo de 960 px, também com o painel aberto): o `Select` do app,
+ * com a contagem de cada tema, como na coluna.
+ */
 export function SeletorTema({
   temas,
   tema,
@@ -99,22 +106,37 @@ export function SeletorTema({
   readonly tema: number | null;
   readonly aoEscolher: (ordem: number | null) => void;
 }) {
+  const id = useId();
+  const itens = [
+    { value: TUDO, label: "Todos os temas" },
+    ...temas.map((t) => ({
+      value: String(t.ordem),
+      label: `${t.tema}${t.abertas ? ` (${t.abertas})` : t.naoLido ? " (ainda não lido)" : ""}`,
+    })),
+  ];
   return (
-    <label className="flex flex-col gap-1 text-small">
-      <span className="font-semibold">Tema</span>
-      <select
-        value={tema ?? ""}
-        onChange={(e) => aoEscolher(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}
-        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-body outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <div className="flex flex-col gap-1 text-small">
+      <label htmlFor={id} className="font-semibold">
+        Tema
+      </label>
+      <Select
+        items={itens}
+        value={tema === null ? TUDO : String(tema)}
+        onValueChange={(valor) => {
+          if (valor !== null) aoEscolher(valor === TUDO ? null : Number(valor));
+        }}
       >
-        <option value="">Todos os temas</option>
-        {temas.map((t) => (
-          <option key={t.ordem} value={t.ordem}>
-            {t.tema}
-            {t.abertas ? ` (${t.abertas})` : t.naoLido ? " (não lido)" : ""}
-          </option>
-        ))}
-      </select>
-    </label>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectPopup alignItemWithTrigger={false}>
+          {itens.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+    </div>
   );
 }

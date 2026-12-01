@@ -4,8 +4,9 @@
  * do Word, e o botão fica para voltar a ela), "Ver PPC" (o texto no painel do app, para consulta rápida, com
  * a busca; o "Ver no PPC" de cada pendência também o abre), o botão das conversas da revisão ("Conversar" ou
  * o popover com as conversas) e o menu ⋯ com o resto: abrir cópia comentada (só gera/abre o `.docx` com
- * comentários, sem entrar no modo acompanhado), mostrar na pasta, acompanhar outro arquivo, enviar a versão
- * corrigida, exportar as discordâncias, revisar outro arquivo e apagar esta revisão.
+ * comentários, sem entrar no modo acompanhado), mostrar na pasta, acompanhar outro arquivo, conferir a versão
+ * corrigida nesta revisão (o app confere de novo o `.docx` escolhido; nada sai do computador), exportar as
+ * discordâncias, revisar outro arquivo e apagar esta revisão.
  *
  * No navegador (sem o desktop), não há como abrir o Word: o botão grava a cópia e mostra onde ela está.
  */
@@ -29,7 +30,7 @@ export interface AcoesDocumento {
   readonly aoAcompanharOutro: (() => void) | undefined;
   /** Só no desktop. */
   readonly aoMostrarNaPasta: (() => void) | undefined;
-  /** Indefinido com a leitura com IA em andamento: a versão corrigida espera a pausa. */
+  /** "Conferir a versão corrigida nesta revisão…"; indefinido com a leitura com IA em andamento (espera a pausa). */
   readonly aoEnviarCorrigida: (() => void) | undefined;
   /** Só quando há discordância registrada contra a conferência automática. */
   readonly aoExportar: (() => void) | undefined;
@@ -88,7 +89,7 @@ export function CabecalhoDocumento({
               <MenuItem onClick={acoes.aoAcompanharOutro}>Acompanhar outro arquivo…</MenuItem>
             )}
             <MenuItem disabled={acoes.aoEnviarCorrigida === undefined} onClick={acoes.aoEnviarCorrigida}>
-              Enviar a versão corrigida
+              Conferir a versão corrigida nesta revisão…
               {acoes.aoEnviarCorrigida === undefined ? " (pause a conferência com IA antes)" : ""}
             </MenuItem>
             {acoes.aoExportar === undefined ? null : (

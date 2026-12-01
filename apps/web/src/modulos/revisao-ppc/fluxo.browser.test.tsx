@@ -46,21 +46,36 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await page.getByRole("link", { name: /^Revisar um PPC/ }).click();
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC" })).toBeVisible();
   await expect.element(page.getByText("Confira seu PPC contra as normas antes de enviar à PROENS.")).toBeVisible();
+  // A volta ao Catálogo de tarefas, como na página de uma tarefa de conversa.
+  await expect.element(page.getByRole("link", { name: "Catálogo de tarefas" })).toBeVisible();
   await page.getByRole("button", { name: "Escolher o PPC" }).click();
 
-  // A frase-resultado diz quanto foi lido; a régua tem um traço por critério, agrupados por tema.
-  const frase = page.getByRole("heading", { name: /critérios que o app confere sozinho\.$/ });
+  // A frase-resultado conta pendências e diz quanto foi lido; a régua tem um traço por critério, agrupados
+  // por tema, e diz que conta critérios.
+  const frase = page.getByRole("heading", {
+    name: /^\d+ pendências? para corrigir.*critérios que o app confere sozinho\.$/,
+  });
   await expect.element(frase).toBeVisible();
-  await expect.element(page.getByRole("group", { name: /^Régua de critérios\. \d+ critérios: / })).toBeVisible();
+  await expect
+    .element(page.getByRole("group", { name: /^Régua de critérios\. Os \d+ critérios da revisão: / }))
+    .toBeVisible();
+  // A volta ao Catálogo de tarefas também na revisão aberta.
+  await expect.element(page.getByRole("link", { name: "Catálogo de tarefas" })).toBeVisible();
   await expect.element(page.getByText("PPC de teste.docx", { exact: true })).toBeVisible();
 
-  // A faixa da IA já traz a estimativa, sem "etapas" nem "referência provisória".
+  // A faixa da IA, numa linha: o que falta e o tempo, sem "etapas", "referência provisória", o plano nem o modelo.
   const faixa = page.getByRole("region", { name: "Conferência com IA" });
-  await expect.element(faixa.getByText(/O Claude confere .* em cerca de \d+ minutos?, usando perto de/)).toBeVisible();
+  await expect.element(faixa.getByText(/^O Claude lê( .+)? em cerca de \d+ minutos?\.$/)).toBeVisible();
   await expect.element(faixa.getByRole("button", { name: "Conferir com o Claude" })).toBeEnabled();
-  // E o modelo, fixo por IA, antes de começar.
-  await expect.element(faixa.getByText(/^Modelo: .+, o mesmo em toda conferência com o Claude\.$/)).toBeVisible();
-  expect(faixa.element().textContent).not.toMatch(/etapa|provisória/);
+  expect(faixa.element().textContent).not.toMatch(/etapa|provisória|limite|Modelo|claude-/);
+  // Quanto usa do plano e o modelo, fixo por IA, ficam nas opções.
+  await faixa.getByRole("button", { name: "Opções" }).click();
+  const opcoes = page.getByRole("dialog", { name: "Opções da conferência" });
+  await expect.element(opcoes.getByText(/^Usa perto de .+ do /)).toBeVisible();
+  await expect.element(opcoes.getByText(/^Modelo: .+ em toda conferência com o Claude\.$/)).toBeVisible();
+  expect(opcoes.element().textContent).not.toMatch(/claude-|Todos os 1\b/);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(opcoes).not.toBeInTheDocument();
 
   // O curso não identificado vira um bloqueio só, com as pendências que dependem dele.
   await expect
@@ -110,13 +125,20 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await userEvent.keyboard("{Escape}");
   await expect.element(busca).not.toBeInTheDocument();
   expect(CSS.highlights.has("busca")).toBe(false);
-  await page.getByRole("button", { name: "Fechar o painel" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Painel ao lado" }).click();
   // "Ver PPC": o texto do PPC no painel, desde o começo.
   await page.getByRole("button", { name: "Ver PPC" }).click();
   await expect
     .element(page.getByRole("article", { name: "PPC em revisão" }).getByRole("heading", { name: "PPC de teste.docx" }))
     .toBeVisible();
-  await page.getByRole("button", { name: "Fechar o painel" }).click();
+  // Com o painel aberto, a tela fica estreita: o seletor de tema (o do app, não o nativo) no lugar da coluna.
+  const seletor = page.getByRole("combobox", { name: "Tema" });
+  await expect.element(seletor).toHaveTextContent("Acesso, permanência, AEE e inclusão (1)");
+  await seletor.click();
+  await page.getByRole("option", { name: "Todos os temas" }).click();
+  await expect.element(seletor).toHaveTextContent("Todos os temas");
+  await expect.poll(() => app.contexto.revisao.obter().tema).toBe(null);
+  await page.getByRole("banner").getByRole("button", { name: "Painel ao lado" }).click();
   // O código do critério só aparece no link da ficha dele ("CT-CURR-22 · O que este critério confere").
   expect(document.body.innerText.replace(/CT-[A-Z]+-\d+ · O que este critério confere/g, "")).not.toMatch(
     /nao_atende|a_conferir|ifpr:\/\/|CT-[A-Z]+-\d/,
@@ -184,12 +206,16 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
   await page.getByRole("button", { name: "Escolher o PPC" }).click();
   const frase = page.getByRole("heading", { name: /critérios que o app confere sozinho\.$/ });
   await expect.element(frase).toBeVisible();
+  // A 1366 × 768, com a faixa da IA e o bloqueio do curso, a primeira pendência já está na primeira tela.
+  const primeira = page.getByRole("button", { name: /O AEE aparece como componente/ });
+  await expect.element(primeira).toBeVisible();
+  expect(primeira.element().getBoundingClientRect().bottom).toBeLessThan(768);
 
   await userEvent.keyboard("{Control>}k{/Control}");
-  const campo = page.getByRole("combobox", { name: "Buscar na base" });
+  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
   await expect.element(campo).toHaveFocus();
   await campo.fill("Res. 2/2026");
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   // a dica diz onde Enter abre, e como abrir na tela
   await expect.element(dialogo.getByText("↵ abre ao lado · ⇧↵ na tela")).toBeVisible();
@@ -213,7 +239,7 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
 
   // Shift+Enter abre na página do Explorar, como fora da revisão.
   await userEvent.keyboard("{Control>}k{/Control}");
-  await page.getByRole("combobox", { name: "Buscar na base" }).fill("Res. CNE/CP 1/2021, art. 20");
+  await page.getByRole("combobox", { name: "Buscar ou ir para…" }).fill("Res. CNE/CP 1/2021, art. 20");
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/explorar/ver");

@@ -36,6 +36,23 @@ export function tarefasDoPerfil(tarefas: ReadonlyArray<Tarefa>, perfil: Perfil |
 }
 
 /**
+ * Os atalhos do Início: as primeiras `quantas` tarefas que servem ao perfil (todas, sem perfil), as que
+ * rodam no app antes das que abrem o navegador, para quem só vê a caixa de pedido saber o que o app
+ * conduz.
+ */
+export function atalhosDoInicio(
+  tarefas: ReadonlyArray<Tarefa>,
+  perfil: Perfil | undefined,
+  quantas = 3,
+): ReadonlyArray<Tarefa> {
+  const servem = tarefas.filter((tarefa) => servePerfil(tarefa, perfil) !== false);
+  return [
+    ...servem.filter((tarefa) => tarefa.abre.tipo !== "link"),
+    ...servem.filter((tarefa) => tarefa.abre.tipo === "link"),
+  ].slice(0, quantas);
+}
+
+/**
  * O título da tarefa de uma conversa: a do catálogo ou, se ela saiu dele (descontinuada, ou que este
  * app não atende mais), o que o servidor ainda guarda dela.
  */

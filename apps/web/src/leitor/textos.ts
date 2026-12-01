@@ -30,34 +30,33 @@ const STATUS: Readonly<
     {
       readonly rotulo: string;
       readonly variante: VarianteSelo;
-      readonly estado: string;
       readonly sinal: Vigencia | null;
     }
   >
 > = {
-  vigente: { rotulo: "Em vigor", variante: "success", estado: "em vigor", sinal: "vigente" },
+  vigente: { rotulo: "Em vigor", variante: "success", sinal: "vigente" },
   alterada: {
     rotulo: "Em vigor, com alterações",
     variante: "info",
-    estado: "em vigor, com partes alteradas por outras normas",
     sinal: "alterada",
   },
   "parcialmente revogada": {
     rotulo: "Revogada em parte",
     variante: "warning",
-    estado: "revogada em parte",
     sinal: "parcialmente revogada",
   },
-  revogada: { rotulo: "Revogada", variante: "error", estado: "revogada", sinal: "revogada" },
+  revogada: { rotulo: "Revogada", variante: "error", sinal: "revogada" },
   "ainda-nao-vigente": {
     rotulo: "Ainda não está em vigor",
     variante: "warning",
-    estado: "ainda não está em vigor",
     sinal: "ainda-nao-vigente",
   },
 };
 
-/** Quando o estado da norma passou a valer: o efeito do evento que o decide, ou o início da vigência. */
+/**
+ * Desde quando o estado da norma vale, numa frase que diz o que a data é ("Revogada desde 12/11/2026."):
+ * o efeito do evento que o decide, ou o início da vigência.
+ */
 function quandoDoEstado(ficha: FichaNorma): string | null {
   const { status, eventos, inicio } = ficha.vigencia;
   const tipo =
@@ -66,20 +65,22 @@ function quandoDoEstado(ficha: FichaNorma): string | null {
     const evento = eventos.filter((e) => e.tipo === tipo && e.ocorreu !== "não").at(-1);
     // sem relação registrada, o estado vem do próprio texto (dispositivo revogado, nota de redação)
     if (evento === undefined) return "É o que o texto consolidado mostra; os atos estão em “Alterada por”.";
-    const nome = tipo === "revoga" ? "Revogação" : "Alteração";
-    return evento.efeito_de === null ? null : `${nome} com efeito em ${dataCurta(evento.efeito_de)}.`;
+    if (evento.efeito_de === null) return null;
+    const desde = dataCurta(evento.efeito_de);
+    if (status === "revogada") return `Revogada desde ${desde}.`;
+    if (status === "parcialmente revogada") return `Revogada em parte desde ${desde}.`;
+    return `A alteração mais recente vale desde ${desde}.`;
   }
   if (inicio.aguardando) return "Assinada e ainda não publicada: entra em vigor com a publicação.";
-  if ((status === "vigente" || status === "ainda-nao-vigente") && inicio.data !== null) {
-    return `Início da vigência: ${dataCurta(inicio.data)}.`;
-  }
+  if (status === "vigente" && inicio.data !== null) return `Em vigor desde ${dataCurta(inicio.data)}.`;
+  if (status === "ainda-nao-vigente" && inicio.data !== null) return `Entra em vigor em ${dataCurta(inicio.data)}.`;
   return null;
 }
 
 /**
  * Os selos da norma no dia da consulta: o estado (em vigor, revogada, ainda não em vigor…) e, quando a
- * base não o conferiu (stub com status "a confirmar"), "Vigência a confirmar". O detalhe diz em que dia
- * o estado foi calculado, e a data do evento à parte (o dia da consulta não é o da revogação).
+ * base não o conferiu (stub com status "a confirmar"), "Vigência a confirmar". O detalhe diz desde quando o
+ * estado vale e, por último, o dia em que ele foi calculado, cada data com o seu nome.
  */
 export function selosDaNorma(ficha: FichaNorma): ReadonlyArray<Selo> {
   const dia = dataCurta(ficha.vigencia.data);
@@ -97,13 +98,13 @@ export function selosDaNorma(ficha: FichaNorma): ReadonlyArray<Selo> {
     const quando = quandoDoEstado(ficha);
     const transicao =
       ficha.vigencia.status === "revogada"
-        ? " Norma revogada ainda pode valer em situações de transição: veja as regras abaixo."
-        : "";
+        ? "Norma revogada ainda pode valer em situações de transição: veja as regras de transição."
+        : null;
     selos.push({
       rotulo: conhecido.rotulo,
       variante: conhecido.variante,
       sinal: conhecido.sinal,
-      detalhe: `Em ${dia}: ${conhecido.estado}.${quando === null ? "" : ` ${quando}`}${transicao}`,
+      detalhe: [quando, transicao, `Situação no dia da consulta, ${dia}.`].filter((p) => p !== null).join(" "),
     });
   }
   if (conhecido === undefined) {

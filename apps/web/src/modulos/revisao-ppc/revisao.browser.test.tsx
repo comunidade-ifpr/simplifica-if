@@ -374,7 +374,9 @@ it("a faixa pausada: 'Ver andamento' abre o painel por tema, e 'Encerrar confer�
   await expect.element(painel.getByText("Conferido em 30 s; 1 ponto encontrado.", { exact: false })).toBeVisible();
   await expect.element(painel.getByText("A conferência parou neste tema.", { exact: false })).toBeVisible();
   await expect.element(painel.getByText(pausada.motivo)).toBeVisible();
-  await expect.element(page.getByText(/Modelo claude-sonnet-5-5/)).toBeVisible();
+  // Sem o nome do modelo (a detecção falhou), o rodapé não mostra o identificador técnico.
+  await expect.element(page.getByText(/^Uso: .+ tokens de entrada/)).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/claude-sonnet/);
 
   await page.getByRole("button", { name: "Encerrar conferência por aqui" }).click();
   await expect.poll(() => encerrou).toBe(1);

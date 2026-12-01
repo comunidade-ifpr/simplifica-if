@@ -1,27 +1,35 @@
 /**
- * Uma tarefa no "Catálogo de tarefas" (`routes/tarefas.tsx`). O clique depende da abertura: a de conversa
- * abre o formulário; a de módulo, a tela do módulo; a de link, o navegador do sistema, e o cartão diz isso e
- * mostra o domínio de destino; se o link não abre, o cartão diz. Sem borda: o título, o resumo e quem
- * mantém a tarefa, e o título fica grifado ao passar o mouse ou receber o foco.
+ * O cartão de uma tarefa, no "Catálogo de tarefas" (`routes/tarefas.tsx`) e nos atalhos do Início (as
+ * boas-vindas têm o delas, `CartaoExemplo`): borda e fundo de cartão, o cartão inteiro clicável, com realce
+ * ao passar o mouse e anel no foco do teclado. Mostra só o título e o resumo; quem escreveu e quem mantém a
+ * tarefa ficam na página dela. O clique depende da abertura: a de conversa abre o formulário; a de módulo, a
+ * tela do módulo; a de link, o navegador do sistema, com ↗ ao lado do título e o domínio de destino na dica
+ * (`dicaDoLink`); se o link não abre, o cartão diz.
  */
 import { Link } from "@tanstack/react-router";
-import { ExternalLinkIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import { type MouseEvent, type ReactNode, useState } from "react";
 import type { MensagemErro } from "../conexao/erros.ts";
-import { abrirLinkDaTarefa, dominioDoLink, ROTAS_MODULO } from "./abrir.ts";
+import { cn } from "../lib/utils.ts";
+import { abrirLinkDaTarefa, dicaDoLink, ROTAS_MODULO } from "./abrir.ts";
 import type { Tarefa } from "./catalogo.ts";
 
 const CLASSE =
-  "group flex h-full flex-col gap-1 rounded-xl px-3.5 py-3 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "group flex h-full flex-col gap-1 rounded-xl border border-border bg-card text-left text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/4%)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-input hover:bg-muted/50 hover:shadow-[0_1px_2px_rgb(0_0_0/5%),0_6px_16px_-10px_rgb(0_0_0/18%)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/**
- * A linha discreta do cartão: quem escreveu a tarefa e, sem autoria declarada, quem a mantém. O
- * mantenedor de uma tarefa com autoria aparece na tela da tarefa, não aqui.
- */
-export const creditoDoCartao = (tarefa: Pick<Tarefa, "autoria" | "mantenedor">): string =>
-  `por ${tarefa.autoria ?? tarefa.mantenedor.nome}`;
-
-export function CartaoTarefa({ tarefa, paraVoce = false }: { readonly tarefa: Tarefa; readonly paraVoce?: boolean }) {
+export function CartaoTarefa({
+  tarefa,
+  paraVoce = false,
+  compacto = false,
+  className,
+}: {
+  readonly tarefa: Tarefa;
+  /** Marca "Para a sua função" (o catálogo, com perfil). */
+  readonly paraVoce?: boolean;
+  /** Menos espaço e o resumo em duas linhas (os atalhos do Início). */
+  readonly compacto?: boolean;
+  readonly className?: string;
+}) {
   const { abre: abertura } = tarefa;
   // A falha ao abrir o link, dita no próprio cartão.
   const [erro, setErro] = useState<MensagemErro>();
@@ -32,28 +40,29 @@ export function CartaoTarefa({ tarefa, paraVoce = false }: { readonly tarefa: Ta
     setErro(undefined);
     void abrirLinkDaTarefa(url).then(setErro);
   };
+  const classe = cn(CLASSE, compacto ? "px-3.5 py-3" : "px-4 py-3.5", className);
   const conteudo: ReactNode = (
     <>
-      <span className="flex flex-wrap items-baseline gap-x-2.5 font-bold text-heading tracking-tight">
-        <span className="rounded-xs group-hover:bg-grifo group-hover:shadow-[0_0_0_3px_var(--grifo)] group-focus-visible:bg-grifo group-focus-visible:shadow-[0_0_0_3px_var(--grifo)]">
+      <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <span className={cn("font-bold tracking-tight", compacto ? "text-body" : "text-heading")}>
           {tarefa.titulo}
+          {abertura.tipo === "link" ? (
+            <>
+              <ArrowUpRightIcon
+                aria-hidden
+                className="ms-1 inline size-4 align-[-0.125em] text-muted-foreground transition-colors group-hover:text-foreground"
+              />
+              <span className="sr-only"> (abre no navegador)</span>
+            </>
+          ) : null}
         </span>
         {paraVoce ? <span className="font-medium text-micro text-muted-foreground">Para a sua função</span> : null}
       </span>
-      <span className="line-clamp-3 text-muted-foreground text-sm">{tarefa.resumo}</span>
-      {abertura.tipo === "link" ? (
-        <span className="flex items-center gap-1.5 text-micro text-muted-foreground" data-destino-link>
-          <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
-          Abre no navegador: {dominioDoLink(abertura.url)}
-          {abertura.requerLogin ? " (pede o seu login de lá)" : ""}
-        </span>
-      ) : null}
-      {/* Sem `text-micro`: ele traz o peso médio, e esta linha é a mais discreta do cartão. */}
-      <span className="mt-1 text-[0.8125rem] text-muted-foreground/80 leading-[1.125rem]" data-mantenedor-cartao>
-        {creditoDoCartao(tarefa)}
+      <span className={cn("text-muted-foreground text-sm", compacto ? "line-clamp-2" : "line-clamp-3")}>
+        {tarefa.resumo}
       </span>
       {erro === undefined ? null : (
-        <span role="alert" className="text-destructive-foreground text-small" data-erro-link>
+        <span role="alert" className="mt-1 text-destructive-foreground text-small" data-erro-link>
           {erro.texto}
         </span>
       )}
@@ -66,7 +75,8 @@ export function CartaoTarefa({ tarefa, paraVoce = false }: { readonly tarefa: Ta
           href={abertura.url}
           target="_blank"
           rel="noopener noreferrer"
-          className={CLASSE}
+          className={classe}
+          title={dicaDoLink(abertura)}
           data-tarefa={tarefa.id}
           onClick={(evento) => aoClicarNoLink(evento, abertura.url)}
         >
@@ -75,13 +85,13 @@ export function CartaoTarefa({ tarefa, paraVoce = false }: { readonly tarefa: Ta
       );
     case "modulo":
       return (
-        <Link to={ROTAS_MODULO[abertura.modulo]} className={CLASSE} data-tarefa={tarefa.id}>
+        <Link to={ROTAS_MODULO[abertura.modulo]} className={classe} data-tarefa={tarefa.id}>
           {conteudo}
         </Link>
       );
     case "conversa":
       return (
-        <Link to="/tarefa/$nome" params={{ nome: tarefa.id }} className={CLASSE} data-tarefa={tarefa.id}>
+        <Link to="/tarefa/$nome" params={{ nome: tarefa.id }} className={classe} data-tarefa={tarefa.id}>
           {conteudo}
         </Link>
       );

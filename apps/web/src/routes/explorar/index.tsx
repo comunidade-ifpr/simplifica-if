@@ -1,10 +1,13 @@
-/** A entrada do Explorar, abaixo da busca: o que há em cada coleção, com o caminho para ela. */
+/**
+ * A entrada do Explorar, abaixo da busca: o que há em cada coleção, com o caminho para ela. É o único lugar
+ * da entrada com as coleções (as abas ficam para as páginas de dentro).
+ */
 import type { DadosIndice } from "@simplifica-if/contratos-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRightIcon, type LucideIcon } from "lucide-react";
 import { quantos } from "../../explorar/colecoes.ts";
 import { ICONES_TIPO } from "../../explorar/icones.ts";
-import { classeLinha, classeLinkLinha, ComIndice } from "../../explorar/componentes.tsx";
+import { ComIndice } from "../../explorar/componentes.tsx";
 
 export const Route = createFileRoute("/explorar/")({ component: Entrada });
 
@@ -80,21 +83,27 @@ function Entrada() {
           </h2>
           <ul className="grid gap-x-12 border-border border-t md:grid-cols-2">
             {COLECOES.map((c) => (
-              <li key={c.to} className={`${classeLinha} border-border border-b`}>
-                <c.icone aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <Link to={c.to} className={classeLinkLinha}>
-                      {c.titulo}
-                    </Link>
-                    <span className="text-muted-foreground text-small tabular-nums">{c.contagem(d)}</span>
-                  </p>
-                  <p className="text-muted-foreground text-small">{c.descricao}</p>
-                </div>
-                <ChevronRightIcon
-                  aria-hidden
-                  className="mt-1 size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-has-[a:focus-visible]:opacity-100"
-                />
+              <li key={c.to} className="border-border border-b">
+                {/* A linha inteira é o link: o nome, a contagem e o que a coleção tem. */}
+                <Link
+                  to={c.to}
+                  className="group flex items-start gap-x-4 px-3 py-3 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <c.icone aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="font-semibold decoration-link-risco underline-offset-3 group-hover:underline">
+                        {c.titulo}
+                      </span>{" "}
+                      <span className="text-muted-foreground text-small tabular-nums">{c.contagem(d)}</span>
+                    </span>{" "}
+                    <span className="block text-muted-foreground text-small">{c.descricao}</span>
+                  </span>
+                  <ChevronRightIcon
+                    aria-hidden
+                    className="mt-1 size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  />
+                </Link>
               </li>
             ))}
           </ul>

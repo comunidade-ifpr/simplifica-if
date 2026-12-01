@@ -1,17 +1,28 @@
 /**
- * Ajuda: as perguntas frequentes (uma aberta por vez), o e-mail de quem mantém o app e as maneiras de
- * contribuir, da que não pede nada (apontar um erro) à que pede o GitHub (base e código). Abre pelo "?"
+ * Ajuda: as perguntas frequentes (uma aberta por vez), o e-mail de quem mantém o app, os atalhos de teclado
+ * (que fora daqui só aparecem nas dicas dos botões) e as maneiras de contribuir, da que não pede nada (apontar um erro) à que pede o GitHub (base e código). Abre pelo "?"
  * do cabeçalho. Os textos ficam em `ajuda/conteudo.ts`.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { EMAIL_CONTATO, linkEmail, PERGUNTAS, URL_COMO_CONTRIBUIR, URL_REPOSITORIO } from "../ajuda/conteudo.ts";
+import {
+  type Atalho,
+  ATALHOS,
+  ATALHOS_DA_BUSCA,
+  EMAIL_CONTATO,
+  linkEmail,
+  PERGUNTAS,
+  SECAO_ATALHOS,
+  URL_COMO_CONTRIBUIR,
+  URL_REPOSITORIO,
+} from "../ajuda/conteudo.ts";
 import { abrirFora } from "../components/Markdown.tsx";
 import { Pagina } from "../components/Pagina.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { LinhaExpansivel } from "../components/ui/linha-expansivel.tsx";
 import { SECAO_DIAGNOSTICO } from "../configuracoes/Diagnostico.tsx";
+import { classeAtalho } from "../explorar/componentes.tsx";
 import { LinkExterno } from "../leitor/pecas.tsx";
 import { ponteDesktop } from "../ponte-desktop.ts";
 
@@ -103,6 +114,43 @@ function Contato() {
   );
 }
 
+/** Uma lista de atalhos: as teclas à esquerda, o que fazem à direita. */
+function ListaAtalhos({ atalhos, rotulo }: { readonly atalhos: ReadonlyArray<Atalho>; readonly rotulo: string }) {
+  return (
+    <dl aria-label={rotulo} className="border-border border-t">
+      {atalhos.map(({ teclas, faz }) => (
+        <div
+          key={faz}
+          className="grid grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] items-baseline gap-x-6 border-border border-b py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]"
+        >
+          <dt className="flex flex-wrap items-baseline gap-1.5 text-muted-foreground text-micro">
+            {teclas.map((tecla, i) => (
+              <span key={tecla} className="flex items-baseline gap-1.5">
+                {i > 0 ? "ou" : null}
+                <kbd className={classeAtalho}>{tecla}</kbd>
+              </span>
+            ))}
+          </dt>
+          <dd>{faz}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Atalhos() {
+  return (
+    <section id={SECAO_ATALHOS} aria-labelledby="titulo-atalhos" className="flex scroll-mt-8 flex-col gap-3">
+      <h2 id="titulo-atalhos" className="text-title">
+        Atalhos de teclado
+      </h2>
+      <ListaAtalhos atalhos={ATALHOS} rotulo="Em qualquer tela" />
+      <h3 className="mt-3 font-semibold">Na busca</h3>
+      <ListaAtalhos atalhos={ATALHOS_DA_BUSCA} rotulo="Na busca" />
+    </section>
+  );
+}
+
 function Maneira({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
   return (
     <li className="grid gap-x-8 gap-y-1 border-border border-b py-4 sm:grid-cols-[13rem_minmax(0,1fr)]">
@@ -143,8 +191,8 @@ function ComoContribuir() {
           <LinkEmail assunto="sugestão de tarefa">descreva o passo a passo de hoje</LinkEmail> e o resultado que espera.
         </Maneira>
         <Maneira titulo="Corrigir a base ou o código">
-          O projeto é aberto. Correções da base, normas novas, fichas da revisão de PPC e código entram por pull
-          request: veja o <LinkExterno href={URL_REPOSITORIO}>repositório no GitHub</LinkExterno> e o{" "}
+          O projeto é aberto. Correções da base, normas novas, fichas da revisão de PPC e código entram por uma proposta
+          de mudança no GitHub: veja o <LinkExterno href={URL_REPOSITORIO}>repositório no GitHub</LinkExterno> e o{" "}
           <LinkExterno href={URL_COMO_CONTRIBUIR}>guia de contribuição</LinkExterno>.
         </Maneira>
       </ul>
@@ -158,6 +206,7 @@ function Ajuda() {
       <h1 className="text-display">Ajuda</h1>
       <Perguntas />
       <Contato />
+      <Atalhos />
       <ComoContribuir />
     </Pagina>
   );

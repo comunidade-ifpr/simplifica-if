@@ -177,7 +177,7 @@ export function LeitorCriterio({
               <span className="font-mono">{ficha.id}</span>
               {ficha.criticidade === null ? null : ` · ${nomeCriticidade(ficha.criticidade)}`}
               {" · "}
-              <span className="font-semibold">Como o app confere:</span> {comoConfere(ficha)}
+              <span className="font-semibold">Como é conferido:</span> {comoConfere(ficha)}
               {ficha.justificativa === null ? null : ` ${ficha.justificativa}`}
             </p>
           </header>

@@ -19,6 +19,11 @@
  * inteiro), sem o trilho nem a lista, e o painel cobre a coluna inteira (a tela embaixo fica inerte). Navegar para
  * fora da vista compacta desliga o modo antes.
  *
+ * No primeiro uso por fazer, qualquer rota leva às boas-vindas, que abrem em tela cheia, só com o logo
+ * (`MolduraDasBoasVindas`), sem a paleta nem o atalho dela; revistas de Configurações, ganham "Fechar". Ao
+ * abrir o app, a mesma moldura, só com o logo, espera as preferências: a moldura completa só aparece com o
+ * primeiro uso feito, ou sem como saber (sem servidor, com a conexão que falhou ou a leitura que falhou).
+ *
  * O erro de uma tela fica na área dela (a `CatchBoundary` em volta do `<Outlet />`), com o cabeçalho e o
  * painel de pé; o `errorComponent` da raiz só pega o que escapar disso.
  */
@@ -28,6 +33,7 @@ import {
   type ErrorComponentProps,
   Link,
   Outlet,
+  useNavigate,
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
@@ -40,18 +46,20 @@ import {
   PinIcon,
   PinOffIcon,
   SearchIcon,
+  XIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { AnunciosAtividades, EmAndamento } from "../atividades/EmAndamento.tsx";
 import { type BarraTitulo, useBarraTitulo } from "../barra-titulo.ts";
 import { AvisoConexao } from "../components/AvisoConexao.tsx";
+import { EsperaPreferencias } from "../components/EsperaPreferencias.tsx";
 import { AvisoContinuidade } from "../continuidade/AvisoContinuidade.tsx";
 import { IndicadorConexao } from "../components/IndicadorConexao.tsx";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { DetalhesTecnicos } from "../components/AvisoErro.tsx";
 import { explicarErro } from "../conexao/erros.ts";
-import { useApi, useApp, useJanelaCompacta, usePainel } from "../contexto.tsx";
+import { useApi, useApp, useEstadoConexao, useJanelaCompacta, usePainel } from "../contexto.tsx";
 import { registrarErro, textoDoErro } from "../diagnostico.ts";
 import { ProvedorPaleta, usePaleta } from "../explorar/Paleta.tsx";
 import { ContextoMemoria, memoriaDa } from "../leitor/carga.ts";
@@ -73,6 +81,7 @@ import { contextoParaConversar } from "../painel/conversar.ts";
 import { PainelDoApp } from "../painel/PainelDoApp.tsx";
 import { cn } from "../lib/utils.ts";
 import { ponteDesktop } from "../ponte-desktop.ts";
+import { primeiroUsoPendente, usePreferencias } from "../tarefas/perfil.ts";
 import { ProvedorConversasGravadas } from "../trabalhos/ConversasGravadas.tsx";
 import { ListaAoLado, ListaPorCima, useColunasDaMoldura } from "../trabalhos/ListaNaMoldura.tsx";
 import { Trilho } from "../trabalhos/Trilho.tsx";
@@ -147,12 +156,12 @@ function BotaoBuscar() {
       type="button"
       onClick={() => abrir()}
       aria-keyshortcuts={ariaAtalho("K")}
-      title={`Buscar na base (${ATALHO_PALETA})`}
+      title={`Buscar ou ir para… (${ATALHO_PALETA})`}
       className="flex min-w-0 shrink items-center gap-2 rounded-full border border-border px-3 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground md:w-80"
     >
       <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       {/* Em janela estreita, só a lupa; o nome continua para o leitor de tela e na dica. */}
-      <span className="sr-only md:not-sr-only">Buscar na base</span>
+      <span className="sr-only md:not-sr-only">Buscar ou ir para…</span>
       <kbd className="ml-auto hidden font-sans text-micro md:inline">{ATALHO_PALETA}</kbd>
     </button>
   );
@@ -163,11 +172,9 @@ function Moldura() {
   const api = useApi();
   return (
     <ContextoMemoria value={memoriaDa(api)}>
-      <ProvedorPaleta>
-        <ProvedorConversasGravadas>
-          <MolduraComPaleta />
-        </ProvedorConversasGravadas>
-      </ProvedorPaleta>
+      <ProvedorConversasGravadas>
+        <MolduraDaRota />
+      </ProvedorConversasGravadas>
     </ContextoMemoria>
   );
 }
@@ -360,7 +367,7 @@ function CabecalhoCompacto({ barra }: { readonly barra: BarraTitulo | undefined 
       className="drag-region barra-titulo flex h-12 shrink-0 select-none items-center gap-1 border-border border-b bg-background px-3"
     >
       <p className="min-w-0 flex-1 truncate font-semibold text-sm">{compacta.titulo}</p>
-      <EmAndamento />
+      <EmAndamento compacto />
       <Button
         variant="ghost"
         size="icon-sm"
@@ -388,8 +395,108 @@ function CabecalhoCompacto({ barra }: { readonly barra: BarraTitulo | undefined 
   );
 }
 
-function MolduraComPaleta() {
+/**
+ * O primeiro uso por fazer (aviso não aceito ou boas-vindas por ver) leva às boas-vindas de qualquer rota,
+ * não só do Início: até o "Entendi" e o fim das boas-vindas, as outras telas não abrem. `pendente` fica
+ * `undefined` enquanto as preferências não chegam. `semComoSaber`: sem servidor, a conexão ou a leitura
+ * falhou antes de as preferências chegarem (a moldura completa abre; a recusa do servidor, `AvisoNaoAceito`,
+ * é a defesa que fica). `revendo`: a visita às boas-vindas com o primeiro uso já feito, decidida ao entrar
+ * nelas, e não pelo estado que muda no meio (o fim das boas-vindas, antes de ir à tarefa de exemplo).
+ */
+function usePrimeiroUso() {
+  const { preferencias, erro } = usePreferencias();
+  const conexao = useEstadoConexao();
+  const nasBoasVindas = useRouterState({ select: (s) => s.location.pathname === "/boas-vindas" });
+  const navegar = useNavigate();
+  const pendente = primeiroUsoPendente(preferencias);
+  useEffect(() => {
+    if (pendente === true && !nasBoasVindas) void navegar({ to: "/boas-vindas", replace: true });
+  }, [pendente, nasBoasVindas, navegar]);
+  // Preso: a moldura não volta a esperar quando a conexão volta e a leitura recomeça.
+  const [semComoSaber, setSemComoSaber] = useState(false);
+  if (
+    !semComoSaber &&
+    (erro !== undefined ||
+      conexao.fase === "sem-servidor" ||
+      conexao.fase === "reconectando" ||
+      (conexao.fase === "conectando" && conexao.tentativa > 0))
+  )
+    setSemComoSaber(true);
+  const [revendo, setRevendo] = useState<boolean>();
+  if (!nasBoasVindas && revendo !== undefined) setRevendo(undefined);
+  if (nasBoasVindas && revendo === undefined && pendente !== undefined) setRevendo(!pendente);
+  return { nasBoasVindas, pendente, semComoSaber, revendo: revendo === true };
+}
+
+function MolduraDaRota() {
+  useRotaDoAviso();
+  useSaidaDoCompacto();
+  useContinuidadeDaMoldura();
+  // Aqui, e não em cada moldura: a escuta da tela cheia não se refaz ao trocar de uma para a outra.
   const barra = useBarraTitulo();
+  const { nasBoasVindas, pendente, semComoSaber, revendo } = usePrimeiroUso();
+  if (nasBoasVindas) return <MolduraDasBoasVindas barra={barra} revendo={revendo} />;
+  // Até as preferências dizerem que o primeiro uso está feito, a moldura completa não aparece: nada do que a
+  // pessoa começasse nela se perderia no desvio para as boas-vindas.
+  if (pendente === true || (pendente === undefined && !semComoSaber))
+    return <MolduraDasBoasVindas barra={barra} esperando />;
+  return (
+    // A paleta (e o ⌘K) só na moldura completa: nada se abre por cima das boas-vindas.
+    // Ela acha também os trabalhos e as tarefas: fica dentro das conversas gravadas.
+    <ProvedorPaleta>
+      <MolduraCompleta barra={barra} />
+    </ProvedorPaleta>
+  );
+}
+
+/**
+ * As boas-vindas em tela cheia: só o logo no cabeçalho (no desktop, ainda a barra de título que arrasta a
+ * janela e reserva o lugar dos botões do sistema), sem o trilho, a lista, a busca nem o painel. Revistas de
+ * Configurações (o primeiro uso já feito), "Fechar" volta para onde a pessoa estava (sem histórico, ao
+ * Início). `esperando`: no lugar da tela, a espera pelas preferências ou pelo desvio para as boas-vindas.
+ */
+function MolduraDasBoasVindas({
+  barra,
+  revendo = false,
+  esperando = false,
+}: {
+  readonly barra: BarraTitulo | undefined;
+  readonly revendo?: boolean;
+  readonly esperando?: boolean;
+}) {
+  const roteador = useRouter();
+  const fechar = () => {
+    if (roteador.history.canGoBack()) roteador.history.back();
+    else void roteador.navigate({ to: "/" });
+  };
+  return (
+    <div className="relative flex h-dvh flex-col overflow-clip bg-background text-foreground">
+      <header
+        {...propsBarraTitulo(barra)}
+        className={cn(
+          "flex h-12 shrink-0 items-center justify-between gap-x-4 bg-background px-4",
+          barra === undefined ? "" : "drag-region barra-titulo select-none",
+        )}
+      >
+        <span className="shrink-0">
+          <img src={logo} alt="Simplifica IF" draggable={false} className="block h-6 w-auto dark:hidden" />
+          <img src={logoEscuro} alt="Simplifica IF" draggable={false} className="hidden h-6 w-auto dark:block" />
+        </span>
+        {revendo ? (
+          <Button variant="ghost" size="sm" title="Sair das boas-vindas e voltar ao app" onClick={fechar}>
+            <XIcon /> Fechar
+          </Button>
+        ) : null}
+      </header>
+      <div className="flex flex-col gap-2 px-4 pt-3 empty:hidden">
+        <AvisoConexao />
+      </div>
+      <main className="min-h-0 flex-1">{esperando ? <EsperaPreferencias /> : <AreaDaTela />}</main>
+    </div>
+  );
+}
+
+function MolduraCompleta({ barra }: { readonly barra: BarraTitulo | undefined }) {
   const [{ ligada: compacta }] = useJanelaCompacta();
   const { painel } = useApp();
   const painelAberto = useSyncExternalStore(painel.observar, () => painel.obter().aberto);
@@ -397,9 +504,6 @@ function MolduraComPaleta() {
   const idLista = useId();
   const colunas = useColunasDaMoldura(linha, compacta);
   useAtalhosDaMoldura(colunas.alternar);
-  useRotaDoAviso();
-  useSaidaDoCompacto();
-  useContinuidadeDaMoldura();
   // A janela nunca rola: cada coluna rola sozinha. `relative` contém o que tem posição absoluta (o
   // `sr-only` do trecho citado no leitor), e `overflow-clip`, ao contrário de `overflow-hidden`, não se
   // deixa rolar por código (o `scrollIntoView` até o trecho levava a moldura junto, com o cabeçalho).

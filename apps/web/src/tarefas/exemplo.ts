@@ -1,11 +1,11 @@
 /**
  * A tarefa de exemplo do terceiro passo das boas-vindas (M1.8): a mais útil para o perfil, que gaste
- * pouco da cota. As duas saem do catálogo (`tarefas.listar`), achadas pelo que abrem, e levam o título
+ * pouco do limite da assinatura. As duas saem do catálogo (`tarefas.listar`), achadas pelo que abrem, e levam o título
  * e o `id` de lá; a que o catálogo não traz não vira exemplo.
  *
  * - Para quem cuida de PPC (coordenações de curso e de ensino, pedagogia, direção de ensino, PROENS/DENS):
  *   a tarefa do módulo da revisão de PPC, com o PPC que a pessoa escolher. A pré-conferência roda no
- *   computador, sem IA e sem gastar a cota; a revisão com IA é opcional e mostra a estimativa antes.
+ *   computador, sem IA e sem gastar o limite da assinatura; a revisão com IA é opcional e mostra a estimativa antes.
  * - Para os demais, e como segunda opção: a tarefa de conversa da skill `SKILL_EXEMPLO`, com um trecho
  *   real e curto de PPC publicado na base, que cita a Res. CNE/CP nº 1/2021 sem o órgão completo (a
  *   norma foi revogada pela Res. CNE/CP nº 2/2026: a resposta mostra a regra de transição).
@@ -81,7 +81,8 @@ export function exemplosDoPerfil(
             tarefa: deConversa.id,
             titulo: `${deConversa.titulo} de um trecho`,
             frase: `A IA confere as normas citadas num trecho curto do ${ORIGEM_TRECHO}, com o texto das normas da base.`,
-            custo: "Cerca de 2 minutos. Usa pouco da sua cota: mais ou menos o que três ou quatro perguntas comuns.",
+            custo:
+              "Cerca de 2 minutos. Usa pouco do limite da sua assinatura: mais ou menos o que três ou quatro perguntas comuns.",
             pedido: PEDIDO_EXEMPLO,
             pasta: `Exemplo - ${deConversa.titulo}`,
           },
@@ -98,7 +99,8 @@ export function exemplosDoPerfil(
             titulo: doModulo.titulo,
             frase:
               "Escolha o arquivo .docx do PPC. O app o confere com as normas, o CNCT e a matriz da base e devolve uma cópia do documento com comentários.",
-            custo: "Alguns segundos. A pré-conferência roda no computador, sem IA: não gasta a sua cota.",
+            custo:
+              "Alguns segundos. A pré-conferência roda no computador, sem IA: não gasta o limite da sua assinatura.",
           },
         ];
   return publicosDoPerfil(perfil).some((publico) => CUIDAM_DE_PPC.includes(publico))

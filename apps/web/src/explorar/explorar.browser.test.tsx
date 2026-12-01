@@ -24,7 +24,7 @@ function semIngles() {
 
 async function abrirPaleta() {
   await userEvent.keyboard("{Control>}k{/Control}");
-  const campo = page.getByRole("combobox", { name: "Buscar na base" });
+  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
   await expect.element(campo).toHaveFocus();
   return campo;
 }
@@ -40,7 +40,7 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   semIngles();
 
   const campo = await abrirPaleta();
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   semIngles();
   await campo.fill("Res. CNE/CP 1/2021, art. 20");
   // o primeiro grupo é o trecho citado, já ativo (Enter abre)
@@ -58,22 +58,27 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   await expect.element(norma.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
   await expect.element(norma.getByText(/Trecho citado: art\. 20, destacado no texto/)).toBeVisible();
   await expect.poll(() => document.getElementById("art20")?.querySelector("mark.trecho-citado")).toBeTruthy();
+  // o título e a ementa ficam só no cabeçalho: o começo do texto que os repete não aparece
+  const texto = norma.getByRole("document", { name: "Texto da norma" });
+  await expect.element(texto.getByText("Fonte oficial:", { exact: false })).toBeVisible();
+  expect(texto.element().querySelector("h1")).toBeNull();
+  expect(texto.element().textContent).not.toContain("Define as Diretrizes Curriculares");
   await expect.element(page.getByRole("button", { name: "Perguntar à IA sobre isto" })).toBeVisible();
   semIngles();
 
   // Esc fecha a paleta e devolve o foco
-  const botao = page.getByRole("banner").getByRole("button", { name: /^Buscar na base/ });
+  const botao = page.getByRole("banner").getByRole("button", { name: /^Buscar ou ir para/ });
   await botao.click();
-  await expect.element(page.getByRole("combobox", { name: "Buscar na base" })).toHaveFocus();
+  await expect.element(page.getByRole("combobox", { name: "Buscar ou ir para…" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
-  await expect.element(page.getByRole("dialog", { name: "Buscar na base" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("dialog", { name: "Buscar ou ir para…" })).not.toBeInTheDocument();
   await expect.element(botao).toHaveFocus();
 
   // um texto colado mais longo que o limite é cortado: busca, sem erro técnico
   const longo = await abrirPaleta();
   await longo.fill("estágio supervisionado ".repeat(30));
   expect((longo.element() as HTMLInputElement).value.length).toBeLessThanOrEqual(300);
-  const janela = page.getByRole("dialog", { name: "Buscar na base" });
+  const janela = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   await expect
     .poll(() => janela.element().textContent ?? "")
     .toMatch(/Nada encontrado|Trechos de normas|Seções de PPC/);
@@ -94,7 +99,7 @@ it("página de norma: ⌘F (macOS) ou Ctrl+F busca no texto, com a contagem, o p
   const campo = await abrirPaleta();
   await campo.fill("Res. CNE/CP 1/2021, art. 20");
   const trechos = page
-    .getByRole("dialog", { name: "Buscar na base" })
+    .getByRole("dialog", { name: "Buscar ou ir para…" })
     .getByRole("group", { name: "Trechos de normas" });
   await expect.element(trechos.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Enter}");
@@ -144,7 +149,7 @@ it("paleta: um curso abre a ficha, com a divergência marcada, o Consepe e Pergu
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
   const campo = await abrirPaleta();
   await campo.fill("enferm");
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   const cursos = dialogo.getByRole("group", { name: "Cursos" });
   await expect.element(cursos.getByRole("option", { name: /Técnico em Enfermagem/ })).toBeVisible();
   // os grupos de PPC e de Consepe também respondem ao nome do curso
@@ -165,6 +170,10 @@ it("paleta: um curso abre a ficha, com a divergência marcada, o Consepe e Pergu
   const tabela = curso.getByRole("table", { name: "Comparação entre o PPC e o SUAP" });
   await expect.element(tabela.getByText("Diverge", { exact: true })).toBeVisible();
   await expect.element(tabela.getByText("Extraído, conferir")).toBeVisible();
+  // o selo se explica: a dica, sem um parágrafo de legenda
+  await tabela.getByRole("button", { name: "Extraído, conferir" }).click();
+  await expect.element(page.getByText(/^Valor tirado do texto do PPC por uma regra automática/)).toBeVisible();
+  await userEvent.keyboard("{Escape}");
   // o ano do documento, com a evidência conferida por regra, não revisado
   await expect.element(tabela.getByText("Evidência conferida por regra")).toBeVisible();
   await expect.element(curso.getByRole("button", { name: "Técnico em Enfermagem" })).toBeVisible(); // o CNCT
@@ -208,19 +217,39 @@ it("paleta: um curso abre a ficha, com a divergência marcada, o Consepe e Pergu
 
 it("coleções: a linha do tempo, filtros de cursos, normas, CNCT e Consepe; campus; sem os critérios da revisão", async () => {
   await using app = await montarApp(servidor, "/explorar");
-  // a entrada mostra as coleções
-  await expect.element(page.getByRole("link", { name: /Cursos 2/ })).toBeVisible();
+  // a entrada mostra as coleções uma vez só, na lista "O que há na base", com a linha inteira como link;
+  // as abas ficam para as páginas de dentro
+  const naBase = page.getByRole("region", { name: "O que há na base" });
+  await expect.element(naBase.getByRole("link", { name: /^Cursos 2 cursos/ })).toBeVisible();
+  await expect.element(page.getByRole("navigation", { name: "Coleções" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("region", { name: "As normas no tempo" })).not.toBeInTheDocument();
 
   // a linha do tempo, na coleção de normas: um sinal por norma, com a situação no nome; o ano filtra a
-  // lista e, de novo, tira o filtro
-  await page
-    .getByRole("navigation", { name: "Coleções" })
-    .getByRole("link", { name: /^Normas/ })
-    .click();
+  // lista (é o filtro do ano: não há outro) e, de novo ou em "Todos os anos", tira o filtro
+  await naBase.getByRole("link", { name: /^Normas/ }).click();
+  await expect.element(page.getByRole("navigation", { name: "Coleções" })).toBeVisible();
   const tempo = page.getByRole("region", { name: "As normas no tempo" });
   await expect.element(tempo.getByRole("link", { name: "Resolução CNE/CP nº 1/2021: Revogada" })).toBeVisible();
+  await expect.element(page.getByRole("group", { name: "Filtros" }).getByLabelText("Ano")).not.toBeInTheDocument();
+  // o stub sem data fica no ano do identificador, não em "Sem ano"
+  await expect
+    .element(
+      page.getByRole("region", { name: "Normas de 2012" }).getByRole("link", { name: "Resolução CNE/CEB nº 6/2012" }),
+    )
+    .toBeVisible();
+  // passar o ponteiro num sinal mostra o cartão da norma, junto dele
+  await tempo.getByRole("link", { name: "Resolução CNE/CP nº 1/2021: Revogada" }).hover();
+  await expect
+    .element(
+      tempo.getByText("Define as Diretrizes Curriculares Nacionais Gerais para a Educação Profissional e Tecnológica."),
+    )
+    .toBeVisible();
   semIngles();
+  // sair do sinal para o ano embaixo fecha o cartão
+  await tempo.getByRole("link", { name: /^Normas de 2021/ }).hover();
+  await expect
+    .element(tempo.getByText("Define as Diretrizes Curriculares Nacionais Gerais", { exact: false }))
+    .not.toBeInTheDocument();
   await tempo.getByRole("link", { name: /^Normas de 2021/ }).click();
   expect(app.roteador.state.location.search).toMatchObject({ ano: "2021" });
   await expect.element(page.getByRole("region", { name: "Normas de 2021" })).toBeVisible();
@@ -231,6 +260,9 @@ it("coleções: a linha do tempo, filtros de cursos, normas, CNCT e Consepe; cam
   await tempo.getByRole("link", { name: /^Normas de 2021/ }).click();
   expect(app.roteador.state.location.search).not.toHaveProperty("ano");
   await expect.element(page.getByRole("link", { name: "Resolução CNE/CP nº 2/2026", exact: true })).toBeVisible();
+  await tempo.getByRole("link", { name: /^Normas de 2021/ }).click();
+  await tempo.getByRole("link", { name: "Todos os anos" }).click();
+  expect(app.roteador.state.location.search).not.toHaveProperty("ano");
 
   // Cursos: campus, turno e limpar
   await page
@@ -376,7 +408,7 @@ it("comparar normas: do leitor e da paleta, com o aviso de rascunho, a relação
   // a norma achada traz a comparação logo depois do grupo dela
   const campo = await abrirPaleta();
   await campo.fill("Res. CNE/CP 2/2026");
-  const dialogo = page.getByRole("dialog", { name: "Buscar na base" });
+  const dialogo = page.getByRole("dialog", { name: "Buscar ou ir para…" });
   const comparar = dialogo.getByRole("group", { name: "Comparar normas" });
   await expect.element(comparar.getByText("Comparar com a anterior")).toBeVisible();
   // o anúncio conta os resultados da busca, não a comparação oferecida nem "Perguntar à IA"

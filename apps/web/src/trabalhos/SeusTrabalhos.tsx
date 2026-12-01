@@ -26,7 +26,6 @@ import { AvisoErro } from "../components/AvisoErro.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi } from "../contexto.tsx";
-import { tituloDaTarefaDoModulo } from "../tarefas/catalogo.ts";
 import { useConversaDaTela, useConversasGravadas } from "./ConversasGravadas.tsx";
 import { agruparPorData, ANTES_A_MAIS, ANTES_INICIAL, ROTULOS_GRUPO } from "./grupos.ts";
 import {
@@ -39,9 +38,10 @@ import {
   separarTrabalhos,
   type TrabalhoDeModulo,
 } from "./itens.ts";
-import { estadoDaCarga, LinhaConversa, tarefaDaConversa } from "./LinhaConversa.tsx";
+import { estadoDaCarga, LinhaConversa } from "./LinhaConversa.tsx";
 import { LinhaTrabalho } from "./LinhaTrabalho.tsx";
 import { estadoNovoPedido } from "./novoPedido.ts";
+import { tarefaDoItem } from "./titulo.ts";
 
 /** Um item com o que a tela decide dele: um trabalho sabe se está na tela e se as conversas dele aparecem. */
 type ItemNaLista =
@@ -161,15 +161,10 @@ export function SeusTrabalhos({
   const itensDaVista = mostrandoArquivados ? arquivados : ativos;
   // A busca vale para a lista em aberto; com ela, "Antes" mostra tudo o que casou.
   const buscando = !mostrandoArquivados && consulta.trim() !== "";
+  // O nome da tarefa (o subtítulo da linha) também conta na busca: "revisar" acha as revisões.
+  const tarefaDe = (item: ItemTrabalhos) => tarefaDoItem(item, catalogo);
   const grupos = agruparPorData(
-    // O nome da tarefa (o subtítulo da linha) também conta na busca: "revisar" acha as revisões.
-    buscarNaLista(itensDaVista, buscando ? consulta : "", (item) =>
-      item.tipo === "conversa"
-        ? tarefaDaConversa(item.conversa, catalogo)
-        : catalogo.fase === "pronto"
-          ? tituloDaTarefaDoModulo(catalogo, item.trabalho.modulo)
-          : undefined,
-    ).map(({ item, pelasFilhas }): ItemNaLista => {
+    buscarNaLista(itensDaVista, buscando ? consulta : "", tarefaDe).map(({ item, pelasFilhas }): ItemNaLista => {
       if (item.tipo === "conversa") return item;
       const atual = rotaAberta(local, item.trabalho.rota);
       const forcadas = item.filhas.some((filha) => filha.id === daTela || pedeAtencao(atividades.get(filha.id)));
@@ -355,6 +350,7 @@ export function SeusTrabalhos({
                         key={chaveDoItem(item)}
                         trabalho={item.trabalho}
                         filhas={item.filhas}
+                        usadoEm={item.usadoEm}
                         atividade={atividadesPorRota.get(item.trabalho.rota)}
                         bloqueadoArquivar={
                           rotasEmAndamento.has(item.trabalho.rota) ||

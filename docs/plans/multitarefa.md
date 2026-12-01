@@ -1,6 +1,6 @@
 # Plano da multitarefa no app
 
-Situação em 28/11/2026, depois da revisão final (Opus e Gemini 4 Neon) e da troca da decisão 12 (várias conversas por revisão). Plano vivo: como o Simplifica IF deixa a pessoa fazer mais de uma coisa ao mesmo tempo (revisar um PPC e pesquisar a base, revisar e conversar com a IA sobre uma norma, deixar uma conversa longa rodando, corrigir o PPC no Word com as pendências à vista) sem virar um gerenciador de janelas. As dez etapas estão em `main`, com as correções da revisão de conjunto ([Depois da implementação](#depois-da-implementação)).
+Situação em 28/11/2026, depois da revisão final (Opus e Gemini 4 Neon) e da troca da decisão 12 (várias conversas por revisão). Plano vivo: como o Simplifica IF deixa a pessoa fazer mais de uma coisa ao mesmo tempo (revisar um PPC e pesquisar a base, revisar e conversar com a IA sobre uma norma, deixar uma conversa longa rodando, corrigir o PPC no Word com as pendências à vista) sem virar um gerenciador de janelas. As dez etapas estão em `main`, com as correções da revisão de conjunto ([Depois da implementação](#depois-da-implementação)). O painel e a conversa ao lado foram revistos em 01/12/2026, na segunda revisão das telas (etapa 8 do [plano da navegação](navegacao.md)): o desenho abaixo já é o de depois dela.
 
 Complementa o [plano do app](app-simplifica-if.md) (princípios, aviso de uso, política de fábrica, M2.2) e o [plano das tarefas](tarefas.md) (módulos e a fronteira deles). Os mockups das telas com tudo implementado, em situações de uso, estão em [multitarefa-mockups.html](multitarefa-mockups.html).
 
@@ -26,7 +26,7 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
 
 1. **O painel é do app, não da tela.** É uma coluna só, à direita, montada na moldura e presente em toda tela, que sobrevive à navegação e à troca de conversa.
    - Tem três abas: Ler, Conversar e Pasta.
-   - A busca fica na paleta (⌘K), aberta também pelo botão "Buscar na base" do próprio painel. Uma aba Buscar espremeria a barra de abas no notebook.
+   - A busca fica na paleta (⌘K), aberta pelo "Buscar ou ir para…" do cabeçalho do app; no painel, só a lupa da janela compacta, que não tem o cabeçalho (até 01/12/2026, o painel tinha o botão "Buscar na base" também fora dela). Uma aba Buscar espremeria a barra de abas no notebook.
 2. **A conversa ao lado é uma conversa livre** (todas as skills, com web), igual às outras: aparece na lista de conversas e pode ir para a tela cheia.
    - Aberta a partir de uma revisão de PPC, ela **leva o PPC inteiro em Markdown**, e o pedido manda a IA lê-lo inteiro.
    - Os 195 PPCs da base têm mediana de 259 mil caracteres (uns 70 mil tokens) e máximo de 684 mil (uns 190 mil tokens). Cabem nas janelas de 1 milhão de tokens, mas não com folga numa de 200 mil. As ferramentas de leitura dos harnesses leem em partes, e a leitura gasta cota: ver [o que medir](#a-conferir).
@@ -66,13 +66,15 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
 ### Painel do app
 
 ```
-┌ Simplifica IF  Início  Explorar        [Buscar ⌘K]  (◐ 2)  ● ? ⚙ ┐
-├────────────────────────────────────────┬───────────────────────────┤
-│ Revisar um PPC · Téc. Enfermagem        │ Ler  Conversar  Pasta  ⌘K │
-│ ▾ Carga horária do estágio              │ ← →  Res. CNE/CP 2/2026 ⤢✕│
-│   "…160 horas…"   [norma] [Conversar]   │ Art. 28. …▓▓ trecho ▓▓…   │
-└────────────────────────────────────────┴───────────────────────────┘
+┌ ◧ Simplifica IF      [Buscar ou ir para… ⌘K]      (◐ 1 em andamento)   ◨ ┐
+├────────────────────────────────────────┬─────────────────────────────────┤
+│ Revisar um PPC · Téc. Enfermagem       │ Ler  Conversar  Pasta   ← → ⌕ ⤢ │
+│ ▾ Carga horária do estágio             │ Res. CNE/CP 2/2026              │
+│   "…160 horas…"   [norma] [Conversar]  │ Art. 28. …▓▓ trecho ▓▓…         │
+└────────────────────────────────────────┴─────────────────────────────────┘
 ```
+
+O trilho e a lista "Seus trabalhos", à esquerda da tela, ficam fora do esboço ([plano da navegação](navegacao.md)). O ◨ do cabeçalho abre e fecha o painel; o painel não tem ✕.
 
 - **Estado:** um `ControlePainel` no `ContextoApp`, no molde do `ControleConversa` (`obter`/`observar`). Guarda:
   - se está aberto e a aba;
@@ -82,12 +84,13 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
   - os documentos marcados.
 - **Onde:** a `ColunaLateral` com o painel é montada uma vez em `routes/__root.tsx`, ao lado do `<Outlet />`. A conversa e a revisão deixam o `useState` local e chamam o painel.
 - **Erro de uma tela:** hoje o `errorComponent` da rota raiz (`__root.tsx:21-26`) troca a moldura inteira. O `<Outlet />` ganha uma `CatchBoundary` própria, para que o erro de uma tela fique na área dela, com o painel, o cabeçalho e a bandeja de pé.
+- **Uma fileira só** (01/12/2026): as abas à esquerda e, à direita, as ferramentas do Ler (voltar e avançar, fixar, buscar no texto e ⤢), que o `PainelLeitura` desenha na fileira do painel (a prop `ferramentas`, por portal), e "Prender ao lado" na sobreposição. Antes eram duas barras empilhadas, a das abas do painel e a do Ler. Sem ✕: o painel fecha pelo ◨ do cabeçalho do app (⌘\), o mesmo que o abre, e na janela compacta, que não tem o cabeçalho, por "Voltar". Enquanto a aba Ler está aberta, a raiz do leitor (`data-leitor`) é o painel inteiro, para as ferramentas da fileira contarem como dele (o ⌘F).
 - **Abas:**
-  - **Ler:** o `PainelLeitura` de hoje, com voltar e avançar próprios, ⌘F e "⤢ abrir em tela cheia", que leva a `/explorar/ver`.
+  - **Ler:** o `PainelLeitura`, com voltar e avançar próprios, ⌘F e "⤢ abrir em tela cheia", que leva a `/explorar/ver`. As abas dos documentos abertos, embaixo da fileira, só aparecem com mais de um; com um, o título do documento basta, e "Fechar documento" fica nas ferramentas da fileira.
   - **Conversar:** [a conversa ao lado](#conversa-ao-lado).
-  - **Pasta:** a `PainelPasta` de hoje. Mostra a pasta da conversa da aba Conversar; se essa aba está vazia, a da conversa da tela. "Pasta da tarefa", na tela cheia, abre a da conversa da tela; com as duas conversas, a aba diz de qual é a pasta e leva à outra.
-  - **"Buscar na base" (⌘K):** um botão com rótulo, não só a lupa, que abre a paleta, com os resultados indo para o Ler. A lupa fica para a busca no texto (⌘F) do documento aberto.
-- **Documentos marcados:** um marcador no cabeçalho do Ler guarda o documento numa prateleira de até cinco itens, para voltar com um clique. É o substituto modesto das abas.
+  - **Pasta:** a `PainelPasta`. Mostra a pasta da conversa da aba Conversar; se essa aba está vazia, a da conversa da tela. "Pasta", na tela cheia, abre a da conversa da tela; com as duas conversas, a aba diz de qual é a pasta e leva à outra.
+  - **Busca:** a paleta (⌘K) é a do cabeçalho do app, "Buscar ou ir para…". O painel só tem a lupa na janela compacta, que abre a paleta com os resultados indo para o Ler. Fora dela, a lupa da fileira é a busca no texto (⌘F) do documento aberto.
+- **Documentos marcados:** "fixar", na fileira do painel, guarda o documento entre as abas dos documentos abertos, no início, até cinco, para voltar com um clique. É o substituto modesto das abas.
 - **Três ícones diferentes para três coisas diferentes:**
   - marcador para guardar um documento;
   - "prender ao lado" para a sobreposição virar coluna;
@@ -108,7 +111,7 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
   - **As reuniões do Consepe não têm link `ifpr://`** (`Paleta.tsx:54-60`) e continuam abrindo em `/explorar/reuniao`.
   - **O "Abrir ao lado" de hoje da revisão** (o PPC no Ler, `CabecalhoDocumento.tsx`) vai para o menu ⋯ e para o "Ver no PPC" de cada pendência.
 - **Atalhos,** todos também no menu Ver (`menu.ts`):
-  - ⌘K / Ctrl+K: busca;
+  - ⌘K / Ctrl+K: "Buscar ou ir para…" (a base, os trabalhos, as tarefas e os lugares do app);
   - ⌘\ / Ctrl+\: mostra e esconde o painel;
   - ⌘J / Ctrl+J: a aba Conversar com o contexto da tela; na paleta, leva o texto digitado como pergunta. Tem `preventDefault`, porque no Chromium o Ctrl+J abre os downloads.
 
@@ -117,7 +120,8 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
 ### Conversa ao lado
 
 ```
-│ ▾ Carga horária do estágio          ║ Ler  [Conversar]  Pasta  ⌘K ⤢ ✕ │
+│ ▾ Carga horária do estágio          ║ Ler  [Conversar]  Pasta          │
+│                                     ║ + Nova conversa  ⤢               │
 │   [Conversar sobre esta pendência] ─╫▶ ┌ vai junto ──────────────────┐ │
 │                                     ║  │ 📄 PPC Téc. Enfermagem   ✕  │ │
 │                                     ║  │ ◆ Pendência: estágio     ✕  │ │
@@ -139,6 +143,7 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
   - "Perguntar à IA sobre isto", no Explorar, que deixa de navegar;
   - "Perguntar à IA", na última linha da paleta;
   - ⌘J, e o clique na aba Conversar com o rascunho intocado (nada nele, e não o de "Nova conversa"). No rascunho de "Nova conversa", a pessoa escolheu uma conversa livre: o clique na aba não o preenche, e a caixa oferece o contexto da tela ("Conversar sobre esta revisão" ou "sobre esta pendência").
+  - **Em `/conversa`** (01/12/2026), a tela já tem a caixa da conversa dela. Com o rascunho intocado (`rascunhoIntocado`), a aba Conversar não mostra uma segunda caixa: diz que a conversa da tela se responde na caixa dela e oferece "Nova conversa" (o mesmo nome dos outros lugares da aba), que abre o rascunho de uma livre; o clique na aba (ou as setas) não traz o contexto da tela. O que chega pedindo a conversa ao lado (⌘J com um documento no Ler, "Perguntar sobre este trecho") abre a caixa, e o ⌘J sem nada para levar põe o foco em "Nova conversa". As duas conversas, a da tela e a ao lado, continuam possíveis.
 - **Fichas de contexto (opt-out).** Acima da caixa ficam fichas do que está na tela, já incluídas e removíveis, cada uma por teclado ("Tirar o PPC do contexto"). Depois do envio, aparecem na mensagem gravada.
   - **Na revisão:** o PPC inteiro, a pendência em foco (o texto dela, o trecho do PPC e a ficha da revisão) e o documento aberto no Ler, se houver.
   - **No leitor:** o documento aberto e o trecho selecionado. Um link da base vira ficha de link `ifpr://`, que a IA lê pelas ferramentas `ifpr`. O link `ifpr://revisao-ppc/…` não é da base (`modulos/revisao-ppc/lista.ts:40`) e vira a ficha do PPC em revisão.
@@ -156,7 +161,7 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
 ### Em andamento
 
 ```
-[Buscar ⌘K]  (◐ 2 ▾)  ● ? ⚙
+[Buscar ou ir para… ⌘K]  (? 1 pede permissão +3 ▾)  ◨
              ├ ◐ Conversa "Estágio e a 2/2026"   respondendo há 40 s
              ├ ◐ Revisão PPC Enfermagem          IA: 7 de 12 temas
              ├ ? Conversa "Calendário 2027"      quer gravar "minuta.docx" na pasta [Permitir] [Negar]
@@ -168,7 +173,7 @@ As propostas de três modelos (Opus, Fable e Gemini), feitas em separado, conver
   - O módulo da revisão publica o andamento da leitura com IA. O núcleo não importa o módulo.
   - Cada atividade traz um título, uma rota opaca (para onde o clique leva) e, no máximo, ações do núcleo (Permitir e Negar). "Pausar" a leitura fica na tela da revisão.
 - **Visto:** a interface marca a conversa como vista ao exibi-la (`conversa.marcarVista`). "Resposta pronta" é a que terminou depois da última vez em que foi vista.
-- **Web:** um `ControleAtividades` no contexto; o botão fica no cabeçalho (`__root.tsx`), ao lado do `IndicadorConexao`, com `aria-expanded`. A `ListaConversas` passa a reagir a ele.
+- **Web:** um `ControleAtividades` no contexto; o botão fica no cabeçalho (`__root.tsx`), ao lado do `IndicadorConexao`, com `aria-expanded`. Desde 01/12/2026, ele escreve o mais urgente ("1 pede permissão", "2 respostas prontas", "1 em andamento") e "+N" com outros, no lugar da contagem; na janela compacta, só o ícone e a contagem, com o resumo no nome acessível e na dica. A `ListaConversas` passa a reagir a ele.
   - Itens navegáveis por setas.
   - Uma região `aria-live="polite"` anuncia "resposta pronta" e "a IA pede permissão".
 - **Aprovação sem trocar de tela.** O pedido de aprovação de uma conversa em segundo plano aparece na bandeja com o mesmo texto da conversa (o que a IA quer gravar ou executar) e Permitir e Negar. Pela política de fábrica, só escrita e comandos pedem aprovação (`app-simplifica-if.md`, "Política de fábrica").

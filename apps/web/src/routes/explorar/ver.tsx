@@ -8,7 +8,7 @@
  * começa do topo, e a rolagem de cada documento fica lembrada ao sair e voltar (`lib/rolagem.ts`).
  */
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { ArrowLeftIcon, PanelRightOpenIcon, SearchIcon } from "lucide-react";
+import { ArrowLeftIcon, SearchIcon, SquareSplitHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useBuscaNoTexto } from "../../components/BuscaPainel.tsx";
 import { ariaAtalho, ATALHO_BUSCA } from "../../lib/teclado.ts";
@@ -91,7 +91,8 @@ function Pagina() {
             title="Abrir ao lado: esta página no painel, para ler junto com outra"
             onClick={() => abrirLink(link, "painel")}
           >
-            <PanelRightOpenIcon />
+            {/* Não o ◨ do painel, no cabeçalho do app, logo acima: os dois ficariam iguais. */}
+            <SquareSplitHorizontalIcon />
           </Button>
           <span className="ml-1">
             <PerguntarIa pedido={pedido} />

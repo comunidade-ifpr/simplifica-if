@@ -1,7 +1,7 @@
 /**
  * O indicador de etapas da tarefa (M1.9): ✓ feita, ◐ em andamento (com a barra de progresso quando a
  * skill a informa), ○ pendente. As etapas vêm do manifesto da skill; o avanço, da ferramenta `etapa`
- * (`conversa/etapas.ts`).
+ * (`conversa/etapas.ts`). Sem título: o nome da tarefa já está no cabeçalho da conversa.
  */
 import { CheckIcon, CircleDashedIcon, CircleIcon } from "lucide-react";
 import type { EtapaVista } from "../conversa/etapas.ts";
@@ -9,16 +9,9 @@ import { cn } from "../lib/utils.ts";
 
 const SITUACOES = { feita: "feita", atual: "em andamento", pendente: "a fazer" } as const;
 
-export function IndicadorEtapas({
-  titulo,
-  etapas,
-}: {
-  readonly titulo: string;
-  readonly etapas: ReadonlyArray<EtapaVista>;
-}) {
+export function IndicadorEtapas({ etapas }: { readonly etapas: ReadonlyArray<EtapaVista> }) {
   return (
-    <section aria-label={`Etapas: ${titulo}`} className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
-      <p className="mb-2 font-semibold">{titulo}</p>
+    <section aria-label="Etapas da tarefa" className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
       <ol className="flex flex-col gap-1.5">
         {etapas.map((etapa) => (
           <li

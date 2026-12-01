@@ -24,6 +24,7 @@ import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { nomeAspecto, nomeResultado, primeiraMaiuscula } from "../explorar/colecoes.ts";
 import { comparacoesDe } from "../explorar/comparar.ts";
+import { ICONES_TIPO } from "../explorar/icones.ts";
 import { useIndiceExplorar } from "../explorar/indice.ts";
 import { corVigencia, SinalVigencia } from "../explorar/Vigencia.tsx";
 import { dataCurta } from "../lib/formato.ts";
@@ -44,6 +45,7 @@ import {
   Fatos,
   LinkExterno,
   RecolhidoNoEstreito,
+  classeAcao,
   Resumo,
   Secao,
 } from "./pecas.tsx";
@@ -354,15 +356,19 @@ function LeitorNorma({
               acoes={
                 <>
                   <BotaoCopiar texto={citacao} />
-                  {fonteOficial !== null ? <LinkExterno href={fonteOficial}>Ver na fonte oficial</LinkExterno> : null}
+                  {fonteOficial !== null ? (
+                    <LinkExterno href={fonteOficial} acao>
+                      Ver na fonte oficial
+                    </LinkExterno>
+                  ) : null}
                   {comparacoes.map((c) => (
                     <Link
                       key={`${c.a}:${c.b}`}
                       to="/explorar/comparar"
                       search={{ a: c.a, b: c.b }}
-                      className="inline-flex items-center gap-1 link-grifo text-small"
+                      className={classeAcao}
                     >
-                      <Columns2Icon aria-hidden className="size-3.5" /> {c.titulo}
+                      <Columns2Icon aria-hidden /> {c.titulo}
                     </Link>
                   ))}
                 </>
@@ -459,6 +465,7 @@ function LeitorNorma({
                       alvo={naoAchado ? null : fragmento}
                       aoAbrirLink={aoAbrirLink}
                       rotulo="Texto da norma"
+                      noCabecalho={{ titulo: norma.titulo, ementa: norma.ementa }}
                     />
                   )}
                 </ComCarga>
@@ -476,6 +483,15 @@ function LeitorNorma({
 }
 
 /* ================================================================== PPC */
+
+/**
+ * O nome de uma matriz do SUAP para quem lê: pelo ano, quando há ("Abrir a matriz de 2022 no SUAP"), ou pela
+ * ordem; o número interno do SUAP não diz nada a quem lê.
+ */
+function rotuloMatriz(m: { readonly ano: number | null }, i: number, total: number): string {
+  if (m.ano !== null) return `Abrir a matriz de ${m.ano} no SUAP`;
+  return total === 1 ? "Abrir a matriz no SUAP" : `Abrir a ${i + 1}ª matriz no SUAP`;
+}
 
 function LeitorPpc({
   chave,
@@ -524,11 +540,15 @@ function LeitorPpc({
                 <>
                   <BotaoCopiar texto={citacao} />
                   {ppc.curso !== null ? (
-                    <BotaoLink link={ppc.curso} aoAbrirLink={aoAbrirLink}>
+                    <BotaoLink link={ppc.curso} aoAbrirLink={aoAbrirLink} icone={ICONES_TIPO.curso}>
                       Ficha do curso
                     </BotaoLink>
                   ) : null}
-                  {pdfOriginal !== null ? <LinkExterno href={pdfOriginal}>Ver o PDF original</LinkExterno> : null}
+                  {pdfOriginal !== null ? (
+                    <LinkExterno href={pdfOriginal} acao>
+                      Ver o PDF original
+                    </LinkExterno>
+                  ) : null}
                 </>
               }
             >
@@ -596,7 +616,7 @@ function LeitorPpc({
                           <p className="text-muted-foreground text-micro">
                             {[
                               suap.coletado_em !== null
-                                ? `Coletado em ${dataCurta(suap.coletado_em.slice(0, 10))}`
+                                ? `Dados do SUAP de ${dataCurta(suap.coletado_em.slice(0, 10))}`
                                 : null,
                               suap.matrizes.length > 0
                                 ? suap.matrizes.length === 1
@@ -614,9 +634,9 @@ function LeitorPpc({
                               Ver comparação na ficha do curso
                             </BotaoLink>
                           ) : null}
-                          {matrizesComUrl.slice(0, 2).map((m) => (
+                          {matrizesComUrl.slice(0, 2).map((m, i) => (
                             <LinkExterno key={m.matriz_id} href={m.url!}>
-                              Abrir matriz #{m.matriz_id} no SUAP
+                              {rotuloMatriz(m, i, matrizesComUrl.length)}
                             </LinkExterno>
                           ))}
                           {matrizesComUrl.length > 2 ? (
@@ -625,9 +645,11 @@ function LeitorPpc({
                                 Mais {matrizesComUrl.length - 2} matrizes no SUAP
                               </summary>
                               <ul className="mt-1 space-y-1">
-                                {matrizesComUrl.slice(2).map((m) => (
+                                {matrizesComUrl.slice(2).map((m, i) => (
                                   <li key={m.matriz_id}>
-                                    <LinkExterno href={m.url!}>Abrir matriz #{m.matriz_id} no SUAP</LinkExterno>
+                                    <LinkExterno href={m.url!}>
+                                      {rotuloMatriz(m, i + 2, matrizesComUrl.length)}
+                                    </LinkExterno>
                                   </li>
                                 ))}
                               </ul>

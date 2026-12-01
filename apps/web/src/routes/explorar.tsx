@@ -1,7 +1,8 @@
 /**
  * Explorar: a base inteira para navegar, sem IA, offline e instantânea (antes M2.1, trazido ao Marco 1).
- * Na entrada, o topo é a busca (a paleta, Ctrl/Cmd+K), em destaque, com exemplos do que ela entende;
- * dentro de uma coleção ou de uma página, o topo se recolhe a uma linha, e o conteúdo fica com a tela.
+ * Na entrada, o topo é a busca (a paleta, Ctrl/Cmd+K), em destaque, com exemplos do que ela entende, e as
+ * coleções ficam só na lista "O que há na base", embaixo; dentro de uma coleção ou de uma página, o topo se
+ * recolhe a uma linha com as abas das coleções, e o conteúdo fica com a tela.
  * As coleções (normas, cursos, PPCs, campi, CNCT e Consepe) vêm do índice (`explorarIndice`), lido uma
  * vez e filtrado na memória; cada item abre a página dele (`/explorar/ver?link=ifpr://…`), que usa o
  * leitor do M1.6.
@@ -108,7 +109,7 @@ function Explorar() {
     <div className="flex h-full flex-col">
       <div className={cn("border-border border-b", naEntrada ? "bg-muted" : "")}>
         {naEntrada ? (
-          <div className={cn(classeColuna("larga"), "flex flex-col gap-6 pt-12")}>
+          <div className={cn(classeColuna("larga"), "flex flex-col gap-6 pt-12 pb-10")}>
             <div className="space-y-2">
               <h1 className="text-hero">Explorar o IFPR</h1>
               <p className="max-w-[60ch] text-body text-muted-foreground">
@@ -124,7 +125,7 @@ function Explorar() {
               >
                 <SearchIcon aria-hidden className="size-5 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="sr-only">Buscar na base: </span>
+                  <span className="sr-only">Buscar ou ir para… </span>
                   Um curso, um campus, uma norma, um assunto dos PPCs ou uma citação
                 </span>
                 <kbd className={classeAtalho}>{ATALHO_PALETA}</kbd>
@@ -143,7 +144,6 @@ function Explorar() {
                 ))}
               </p>
             </div>
-            <Abas />
           </div>
         ) : (
           // Sem botão de busca: a do cabeçalho do app (⌘K) é a mesma paleta.

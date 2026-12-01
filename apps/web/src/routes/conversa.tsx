@@ -8,6 +8,9 @@
  * relato para a curadoria, M1.12, logo abaixo da resposta), e "Pasta" abre a aba Pasta do
  * painel do app, com os arquivos e o "Desfazer". O painel é do app: trocar de conversa não o fecha.
  *
+ * O cabeçalho nomeia a conversa como a lista "Seus trabalhos" (`nomeDaConversa`): a do cartão, pelo objeto da
+ * tarefa (o documento), com a tarefa ao lado, em cinza; a livre, pela pergunta.
+ *
  * As conversas ficam gravadas no servidor: a lista "Seus trabalhos" da moldura as mostra, e a conversa aberta fica na URL
  * (`/conversa?id=…`). A tela pega o controle dela no `GerenteConversas` (o mesmo da aba Conversar, se a
  * conversa está no painel: "⤢" a traz para cá) e o solta ao sair, sem encerrar a sessão do provider. Ao
@@ -43,9 +46,10 @@ import { VistaConversa } from "../conversa/VistaConversa.tsx";
 import { cn } from "../lib/utils.ts";
 import { useAbrirLink } from "../painel/abrirLink.ts";
 import { DESCRICOES } from "../providers.ts";
-import { tituloDaTarefa, useCatalogo } from "../tarefas/catalogo.ts";
+import { useCatalogo } from "../tarefas/catalogo.ts";
 import { Anexos, useAnexos } from "../tarefas/comecar.tsx";
 import { useConversasGravadas } from "../trabalhos/ConversasGravadas.tsx";
+import { nomeDaConversa } from "../trabalhos/titulo.ts";
 
 /** A busca da rota: o id da conversa aberta, quando há. */
 export interface BuscaConversa {
@@ -129,6 +133,7 @@ function Compositor({ controle }: { readonly controle: ControleConversa }) {
   const caixa = (
     <CaixaPedido
       rotulo="Mensagem"
+      placeholder={estado.itens.length === 0 ? "Escreva sua pergunta" : "Responder…"}
       valor={texto}
       aoMudar={setTexto}
       aoEnviar={() => void enviar()}
@@ -246,9 +251,8 @@ function Conversa({ controle }: { readonly controle: ControleConversa }) {
     if (estado.sessao !== undefined) painel.continuada(estado.sessao, sessao);
     void navegar({ to: "/conversa", search: { id: sessao } });
   };
-  // A tarefa que saiu do catálogo ainda dá o título à conversa.
-  const tituloTarefa =
-    catalogo.fase === "pronto" && estado.tarefa !== undefined ? tituloDaTarefa(catalogo, estado.tarefa) : undefined;
+  // O nome da lista "Seus trabalhos": o objeto da tarefa no título, e a tarefa ao lado, em cinza.
+  const nome = nomeDaConversa(estado, catalogo);
   const [apagando, setApagando] = useState<ConversaParaApagar | null>(null);
   // A origem vem das conversas gravadas da moldura, que a trazem atualizada (a conversa que nasceu no painel
   // não a tem no estado, e a revisão apagada ou refeita com outro curso a muda) e se recarregam com a conversa.
@@ -258,14 +262,21 @@ function Conversa({ controle }: { readonly controle: ControleConversa }) {
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-border border-b px-4 py-2 text-sm">
-        <p className="flex min-w-0 items-baseline">
+        <p className="flex min-w-0 items-baseline" data-cabecalho-conversa>
           <span
             className="min-w-0 truncate font-semibold"
-            data-conteudo={tituloTarefa === undefined && estado.titulo ? "" : undefined}
+            data-conteudo={nome.titulo === undefined ? undefined : ""}
+            title={nome.titulo}
           >
-            {tituloTarefa ?? estado.titulo ?? "Conversa"}
+            {nome.titulo ?? nome.tarefa ?? "Conversa"}
           </span>
-          <span className="shrink-0 whitespace-pre text-muted-foreground"> · {DESCRICOES[estado.provider].nome}</span>
+          {nome.titulo === undefined || nome.tarefa === undefined ? null : (
+            <>
+              <span className="shrink-0 whitespace-pre text-muted-foreground"> · </span>
+              <span className="min-w-0 shrink-[0.1] truncate text-muted-foreground">{nome.tarefa}</span>
+            </>
+          )}
+          <span className="shrink-0 whitespace-pre text-muted-foreground"> · {DESCRICOES[estado.provider].curto}</span>
           {estado.sessao === undefined || origem === undefined ? null : (
             <Origem sessao={estado.sessao} origem={origem} />
           )}

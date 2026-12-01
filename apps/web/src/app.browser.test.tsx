@@ -6,9 +6,12 @@
  * entrar, a conversa com aprovação, link `ifpr://` no painel de leitura, interromper e nova conversa. O
  * fluxo de "Revisar um PPC" fica com o módulo (`modulos/revisao-ppc/fluxo.browser.test.tsx`).
  */
+import type { Preferencias } from "@simplifica-if/contratos-app";
+import * as Effect from "effect/Effect";
 import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import type { ServidorTeste } from "../vite.config.ts";
+import type { Api } from "./conexao/api.ts";
 import {
   achadosDaTela,
   editarArquivoDeTarefa,
@@ -49,16 +52,22 @@ function semIngles() {
   expect(achadosDaTela()).toEqual([]);
 }
 
-it("Configurações › Sua IA: o aviso de uso, os três providers, instalar, entrar e não usar no app", async () => {
+it("Configurações › Sua IA: os três providers, instalar, entrar, não usar no app e o aviso de uso recolhido", async () => {
   await using _app = await montarApp(servidor, "/configuracoes");
 
   // Conectado, o cabeçalho não mostra nada: a região de estado fica vazia, à espera de uma queda.
   await expect.poll(() => cabecalho().querySelector("[role=status]")?.getAttribute("data-fase")).toBe("conectada");
   expect(cabecalho().querySelector("[role=status]")?.textContent).toBe("");
   expect(cabecalho().textContent).not.toMatch(/Conectado/);
-  await expect.element(page.getByRole("region", { name: "O que vai para a IA" })).toBeVisible();
+  // Os cartões vêm primeiro; o aviso de uso, recolhido abaixo deles.
   const claude = page.getByRole("region", { name: "Claude" });
   await expect.element(claude.getByText("Conectado")).toBeVisible();
+  const aviso = page.getByRole("region", { name: "O que vai para a IA" });
+  expect(claude.element().compareDocumentPosition(aviso.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await expect.element(aviso.getByText(/não um serviço do IFPR/)).not.toBeVisible();
+  await aviso.getByText("O que vai para a IA").click();
+  await expect.element(aviso.getByText(/não um serviço do IFPR/)).toBeVisible();
+  await expect.element(aviso.getByText(/o que vai junto com a pergunta/)).toBeVisible();
   await expect.element(claude.getByText("max")).toBeVisible();
   // A marca de cada IA ao lado do nome, só decoração.
   for (const provider of ["claude", "codex", "antigravity"]) {
@@ -67,8 +76,11 @@ it("Configurações › Sua IA: o aviso de uso, os três providers, instalar, en
   }
   await expect.element(claude.getByText("2.1.30")).toBeVisible();
 
-  // Codex: não instalado; "Instalar" mostra a barra de progresso e termina instalado.
+  // Codex: o nome curto no cartão, e o programa numa linha menor (o nome com parênteses quebrava o cartão).
   const codex = page.getByRole("region", { name: "ChatGPT (Codex)" });
+  await expect.element(codex.getByRole("heading", { name: "ChatGPT", exact: true })).toBeVisible();
+  await expect.element(codex.getByText("Pelo Codex")).toBeVisible();
+  // Não instalado: "Instalar" mostra a barra de progresso e termina instalado.
   await expect.element(codex.getByText("Não instalado")).toBeVisible();
   await codex.getByRole("button", { name: "Instalar" }).click();
   await expect.element(codex.getByRole("progressbar")).toBeInTheDocument();
@@ -108,23 +120,32 @@ it("Conversa: aprovação, link ifpr:// no painel, interromper e nova conversa",
   const mensagens = page.getByRole("log", { name: "Mensagens" });
   await expect.element(mensagens.getByText("Pode escrever um resumo da DCN?")).toBeVisible();
   await expect.element(page.getByText("A IA pede permissão: Alterar arquivos")).toBeVisible();
+  // A conversa livre: no cabeçalho, a pergunta, sem tarefa.
+  const cabecalho = () => document.querySelector("[data-cabecalho-conversa]")?.textContent;
+  await expect.poll(cabecalho).toMatch(/^Pode escrever um resumo da DCN\? · Claude/);
+  // A caixa da conversa em curso convida a continuar, não repete a pergunta do Início.
+  await expect.element(mensagem).toHaveAttribute("placeholder", "Responder…");
   // As chamadas de ferramenta ficam recolhidas em "Detalhes técnicos".
   await page.getByText("Detalhes técnicos · 1 consulta").click();
   await expect.element(page.getByText("Buscar norma")).toBeVisible();
   await page.getByRole("button", { name: "Permitir" }).click();
   await expect.element(page.getByText("Permitido.")).toBeVisible();
+  // Respondido, o pedido sai do âmbar e passa ao passado.
+  await expect.element(page.getByText("A IA pediu permissão: Alterar arquivos")).toBeVisible();
+  expect(document.querySelector("[data-aprovacao]")?.className).not.toMatch(/warning/);
 
   // O link ifpr:// da resposta abre o painel de leitura, com o texto lido da base.
   const citacao = page.getByRole("button", { name: "Res. CNE/CP nº 1/2021" });
   await expect.element(citacao).toBeVisible();
   await citacao.click();
   const painel = page.getByRole("complementary", { name: "Painel ao lado" });
-  // O cabeçalho do painel diz o nome curto da norma, não o link.
-  await expect.element(painel.getByText("Res. CNE/CP 1/2021", { exact: true })).toBeVisible();
+  // O painel diz o nome da norma, não o link.
+  await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
   expect(painel.element().textContent).not.toMatch(/ifpr:\/\//);
   await expect.element(painel.getByRole("article", { name: "Norma" })).toBeVisible();
   semIngles();
-  await painel.getByRole("button", { name: "Fechar o painel" }).click();
+  // O painel fecha pelo botão do cabeçalho do app.
+  await page.getByRole("banner").getByRole("button", { name: "Painel ao lado" }).click();
   await expect.element(painel).not.toBeInTheDocument();
 
   // Uma resposta que não termina: "Interromper" encerra o turno.
@@ -178,10 +199,11 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await page.viewport(1280, 860);
   await using _app = await montarApp(servidor);
 
-  // Início: a data da base, a caixa de pedido e os atalhos.
-  await expect.element(page.getByText(/^Base de (desenvolvimento|\d{2}\/\d{2}\/\d{4})$/)).toBeVisible();
+  // Início: a caixa de pedido, os pedidos de exemplo e as tarefas prontas; a data da base fica em Configurações.
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
-  await expect.element(page.getByText("Ou comece por:")).toBeVisible();
+  await expect.element(page.getByText("Por exemplo:")).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Ou comece por uma tarefa pronta" })).toBeVisible();
+  expect(page.getByText(/^Base de /).query()).toBeNull();
   semIngles();
   await capturar("01-inicio");
 
@@ -200,8 +222,8 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await cartao.click();
   await expect.element(page.getByRole("heading", { name: "Conferir a fundamentação normativa" })).toBeVisible();
   await expect.element(page.getByText("Leva cerca de 10 minutos.")).toBeVisible();
-  // Quem mantém a tarefa, do manifesto.
-  await expect.element(page.getByText(/^Mantida por .+ no GitHub\)\.$/)).toBeVisible();
+  // Quem mantém a tarefa, do manifesto, sem o usuário do GitHub.
+  await expect.element(page.getByText(/^(Escrita e mantida|Mantida) por [^@]+\.$/)).toBeVisible();
   const comecar = page.getByRole("button", { name: "Começar" });
   await expect.element(comecar).toBeDisabled();
   await expect.element(page.getByText("Falta: Documento a conferir.")).toBeVisible();
@@ -230,15 +252,30 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   expect((mensagens.element() as HTMLElement).innerText).not.toMatch(/\bWrite\b/);
   await page.getByRole("button", { name: "Permitir" }).click();
 
+  // O cabeçalho nomeia a conversa como a lista: o pedido que a pessoa editou fica no título, e a tarefa ao
+  // lado. O cartão de etapas não repete a tarefa.
+  await expect
+    .poll(() => document.querySelector("[data-cabecalho-conversa]")?.textContent)
+    .toMatch(
+      /^Conferir a fundamentação normativa do parecer\.md, com atenção ao estágio\. · Conferir a fundamentação normativa · /,
+    );
+
   // As etapas: todas feitas no fim; as chamadas, recolhidas.
-  const etapas = page.getByRole("region", { name: "Etapas: Conferir a fundamentação normativa" });
+  const etapas = page.getByRole("region", { name: "Etapas da tarefa" });
   await expect.element(etapas.getByText("Ler a fonte de cada alegação")).toBeVisible();
   expect(etapas.element().textContent).not.toMatch(/Andamento informado/);
   await expect.element(mensagens.getByRole("button", { name: "Res. CNE/CP nº 1/2021" })).toBeVisible();
   await expect.element(etapas.getByText("(feita)").nth(3)).toBeInTheDocument();
-  await expect.element(mensagens.getByText(/^Detalhes técnicos · \d+ consultas$/)).toBeVisible();
-  // As chamadas da ferramenta `etapa` ficam só nos detalhes técnicos, recolhidos.
-  expect((mensagens.element() as HTMLElement).innerText).not.toMatch(/Etapa da tarefa/);
+  expect(etapas.element().textContent).not.toMatch(/Conferir a fundamentação normativa/);
+  // As chamadas da ferramenta `etapa` não contam nem aparecem: um bloco só de detalhes técnicos na resposta,
+  // com a única consulta.
+  const detalhes = mensagens.getByText(/^Detalhes técnicos · 1 consulta$/);
+  await expect.element(detalhes).toBeVisible();
+  expect(document.querySelectorAll("[data-detalhes-tecnicos]").length).toBe(1);
+  await detalhes.click();
+  await expect.element(mensagens.getByText("Buscar norma")).toBeVisible();
+  expect((mensagens.element() as HTMLElement).innerText).not.toMatch(/Etapa da tarefa|Etapa registrada/);
+  await detalhes.click();
 
   // Avaliação: 👍 gravado; "Isto está errado" abre o relato. Sem o repositório da curadoria na política
   // (como na fábrica, até ele abrir), só salvar ou copiar; fechar não muda a avaliação.
@@ -248,6 +285,8 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await mensagens.getByRole("button", { name: "Isto está errado" }).click();
   const relato = mensagens.getByRole("region", { name: "Relatar um erro nesta resposta" });
   await expect.element(relato.getByText(/envio direto para a equipe da base ainda não está disponível/)).toBeVisible();
+  // Diz para onde mandar o relato: o e-mail da Ajuda.
+  await expect.element(relato.getByText(/mande por e-mail para .+@ifpr\.edu\.br/)).toBeVisible();
   await expect.element(relato.getByRole("button", { name: "Abrir no GitHub" })).not.toBeInTheDocument();
   await expect.element(relato.getByRole("button", { name: "Salvar o relato" })).toBeVisible();
   await expect.element(relato.getByText("No GitHub, o relato fica público.")).not.toBeInTheDocument();
@@ -418,7 +457,7 @@ it("“Isto está errado” (M1.12): do 👎 ao relato revisado, publicado no Gi
     await relato.getByLabelText("O que está errado?").fill("A norma citada não trata do estágio obrigatório.");
 
     // Retirar o primeiro trecho da resposta, a fonte (da lista e do texto) e as versões.
-    await relato.getByRole("checkbox", { name: "Incluir o trecho 1 de a resposta da ia" }).click();
+    await relato.getByRole("checkbox", { name: "Incluir o trecho 1 da resposta da IA" }).click();
     await relato.getByRole("checkbox", { name: "Incluir a fonte ifpr://norma/br/cne-cp/res/2021/1" }).click();
     await relato.getByRole("checkbox", { name: "Incluir as versões do app, da base, da tarefa e da IA" }).click();
     await expect.element(previa.getByText(/_\[trecho retirado por quem enviou\]_/)).toBeVisible();
@@ -471,7 +510,7 @@ it("Modo Servidor: a caixa do Início abre uma conversa numa pasta nova", async 
   await expect.element(page.getByText("A pasta está vazia.")).toBeVisible();
 });
 
-it("Início enxuto: os atalhos “Ou comece por” à vista também com conversas; Tarefas abre o “Catálogo de tarefas”", async () => {
+it("Início: pedidos de exemplo que preenchem a caixa e tarefas prontas, sem repetir o trilho, também com conversas", async () => {
   await page.viewport(1280, 860);
   await using app = await montarApp(servidor, "/");
   await page.getByRole("textbox", { name: "O que você precisa hoje?" }).fill("Uma conversa antes dos atalhos");
@@ -483,19 +522,32 @@ it("Início enxuto: os atalhos “Ou comece por” à vista também com conversa
   await trilho.getByRole("link", { name: "Início", exact: true }).click();
   await expect.element(page.getByRole("textbox", { name: "O que você precisa hoje?" })).toBeVisible();
 
-  // A conversa está na lista "Seus trabalhos"; o Início não a repete e mostra os atalhos.
+  // A conversa está na lista "Seus trabalhos"; o Início não a repete nem repete os lugares do trilho.
   const conversa = /Uma conversa antes dos atalhos/;
   await expect
     .element(page.getByRole("navigation", { name: "Seus trabalhos" }).getByRole("link", { name: conversa }))
     .toBeVisible();
   const inicio = page.getByRole("main");
   expect(inicio.getByRole("link", { name: conversa }).query()).toBeNull();
-  await expect.element(inicio.getByText("Ou comece por:")).toBeVisible();
-  await expect.element(inicio.getByRole("link", { name: "Explorar o IFPR" })).toBeVisible();
+  expect(inicio.getByRole("link", { name: "Explorar o IFPR" }).query()).toBeNull();
+  expect(inicio.getByRole("link", { name: "Tarefas", exact: true }).query()).toBeNull();
+  expect(inicio.getByText(/^Base de /).query()).toBeNull();
 
-  // O atalho Tarefas leva ao catálogo, com o título da tela; no trilho, o rótulo continua "Tarefas".
-  await inicio.getByRole("link", { name: "Tarefas", exact: true }).click();
-  await expect.poll(() => app.roteador.state.location.pathname).toBe("/tarefas");
+  // Um pedido de exemplo preenche a caixa, com o foco nela, sem enviar.
+  const caixa = inicio.getByRole("textbox", { name: "O que você precisa hoje?" });
+  await inicio.getByRole("button", { name: "Quais normas tratam do estágio nos cursos técnicos?" }).click();
+  await expect.element(caixa).toHaveValue("Quais normas tratam do estágio nos cursos técnicos?");
+  await expect.element(caixa).toHaveFocus();
+  expect(app.roteador.state.location.pathname).toBe("/");
+
+  // As tarefas prontas são cartões do catálogo; o cartão abre a página da tarefa.
+  const prontas = inicio.getByRole("region", { name: "Ou comece por uma tarefa pronta" });
+  await expect.element(prontas.getByRole("link", { name: /^Revisar um PPC/ })).toBeVisible();
+  await prontas.getByRole("link", { name: /^Conferir a fundamentação normativa/ }).click();
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/tarefa/conferir-fundamentacao-normativa");
+
+  // O Catálogo, pelo trilho, com o título da tela; no trilho, o rótulo continua "Tarefas".
+  await trilho.getByRole("link", { name: "Tarefas", exact: true }).click();
   await expect.element(page.getByRole("heading", { level: 1, name: "Catálogo de tarefas" })).toBeVisible();
   await expect
     .element(trilho.getByRole("link", { name: "Tarefas", exact: true }))
@@ -541,22 +593,36 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
   const novo = await iniciarServidorTeste({ atrasoLogin: 300, primeiroUso: true, claudeAusente: true });
   await using app = await montarApp(novo, "/");
 
-  // O Início leva às boas-vindas; o aviso de uso vem antes dos passos.
+  // O Início leva às boas-vindas, em tela cheia: só o logo, sem o trilho, a lista, a busca nem o painel.
   await expect.element(page.getByRole("heading", { name: "Boas-vindas ao Simplifica IF" })).toBeVisible();
-  const aviso = page.getByRole("region", { name: "O que vai para a IA" });
-  await expect
-    .element(aviso.getByText(/Não anexe, cole, deixe nas fichas de contexto nem na pasta da tarefa/))
-    .toBeVisible();
-  await expect.element(aviso.getByText(/o que você escreve, anexa ou deixa nas fichas de contexto/)).toBeVisible();
-  await expect.element(aviso.getByText(/os arquivos da pasta da tarefa/)).toBeVisible();
-  await expect.element(aviso.getByText(/também pode ficar guardado pelo serviço de IA/)).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/boas-vindas");
+  await expect.element(page.getByRole("img", { name: "Simplifica IF" }).first()).toBeInTheDocument();
+  expect(page.getByRole("navigation", { name: "Lugares do app" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Buscar ou ir para…" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Painel ao lado" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Fechar" }).query()).toBeNull();
+  // O aviso de uso: três frases à vista, o resto em "Saber mais".
+  const aviso = page.getByRole("region", { name: "O que vai para a IA" });
+  await expect.element(aviso.getByText(/sua conta pessoal .*não um serviço do IFPR/)).toBeVisible();
+  await expect.element(aviso.getByText("Não envie dados pessoais nem documentos de acesso restrito.")).toBeVisible();
+  await expect.element(aviso.getByText(/A IA pode errar: confira a fonte/)).toBeVisible();
+  await expect.element(aviso.getByText(/os arquivos da pasta da tarefa/)).not.toBeVisible();
   semIngles();
   await capturar("10-boas-vindas-aviso");
+  await aviso.getByText("Saber mais").click();
+  await expect.element(aviso.getByText(/o que vai junto com a pergunta/)).toBeVisible();
+  await expect.element(aviso.getByText(/os arquivos da pasta da tarefa/)).toBeVisible();
+  await expect.element(aviso.getByText(/também pode ficar guardado pela empresa dela/)).toBeVisible();
+  // Outra rota, antes do "Entendi": a moldura traz de volta às boas-vindas.
+  await app.roteador.navigate({ to: "/explorar" });
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/boas-vindas");
   await page.getByRole("button", { name: "Entendi, continuar" }).click();
 
-  // Passo 1, Claude: o passo guiado, sem baixar nada pelo app.
+  // Passo 1, Claude: o passo guiado, sem baixar nada pelo app. Os passos são um indicador, não botões.
   await expect.element(page.getByRole("heading", { name: "Conecte a sua IA" })).toBeVisible();
+  const passos = page.getByRole("list", { name: "Passos das boas-vindas" });
+  await expect.element(passos.getByRole("listitem").first()).toHaveAttribute("aria-current", "step");
+  expect(passos.getByRole("button").query()).toBeNull();
   const claude = page.getByRole("region", { name: "Claude" });
   await expect.element(claude.getByRole("button", { name: "Abrir a página de instalação" })).toBeVisible();
   expect(claude.getByLabelText("Comando de instalação").element().textContent).toMatch(/^curl .*claude\.ai\/install/);
@@ -572,11 +638,11 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
   await expect.element(claude.getByText("Conectado")).toBeVisible();
 
   // Passo 1, ChatGPT: o app instala e faz o login.
-  await page.getByRole("radio", { name: /ChatGPT \(Codex\)/ }).click();
+  await page.getByRole("radio", { name: /ChatGPT/ }).click();
   const codex = page.getByRole("region", { name: "ChatGPT (Codex)" });
   await codex.getByRole("button", { name: "Instalar" }).click();
   await codex.getByRole("button", { name: "Entrar" }).click();
-  await expect.element(page.getByText("Pronto: ChatGPT (Codex) conectado.")).toBeVisible();
+  await expect.element(page.getByText("Pronto: ChatGPT conectado.")).toBeVisible();
   semIngles();
   await capturar("12-boas-vindas-ia");
   await page.getByRole("button", { name: "Continuar" }).click();
@@ -603,9 +669,9 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
   await expect.element(page.getByText("As outras ficam em Tarefas, no catálogo.", { exact: false })).toBeVisible();
   const ppc = page.getByRole("region", { name: "Revisar um PPC" });
   await expect.element(ppc.getByText("Sugerida")).toBeVisible();
-  await expect.element(ppc.getByText(/não gasta a sua cota/)).toBeVisible();
+  await expect.element(ppc.getByText(/não gasta o limite da sua assinatura/)).toBeVisible();
   const conferir = page.getByRole("region", { name: "Conferir a fundamentação normativa de um trecho" });
-  await expect.element(conferir.getByText(/Usa pouco da sua cota/)).toBeVisible();
+  await expect.element(conferir.getByText(/Usa pouco do limite da sua assinatura/)).toBeVisible();
   semIngles();
   await capturar("14-boas-vindas-exemplo");
   await conferir.getByRole("button", { name: "Fazer agora" }).click();
@@ -630,6 +696,9 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
   // Configurações › Seu perfil: o salvo, editar e apagar; "Rever as boas-vindas".
   await app.roteador.navigate({ to: "/configuracoes" });
   await expect.element(page.getByText("Salvo: Coordenação de Curso · Campus Curitiba.")).toBeVisible();
+  // Com o perfil salvo, o formulário só abre ao editar.
+  expect(page.getByRole("radio", { name: "Técnico-administrativo" }).query()).toBeNull();
+  await page.getByRole("button", { name: "Editar o perfil" }).click();
   await page.getByRole("radio", { name: "Técnico-administrativo" }).click();
   await userEvent.selectOptions(page.getByLabelText("Cargo").element() as HTMLSelectElement, "pedagogo");
   await page.getByRole("radio", { name: "Nenhuma das opções" }).click();
@@ -640,20 +709,75 @@ it("Primeiro uso: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa d
   await capturar("16-configuracoes");
   await page.getByRole("button", { name: "Apagar o perfil" }).click();
   await expect.element(page.getByText("Nenhum perfil salvo.")).toBeVisible();
+  // "Rever as boas-vindas" abre a mesma tela cheia, agora com "Fechar", que volta às Configurações.
+  await page.getByRole("link", { name: "Rever as boas-vindas" }).click();
+  await expect.element(page.getByRole("heading", { name: "Boas-vindas ao Simplifica IF" })).toBeVisible();
+  expect(page.getByRole("navigation", { name: "Lugares do app" }).query()).toBeNull();
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect.element(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
+  expect(app.roteador.state.location.pathname).toBe("/configuracoes");
   await app.roteador.navigate({ to: "/" });
   await expect.element(page.getByRole("link", { name: /Preencha seu perfil/ })).toBeVisible();
 });
 
-it('Configurações antes do aviso aceito: sem "Entrar" até o "Entendi"', async () => {
+it("Primeiro uso por fazer: qualquer rota leva às boas-vindas, sem a moldura", async () => {
   const novo = await iniciarServidorTeste({ atrasoLogin: 300, primeiroUso: true });
-  await using _app = await montarApp(novo, "/configuracoes");
-  const aviso = page.getByRole("region", { name: "O que vai para a IA" });
-  const gemini = page.getByRole("region", { name: "Gemini (Antigravity)" });
-  await expect.element(gemini.getByText(/Para entrar, leia o aviso de uso acima/)).toBeVisible();
-  await expect.element(gemini.getByRole("button", { name: "Entrar" })).not.toBeInTheDocument();
-  await aviso.getByRole("button", { name: "Entendi" }).click();
-  await expect.element(gemini.getByRole("button", { name: "Entrar" })).toBeVisible();
-  await expect.element(aviso.getByRole("button", { name: "Entendi" })).not.toBeInTheDocument();
+  await using app = await montarApp(novo, "/configuracoes");
+  await expect.element(page.getByRole("heading", { name: "Boas-vindas ao Simplifica IF" })).toBeVisible();
+  expect(app.roteador.state.location.pathname).toBe("/boas-vindas");
+  expect(page.getByRole("heading", { name: "Configurações", level: 1 }).query()).toBeNull();
+  expect(page.getByRole("navigation", { name: "Lugares do app" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Fechar" }).query()).toBeNull();
+  // A paleta não se abre por cima das boas-vindas.
+  await userEvent.keyboard("{Control>}k{/Control}");
+  expect(page.getByRole("dialog", { name: "Buscar ou ir para…" }).query()).toBeNull();
+  semIngles();
+});
+
+it("Aviso de uso: a recusa do servidor chega à conversa ao lado, sem perder o texto", async () => {
+  // A interface lê as preferências como se o primeiro uso estivesse feito (a moldura completa abre); o
+  // servidor, que não tem o aviso aceito, recusa a conversa: a defesa que fica quando a interface erra.
+  const novo = await iniciarServidorTeste({ atrasoLogin: 120, primeiroUso: true });
+  await page.viewport(1440, 900);
+  await using app = await montarApp(
+    novo,
+    `/explorar/ver?link=${encodeURIComponent("ifpr://norma/br/cne-cp/res/2026/2")}`,
+  );
+  // Antes do primeiro efeito do app: a montagem só agenda a renderização.
+  const { api } = app.contexto;
+  const chamar = api.chamar;
+  const aceito = "2026-11-01T00:00:00.000Z";
+  const comAvisoAceito = <C extends object>(cliente: C): C =>
+    new Proxy(cliente, {
+      get: (alvo, nome, receptor) => {
+        const metodo: unknown = Reflect.get(alvo, nome, receptor);
+        if (nome !== "preferencias.ler" || typeof metodo !== "function") return metodo;
+        return (entrada: unknown) =>
+          Effect.map(Reflect.apply(metodo, alvo, [entrada]) as Effect.Effect<Preferencias>, (lidas): Preferencias => ({
+            ...lidas,
+            avisoAceitoEm: aceito,
+            boasVindasEm: aceito,
+          }));
+      },
+    });
+  const espiada: Api["chamar"] = (chamada) => chamar((cliente) => chamada(comAvisoAceito(cliente)));
+  Object.defineProperty(api, "chamar", { value: espiada, configurable: true });
+
+  await expect.element(page.getByRole("document", { name: "Texto da norma" })).toBeVisible();
+  expect(app.roteador.state.location.pathname).toBe("/explorar/ver");
+  // ⌘J (Ctrl+J): a página vai à conversa ao lado.
+  await userEvent.keyboard("{Control>}j{/Control}");
+  const painel = page.getByRole("complementary", { name: "Painel ao lado" });
+  const caixa = painel.getByRole("textbox", { name: "Pergunta à IA" });
+  await caixa.fill("Qual o prazo?");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(painel.getByText(/^Antes de usar a IA, leia o aviso de uso/)).toBeVisible();
+  await expect.element(painel.getByRole("link", { name: "Abrir as boas-vindas" })).toBeVisible();
+  await expect.element(caixa).toHaveValue("Qual o prazo?");
+  Object.defineProperty(api, "chamar", { value: chamar, configurable: true });
+  // Nada foi à IA: nenhuma conversa.
+  expect(await api.chamar((c) => c["conversa.listar"]({}))).toEqual([]);
+  semIngles();
 });
 
 it("Configurações › Diagnóstico: a prévia do pacote, gerar e mostrar na pasta", async () => {
@@ -694,7 +818,7 @@ it("Escolha da IA: só entram as IAs instaladas e com login", async () => {
   // Servidor novo: o Claude pronto, o ChatGPT sem instalar e o Gemini sem login.
   const novo = await iniciarServidorTeste({ atrasoLogin: 100 });
   await using _app = await montarApp(novo);
-  const ia = page.getByRole("form", { name: "O que você precisa hoje?" }).getByRole("combobox", { name: "IA" });
+  const ia = page.getByRole("form", { name: "O que você precisa hoje?" }).getByRole("combobox", { name: /^IA: / });
   await expect.element(ia).toHaveTextContent("Claude");
   // O botão do modelo aparece quando a detecção termina: a lista das IAs já está filtrada.
   await expect.element(page.getByRole("button", { name: /^Modelo:/ })).toBeVisible();
@@ -747,7 +871,7 @@ it("Caixa de pedido: o cartão flutuante no Início e na conversa, Enter, Shift+
   expect(clipe.element().getBoundingClientRect().width).toBe(clipe.element().getBoundingClientRect().height);
   await expect.element(formulario.getByText(/Não anexe/)).not.toBeInTheDocument();
   // A escolha da IA: a marca ao lado do nome, no botão e em cada opção; o nome continua em texto.
-  const ia = formulario.getByRole("combobox", { name: "IA" });
+  const ia = formulario.getByRole("combobox", { name: /^IA: / });
   await expect.element(ia).toHaveTextContent("Claude");
   expect(ia.element().querySelector('[data-marca-ia="claude"]')?.getAttribute("aria-hidden")).toBe("true");
   await ia.click();
@@ -828,7 +952,7 @@ it("Caixa de pedido: o cartão flutuante no Início e na conversa, Enter, Shift+
   const mensagens = page.getByRole("log", { name: "Mensagens" });
   await expect.element(mensagens.getByText(/Quais normas tratam/)).toBeVisible();
   const mensagem = page.getByRole("textbox", { name: "Mensagem" });
-  await expect.element(mensagem).toHaveAttribute("placeholder", "O que você precisa?");
+  await expect.element(mensagem).toHaveAttribute("placeholder", "Responder…");
   const enviarNaConversa = page.getByRole("button", { name: "Enviar" });
   await expect.element(enviarNaConversa).toBeVisible();
   await expect.element(enviarNaConversa).toBeDisabled();
@@ -1227,7 +1351,7 @@ it("Página da tarefa: link e módulo, o que a tarefa não faz e quem responde p
     .element(page.getByText("Abre no navegador: calendario.example.org:8443 (pede o seu login de lá)."))
     .toBeVisible();
   expect(limites()).toBe("O que esta tarefa não faz: Não altera o calendário.");
-  expect(mantenedor()).toBe("Escrita por Comissão de Teste. Mantida por Pessoa de Teste (@pessoa-de-teste no GitHub).");
+  expect(mantenedor()).toBe("Escrita por Comissão de Teste e mantida por Pessoa de Teste.");
   semIngles();
   // O botão abre pelo caminho de link externo do app, sem trocar a página.
   const abrir = page.getByRole("button", { name: "Abrir no navegador" });
@@ -1247,7 +1371,7 @@ it("Página da tarefa: link e módulo, o que a tarefa não faz e quem responde p
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC de teste" })).toBeVisible();
   await expect.element(page.getByText("Leva cerca de 20 minutos.")).toBeVisible();
   expect(limites()).toBe("O que esta tarefa não faz: Não substitui a análise do colegiado.");
-  expect(mantenedor()).toBe("Escrita por Comissão de Teste. Mantida por Pessoa de Teste (@pessoa-de-teste no GitHub).");
+  expect(mantenedor()).toBe("Escrita por Comissão de Teste e mantida por Pessoa de Teste.");
   await expect.element(page.getByRole("button", { name: "Abrir no navegador" })).not.toBeInTheDocument();
   semIngles();
 
@@ -1255,7 +1379,7 @@ it("Página da tarefa: link e módulo, o que a tarefa não faz e quem responde p
   await irPara("ata-de-teste");
   await expect.element(page.getByRole("heading", { name: "Resumir uma ata de teste" })).toBeVisible();
   expect(limites()).toBeUndefined();
-  expect(mantenedor()).toBe("Mantida por Pessoa de Teste (@pessoa-de-teste no GitHub).");
+  expect(mantenedor()).toBe("Mantida por Pessoa de Teste.");
   const pedido = page.getByRole("textbox", { name: "O pedido que vai para a IA" });
   await page.getByRole("textbox", { name: "Ata", exact: true }).fill("a ata de março");
   await expect.element(pedido).toHaveValue("Resuma a ata a ata de março.");

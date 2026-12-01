@@ -1,5 +1,5 @@
 /**
- * A entrada da revisão: o título, uma frase, a área de soltar o PPC (no desktop; no navegador, o campo
+ * A entrada da revisão: a volta ao Catálogo de tarefas, o título, uma frase, a área de soltar o PPC (no desktop; no navegador, o campo
  * do caminho, que é o modo de desenvolvimento) e as revisões recentes, uma por linha: todas as listas
  * guardadas (com a leitura com IA que ficou por terminar e quando a lista sai sozinha, se falta pouco).
  * "Continuar" abre a lista do arquivo, e a faixa da IA retoma a leitura dela: nada
@@ -7,7 +7,8 @@
  * "Selecionar" apaga várias de uma vez.
  */
 import type { EstadoRevisaoIa, ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import { ChevronRightIcon, EllipsisIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeftIcon, ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import { type FormEvent, use, useEffect, useRef, useState } from "react";
 import { DialogoApagar } from "../../apagar/DialogoApagar.tsx";
 import { BarraSelecao, useSelecao } from "../../apagar/Selecao.tsx";
@@ -31,6 +32,18 @@ import { nomeDoArquivo } from "../../lib/texto.ts";
 import { avisoDeSaida, REVISAO, textosApagarRevisoes } from "./apagar.ts";
 import { depoisDeApagarRevisao } from "./apagarRevisao.ts";
 import { comoFoiConferida, contagens, descreverCurso } from "./lista.ts";
+
+/** A volta ao Catálogo de tarefas, de onde a tarefa abre: a mesma da página de uma tarefa de conversa. */
+export function VoltaAoCatalogo() {
+  return (
+    <Link
+      to="/tarefas"
+      className="flex w-fit items-center gap-1 text-muted-foreground text-small hover:text-foreground"
+    >
+      <ArrowLeftIcon className="size-3.5" /> Catálogo de tarefas
+    </Link>
+  );
+}
 
 export function Entrada({
   erro,
@@ -109,6 +122,7 @@ export function Entrada({
   return (
     <Pagina largura="estreita" className="gap-8">
       <header className="flex flex-col gap-2">
+        <VoltaAoCatalogo />
         <h1 className="text-display">Revisar um PPC</h1>
         <p className="text-body text-muted-foreground">Confira seu PPC contra as normas antes de enviar à PROENS.</p>
       </header>

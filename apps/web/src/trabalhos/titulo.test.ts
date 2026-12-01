@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { entradaDoTitulo } from "./titulo.ts";
+import type { ResumoTarefa } from "@simplifica-if/contratos-app";
+import type { Catalogo } from "../tarefas/catalogo.ts";
+import { entradaDoTitulo, nomeDaConversa, tituloGravado } from "./titulo.ts";
 
 const PEDIDO = "Confira a fundamentação normativa do documento {documento}, que está na pasta da tarefa.";
 
@@ -65,5 +67,55 @@ describe("entradaDoTitulo", () => {
       entradaDoTitulo("Resuma a norma Res. 1/2021", "Resuma a norma {norma}\nDepois explique."),
       "Res. 1/2021",
     );
+  });
+});
+
+describe("nomeDaConversa", () => {
+  const conferir: ResumoTarefa = {
+    id: "conferir",
+    titulo: "Conferir a fundamentação normativa",
+    resumo: "Resumo.",
+    area: "ensino",
+    publico: [],
+    situacao: "estavel",
+    mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+    abre: { tipo: "conversa", pedido: `${PEDIDO}\nCom atenção ao estágio.`, entradas: [], etapas: [] },
+  };
+  const catalogo: Catalogo = {
+    fase: "pronto",
+    tarefas: [conferir],
+    retiradas: [{ id: "antiga", titulo: "Uma tarefa antiga" }],
+  };
+
+  it("da conversa de um cartão, a entrada no título e a tarefa embaixo, também com a mensagem inteira", () => {
+    const pedido = "Confira a fundamentação normativa do documento parecer.md, que está na pasta da tarefa.";
+    const esperado = { titulo: "parecer.md", tarefa: "Conferir a fundamentação normativa" };
+    assert.deepStrictEqual(nomeDaConversa({ titulo: pedido, tarefa: "conferir" }, catalogo), esperado);
+    assert.deepStrictEqual(
+      nomeDaConversa({ titulo: `${pedido}\nCom atenção ao estágio.`, tarefa: "conferir" }, catalogo),
+      esperado,
+    );
+  });
+
+  it("o pedido editado e a tarefa que saiu do catálogo ficam com o título gravado, e a tarefa embaixo", () => {
+    assert.deepStrictEqual(nomeDaConversa({ titulo: "Veja o parecer.md", tarefa: "conferir" }, catalogo), {
+      titulo: "Veja o parecer.md",
+      tarefa: "Conferir a fundamentação normativa",
+    });
+    assert.deepStrictEqual(nomeDaConversa({ titulo: "Faça isto", tarefa: "antiga" }, catalogo), {
+      titulo: "Faça isto",
+      tarefa: "Uma tarefa antiga",
+    });
+  });
+
+  it("a conversa livre, a sem mensagem e o catálogo carregando: só o título, como o servidor o grava", () => {
+    const longa = `${"palavra ".repeat(20)}\nsegunda linha`;
+    assert.deepStrictEqual(nomeDaConversa({ titulo: longa }, catalogo), { titulo: tituloGravado(longa) });
+    assert.strictEqual(tituloGravado(longa).length, 80);
+    assert.isTrue(tituloGravado(longa).endsWith("…"));
+    assert.deepStrictEqual(nomeDaConversa({}, catalogo), {});
+    assert.deepStrictEqual(nomeDaConversa({ titulo: "Oi", tarefa: "conferir" }, { fase: "carregando" }), {
+      titulo: "Oi",
+    });
   });
 });

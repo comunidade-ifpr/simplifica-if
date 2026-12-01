@@ -1,7 +1,7 @@
 /**
  * O aviso "Base atualizada" (M1.10): depois que o servidor abre com uma base nova, a lista de novidades
  * da versão (de `base-conhecimento/novidades.yaml`, levada pelo manifesto). Some quando a pessoa
- * fecha; o servidor guarda que ela viu. Fica no Início, logo abaixo da data da base, e leva a
+ * fecha; o servidor guarda que ela viu. Fica no Início, acima da pergunta, e leva a
  * Configurações › Atualizações.
  */
 import type { EstadoAtualizacao } from "@simplifica-if/contratos-app";

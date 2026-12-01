@@ -3,6 +3,7 @@ import { etapasVistas, marcaDaEntrada } from "../conversa/etapas.ts";
 import { registrarLinkDeModulo } from "../leitor/linksDeModulo.ts";
 import type { Item } from "../conversa/estado.ts";
 import {
+  creditoDaTarefa,
   resumoMudancasPasta,
   dispositivoPorExtenso,
   duracaoPorExtenso,
@@ -126,6 +127,14 @@ describe("tarefa", () => {
     expect(duracaoPorExtenso("logo")).toBeUndefined();
     expect(tituloDoPedido("  Quais normas tratam do estágio supervisionado no técnico integrado?\nmais")).toBe(
       "Quais normas tratam do estágio supervisionado no técnico",
+    );
+  });
+  it("quem responde pela tarefa, sem o usuário do GitHub", () => {
+    const mantenedor = { nome: "Pessoa de Teste", github: "pessoa-de-teste" };
+    expect(creditoDaTarefa({ mantenedor })).toBe("Mantida por Pessoa de Teste.");
+    expect(creditoDaTarefa({ autoria: "Pessoa de Teste", mantenedor })).toBe("Escrita e mantida por Pessoa de Teste.");
+    expect(creditoDaTarefa({ autoria: "Comissão de Teste", mantenedor })).toBe(
+      "Escrita por Comissão de Teste e mantida por Pessoa de Teste.",
     );
   });
 });

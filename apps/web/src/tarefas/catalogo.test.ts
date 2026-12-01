@@ -13,7 +13,7 @@ import {
   type ResumoTarefa,
 } from "@simplifica-if/contratos-app";
 import { dominioDoLink, ROTAS_MODULO } from "./abrir.ts";
-import { servePerfil, tarefasDoPerfil, tituloDaTarefa } from "./catalogo.ts";
+import { atalhosDoInicio, servePerfil, tarefasDoPerfil, tituloDaTarefa } from "./catalogo.ts";
 import { exemplosDoPerfil, SKILL_EXEMPLO } from "./exemplo.ts";
 
 const CONVERSA: AberturaTarefa = { tipo: "conversa", pedido: "Faça.", entradas: [], etapas: [] };
@@ -45,6 +45,26 @@ const pedagogo = perfil({ categoria: "tecnico-administrativo", cargo: "pedagogo"
 const outro = perfil({ categoria: "tecnico-administrativo", cargo: "contador" });
 const proens = perfil({ campus: { id: "proens", nome: "Pró-Reitoria de Ensino (PROENS)" } });
 const ids = (tarefas: ReadonlyArray<ResumoTarefa>) => tarefas.map((item) => item.id);
+
+describe("atalhos do Início", () => {
+  const comLink = [tarefa("site", [], link("https://site.example.org")), ...TAREFAS];
+
+  it("sem perfil: as que rodam no app primeiro, até três", () => {
+    assert.deepStrictEqual(ids(atalhosDoInicio(comLink, undefined)), ["calendario", "conferir", "geral"]);
+    assert.deepStrictEqual(ids(atalhosDoInicio(comLink, undefined, 5)), [
+      "calendario",
+      "conferir",
+      "geral",
+      "revisar-ppc",
+      "site",
+    ]);
+  });
+
+  it("com perfil: só as que servem a ele, e o link no fim", () => {
+    assert.deepStrictEqual(ids(atalhosDoInicio(comLink, pedagogo, 4)), ["conferir", "geral", "revisar-ppc", "site"]);
+    assert.deepStrictEqual(ids(atalhosDoInicio(comLink, docente)), ["calendario", "geral", "revisar-ppc"]);
+  });
+});
 
 describe("cartões pelo perfil", () => {
   /** As que servem ao perfil (as marcadas "Para a sua função" são, delas, as que têm público). */
@@ -121,7 +141,7 @@ describe("tarefa de exemplo das boas-vindas", () => {
         ["conversa", "conferir", "Conferir a fundamentação normativa de um trecho"],
       ],
     );
-    assert.match(exemplos[0]!.custo, /não gasta a sua cota/);
+    assert.match(exemplos[0]!.custo, /não gasta o limite da sua assinatura/);
   });
 
   it("os demais: a conversa curta primeiro; o exemplo cuja tarefa o catálogo não traz não aparece", () => {

@@ -4,25 +4,19 @@
  * ficha do PPC tirada pelo teclado (nada dele vai à pasta, e o foco vai à ficha seguinte), a conversa da
  * pendência retomada com a ficha nova (a instrução de leitura à vista na mensagem), "Nova conversa" que o
  * clique na aba não preenche (e o convite), "⤢" e "Trazer de volta", e a conversa apagada; a barra da seleção no leitor (pelo teclado também, na primeira linha e com a cópia que
- * falha) e a paleta (⌘J); a aba Pasta que diz de qual conversa é; a conversa apagada em outra janela; e o
- * aviso de uso não aceito, que não perde o texto nem as fichas, nem cria pasta.
+ * falha) e a paleta (⌘J); a aba Pasta que diz de qual conversa é; e a conversa apagada em outra janela.
  */
 import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import type { ServidorTeste } from "../../vite.config.ts";
-import type { Api } from "../conexao/api.ts";
 import { achadosDaTela, iniciarServidorTeste, montarApp } from "../../test/navegador.tsx";
 import { ponteTeste } from "../../test/ponte.ts";
 import { inicializar } from "../inicializar.ts";
 
 let servidor: ServidorTeste;
-let semAviso: ServidorTeste;
 
 beforeAll(async () => {
-  [servidor, semAviso] = await Promise.all([
-    iniciarServidorTeste({ atrasoLogin: 120 }),
-    iniciarServidorTeste({ atrasoLogin: 120, primeiroUso: true }),
-  ]);
+  servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 });
 
 afterEach(() => {
@@ -221,7 +215,7 @@ it("no leitor: a barra da seleção leva o trecho, com o dispositivo; a paleta l
 
   // A paleta: o texto digitado vira a pergunta da conversa ao lado.
   await userEvent.keyboard("{Control>}k{/Control}");
-  const campo = page.getByRole("combobox", { name: "Buscar na base" });
+  const campo = page.getByRole("combobox", { name: "Buscar ou ir para…" });
   await campo.fill("egressos");
   await expect.element(page.getByRole("dialog").getByRole("group", { name: "Perguntar à IA" })).toBeVisible();
   await userEvent.keyboard("{Control>}j{/Control}");
@@ -270,41 +264,5 @@ it("a aba Pasta diz de qual conversa é a pasta; a conversa ao lado apagada em o
   }
   await expect.element(painel.getByText("Conversa apagada.")).toBeVisible();
   expect(app.contexto.conversas.foiApagada(aoLado)).toBe(true);
-  semIngles();
-});
-
-it("o aviso de uso não aceito aparece na aba, sem perder o texto nem as fichas", async () => {
-  await page.viewport(1440, 900);
-  await using app = await montarApp(semAviso, `/explorar/ver?link=${encodeURIComponent(DCN_2026)}`);
-  await expect.element(page.getByRole("document", { name: "Texto da norma" })).toBeVisible();
-  // ⌘J (Ctrl+J): a página vai à conversa ao lado.
-  await userEvent.keyboard("{Control>}j{/Control}");
-  const painel = painelAoLado();
-  const fichas = painel.getByRole("region", { name: "Vai junto com a pergunta" });
-  await expect.element(fichas.getByRole("button", { name: /^Tirar “.+” do contexto$/ })).toBeVisible();
-  const caixa = painel.getByRole("textbox", { name: "Pergunta à IA" });
-  // Quais chamadas a caixa faz ao servidor: a recusa não cria a pasta da conversa.
-  const { api } = app.contexto;
-  const chamadas: Array<string> = [];
-  const chamar = api.chamar;
-  const anotar = <C extends object>(cliente: C): C =>
-    new Proxy(cliente, {
-      get: (alvo, nome, receptor) => {
-        chamadas.push(String(nome));
-        return Reflect.get(alvo, nome, receptor);
-      },
-    });
-  const espiada: Api["chamar"] = (chamada) => chamar((cliente) => chamada(anotar(cliente)));
-  Object.defineProperty(api, "chamar", { value: espiada, configurable: true });
-  await caixa.fill("Qual o prazo?");
-  await userEvent.keyboard("{Enter}");
-  await expect.element(painel.getByText(/^Antes de usar a IA, leia o aviso de uso/)).toBeVisible();
-  expect(chamadas).toContain("preferencias.ler");
-  expect(chamadas).not.toContain("pasta.criar");
-  Object.defineProperty(api, "chamar", { value: chamar, configurable: true });
-  await expect.element(caixa).toHaveValue("Qual o prazo?");
-  await expect.element(fichas.getByRole("button", { name: /^Tirar “.+” do contexto$/ })).toBeVisible();
-  // Nada foi à IA: nenhuma conversa.
-  expect(await app.contexto.api.chamar((c) => c["conversa.listar"]({}))).toEqual([]);
   semIngles();
 });

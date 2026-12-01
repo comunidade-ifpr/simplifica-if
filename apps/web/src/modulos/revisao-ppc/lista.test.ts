@@ -146,8 +146,10 @@ describe("as contagens e a frase-resultado", () => {
     expect(textoFeitas(contagens(l))).toBe("1 de 4 feitas");
   });
 
-  test("sem a IA, a frase diz quantos critérios o app confere sozinho", () => {
-    expect(fraseResultado(l)).toBe("1 para corrigir e 2 para conferir, nos 3 critérios que o app confere sozinho.");
+  test("sem a IA, a frase conta pendências e diz quantos critérios o app confere sozinho", () => {
+    expect(fraseResultado(l)).toBe(
+      "1 pendência para corrigir e 2 para conferir, nos 3 critérios que o app confere sozinho.",
+    );
   });
 
   test("depois da IA, a frase fala da régua inteira (ou do que foi lido)", () => {
@@ -156,9 +158,9 @@ describe("as contagens e a frase-resultado", () => {
       leituraIa: "completa",
       criterios: resultado().criterios.map((c) => ({ ...c, estado: c.estado === "nao_lido" ? "atende" : c.estado })),
     });
-    expect(fraseResultado(todos)).toBe("1 para corrigir, em 6 critérios.");
+    expect(fraseResultado(todos)).toBe("1 pendência para corrigir, em 6 critérios.");
     expect(fraseResultado(lista([conferir2], { conferidosIa: 1, leituraIa: "parcial" }))).toBe(
-      "Nada para corrigir e 1 para conferir, em 3 de 6 critérios.",
+      "Nada para corrigir e 1 pendência para conferir, em 3 de 6 critérios.",
     );
   });
 
@@ -207,10 +209,13 @@ describe("a régua", () => {
 
   test("o título de cada tema e o rótulo da régua, com plural", () => {
     const [um, dois, tres] = gruposDaRegua(criterios);
-    expect(resumoGrupo(um!)).toBe("Tema 1: 1 para corrigir, 1 em ordem");
-    expect(resumoGrupo(dois!)).toBe("Tema 2: 1 para conferir, 1 não lido");
-    expect(resumoGrupo(tres!)).toBe("Tema 3: 2 não lidos");
-    expect(resumoRegua(criterios)).toBe("6 critérios: 1 para corrigir, 1 para conferir, 1 em ordem, 3 não lidos.");
+    expect(resumoGrupo(um!)).toBe("Tema 1, 2 critérios: 1 para corrigir, 1 em ordem");
+    expect(resumoGrupo(dois!)).toBe("Tema 2, 2 critérios: 1 para conferir, 1 ainda não lido");
+    expect(resumoGrupo(tres!)).toBe("Tema 3, 2 critérios: 2 ainda não lidos");
+    expect(resumoRegua(criterios)).toBe(
+      "Os 6 critérios da revisão: 1 para corrigir, 1 para conferir, 1 em ordem, 3 ainda não lidos.",
+    );
+    expect(resumoRegua(criterios.slice(0, 1))).toBe("O critério da revisão: 1 para corrigir.");
   });
 });
 

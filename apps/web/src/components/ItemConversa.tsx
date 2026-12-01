@@ -31,8 +31,10 @@ import { Button } from "./ui/button.tsx";
 import { Spinner } from "./ui/spinner.tsx";
 import type { AoAbrirLink } from "../painel/abrirLink.ts";
 
+/** O pedido de permissão: âmbar enquanto espera a escolha; respondido ou sem efeito, neutro. */
 function Aprovacao({ item }: { readonly item: Extract<Item, { tipo: "aprovacao" }> }) {
   const conversa = useControleDaVista();
+  const aberta = item.situacao === "pendente" || item.situacao === "enviando";
   const situacoes = {
     pendente: undefined,
     enviando: "Enviando a resposta…",
@@ -41,9 +43,9 @@ function Aprovacao({ item }: { readonly item: Extract<Item, { tipo: "aprovacao" 
     expirada: "Sem efeito: a resposta terminou antes da sua escolha.",
   } as const;
   return (
-    <Alert variant="warning" data-aprovacao={item.id}>
+    <Alert variant={aberta ? "warning" : "default"} data-aprovacao={item.id}>
       <ShieldQuestionIcon />
-      <AlertTitle>A IA pede permissão: {rotuloAprovacao(item)}</AlertTitle>
+      <AlertTitle>{`A IA ${aberta ? "pede" : "pediu"} permissão: ${rotuloAprovacao(item)}`}</AlertTitle>
       <AlertDescription>
         <p>{item.descricao}</p>
         {item.situacao === "pendente" ? (

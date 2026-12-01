@@ -1,8 +1,9 @@
 /**
- * "Em andamento", no cabeçalho (`docs/plans/multitarefa.md`, "Em andamento"): o botão com a contagem, ao
- * lado do estado da conexão (e na barra da janela compacta), abre a bandeja do que está rodando ou espera a
- * pessoa. Cada item leva à rota dele (a conversa da aba Conversar abre no painel, `useAbrirRota`); as setas
- * passam de um item a outro. O pedido de aprovação de uma conversa em segundo plano vem com
+ * "Em andamento", no cabeçalho (`docs/plans/multitarefa.md`, "Em andamento"): o botão que diz o mais
+ * urgente ("1 pede permissão", "+2" com outros; `resumoDaBandeja`), ao lado do estado da conexão, abre a
+ * bandeja do que está rodando ou espera a pessoa. Na barra da janela compacta (`compacto`), que mal cabe o
+ * título, o botão é só o ícone e a contagem, com o resumo inteiro no nome e na dica. Cada item leva à rota
+ * dele (a conversa da aba Conversar abre no painel, `useAbrirRota`); as setas passam de um item a outro. O pedido de aprovação de uma conversa em segundo plano vem com
  * o mesmo texto da conversa e com Permitir e Negar, sem trocar de tela.
  *
  * A região `aria-live` (`AnunciosAtividades`, na moldura) fica sempre na página: anuncia "Resposta pronta" e
@@ -19,6 +20,7 @@ import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useAtividades } from "../contexto.tsx";
 import { useAbrirRota } from "../painel/abrirLink.ts";
 import { rotuloAprovacao } from "../conversa/estado.ts";
+import { cn } from "../lib/utils.ts";
 import { DESCRICOES } from "../providers.ts";
 
 /** "há 40 s", "há 3 min", "há 2 h", de `desde` até `agora`. */
@@ -46,9 +48,16 @@ function situacaoDoItem(atividade: Atividade, agora: number): string {
 }
 
 function IconeDoItem({ atividade }: { readonly atividade: Atividade }) {
-  switch (atividade.situacao) {
-    case "andamento":
-      return <Spinner size="sm" tone="muted" />;
+  return atividade.situacao === "andamento" ? (
+    <Spinner size="sm" tone="muted" />
+  ) : (
+    <IconeDaSituacao situacao={atividade.situacao} />
+  );
+}
+
+/** O ícone de uma situação que espera a pessoa, na cor do estado escrito. */
+function IconeDaSituacao({ situacao }: { readonly situacao: Exclude<Atividade["situacao"], "andamento"> }) {
+  switch (situacao) {
     case "permissao":
       return <ShieldQuestionIcon aria-hidden className="size-3.5 text-warning-foreground" />;
     case "pronta":
@@ -56,6 +65,38 @@ function IconeDoItem({ atividade }: { readonly atividade: Atividade }) {
     case "limite":
       return <GaugeIcon aria-hidden className="size-3.5 text-warning-foreground" />;
   }
+}
+
+/** Da mais urgente à menos: o que espera a pessoa vem antes do que só roda. */
+const URGENCIA: ReadonlyArray<Atividade["situacao"]> = ["permissao", "limite", "pronta", "andamento"];
+
+/** Quantas estão numa situação, por escrito: "1 pede permissão", "2 respostas prontas". */
+function contagemDa(situacao: Atividade["situacao"], n: number): string {
+  const um = n === 1;
+  switch (situacao) {
+    case "permissao":
+      return `${n} ${um ? "pede" : "pedem"} permissão`;
+    case "limite":
+      return `${n} ${um ? "chegou" : "chegaram"} ao limite`;
+    case "pronta":
+      return `${n} ${um ? "resposta pronta" : "respostas prontas"}`;
+    case "andamento":
+      return `${n} em andamento`;
+  }
+}
+
+/**
+ * O que o botão da bandeja diz: a situação mais urgente, com quantas estão nela, e quantas outras há
+ * (`mais`), que o botão escreve "+2" e o leitor de tela ouve "e mais 2".
+ */
+function resumoDaBandeja(atividades: ReadonlyArray<Atividade>): {
+  readonly situacao: Atividade["situacao"];
+  readonly texto: string;
+  readonly mais: number;
+} {
+  const situacao = URGENCIA.find((s) => atividades.some((a) => a.situacao === s)) ?? "andamento";
+  const n = atividades.filter((a) => a.situacao === situacao).length;
+  return { situacao, texto: contagemDa(situacao, n), mais: atividades.length - n };
 }
 
 /** O relógio da bandeja aberta: "respondendo há 40 s" anda sozinho. */
@@ -148,7 +189,7 @@ export function AnunciosAtividades() {
   );
 }
 
-export function EmAndamento() {
+export function EmAndamento({ compacto = false }: { readonly compacto?: boolean }) {
   const { atividades } = useAtividades();
   const abrirRota = useAbrirRota();
   const [aberta, setAberta] = useState(false);
@@ -157,24 +198,44 @@ export function EmAndamento() {
   if (aberta && total === 0) setAberta(false);
   const visivel = aberta && total > 0;
   const agora = useAgora(visivel);
-  const rodando = atividades.some((a) => a.situacao === "andamento");
   if (total === 0) return null;
+  const resumo = resumoDaBandeja(atividades);
+  const falado = resumo.mais === 0 ? resumo.texto : `${resumo.texto} e mais ${resumo.mais}`;
   return (
     <Popover open={visivel} onOpenChange={setAberta}>
       <PopoverTrigger
         render={
           <button
             type="button"
-            aria-label={`Em andamento: ${total}`}
-            title="Em andamento"
-            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground"
+            aria-label={`Em andamento: ${falado}`}
+            title={compacto ? `Em andamento: ${falado}` : "Em andamento: o que a IA faz ou espera você"}
+            data-em-andamento
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full border border-border py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground",
+              compacto ? "px-2" : "px-2.5",
+            )}
           />
         }
       >
-        {rodando ? <Spinner size="xs" /> : <span aria-hidden className="size-2 rounded-full bg-primary" />}
-        <span aria-hidden className="tabular-nums">
-          {total}
+        <span className="flex size-3.5 shrink-0 items-center justify-center">
+          {resumo.situacao === "andamento" ? <Spinner size="xs" /> : <IconeDaSituacao situacao={resumo.situacao} />}
         </span>
+        {compacto ? (
+          <span
+            aria-hidden
+            className={cn("tabular-nums", resumo.situacao === "andamento" ? undefined : "font-medium text-foreground")}
+          >
+            {total}
+          </span>
+        ) : (
+          <span aria-hidden className="whitespace-nowrap tabular-nums">
+            {/* O que espera a pessoa se destaca do que só roda. */}
+            <span className={resumo.situacao === "andamento" ? undefined : "font-medium text-foreground"}>
+              {resumo.texto}
+            </span>
+            {resumo.mais === 0 ? null : <span className="ml-1.5 text-muted-foreground">+{resumo.mais}</span>}
+          </span>
+        )}
       </PopoverTrigger>
       {/* Na coluna do modo compacto (320 px), a bandeja cabe na janela. */}
       <PopoverContent className="w-[min(24rem,calc(100vw-1rem))] p-2">

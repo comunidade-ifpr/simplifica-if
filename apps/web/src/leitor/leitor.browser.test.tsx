@@ -46,17 +46,15 @@ it("do chip ao dispositivo destacado, copiar citação, navegar entre normas e a
   await expect.element(chip).toBeVisible();
   await chip.click();
   const painel = page.getByRole("complementary", { name: "Painel ao lado" });
-  const abaNorma = painel
-    .getByRole("navigation", { name: "Documentos abertos" })
-    .getByRole("button", { name: "Res. CNE/CP 2/2026" });
-  await expect.element(abaNorma).toHaveAttribute("title", "Res. CNE/CP 2/2026, art. 28, XVIII");
+  // Com um documento só, o título dele basta: sem a fileira das abas dos documentos.
+  expect(painel.getByRole("navigation", { name: "Documentos abertos" }).query()).toBeNull();
   const norma = painel.getByRole("article", { name: "Norma" });
   await expect.element(norma.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   await expect
     .element(norma.getByRole("group", { name: "Situação" }).getByText("Revogada em parte", { exact: true }))
     .toBeVisible();
   // o foco foi para o leitor do painel, que um chip da conversa abriu
-  expect(document.activeElement).toBe(painel.element().querySelector("[data-leitor]"));
+  expect(document.activeElement).toBe(painel.element().querySelector(".painel-leitura"));
   // a data do ato e a publicação registrada, cada uma com o seu nome
   await expect.element(norma.getByText("Ato de 11/11/2026")).toBeVisible();
   await expect.element(norma.getByText("Publicação no DOU: 12/11/2026")).toBeVisible();

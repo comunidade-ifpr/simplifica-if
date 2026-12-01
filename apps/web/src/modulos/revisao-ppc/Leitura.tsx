@@ -1,10 +1,11 @@
 /**
- * O resultado da revisão: o que corrigir primeiro e quanto do PPC já foi lido. De cima para baixo, o
- * cabeçalho do documento (com "Corrigir no Word", "Ver PPC" e "Conversas desta revisão"), a frase-resultado
- * com a régua de critérios, a faixa da IA (enquanto ela não leu tudo), o acompanhamento no Word (com a
- * revisão acompanhando um arquivo), o bloqueio do curso (quando o CNCT não reconheceu o curso) e a lista em
- * duas colunas: os temas à esquerda e as pendências à direita, uma aberta por vez. As ressalvas ficam juntas
- * em "Sobre esta revisão", no pé da coluna de temas.
+ * O resultado da revisão: o que corrigir primeiro e quanto do PPC já foi lido. De cima para baixo, a volta
+ * ao Catálogo de tarefas, o cabeçalho do documento (com "Corrigir no Word", a única ação principal da tela,
+ * "Ver PPC" e "Conversas desta revisão"), o acompanhamento no Word (com a revisão acompanhando um arquivo),
+ * a frase-resultado (que conta pendências) com a régua (que conta critérios), a faixa da IA numa linha
+ * (enquanto ela não leu tudo) e a lista em duas colunas: os temas à esquerda e, à direita, o bloqueio do
+ * curso (quando o CNCT não reconheceu o curso) e as pendências, uma aberta por vez. As ressalvas ficam
+ * juntas em "Sobre esta revisão", no pé da coluna de temas. A 1366 × 768, a lista começa na primeira tela.
  *
  * O estado da revisão e da leitura com IA fica em `ControleRevisao` (`useRevisao`); aqui ficam só
  * controles locais efêmeros (diálogo de apagar e campo de caminho no modo navegador). Os links (a norma de
@@ -39,6 +40,7 @@ import { CabecalhoDocumento } from "./CabecalhoDocumento.tsx";
 import { lendoComIa } from "./ControleRevisao.ts";
 import { ConversasDaRevisao } from "./ConversasDaRevisao.tsx";
 import { ConclusaoIa, FaixaIa } from "./FaixaIa.tsx";
+import { VoltaAoCatalogo } from "./Entrada.tsx";
 import { LinhaPendencia } from "./LinhaPendencia.tsx";
 import type { ResultadoLigar } from "../../janela-compacta.ts";
 import { DICA_TECLADO, teclasDaLista } from "./teclado.ts";
@@ -190,12 +192,18 @@ export function Leitura({
   return (
     <Pagina
       largura="larga"
-      className="gap-6"
+      className="gap-4"
       rolagem={chaveDaRolagem(lista.id)}
       alvo={estado.focar === null ? undefined : `#${idDaLinha(estado.focar)}`}
     >
       <header className="flex flex-col gap-1">
-        <h1 className="font-semibold text-muted-foreground text-small">Revisar um PPC</h1>
+        <div className="flex items-center gap-1.5 text-small">
+          <VoltaAoCatalogo />
+          <span aria-hidden className="text-muted-foreground">
+            /
+          </span>
+          <h1 className="font-semibold text-muted-foreground">Revisar um PPC</h1>
+        </div>
         <CabecalhoDocumento
           nome={nomeDoArquivo(lista.arquivoOriginal)}
           curso={descreverCurso(r.curso)}
@@ -248,7 +256,7 @@ export function Leitura({
 
       {pedirCaminho ? (
         <form
-          aria-label="Enviar a versão corrigida"
+          aria-label="Conferir a versão corrigida nesta revisão"
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
@@ -275,7 +283,7 @@ export function Leitura({
         </form>
       ) : null}
 
-      <section aria-labelledby="frase-resultado" className="flex flex-col gap-3">
+      <section aria-labelledby="frase-resultado" className="flex flex-col gap-2">
         <h2 id="frase-resultado" className="text-display">
           {fraseResultado(lista)}
         </h2>
@@ -298,14 +306,6 @@ export function Leitura({
         <ConclusaoIa texto={estado.conclusao} aoFechar={() => revisao.fecharConclusao()} />
       )}
       {r.leituraIa !== "completa" ? <FaixaIa faltam={naoLidos(r)} /> : null}
-      {bloqueio.length ? (
-        <BloqueioCurso
-          pendencias={bloqueio}
-          conferindo={estado.trocandoCurso}
-          emLeitura={lendoAgora}
-          aoEscolher={(cnct) => void revisao.trocarCurso(cnct)}
-        />
-      ) : null}
       {estado.erro === undefined ? null : <AvisoErro erro={estado.erro} />}
       {estado.erro === undefined || estado.origemArquivoDeNovo !== "lista" || ponte === undefined ? null : (
         <Button variant="outline" className="self-start" onClick={() => void revisao.escolherArquivoDeNovo()}>
@@ -313,7 +313,7 @@ export function Leitura({
         </Button>
       )}
 
-      <div className="grid gap-6 @min-[960px]/tela:grid-cols-[15rem_minmax(0,1fr)] @min-[960px]/tela:gap-10">
+      <div className="grid gap-6 pt-2 @min-[960px]/tela:grid-cols-[15rem_minmax(0,1fr)] @min-[960px]/tela:gap-10">
         <aside className="hidden @min-[960px]/tela:block">
           <div className="sticky top-6 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-1">
             <NavTemas
@@ -326,6 +326,15 @@ export function Leitura({
           </div>
         </aside>
         <div className="flex min-w-0 flex-col gap-3">
+          {/* O curso no CNCT é causa de várias pendências: fica no topo da lista, compacto. */}
+          {bloqueio.length ? (
+            <BloqueioCurso
+              pendencias={bloqueio}
+              conferindo={estado.trocandoCurso}
+              emLeitura={lendoAgora}
+              aoEscolher={(cnct) => void revisao.trocarCurso(cnct)}
+            />
+          ) : null}
           <div className="@min-[960px]/tela:hidden">
             <SeletorTema temas={temas} tema={estado.tema} aoEscolher={(tema) => revisao.escolherTema(tema)} />
           </div>

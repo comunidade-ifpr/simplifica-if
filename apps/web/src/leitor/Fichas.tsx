@@ -10,7 +10,8 @@
  *
  * Os valores do PPC nas divergências PPC × SUAP nem sempre foram revisados: a tela marca a divergência
  * "Extraído, conferir" quando o valor saiu do texto por regra e "Precisa de revisão" quando a curadoria
- * ainda não o conferiu (outro status que não `revisado`), com o trecho de origem.
+ * ainda não o conferiu (outro status que não `revisado`), com o trecho de origem. Cada selo se explica
+ * (a dica ao passar o ponteiro, ao focar ou ao clicar), sem um parágrafo de legenda.
  */
 import {
   type CursoDoIndice,
@@ -20,11 +21,12 @@ import {
 } from "@simplifica-if/contratos-app";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Alert, AlertDescription } from "../components/ui/alert.tsx";
 import { Badge } from "../components/ui/badge.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover.tsx";
 import { useApi } from "../contexto.tsx";
 import {
   dataBr,
+  dicaDaRessalva,
   nomeAspecto,
   nomeFato,
   nomeProcesso,
@@ -35,6 +37,7 @@ import {
   ressalvaDoFato,
   valorFato,
 } from "../explorar/colecoes.ts";
+import { ICONES_TIPO } from "../explorar/icones.ts";
 import { useIndiceExplorar } from "../explorar/indice.ts";
 import { useCarga } from "./carga.ts";
 import { BotaoCodigoSuap, BotaoLink, Cabecalho, ComCarga, Fatos, LinkExterno, Secao } from "./pecas.tsx";
@@ -101,6 +104,27 @@ function ListaConsepe({
   );
 }
 
+/**
+ * O selo da ressalva de um valor do PPC ("Extraído, conferir"), que diz o que quer dizer: a dica abre ao
+ * passar o ponteiro, ao focar e ao clicar (no toque, não há ponteiro).
+ */
+function SeloRessalva({ ressalva }: { readonly ressalva: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={150}
+        render={<Badge variant="info" render={<button type="button" className="cursor-help" />} />}
+      >
+        {ressalva}
+      </PopoverTrigger>
+      <PopoverContent side="top" align="center" className="w-72 p-3 text-small">
+        {dicaDaRessalva(ressalva)}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function Linha({ rotulo, children }: { readonly rotulo: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-wrap gap-x-2 text-sm">
@@ -148,12 +172,14 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
               acoes={
                 <>
                   {d.ppc ? (
-                    <BotaoLink link={d.ppc.link} aoAbrirLink={aoAbrirLink}>
+                    <BotaoLink link={d.ppc.link} aoAbrirLink={aoAbrirLink} icone={ICONES_TIPO.ppc}>
                       Abrir o PPC
                     </BotaoLink>
                   ) : null}
                   {doIndice?.pagina_oficial ? (
-                    <LinkExterno href={doIndice.pagina_oficial}>Página do curso</LinkExterno>
+                    <LinkExterno href={doIndice.pagina_oficial} acao>
+                      Página do curso
+                    </LinkExterno>
                   ) : null}
                 </>
               }
@@ -211,10 +237,9 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                       <div>
-                        <dt className="text-muted-foreground text-micro">Código / ID</dt>
-                        <dd className="flex items-center gap-1.5 font-medium">
+                        <dt className="text-muted-foreground text-micro">Código no SUAP</dt>
+                        <dd className="font-medium">
                           {d.suap.codigo ? <span className="font-mono">{d.suap.codigo}</span> : <span>Sem código</span>}
-                          <span className="text-muted-foreground text-micro">(#{d.suap.id})</span>
                         </dd>
                       </div>
                       {d.suap.vagas !== null ? (
@@ -239,7 +264,7 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
                     </dl>
                     {d.suap.coletado_em !== null ? (
                       <p className="text-muted-foreground text-micro">
-                        Retrato coletado em {dataCurta(d.suap.coletado_em.slice(0, 10))}
+                        Dados do SUAP de {dataCurta(d.suap.coletado_em.slice(0, 10))}
                       </p>
                     ) : null}
                   </div>
@@ -257,11 +282,8 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
                             className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm"
                           >
                             <div className="min-w-0 space-y-0.5">
-                              <p className="font-medium">
-                                <span className="mr-1.5 font-mono text-muted-foreground text-small">
-                                  #{m.matriz_id}
-                                </span>
-                                <span data-conteudo>{m.descricao}</span>
+                              <p className="font-medium" data-conteudo>
+                                {m.descricao}
                               </p>
                               <p className="text-muted-foreground text-micro">
                                 Carga horária exibida: <strong>{m.ch_exibida_h} h</strong> · Estágio exigido:{" "}
@@ -313,16 +335,6 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
                   ) : null}
                   {d.fatos && d.fatos.cruzamento.length > 0 ? (
                     <>
-                      {ressalvas.size > 0 ? (
-                        <Alert variant="info">
-                          <AlertDescription>
-                            Há valores do PPC sem revisão da curadoria: os marcados “Extraído, conferir” foram tirados
-                            do texto por regra, o ano marcado “Evidência conferida por regra” teve só o trecho conferido
-                            automaticamente, e os marcados “Precisa de revisão” ainda não foram conferidos. Confira o
-                            trecho no PPC antes de afirmar uma divergência.
-                          </AlertDescription>
-                        </Alert>
-                      ) : null}
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
                           <caption className="sr-only">Comparação entre o PPC e o SUAP</caption>
@@ -372,9 +384,7 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
                                     <span className="flex flex-wrap gap-1">
                                       <Badge variant={resultado.alerta ? "warning" : "outline"}>{resultado.nome}</Badge>
                                       {doAspecto.map((ressalva) => (
-                                        <Badge key={ressalva} variant="info">
-                                          {ressalva}
-                                        </Badge>
+                                        <SeloRessalva key={ressalva} ressalva={ressalva} />
                                       ))}
                                     </span>
                                     <span className="block text-muted-foreground text-micro">{c.explicacao}</span>
@@ -397,7 +407,7 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
                           <li key={f.fato}>
                             <p>
                               <strong>{nomeFato(f.fato)}:</strong> {valorFato(f)}{" "}
-                              {ressalvas.has(f.fato) ? <Badge variant="info">{ressalvas.get(f.fato)}</Badge> : null}
+                              {ressalvas.has(f.fato) ? <SeloRessalva ressalva={ressalvas.get(f.fato)!} /> : null}
                               {f.status_curadoria === "revisado" && f.revisor ? (
                                 <span className="text-muted-foreground text-small">
                                   {" "}
@@ -527,7 +537,13 @@ export function FichaCampus({ id, aoAbrirLink }: { readonly id: string; readonly
             <Cabecalho
               tipo="Campus"
               titulo={`Campus ${d.campus.nome}`}
-              acoes={d.campus.site ? <LinkExterno href={d.campus.site}>Site do campus</LinkExterno> : null}
+              acoes={
+                d.campus.site ? (
+                  <LinkExterno href={d.campus.site} acao>
+                    Site do campus
+                  </LinkExterno>
+                ) : null
+              }
             >
               <Fatos>
                 <span>{d.cursos.length === 1 ? "1 curso na base" : `${d.cursos.length} cursos na base`}</span>

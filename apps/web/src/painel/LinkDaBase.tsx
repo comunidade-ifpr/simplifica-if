@@ -15,7 +15,7 @@ export function LinkDaBase({
   ...props
 }: { readonly link: string; readonly semDica?: boolean } & Pick<
   ComponentProps<"a">,
-  "className" | "children" | "tabIndex" | "aria-label" | "onMouseEnter" | "onFocus"
+  "className" | "children" | "tabIndex" | "aria-label" | "onMouseEnter" | "onMouseLeave" | "onFocus" | "onBlur"
 >) {
   const abrirLink = useAbrirLink();
   return (

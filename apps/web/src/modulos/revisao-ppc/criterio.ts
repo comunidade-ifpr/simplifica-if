@@ -1,14 +1,14 @@
 /**
  * Os textos da ficha de um critério (`FichaCriterio`), em linguagem de quem revisa: a criticidade, como o
- * app confere (o modo traduzido), o estado do critério neste PPC e o texto que vai à conversa ao lado na
+ * critério é conferido (o modo traduzido), o estado do critério neste PPC e o texto que vai à conversa ao lado na
  * ficha da pendência.
  */
 import {
   DESCRICAO_CRITICIDADE,
-  DESCRICAO_MODO_EXECUCAO,
   ehCriticidadeCriterio,
   type EstadoCriterio,
   type FichaCriterio,
+  type ModoExecucao,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 
 /** A criticidade da ficha (`bloqueante`, `obrigatorio`, `recomendado`) por extenso. */
@@ -31,13 +31,23 @@ function emLista(itens: ReadonlyArray<string>): string {
   return itens.length <= 1 ? (itens[0] ?? "") : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;
 }
 
-/** Como o app confere o critério, com rótulo e descrição vindos da fonte única dos modos. */
+/**
+ * Como o critério é conferido, em linguagem de quem revisa: o modo da ficha sem o nome técnico (`hibrido`,
+ * `focal`…), que é vocabulário da curadoria (`DESCRICAO_MODO_EXECUCAO`, no `kb`), não da pessoa.
+ */
+const COMO_CONFERE: Readonly<Record<ModoExecucao, string>> = {
+  hibrido: "O app confere primeiro sozinho; se não conseguir concluir, a IA lê o trecho.",
+  focal: "O app acha no PPC os trechos que tratam disso, e a IA confirma o que eles dizem.",
+  tematico: "A IA lê as seções inteiras do tema; o app confere o trecho e as normas que ela cita.",
+  transversal: "No fim da revisão, a IA compara os temas entre si, para ver se as seções combinam.",
+};
+
+/** Como o critério é conferido; no temático com seções, quais a IA lê. */
 export function comoConfere(ficha: Pick<FichaCriterio, "modo" | "secoes">): string {
-  const info = DESCRICAO_MODO_EXECUCAO[ficha.modo];
   if (ficha.modo === "tematico" && ficha.secoes.length > 0) {
-    return `${info.rotulo} — A IA julga as seções de ${emLista(ficha.secoes)}; o app confere o trecho e as normas citadas.`;
+    return `A IA lê as seções de ${emLista(ficha.secoes)}; o app confere o trecho e as normas que ela cita.`;
   }
-  return `${info.rotulo} — ${info.descricao}`;
+  return COMO_CONFERE[ficha.modo];
 }
 
 /**

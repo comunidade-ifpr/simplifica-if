@@ -6,9 +6,12 @@
  * pasta da tarefa."), igual para todas da mesma tarefa. Daqui sai a entrada principal (o que a pessoa pôs
  * no primeiro `{id}` da primeira linha do pedido do manifesto), lida pelo texto em volta dela. O pedido que
  * a pessoa editou antes de enviar, ou que o catálogo mudou depois, não casa: a lista mostra o título
- * gravado. Funções puras.
+ * gravado. O nome da conversa (`nomeDaConversa`), o objeto no título e a tarefa embaixo, é um só na lista e
+ * no cabeçalho da conversa. Funções puras.
  */
 import { RE_MARCADOR } from "@simplifica-if/contratos-app";
+import { type Catalogo, tituloDaTarefa, tituloDaTarefaDoModulo } from "../tarefas/catalogo.ts";
+import type { ItemTrabalhos } from "./itens.ts";
 
 /** A primeira linha, com os espaços juntados, como o servidor a usa no título. */
 const primeiraLinha = (texto: string) => (texto.trim().split(/\r?\n/, 1)[0] ?? "").replace(/\s+/g, " ").trim();
@@ -56,4 +59,46 @@ export function entradaDoTitulo(titulo: string, pedido: string): string | undefi
   }
   const limpa = entrada?.trim();
   return limpa === undefined || limpa === "" || limpa === CORTE ? undefined : limpa;
+}
+
+/** O título como o servidor o grava (`derivarTitulo`, `apps/server/src/Conversas.ts`): a primeira linha, até 80 caracteres. */
+export function tituloGravado(texto: string): string {
+  const linha = primeiraLinha(texto);
+  return linha.length <= TAMANHO_CORTADO ? linha : `${linha.slice(0, TAMANHO_CORTADO - 1)}${CORTE}`;
+}
+
+export interface NomeDaConversa {
+  /** A entrada principal ou o título gravado; a conversa sem mensagem não tem. É texto da pessoa, não do app. */
+  readonly titulo?: string;
+  /** O nome da tarefa da conversa aberta por um cartão (a do catálogo ou, fora dele, a que o servidor guarda). */
+  readonly tarefa?: string;
+}
+
+/**
+ * O nome de uma conversa: da aberta por um cartão, a tarefa e, no título, a entrada principal, se o título
+ * ainda é o pedido do manifesto; da livre, o título. O título da conversa que esta tela acabou de começar é
+ * a mensagem inteira (`conversa/estado.ts`), e entra aqui como o servidor o grava.
+ */
+export function nomeDaConversa(
+  conversa: { readonly titulo?: string | undefined; readonly tarefa?: string | undefined },
+  catalogo: Catalogo,
+): NomeDaConversa {
+  const titulo = tituloGravado(conversa.titulo ?? "");
+  const gravado = titulo === "" ? {} : { titulo };
+  if (conversa.tarefa === undefined || catalogo.fase !== "pronto") return gravado;
+  const tarefa = tituloDaTarefa(catalogo, conversa.tarefa);
+  if (tarefa === undefined) return gravado;
+  const abre = catalogo.tarefas.find((candidata) => candidata.id === conversa.tarefa)?.abre;
+  const entrada = abre?.tipo === "conversa" ? entradaDoTitulo(titulo, abre.pedido) : undefined;
+  return { ...gravado, ...(entrada === undefined ? {} : { titulo: entrada }), tarefa };
+}
+
+/**
+ * O nome da tarefa de um item de "Seus trabalhos", o subtítulo da linha (e a busca da lista e da paleta o
+ * contam): da conversa aberta por um cartão, a tarefa dela; do trabalho de um módulo, a tarefa que abre o
+ * módulo; da conversa livre, nada.
+ */
+export function tarefaDoItem(item: ItemTrabalhos, catalogo: Catalogo): string | undefined {
+  if (item.tipo === "conversa") return nomeDaConversa(item.conversa, catalogo).tarefa;
+  return catalogo.fase === "pronto" ? tituloDaTarefaDoModulo(catalogo, item.trabalho.modulo) : undefined;
 }
