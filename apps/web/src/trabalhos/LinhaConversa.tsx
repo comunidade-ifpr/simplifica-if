@@ -2,8 +2,10 @@
  * A linha de uma conversa gravada (`ConversasGravadas.tsx`) na lista "Seus trabalhos" da moldura
  * (`SeusTrabalhos.tsx` e, sob uma revisão, `LinhaTrabalho.tsx`): o título, a IA, a data e, quando importa, o
  * estado escrito ("Respondendo", "Pede permissão", "Resposta pronta"; o da atividade da conversa, que vale
- * mais que o estado gravado). A conversa nascida de um cartão do catálogo leva a tarefa como subtítulo e, no
- * título, a entrada principal (`trabalhos/titulo.ts`), quando o título gravado ainda é o pedido montado. Cada
+ * mais que o estado gravado). A conversa nascida de um cartão do catálogo leva o ícone de Tarefas (o do
+ * trilho), a tarefa como subtítulo e, no título, a entrada principal (`trabalhos/titulo.ts`), quando o
+ * título gravado ainda é o pedido montado; a conversa livre, o balão. É a regra das linhas que vêm de uma
+ * tarefa, a mesma do trabalho de um módulo (`LinhaTrabalho.tsx`): o objeto no título, a tarefa embaixo. Cada
  * uma abre a conversa em `/conversa?id=…`. A conversa que nasceu de outra tela (a conversa ao lado de uma
  * revisão de PPC) mostra a origem ("da revisão do PPC de Enfermagem"; "revisão apagada" depois) e, enquanto a
  * origem existe, abre nela, com a conversa no painel (`rotaDaOrigem`).
@@ -18,6 +20,7 @@ import {
   ArchiveRestoreIcon,
   EllipsisIcon,
   Maximize2Icon,
+  ListChecksIcon,
   MessageSquareTextIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -106,6 +109,13 @@ function rotuloDaConversa(
   const entrada = abre?.tipo === "conversa" ? entradaDoTitulo(conversa.titulo, abre.pedido) : undefined;
   return entrada === undefined ? { ...gravado, subtitulo } : { titulo: entrada, subtitulo, conteudo: true };
 }
+
+/** O item da tela na lista: o fundo do hover, que fica (sem barra nem borda). */
+export const CLASSE_ATUAL = "bg-accent";
+
+/** O nome da tarefa de uma conversa aberta por um cartão, do catálogo; da conversa livre, nada. */
+export const tarefaDaConversa = (conversa: ResumoConversa, catalogo: Catalogo): string | undefined =>
+  conversa.tarefa === undefined || catalogo.fase !== "pronto" ? undefined : tituloDaTarefa(catalogo, conversa.tarefa);
 
 /** As mesmas ações de uma conversa no menu de contexto (botão direito) e no menu ⋯. */
 function AcoesConversa({
@@ -217,14 +227,7 @@ export function LinhaConversa({
   return (
     <ContextMenu>
       <ContextMenuTrigger
-        render={
-          <li
-            className={cn(
-              "group flex items-start gap-1 rounded-md hover:bg-accent",
-              atual && "bg-card shadow-[inset_3px_0_0_var(--foreground)] ring-1 ring-border",
-            )}
-          />
-        }
+        render={<li className={cn("group flex items-start gap-1 rounded-md hover:bg-accent", atual && CLASSE_ATUAL)} />}
       >
         <LinkDaRota
           href={destino}
@@ -232,7 +235,11 @@ export function LinhaConversa({
           onClick={() => aoEscolher?.()}
           className="flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <MessageSquareTextIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          {conversa.tarefa === undefined ? (
+            <MessageSquareTextIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <ListChecksIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground" />
+          )}
           <span className={cn("flex min-w-0 flex-col gap-0.5 font-medium", atual && "font-semibold")}>{corpo}</span>
         </LinkDaRota>
 

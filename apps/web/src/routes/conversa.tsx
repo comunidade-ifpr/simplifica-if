@@ -5,7 +5,7 @@
  *
  * Modo Servidor (M1.9): a conversa de uma tarefa mostra as etapas da skill (✓ ◐ ○), as chamadas de
  * ferramenta ficam recolhidas em "Detalhes técnicos", cada resposta tem 👍/👎 e "Isto está errado" (o
- * relato para a curadoria, M1.12, logo abaixo da resposta), e "Pasta da tarefa" abre a aba Pasta do
+ * relato para a curadoria, M1.12, logo abaixo da resposta), e "Pasta" abre a aba Pasta do
  * painel do app, com os arquivos e o "Desfazer". O painel é do app: trocar de conversa não o fecha.
  *
  * As conversas ficam gravadas no servidor: a lista "Seus trabalhos" da moldura as mostra, e a conversa aberta fica na URL
@@ -160,7 +160,7 @@ function Compositor({ controle }: { readonly controle: ControleConversa }) {
 }
 
 /**
- * "Pasta da tarefa": abre a aba Pasta do painel na pasta desta conversa (também com outra conversa na aba
+ * "Pasta": abre a aba Pasta do painel na pasta desta conversa (também com outra conversa na aba
  * Conversar), e a fecha. Só ele assina o painel, não a conversa inteira.
  */
 function BotaoPasta({ sessao }: { readonly sessao: string | undefined }) {
@@ -174,11 +174,12 @@ function BotaoPasta({ sessao }: { readonly sessao: string | undefined }) {
       variant="outline"
       size="sm"
       aria-pressed={pastaAberta}
+      title="Os arquivos desta conversa, em Documentos/Simplifica IF"
       onClick={() =>
         pastaAberta ? painel.fechar() : sessao === undefined ? painel.mostrar("pasta") : painel.mostrarPasta(sessao)
       }
     >
-      {pastaAberta ? <FolderOpenIcon /> : <FolderIcon />} Pasta da tarefa
+      {pastaAberta ? <FolderOpenIcon /> : <FolderIcon />} Pasta
     </Button>
   );
 }

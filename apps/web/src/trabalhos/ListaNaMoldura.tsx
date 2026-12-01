@@ -11,7 +11,7 @@
  * Enquanto a continuidade decide para onde voltar (`restaurando`), a lista não aparece ao lado: não pisca
  * num estado provisório.
  *
- * O botão "Trabalhos" do trilho e ⌘B (Ctrl+B no Windows e no Linux; também no menu Ver do desktop)
+ * O botão ◧ do cabeçalho ("Seus trabalhos") e ⌘B (Ctrl+B no Windows e no Linux; também no menu Ver do desktop)
  * alternam: a lista ao lado recolhe à mão; a recolhida à mão que cabe volta ao lado; a que não cabe abre por
  * cima da tela, com sombra. Por cima, ela fecha ao escolher um item, com Esc (também com o foco fora dela),
  * com um clique fora e quando o foco sai dela para fora do trilho, com o foco de volta ao ponto de origem
@@ -47,7 +47,7 @@ export interface ColunasDaMoldura {
   readonly painelEstreito: boolean;
   /** A largura do painel encolhido em coluna; sem ela, a dele. */
   readonly larguraPainel: number | undefined;
-  /** O botão "Trabalhos" e ⌘B. */
+  /** O botão ◧ do cabeçalho e ⌘B. */
   readonly alternar: () => void;
   readonly fecharPorCima: () => void;
 }
@@ -158,7 +158,7 @@ export function ListaAoLado({ id }: { readonly id: string }) {
  * A lista por cima da tela, da borda esquerda da linha, com sombra e um véu leve sobre a tela e o painel.
  * Ao abrir, o foco vem à lista (ou à alça, `focarAlca`, quando ela veio de um ajuste); ao fechar, volta para
  * onde estava, se ainda está na tela e o foco não foi para outro lugar no meio tempo (a caixa do Início,
- * depois de "+ Novo pedido").
+ * depois de "+ Novo").
  */
 export function ListaPorCima({
   id,
@@ -189,7 +189,7 @@ export function ListaPorCima({
     };
   }, []);
 
-  // Um clique fora fecha, salvo no próprio botão "Trabalhos" (que alterna), num menu ou com um diálogo aberto
+  // Um clique fora fecha, salvo no próprio botão ◧ do cabeçalho (que alterna), num menu ou com um diálogo aberto
   // (o ⋯ de uma conversa, a confirmação de apagar, a paleta).
   // Esc fecha, também com o foco fora da lista; o de um menu ou de um diálogo (o da lista, num portal) não.
   useEffect(() => {
@@ -212,7 +212,7 @@ export function ListaPorCima({
     };
   }, [aoFechar]);
 
-  // O foco que sai para fora da lista e do trilho (Tab, um atalho que foca outra coisa) fecha a lista sem
+  // O foco que sai para fora da lista, do trilho e do botão ◧ (Tab, um atalho que foca outra coisa) fecha a lista sem
   // trazê-lo de volta. O que vai a um menu ou diálogo dela, ao corpo da página (o clique fora cuida dele) ou
   // some com a janela, não. Confere-se depois da troca, com o foco já no destino: o foco que só passa por
   // fora e volta (o `StrictMode` montando duas vezes) não fecha.
@@ -220,7 +220,8 @@ export function ListaPorCima({
     queueMicrotask(() => {
       const destino = document.activeElement;
       if (destino === null || destino === document.body || caixa.current?.contains(destino) !== false) return;
-      if (emCamada(destino) || destino.closest("[data-trilho]") !== null || haDialogoAberto()) return;
+      if (emCamada(destino) || destino.closest("[data-trilho], [data-botao-trabalhos]") !== null || haDialogoAberto())
+        return;
       aoFechar();
     });
   };

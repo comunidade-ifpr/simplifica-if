@@ -49,6 +49,14 @@ export function tituloDaTarefa(
   );
 }
 
+/** O título da tarefa que abre o módulo do app `modulo` (o subtítulo dos trabalhos dele na lista). */
+export function tituloDaTarefaDoModulo(
+  catalogo: { readonly tarefas: ReadonlyArray<Tarefa> },
+  modulo: string,
+): string | undefined {
+  return catalogo.tarefas.find((tarefa) => tarefa.abre.tipo === "modulo" && tarefa.abre.modulo === modulo)?.titulo;
+}
+
 export type Catalogo =
   | { readonly fase: "carregando" }
   | {

@@ -1,6 +1,6 @@
 /**
  * A lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisões 3 a 9 e 12), na moldura, entre o trilho e a
- * tela: "+ Novo pedido" no alto (leva ao Início com o foco na caixa, `novoPedido.ts`) e os itens nos grupos
+ * tela: "+ Novo" no alto (leva ao Início com o foco na caixa, `novoPedido.ts`) e os itens nos grupos
  * Hoje, Esta semana e Antes (`grupos.ts`): os trabalhos dos módulos (a revisão de PPC, `LinhaTrabalho`), com
  * as conversas que nasceram deles embaixo, e as outras conversas (`LinhaConversa`: o estado escrito, a
  * tarefa de subtítulo e a origem), separados entre ativos e arquivados por `separarTrabalhos`.
@@ -18,7 +18,7 @@
  */
 import type { Atividade, ResumoConversa } from "@simplifica-if/contratos-app";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { ArchiveIcon, ArrowLeftIcon, PlusIcon } from "lucide-react";
+import { ArchiveIcon, ArrowLeftIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ApagarConversas, type ConversaParaApagar } from "../apagar/ApagarConversas.tsx";
 import { DialogoApagar } from "../apagar/DialogoApagar.tsx";
@@ -26,10 +26,12 @@ import { AvisoErro } from "../components/AvisoErro.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi } from "../contexto.tsx";
+import { tituloDaTarefaDoModulo } from "../tarefas/catalogo.ts";
 import { useConversaDaTela, useConversasGravadas } from "./ConversasGravadas.tsx";
 import { agruparPorData, ANTES_A_MAIS, ANTES_INICIAL, ROTULOS_GRUPO } from "./grupos.ts";
 import {
   type ApagamentoDeTrabalho,
+  buscarNaLista,
   chaveDoItem,
   filhasAparecem,
   type ItemTrabalhos,
@@ -37,7 +39,7 @@ import {
   separarTrabalhos,
   type TrabalhoDeModulo,
 } from "./itens.ts";
-import { estadoDaCarga, LinhaConversa } from "./LinhaConversa.tsx";
+import { estadoDaCarga, LinhaConversa, tarefaDaConversa } from "./LinhaConversa.tsx";
 import { LinhaTrabalho } from "./LinhaTrabalho.tsx";
 import { estadoNovoPedido } from "./novoPedido.ts";
 
@@ -65,7 +67,7 @@ export function SeusTrabalhos({
   ref,
   aoEscolher,
 }: {
-  /** O id da `nav`, que o botão "Trabalhos" do trilho controla. */
+  /** O id da `nav`, que o botão ◧ do cabeçalho controla. */
   readonly id: string;
   readonly ref?: Ref<HTMLElement>;
   /** Um item escolhido (a lista por cima se fecha). */
@@ -76,11 +78,22 @@ export function SeusTrabalhos({
   const roteador = useRouter();
   const noInicio = useRouterState({ select: (s) => s.location.pathname === "/" });
   const local = useRouterState({ select: (s) => s.location.href });
-  const { lista, trabalhos, agora, atividades, atividadesPorRota, rotasEmAndamento, escolhas, escolher, recarregar } =
-    useConversasGravadas();
+  const {
+    lista,
+    trabalhos,
+    agora,
+    atividades,
+    atividadesPorRota,
+    rotasEmAndamento,
+    escolhas,
+    escolher,
+    recarregar,
+    catalogo,
+  } = useConversasGravadas();
   const daTela = useConversaDaTela();
   const [limiteAntes, setLimiteAntes] = useState(ANTES_INICIAL);
   const [vendoArquivados, setVendoArquivados] = useState(false);
+  const [consulta, setConsulta] = useState("");
   const [erroAcao, setErroAcao] = useState<MensagemErro | undefined>(undefined);
   const [apagandoConversas, setApagandoConversas] = useState<ReadonlyArray<ConversaParaApagar> | null>(null);
   const [apagandoTrabalho, setApagandoTrabalho] = useState<TrabalhoDeModulo | null>(null);
@@ -146,17 +159,26 @@ export function SeusTrabalhos({
   };
 
   const itensDaVista = mostrandoArquivados ? arquivados : ativos;
+  // A busca vale para a lista em aberto; com ela, "Antes" mostra tudo o que casou.
+  const buscando = !mostrandoArquivados && consulta.trim() !== "";
   const grupos = agruparPorData(
-    itensDaVista.map((item): ItemNaLista => {
+    // O nome da tarefa (o subtítulo da linha) também conta na busca: "revisar" acha as revisões.
+    buscarNaLista(itensDaVista, buscando ? consulta : "", (item) =>
+      item.tipo === "conversa"
+        ? tarefaDaConversa(item.conversa, catalogo)
+        : catalogo.fase === "pronto"
+          ? tituloDaTarefaDoModulo(catalogo, item.trabalho.modulo)
+          : undefined,
+    ).map(({ item, pelasFilhas }): ItemNaLista => {
       if (item.tipo === "conversa") return item;
       const atual = rotaAberta(local, item.trabalho.rota);
       const forcadas = item.filhas.some((filha) => filha.id === daTela || pedeAtencao(atividades.get(filha.id)));
-      const filhasAVista = filhasAparecem({ naTela: atual, forcadas }, escolhas.get(item.trabalho.id));
+      const filhasAVista = pelasFilhas || filhasAparecem({ naTela: atual, forcadas }, escolhas.get(item.trabalho.id));
       return { ...item, atual, filhasAVista };
     }),
     (item) => item.usadoEm,
     agora,
-    limiteAntes,
+    buscando ? Number.POSITIVE_INFINITY : limiteAntes,
   );
 
   const arquivarConversa = (conversa: ResumoConversa, arquivar: boolean) => {
@@ -199,12 +221,12 @@ export function SeusTrabalhos({
   const carga =
     lista.fase === "pronta" && trabalhos.length > 0
       ? undefined
-      : estadoDaCarga(lista, <p className="px-2.5 text-muted-foreground text-sm">Nenhum trabalho ainda.</p>);
+      : estadoDaCarga(lista, <p className="px-2.5 pt-2 text-muted-foreground text-sm">Nada por aqui ainda.</p>);
 
   const vaziaAtiva =
     carga === undefined && !mostrandoArquivados && ativos.length === 0 ? (
-      <p className="px-2.5 text-muted-foreground text-sm">
-        {arquivados.length > 0 ? "Nenhum trabalho em aberto." : "Nenhum trabalho ainda."}
+      <p className="px-2.5 pt-2 text-muted-foreground text-sm">
+        {arquivados.length > 0 ? "Nada em aberto." : "Nada por aqui ainda."}
       </p>
     ) : undefined;
 
@@ -241,10 +263,45 @@ export function SeusTrabalhos({
         </>
       ) : (
         <>
-          <div className="px-2.5 pt-3">
+          {/* A busca na lista à esquerda, como a do T3 Code; "Novo" pequeno, à direita, com sombra de botão. */}
+          <div className="flex items-center gap-1.5 px-2.5 pt-3 pb-1">
+            {ativos.length > 0 ? (
+              <label className="flex h-7 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-md px-1.5 text-muted-foreground focus-within:bg-background focus-within:ring-1 focus-within:ring-ring hover:bg-accent/60">
+                <SearchIcon aria-hidden className="size-3.5 shrink-0" />
+                <input
+                  type="search"
+                  value={consulta}
+                  onChange={(evento) => setConsulta(evento.target.value)}
+                  onKeyDown={(evento) => {
+                    // Esc limpa a busca; com ela vazia, segue adiante (fecha a lista por cima).
+                    if (evento.key !== "Escape" || consulta === "") return;
+                    evento.preventDefault();
+                    setConsulta("");
+                  }}
+                  placeholder="Buscar na lista"
+                  aria-label="Buscar na lista"
+                  className="min-w-0 flex-1 bg-transparent text-foreground text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+                />
+                {consulta === "" ? null : (
+                  <button
+                    type="button"
+                    aria-label="Limpar a busca"
+                    title="Limpar a busca"
+                    className="rounded-sm p-0.5 hover:text-foreground"
+                    onClick={() => setConsulta("")}
+                  >
+                    <XIcon aria-hidden className="size-3.5" />
+                  </button>
+                )}
+              </label>
+            ) : (
+              <span className="flex-1" />
+            )}
             <Button
               variant="outline"
-              className="w-full justify-start"
+              size="xs"
+              className="px-2.5 shadow-sm hover:shadow"
+              title="Começar no Início: uma pergunta ou uma tarefa"
               onClick={() => {
                 aoEscolher?.();
                 void navegar({
@@ -254,10 +311,11 @@ export function SeusTrabalhos({
                 });
               }}
             >
-              <PlusIcon /> Novo pedido
+              <PlusIcon /> Novo
             </Button>
           </div>
-          <h2 id={idTitulo} className="px-4 pt-4 pb-1 font-semibold text-small">
+          {/* Sem título à vista: "Novo" e a lista, agrupada por data, se explicam. O nome fica para o leitor de tela. */}
+          <h2 id={idTitulo} className="sr-only">
             Seus trabalhos
           </h2>
         </>
@@ -271,6 +329,11 @@ export function SeusTrabalhos({
         )}
         {carga ?? vaziaAtiva ?? (
           <>
+            {buscando && grupos.length === 0 ? (
+              <p role="status" className="px-2.5 pt-2 text-muted-foreground text-sm">
+                Nada encontrado.
+              </p>
+            ) : null}
             {grupos.map(({ grupo, itens, ocultos }) => (
               <section key={grupo} aria-labelledby={`${idTitulo}-${grupo}`} className="flex flex-col">
                 <h3 id={`${idTitulo}-${grupo}`} className="px-2.5 pt-2 pb-1 text-muted-foreground text-micro">
@@ -385,6 +448,7 @@ export function SeusTrabalhos({
             className="w-full justify-between text-muted-foreground"
             onClick={() => {
               setVendoArquivados(true);
+              setConsulta("");
               setErroAcao(undefined);
               setLimiteAntes(ANTES_INICIAL);
             }}

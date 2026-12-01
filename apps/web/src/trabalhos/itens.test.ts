@@ -2,6 +2,7 @@ import type { ResumoConversa } from "@simplifica-if/contratos-app";
 import { assert, describe, it } from "@effect/vitest";
 import { agruparPorData, ANTES_INICIAL } from "./grupos.ts";
 import {
+  buscarNaLista,
   chaveDoItem,
   filhasAparecem,
   type ItemTrabalhos,
@@ -28,7 +29,7 @@ const conversa = (id: string, data: string, rota?: string | null): ResumoConvers
 
 const trabalho = (id: string, data: string): TrabalhoDeModulo => ({
   id: `revisao-ppc:${id}`,
-  tipo: "documento",
+  modulo: "revisao-ppc",
   titulo: `PPC ${id}`,
   rota: `/revisao-ppc?id=${id}`,
   usadoEm: data,
@@ -205,5 +206,44 @@ describe("filhasAparecem", () => {
   it("fechadas à mão; uma conversa dele aberta na tela cheia: aparecem", () => {
     assert.isFalse(filhasAparecem(fora, false));
     assert.isTrue(filhasAparecem({ naTela: false, forcadas: true }, false));
+  });
+});
+
+describe("buscarNaLista", () => {
+  const { ativos } = separarTrabalhos(
+    [{ ...trabalho("a", dia(1)), titulo: "Técnico em Enfermagem", arquivo: "PPC Enfermagem.docx" }],
+    [
+      { ...conversa("livre", dia(0)), titulo: "Qual a carga horária do estágio?" },
+      { ...conversa("da-a", dia(2), "/revisao-ppc?id=a"), titulo: "Sobre a bibliografia básica" },
+    ],
+  );
+  const chaves = (consulta: string) =>
+    buscarNaLista(ativos, consulta).map(({ item, pelasFilhas }) => [chaveDoItem(item), pelasFilhas]);
+
+  it("a consulta vazia (ou só de espaços) não filtra", () => {
+    assert.deepStrictEqual(chaves("  "), [
+      ["trabalho:revisao-ppc:a", false],
+      ["conversa:livre", false],
+    ]);
+  });
+
+  it("todas as palavras, sem diferença de acento nem de maiúscula", () => {
+    assert.deepStrictEqual(chaves("HORARIA estagio"), [["conversa:livre", false]]);
+    assert.deepStrictEqual(chaves("tecnico enfermagem"), [["trabalho:revisao-ppc:a", false]]);
+    assert.deepStrictEqual(chaves("carga enfermagem"), []);
+  });
+
+  it("o nome da tarefa conta, junto com o título", () => {
+    const tarefaDe = (item: ItemTrabalhos) => (item.tipo === "trabalho" ? "Revisar um PPC" : undefined);
+    const achados = (consulta: string) =>
+      buscarNaLista(ativos, consulta, tarefaDe).map(({ item }) => chaveDoItem(item));
+    assert.deepStrictEqual(achados("revisar"), ["trabalho:revisao-ppc:a"]);
+    assert.deepStrictEqual(achados("revisar enfermagem"), ["trabalho:revisao-ppc:a"]);
+    assert.deepStrictEqual(achados("revisar estagio"), []);
+  });
+
+  it("o trabalho aparece pelo arquivo e pelo título de uma conversa dele", () => {
+    assert.deepStrictEqual(chaves(".docx"), [["trabalho:revisao-ppc:a", false]]);
+    assert.deepStrictEqual(chaves("bibliografia"), [["trabalho:revisao-ppc:a", true]]);
   });
 });

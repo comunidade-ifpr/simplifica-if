@@ -7,9 +7,7 @@
  */
 import type { ResumoConversa } from "@simplifica-if/contratos-app";
 import type { NotaApagar, TextosApagar } from "../apagar/textos.ts";
-
-/** O que o ícone do trabalho mostra: `documento` (a revisão de um PPC). */
-export type TipoTrabalho = "documento";
+import { normalizar } from "../explorar/normalizar.ts";
 
 /** O que o diálogo de apagar precisa para apagar um trabalho de módulo sem o núcleo conhecer o módulo. */
 export interface ApagamentoDeTrabalho {
@@ -24,9 +22,15 @@ export interface ApagamentoDeTrabalho {
 export interface TrabalhoDeModulo {
   /** Único entre os trabalhos de todos os módulos (`revisao-ppc:<id>`). */
   readonly id: string;
-  readonly tipo: TipoTrabalho;
+  /**
+   * O módulo do app que abriu o trabalho (`revisao-ppc`): a linha acha no catálogo a tarefa que o abre, cujo
+   * nome vai de subtítulo, como o da conversa aberta por um cartão.
+   */
+  readonly modulo: string;
+  /** O objeto da tarefa: o curso do PPC ou, sem ele, o nome do arquivo. */
   readonly titulo: string;
-  readonly subtitulo?: string | undefined;
+  /** O nome do arquivo, na dica da linha, quando o título é outro (o curso). */
+  readonly arquivo?: string | undefined;
   /** Para onde o clique leva; a mesma rota que a origem das conversas dele grava. Opaca para o núcleo. */
   readonly rota: string;
   /** O último uso (ISO 8601). */
@@ -168,3 +172,35 @@ export interface MotivosFilhas {
  */
 export const filhasAparecem = (motivos: MotivosFilhas, escolha: boolean | undefined): boolean =>
   motivos.forcadas || (escolha ?? motivos.naTela);
+
+/** O que a busca da lista achou num item: ele aparece e, se é um trabalho, se foi por uma conversa dele. */
+export interface Achado<T extends ItemTrabalhos = ItemTrabalhos> {
+  readonly item: T;
+  /** Só um trabalho: a busca casou o título de uma conversa dele, que então aparece aberta. */
+  readonly pelasFilhas: boolean;
+}
+
+/**
+ * A busca da lista ("Buscar na lista"): os itens cujo título e nome da tarefa (`tarefaDe`, o subtítulo da
+ * linha), juntos, têm todas as palavras da consulta, sem diferença de acento nem de maiúscula. Um trabalho
+ * conta também o arquivo, e aparece pelo título de uma conversa dele, com todas elas, para não sumir a
+ * conversa ao lado da que casou. A consulta vazia não filtra.
+ */
+export function buscarNaLista<T extends ItemTrabalhos>(
+  itens: ReadonlyArray<T>,
+  consulta: string,
+  tarefaDe: (item: T) => string | undefined = () => undefined,
+): ReadonlyArray<Achado<T>> {
+  const palavras = normalizar(consulta).split(/\s+/).filter(Boolean);
+  if (palavras.length === 0) return itens.map((item) => ({ item, pelasFilhas: false }));
+  const casa = (...textos: ReadonlyArray<string | undefined>) => {
+    const alvo = normalizar(textos.filter(Boolean).join(" "));
+    return alvo !== "" && palavras.every((palavra) => alvo.includes(palavra));
+  };
+  return itens.flatMap((item): ReadonlyArray<Achado<T>> => {
+    const tarefa = tarefaDe(item);
+    if (item.tipo === "conversa") return casa(item.conversa.titulo, tarefa) ? [{ item, pelasFilhas: false }] : [];
+    if (casa(item.trabalho.titulo, item.trabalho.arquivo, tarefa)) return [{ item, pelasFilhas: false }];
+    return item.filhas.some((filha) => casa(filha.titulo)) ? [{ item, pelasFilhas: true }] : [];
+  });
+}

@@ -75,7 +75,7 @@ export function CaixaPedido({
   readonly linhas?: number;
   /**
    * Ao montar, o foco vai ao campo, com o cursor no fim do texto (o pedido que veio pronto do Explorar). Um
-   * token leva o foco de novo cada vez que muda ("+ Novo pedido" com o Início já aberto).
+   * token leva o foco de novo cada vez que muda ("+ Novo" com o Início já aberto).
    */
   readonly focar?: boolean | string | undefined;
   readonly className?: string;

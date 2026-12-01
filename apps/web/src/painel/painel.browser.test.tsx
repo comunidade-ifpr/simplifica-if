@@ -167,12 +167,17 @@ it("tela estreita, pelo teclado e pelo mouse: a paleta, a busca no texto, a alç
   await expect.element(painel).not.toBeInTheDocument();
   await expect.element(linha).toHaveFocus();
 
-  // "Buscar na base" do painel manda o resultado ao Ler, também fora de uma tela de trabalho.
+  // Fora da janela compacta, o painel não repete a busca do cabeçalho do app; ⇧↵ manda o resultado ao Ler.
   await userEvent.keyboard("{Control>}\\{/Control}");
-  await painel.getByRole("button", { name: "Buscar na base" }).click();
+  await expect.element(painel).toBeVisible();
+  expect(painel.getByRole("button", { name: "Buscar na base" }).query()).toBeNull();
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Buscar na base/ })
+    .click();
   await campo.fill("Res. 2/2026");
-  await expect.element(dialogo.getByText("↵ abre ao lado · ⇧↵ na tela")).toBeVisible();
-  await userEvent.keyboard("{Enter}");
+  await expect.element(dialogo.getByText("↵ abre na tela · ⇧↵ ao lado")).toBeVisible();
+  await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
   await expect.element(painel.getByRole("heading", { level: 2, name: "Resolução CNE/CP nº 2/2026" })).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/explorar/normas");
 
@@ -306,7 +311,7 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
   const trabalhos = page.getByRole("navigation", { name: "Seus trabalhos" });
   await expect.element(trabalhos).not.toBeInTheDocument();
   await userEvent.keyboard(NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}");
-  await trabalhos.getByRole("button", { name: "Novo pedido" }).click();
+  await trabalhos.getByRole("button", { name: "Novo", exact: true }).click();
   await page.getByRole("textbox", { name: "O que você precisa hoje?" }).fill("Quais normas tratam do estágio?");
   await page.getByRole("button", { name: "Enviar" }).click();
   await expect
@@ -314,11 +319,13 @@ it("conversa: os chips abrem no painel do app, que fica aberto ao trocar de conv
     .toBeVisible();
   await expect.element(abaNorma()).toHaveAttribute("title", "Res. CNE/CP 2/2026, art. 28, XVIII");
 
-  // "Pasta da tarefa" abre a aba Pasta, com a pasta da conversa da tela.
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  // "Pasta" abre a aba Pasta, com a pasta da conversa da tela.
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   const pasta = page.getByRole("tabpanel", { name: "Pasta" });
   await expect.element(pasta.getByText("Documentos › Simplifica IF › Quais normas tratam do estágio")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Pasta da tarefa" })).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .element(page.getByRole("button", { name: "Pasta", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
   // trocar de conversa pela lista troca a pasta, e o painel fica
   await userEvent.keyboard(NO_MAC ? "{Meta>}b{/Meta}" : "{Control>}b{/Control}");
   await trabalhos.getByRole("link", { name: /Abra no leitor o que a DCN pede/ }).click();

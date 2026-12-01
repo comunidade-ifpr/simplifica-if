@@ -154,7 +154,7 @@ it("Conversa: aprovação, link ifpr:// no painel, interromper e nova conversa",
 
   // A conversa ficou gravada: a lista "Seus trabalhos" (por cima, na janela estreita) a reabre, com o histórico.
   await page.viewport(1000, 800);
-  await page.getByRole("navigation", { name: "Lugares do app" }).getByRole("button", { name: "Trabalhos" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Seus trabalhos" }).click();
   await page
     .getByRole("navigation", { name: "Seus trabalhos" })
     .getByRole("link", { name: /Pode escrever um resumo da DCN\?/ })
@@ -260,7 +260,7 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
 
   // A pasta da tarefa: o que entrou, o que a IA gravou, Abrir e Mostrar na pasta.
   // Ela abre na aba Pasta do painel do app.
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   const pasta = page.getByRole("tabpanel", { name: "Pasta" });
   const trouxe = pasta.getByRole("region", { name: "Você trouxe" });
   await expect.element(trouxe.getByText("parecer.md")).toBeVisible();
@@ -272,9 +272,9 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
     `${servidor.pastaTrabalhos}/Conferir a fundamentação normativa/rodar.command`,
     "echo oi\n",
   );
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   await expect.element(pasta).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   await expect.element(pasta.getByRole("button", { name: "Mostrar rodar.command na pasta" })).toBeVisible();
   await expect.element(pasta.getByRole("button", { name: "Abrir rodar.command" })).not.toBeInTheDocument();
   await pasta.getByRole("button", { name: "Mostrar relatorio.md na pasta" }).click();
@@ -289,10 +289,9 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await pasta.getByRole("button", { name: "Desfazer o que a IA fez nesta pasta" }).click();
   const confirmacao = pasta.getByRole("group", { name: "Desfazer o que a IA fez nesta pasta?" });
   await expect.element(confirmacao).toBeVisible();
-  // Com o painel aberto, a lista "Seus trabalhos" recolheu: o botão "Trabalhos" do trilho a abre por cima.
+  // Com o painel aberto, a lista "Seus trabalhos" recolheu: o botão ◧ do cabeçalho a abre por cima.
   const conversas = page.getByRole("navigation", { name: "Seus trabalhos" });
-  const abrirTrabalhos = () =>
-    page.getByRole("navigation", { name: "Lugares do app" }).getByRole("button", { name: "Trabalhos" }).click();
+  const abrirTrabalhos = () => page.getByRole("banner").getByRole("button", { name: "Seus trabalhos" }).click();
   await abrirTrabalhos();
   await conversas.getByRole("link", { name: /Pode escrever um resumo da DCN/ }).click();
   await expect
@@ -315,9 +314,9 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   // A pessoa edita o relatório fora da conversa: a confirmação avisa e só o desfaz se ela marcar.
   const relatorio = abrirArquivoTarefa.mock.calls[0]![0];
   await editarArquivoDeTarefa(relatorio, "# Relatório\n\nCom a minha revisão.\n");
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   await expect.element(pasta).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   await pasta.getByRole("button", { name: "Desfazer o que a IA fez nesta pasta" }).click();
   await expect
     .element(confirmacao.getByText(/Este arquivo também foi mudado fora da conversa depois: relatorio\.md/))
@@ -467,7 +466,7 @@ it("Modo Servidor: a caixa do Início abre uma conversa numa pasta nova", async 
   await expect.element(mensagens.getByText("Quais normas tratam do estágio?")).toBeVisible();
   // Sem tarefa de skill, nada de etapas; a pasta existe, vazia, com o nome do pedido.
   await expect.element(mensagens.getByRole("region", { name: /^Etapas/ })).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   await expect.element(page.getByText("Documentos › Simplifica IF › Quais normas tratam do estágio")).toBeVisible();
   await expect.element(page.getByText("A pasta está vazia.")).toBeVisible();
 });
@@ -1006,9 +1005,13 @@ it("Barra de título: no desktop (macOS), o cabeçalho arrasta a janela e abre e
   expect(estilo.getPropertyValue("-webkit-app-region")).toBe("drag");
   expect(header.getBoundingClientRect().height).toBe(ALTURA_BARRA_TITULO);
   expect(estilo.paddingLeft).toBe("88px");
-  // Os links recebem o clique e o foco.
+  // O botão ◧ (logo depois dos semáforos) e os links recebem o clique e o foco.
+  const lista = header.querySelector("[data-botao-trabalhos]")!;
+  expect(getComputedStyle(lista).getPropertyValue("-webkit-app-region")).toBe("no-drag");
   const logo = header.querySelector("a")!;
   expect(getComputedStyle(logo).getPropertyValue("-webkit-app-region")).toBe("no-drag");
+  await userEvent.tab();
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Seus trabalhos");
   await userEvent.tab();
   expect(document.activeElement?.querySelector("img")?.alt).toBe("Simplifica IF");
 

@@ -102,7 +102,8 @@ it("do chip ao dispositivo destacado, copiar citação, navegar entre normas e a
   // Nada em inglês nem jargão no leitor (M1.14).
   expect(achadosDaTela()).toEqual([]);
 
-  // Pelas relações, a norma revogada: outro selo; voltar e avançar.
+  // Pelas relações, a norma revogada: outro selo; voltar e avançar. No painel estreito, elas vêm recolhidas.
+  await norma.getByText(/^Relações com outras normas \(\d+\)$/).click();
   const relacoes = norma.getByRole("region", { name: "Relações com outras normas" });
   await relacoes.getByRole("button", { name: "Res. CNE/CP 1/2021" }).click();
   const anterior = painel.getByRole("article", { name: "Norma" });

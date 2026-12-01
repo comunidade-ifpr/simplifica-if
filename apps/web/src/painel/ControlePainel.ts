@@ -180,7 +180,7 @@ export interface EstadoPainel {
   /** A lista "Seus trabalhos" recolhida à mão: não volta ao lado sozinha quando há espaço. */
   readonly listaRecolhida: boolean;
   readonly conversa: ConversaDoPainel;
-  /** A conversa cuja pasta a aba Pasta mostra, quando alguém a pediu ("Pasta da tarefa" da tela cheia). */
+  /** A conversa cuja pasta a aba Pasta mostra, quando alguém a pediu ("Pasta" da tela cheia). */
   readonly pastaDe?: string;
 }
 

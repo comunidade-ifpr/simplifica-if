@@ -1,7 +1,8 @@
 /**
- * Um trabalho de módulo na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisões 4 a 6): o ícone do
- * tipo, o título, o subtítulo e o estado escrito pela atividade da rota dele ("IA: 7 de 12 partes"); o clique
- * leva à rota. O botão direito (menu de contexto) e o ⋯ no hover oferecem "Arquivar" / "Desarquivar" e
+ * Um trabalho de módulo na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisões 4 a 6): o ícone de
+ * Tarefas (o do trilho), o objeto no título (o curso do PPC), o nome da tarefa que abre o módulo de
+ * subtítulo (do catálogo, como na conversa aberta por um cartão), o arquivo na dica e o estado escrito pela
+ * atividade da rota dele ("IA: 7 de 12 partes"); o clique leva à rota. O botão direito (menu de contexto) e o ⋯ no hover oferecem "Arquivar" / "Desarquivar" e
  * "Apagar…", sobre o cabeçalho do trabalho (as conversas filhas embaixo têm o próprio menu).
  *
  * Embaixo, as conversas que nasceram dele, recuadas numa lista aninhada, quando aparecem (`filhasAparecem`),
@@ -14,7 +15,7 @@ import {
   ArchiveRestoreIcon,
   ChevronRightIcon,
   EllipsisIcon,
-  FileTextIcon,
+  ListChecksIcon,
   Trash2Icon,
 } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
@@ -29,10 +30,10 @@ import {
 } from "../components/ui/context-menu.tsx";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/menu.tsx";
 import { cn } from "../lib/utils.ts";
-import type { TipoTrabalho, TrabalhoDeModulo } from "./itens.ts";
-import { EstadoEscrito, estadoDaAtividade, LinhaConversa } from "./LinhaConversa.tsx";
-
-const ICONES: Readonly<Record<TipoTrabalho, typeof FileTextIcon>> = { documento: FileTextIcon };
+import { tituloDaTarefaDoModulo } from "../tarefas/catalogo.ts";
+import { useConversasGravadas } from "./ConversasGravadas.tsx";
+import type { TrabalhoDeModulo } from "./itens.ts";
+import { CLASSE_ATUAL, EstadoEscrito, estadoDaAtividade, LinhaConversa } from "./LinhaConversa.tsx";
 
 const contagem = (n: number) => (n === 1 ? "1 conversa" : `${n} conversas`);
 
@@ -109,7 +110,8 @@ export function LinhaTrabalho({
   const id = useId();
   const idFilhas = `${id}-filhas`;
   const idTitulo = `${id}-titulo`;
-  const Icone = ICONES[trabalho.tipo];
+  const { catalogo } = useConversasGravadas();
+  const tarefa = catalogo.fase === "pronto" ? tituloDaTarefaDoModulo(catalogo, trabalho.modulo) : undefined;
   const botao = useRef<HTMLButtonElement>(null);
   // O foco está numa conversa da lista aninhada (fica `true` se ela some com o foco dentro).
   const focoNasFilhas = useRef(false);
@@ -128,17 +130,17 @@ export function LinhaTrabalho({
   const temAcoes = aoArquivarTrabalho !== undefined || aoApagarTrabalho !== undefined;
   const corpo: ReactNode = (
     <>
-      <Icone aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground" />
+      <ListChecksIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground" />
       <span className={cn("flex min-w-0 flex-col gap-0.5 font-semibold", atual && "font-bold")}>
-        {/* O título e o subtítulo trazem o nome do arquivo, que é da pessoa. */}
+        {/* O título pode ser o nome do arquivo, que é da pessoa. */}
         <span id={idTitulo} className="truncate" data-conteudo>
           {trabalho.titulo}
         </span>
-        {trabalho.subtitulo === undefined && estado === undefined ? null : (
+        {tarefa === undefined && estado === undefined ? null : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 font-normal text-muted-foreground text-micro">
-            {trabalho.subtitulo === undefined ? null : (
-              <span className="max-w-full truncate" data-conteudo>
-                {trabalho.subtitulo}
+            {tarefa === undefined ? null : (
+              <span className="max-w-full truncate text-foreground/80" data-tarefa-do-trabalho>
+                {tarefa}
               </span>
             )}
             {estado === undefined ? null : <EstadoEscrito estado={estado} />}
@@ -158,6 +160,8 @@ export function LinhaTrabalho({
       <LinkDaRota
         href={trabalho.rota}
         aria-current={atual ? "page" : undefined}
+        // O arquivo, que saiu da linha, fica na dica.
+        title={trabalho.arquivo}
         onClick={() => aoEscolher?.()}
         className="flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -187,10 +191,7 @@ export function LinhaTrabalho({
       ) : null}
     </>
   );
-  const classeCabecalho = cn(
-    "group flex items-start gap-1 rounded-md hover:bg-accent",
-    atual && "bg-card shadow-[inset_3px_0_0_var(--foreground)] ring-1 ring-border",
-  );
+  const classeCabecalho = cn("group flex items-start gap-1 rounded-md hover:bg-accent", atual && CLASSE_ATUAL);
   return (
     <li className="flex flex-col" data-trabalho={trabalho.id}>
       {temAcoes ? (

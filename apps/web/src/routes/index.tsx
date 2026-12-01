@@ -2,7 +2,7 @@
  * Início do Modo Servidor (M1.9), a tela de começar (`docs/plans/navegacao.md`, decisão 9): a linha do perfil
  * ("Função · Campus", M1.8) e a data da base, a pergunta "O que você precisa hoje?" com a caixa de pedido
  * (`CaixaPedido`, com anexo e a escolha da IA) e os atalhos "Ou comece por" (Tarefas, Explorar). O que está
- * em curso fica na lista "Seus trabalhos", ao lado em toda tela. "+ Novo pedido", da lista, traz o foco à
+ * em curso fica na lista "Seus trabalhos", ao lado em toda tela. "+ Novo", da lista, traz o foco à
  * caixa (`trabalhos/novoPedido.ts`). No primeiro uso (aviso não aceito ou boas-vindas por ver), leva às
  * boas-vindas; ao reabrir o app, espera a continuidade decidir para onde voltar, sem piscar.
  *
@@ -106,7 +106,7 @@ function PedidoDoInicio() {
   const [ia, setIa] = useState<EscolhaDaIa>(() => ({ provider: conversas.ultimaIa() }));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<MensagemErro>();
-  // "+ Novo pedido", da lista "Seus trabalhos": o foco vem à caixa, também com o Início já aberto.
+  // "+ Novo", da lista "Seus trabalhos": o foco vem à caixa, também com o Início já aberto.
   const novoPedido = useRouterState({ select: (s) => tokenDoNovoPedido(s.location.state) });
 
   const enviar = async () => {

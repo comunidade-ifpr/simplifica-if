@@ -13,6 +13,7 @@ import { Input } from "../components/ui/input.tsx";
 import { cn } from "../lib/utils.ts";
 import { useEmLeitura } from "./emLeitura.ts";
 import { useInstanciaLeitor } from "./instancia.ts";
+import { Resumo } from "./pecas.tsx";
 import {
   artigoPedido,
   conteudoDoIndice,
@@ -143,8 +144,8 @@ export function Sumario({
 
   if (modo === "recolhido") {
     return (
-      <details className="rounded-md border border-border p-2 text-sm @4xl:hidden">
-        <summary className="cursor-pointer font-semibold">Neste documento</summary>
+      <details className="group/recolhivel rounded-md border border-border p-2 text-sm @4xl:hidden">
+        <Resumo className="font-semibold">Neste documento</Resumo>
         <nav aria-label="Neste documento" className="mt-2 max-h-72 space-y-2 overflow-y-auto">
           {conteudo}
         </nav>

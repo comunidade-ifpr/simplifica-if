@@ -5,7 +5,7 @@
  *
  * - Abas: Ler (o leitor `ifpr://`, com a trilha e os documentos marcados), Conversar (a conversa ao lado,
  *   `AbaConversar.tsx`; o clique nela, ou a escolha pelas setas, que deixa o foco na aba, com o rascunho intocado, traz o contexto da tela) e Pasta (a pasta da conversa da aba Conversar; sem ela, a da conversa da tela).
- *   "Buscar na base" abre a paleta (⌘K), com os resultados indo para o Ler, em qualquer tela.
+ *   Na janela compacta, sem o cabeçalho do app, "Buscar na base" abre a paleta (⌘K), com os resultados indo para o Ler.
  * - Coluna ou sobreposição: quando a tela principal ficaria com menos de `MINIMO_TELA` px, a lista "Seus
  *   trabalhos" recolhe primeiro; depois, o painel na largura padrão encolhe até 26rem para continuar coluna
  *   (`largura`); só então ele vem por cima, da borda direita, com sombra (`estreito`). "Prender ao lado" o
@@ -123,7 +123,8 @@ function Painel({
       antes = undefined;
       if (mexeu || !(alvo instanceof Element) || caixa.current?.contains(alvo)) return;
       // O trilho e a lista "Seus trabalhos" (ao lado ou por cima) não são fora: abrir a lista não fecha o painel.
-      if (emCamada(alvo) || alvo.closest("[data-trilho], [data-lista-trabalhos]") !== null) return;
+      if (emCamada(alvo) || alvo.closest("[data-trilho], [data-lista-trabalhos], [data-botao-trabalhos]") !== null)
+        return;
       painel.fechar();
     };
     document.addEventListener("pointerdown", aoApertar, true);
@@ -206,6 +207,7 @@ function Painel({
               ))}
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              {/* Só na janela compacta, que não tem o cabeçalho do app com a busca (⌘K). */}
               {compacta ? (
                 <Button
                   variant="ghost"
@@ -217,22 +219,7 @@ function Painel({
                 >
                   <SearchIcon />
                 </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  title={`Buscar na base (${ATALHO_PALETA})`}
-                  aria-keyshortcuts={ariaAtalho("K")}
-                  onClick={() => abrirPaleta("", { aoLado: true })}
-                >
-                  <SearchIcon />
-                  {/* No painel estreito, só a lupa; o nome continua para o leitor de tela e na dica. */}
-                  <span className="sr-only @min-[28rem]/painel:not-sr-only">Buscar na base</span>
-                  <kbd className="hidden font-sans text-micro opacity-70 @min-[34rem]/painel:inline">
-                    {ATALHO_PALETA}
-                  </kbd>
-                </Button>
-              )}
+              ) : null}
               {estreito && !compacta ? (
                 <Button
                   variant="ghost"
@@ -326,7 +313,7 @@ function Coluna({
 }
 
 /**
- * A pasta da conversa pedida ("Pasta da tarefa" da tela cheia); sem pedido, a da aba Conversar; sem ela, a da
+ * A pasta da conversa pedida ("Pasta" da tela cheia); sem pedido, a da aba Conversar; sem ela, a da
  * conversa da tela; sem nenhuma, o que fazer para ver uma. Com as duas conversas, diz de qual é e leva à outra.
  */
 function AbaPasta({

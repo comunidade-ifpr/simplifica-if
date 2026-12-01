@@ -43,6 +43,8 @@ import {
   FaixaTrecho,
   Fatos,
   LinkExterno,
+  RecolhidoNoEstreito,
+  Resumo,
   Secao,
 } from "./pecas.tsx";
 import { Sumario } from "./Sumario.tsx";
@@ -163,7 +165,8 @@ const EDITORIAIS = [
 
 /**
  * O que a curadoria escreveu sobre a norma, fora do texto dela: cada campo num bloco recolhido, com o
- * nome da função e o aviso de que não é o texto oficial. O corpo da página fica só com a norma.
+ * nome da função e o aviso de que não é o texto oficial. O corpo da página fica só com a norma. Os blocos
+ * vão numa caixa só, com o "Alterada por", no cabeçalho da norma.
  */
 function MetadadosEditoriais({
   norma,
@@ -172,23 +175,17 @@ function MetadadosEditoriais({
   readonly norma: Readonly<Record<(typeof EDITORIAIS)[number]["campo"], ReadonlyArray<string>>>;
   readonly aoAbrirLink: AoAbrirLink;
 }) {
-  const blocos = EDITORIAIS.filter(({ campo }) => norma[campo].length > 0);
-  if (blocos.length === 0) return null;
-  return (
-    <div className="divide-y divide-border rounded-xl border border-border">
-      {blocos.map(({ campo, titulo, nota }) => (
-        <details key={campo} className="group px-4 py-2.5">
-          <summary className="cursor-pointer font-semibold text-small">
-            {titulo} <span className="font-normal text-muted-foreground">({norma[campo].length})</span>
-          </summary>
-          <p className="mt-1.5 text-muted-foreground text-micro">{nota}</p>
-          <div className="mt-1.5 max-w-[76ch] in-[.painel-leitura]:max-w-none text-sm" data-conteudo>
-            <Markdown texto={norma[campo].map((item) => `- ${item}`).join("\n")} aoAbrirLink={aoAbrirLink} />
-          </div>
-        </details>
-      ))}
-    </div>
-  );
+  return EDITORIAIS.filter(({ campo }) => norma[campo].length > 0).map(({ campo, titulo, nota }) => (
+    <details key={campo} className="group/recolhivel px-4 py-2.5">
+      <Resumo className="font-semibold text-small">
+        {titulo} <span className="font-normal text-muted-foreground">({norma[campo].length})</span>
+      </Resumo>
+      <p className="mt-1.5 text-muted-foreground text-micro">{nota}</p>
+      <div className="mt-1.5 max-w-[76ch] in-[.painel-leitura]:max-w-none text-sm" data-conteudo>
+        <Markdown texto={norma[campo].map((item) => `- ${item}`).join("\n")} aoAbrirLink={aoAbrirLink} />
+      </div>
+    </details>
+  ));
 }
 
 /**
@@ -208,10 +205,10 @@ function AlteracoesAnotadas({
   const { irPara } = useInstanciaLeitor();
   if (alteracoes.length === 0) return null;
   return (
-    <details className="rounded-xl border border-border px-4 py-2.5">
-      <summary className="cursor-pointer font-semibold text-small">
+    <details className="group/recolhivel px-4 py-2.5">
+      <Resumo className="font-semibold text-small">
         Alterada por <span className="font-normal text-muted-foreground">({alteracoes.length})</span>
-      </summary>
+      </Resumo>
       <p className="mt-1.5 text-muted-foreground text-micro">
         Atos que mudaram dispositivos desta norma, segundo as notas do texto oficial, do mais recente ao mais antigo. As
         mudanças já estão no texto abaixo.
@@ -333,12 +330,10 @@ function LeitorNorma({
             (dispositivo.fase === "lido" && lido === undefined));
         const texto = documento.fase === "lido" ? documento.valor.dados : null;
         const temIndice = texto !== null && !conteudoDoIndice(texto).vazio;
-        const temLateral =
-          temIndice ||
-          transicoes.length > 0 ||
-          sucessoras.length > 0 ||
-          relacoes.saida.length > 0 ||
-          relacoes.entrada.length > 0;
+        // A sucessora que já está nas relações ("Revogada por", com o dispositivo) não se repete.
+        const sucessorasSoltas = sucessoras.filter((s) => !relacoes.entrada.some((r) => r.origem === s));
+        const totalRelacoes = sucessorasSoltas.length + relacoes.saida.length + relacoes.entrada.length;
+        const temLateral = temIndice || transicoes.length > 0 || totalRelacoes > 0;
         return (
           <article aria-label="Norma" className="space-y-8">
             <Cabecalho
@@ -380,12 +375,15 @@ function LeitorNorma({
                 ))}
                 {norma.fonte_referencia !== null ? <span>Fonte: {norma.fonte_referencia}</span> : null}
               </Fatos>
-              <MetadadosEditoriais norma={norma} aoAbrirLink={aoAbrirLink} />
-              <AlteracoesAnotadas
-                alteracoes={anotadas}
-                ancoras={documento.fase === "lido" ? documento.valor.dados.ancoras : null}
-                aoAbrirLink={aoAbrirLink}
-              />
+              {/* Uma caixa só para as notas recolhidas; some quando a norma não tem nenhuma. */}
+              <div className="divide-y divide-border rounded-xl border border-border empty:hidden">
+                <MetadadosEditoriais norma={norma} aoAbrirLink={aoAbrirLink} />
+                <AlteracoesAnotadas
+                  alteracoes={anotadas}
+                  ancoras={documento.fase === "lido" ? documento.valor.dados.ancoras : null}
+                  aoAbrirLink={aoAbrirLink}
+                />
+              </div>
             </Cabecalho>
 
             <Corpo
@@ -400,17 +398,20 @@ function LeitorNorma({
                       </>
                     ) : null}
 
-                    {sucessoras.length > 0 ? (
-                      <Secao titulo="Normas que a substituem">
-                        <p className="flex flex-wrap gap-1.5 text-sm">
-                          {sucessoras.map((s) => (
-                            <BotaoLink key={s} link={linkDaNorma(s)} aoAbrirLink={aoAbrirLink} />
-                          ))}
-                        </p>
-                      </Secao>
+                    {totalRelacoes > 0 ? (
+                      <RecolhidoNoEstreito titulo={`Relações com outras normas (${totalRelacoes})`}>
+                        {sucessorasSoltas.length > 0 ? (
+                          <Secao titulo="Normas que a substituem">
+                            <p className="flex flex-wrap gap-1.5 text-sm">
+                              {sucessorasSoltas.map((s) => (
+                                <BotaoLink key={s} link={linkDaNorma(s)} aoAbrirLink={aoAbrirLink} />
+                              ))}
+                            </p>
+                          </Secao>
+                        ) : null}
+                        <Relacoes saida={relacoes.saida} entrada={relacoes.entrada} aoAbrirLink={aoAbrirLink} />
+                      </RecolhidoNoEstreito>
                     ) : null}
-
-                    <Relacoes saida={relacoes.saida} entrada={relacoes.entrada} aoAbrirLink={aoAbrirLink} />
 
                     {transicoes.length > 0 ? (
                       <Secao titulo="Regras de transição">

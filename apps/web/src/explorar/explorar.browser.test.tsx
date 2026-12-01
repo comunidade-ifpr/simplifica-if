@@ -62,7 +62,7 @@ it("paleta: uma citação vai direto ao dispositivo destacado na norma", async (
   semIngles();
 
   // Esc fecha a paleta e devolve o foco
-  const botao = page.getByRole("main").getByRole("button", { name: /^Buscar na base/ });
+  const botao = page.getByRole("banner").getByRole("button", { name: /^Buscar na base/ });
   await botao.click();
   await expect.element(page.getByRole("combobox", { name: "Buscar na base" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");

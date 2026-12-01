@@ -244,11 +244,11 @@ it("a aba Pasta diz de qual conversa é a pasta; a conversa ao lado apagada em o
   await expect.element(mensagens.getByRole("button", { name: "Res. CNE/CP nº 1/2021" })).toBeVisible();
   const aoLado = controle.obter().conversa.id!;
 
-  // Outra conversa na tela cheia: "Pasta da tarefa" abre a pasta dela, dizendo de qual é, e leva à outra.
+  // Outra conversa na tela cheia: "Pasta" abre a pasta dela, dizendo de qual é, e leva à outra.
   const { pasta } = await api.chamar((c) => c["pasta.criar"]({ titulo: "Outra tarefa" }));
   const { sessao } = await api.chamar((c) => c["conversa.iniciar"]({ provider: "claude", pastaTrabalho: pasta }));
   await app.roteador.navigate({ to: "/conversa", search: { id: sessao } });
-  await page.getByRole("button", { name: "Pasta da tarefa" }).click();
+  await page.getByRole("button", { name: "Pasta", exact: true }).click();
   await expect.element(painel.getByText("Pasta da conversa da tela")).toBeVisible();
   expect(controle.obter().pastaDe).toBe(sessao);
   await painel.getByRole("button", { name: "Ver a da conversa ao lado" }).click();

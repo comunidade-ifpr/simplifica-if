@@ -11,9 +11,8 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, PanelRightOpenIcon, SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useBuscaNoTexto } from "../../components/BuscaPainel.tsx";
-import { ATALHO_BUSCA } from "../../lib/teclado.ts";
+import { ariaAtalho, ATALHO_BUSCA } from "../../lib/teclado.ts";
 import { Button } from "../../components/ui/button.tsx";
-import { classeAtalho } from "../../explorar/componentes.tsx";
 import { useIndiceExplorar } from "../../explorar/indice.ts";
 import { nomeDaPagina } from "../../explorar/nomes.ts";
 import { PerguntarIa } from "../../explorar/PerguntarIa.tsx";
@@ -72,20 +71,31 @@ function Pagina() {
         <Button size="sm" variant="ghost" className="-ml-2.5" onClick={() => roteador.history.back()}>
           <ArrowLeftIcon /> Voltar
         </Button>
-        <div className="flex items-center gap-2">
+        {/* Só "Perguntar à IA" com texto: as outras duas são ícones, com o nome na dica e no leitor de tela. */}
+        <div className="flex items-center gap-1">
           <Button
-            variant="outline"
-            size="sm"
-            title="Esta página no painel ao lado, para ler junto com outra"
+            ref={lupa}
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Buscar no texto"
+            aria-keyshortcuts={ariaAtalho("F")}
+            title={`Buscar no texto (${ATALHO_BUSCA})`}
+            onClick={abrirBusca}
+          >
+            <SearchIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Abrir ao lado"
+            title="Abrir ao lado: esta página no painel, para ler junto com outra"
             onClick={() => abrirLink(link, "painel")}
           >
-            <PanelRightOpenIcon /> Abrir ao lado
+            <PanelRightOpenIcon />
           </Button>
-          <Button ref={lupa} variant="outline" size="sm" onClick={abrirBusca}>
-            <SearchIcon /> Buscar no texto
-            <kbd className={classeAtalho}>{ATALHO_BUSCA}</kbd>
-          </Button>
-          <PerguntarIa pedido={pedido} />
+          <span className="ml-1">
+            <PerguntarIa pedido={pedido} />
+          </span>
         </div>
       </div>
       {barraBusca}

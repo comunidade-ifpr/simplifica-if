@@ -1,7 +1,7 @@
 /**
  * As revisões de PPC na lista "Seus trabalhos" (`docs/plans/navegacao.md`, decisão 10): o resumo leve de
- * cada lista guardada (`revisaoPpc.resumos`), com o título do PPC, o arquivo de subtítulo quando o título é o
- * curso, a rota que a origem das conversas ao lado grava (o núcleo põe as conversas sob a revisão pela rota
+ * cada lista guardada (`revisaoPpc.resumos`), com o título do PPC, o arquivo na dica quando o título é o
+ * curso, o módulo (a lista põe de subtítulo o nome da tarefa que o abre, do catálogo), a rota que a origem das conversas ao lado grava (o núcleo põe as conversas sob a revisão pela rota
  * igual) e as ações de arquivar e apagar, sem o núcleo importar do módulo. A composição (`inicializar.ts`) a
  * passa ao núcleo.
  */
@@ -22,12 +22,15 @@ export interface DependenciasTrabalhosRevisao {
   readonly memoria: MemoriaLeitor;
 }
 
-/** Uma revisão como trabalho: o arquivo vai de subtítulo quando o título é o curso (sem ele, o título já é o arquivo). */
+/** O nome deste módulo, o mesmo do `abre.modulo` da tarefa do catálogo (`catalogo/tarefas/revisar-ppc.yaml`). */
+const MODULO = "revisao-ppc";
+
+/** Uma revisão como trabalho: o arquivo vai na dica quando o título é o curso (sem ele, o título já é o arquivo). */
 export const trabalhoDaRevisao = (resumo: ResumoRevisaoPpc, deps?: DependenciasTrabalhosRevisao): TrabalhoDeModulo => ({
   id: `revisao-ppc:${resumo.id}`,
-  tipo: "documento",
+  modulo: MODULO,
   titulo: resumo.titulo,
-  subtitulo: resumo.curso === null ? undefined : resumo.arquivo,
+  arquivo: resumo.curso === null ? undefined : resumo.arquivo,
   rota: resumo.rota,
   usadoEm: resumo.atualizadaEm,
   ...(resumo.arquivadaEm === undefined ? {} : { arquivadaEm: resumo.arquivadaEm }),

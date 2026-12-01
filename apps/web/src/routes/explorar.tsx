@@ -146,23 +146,14 @@ function Explorar() {
             <Abas />
           </div>
         ) : (
-          <div className={cn(classeColuna("larga"), "flex flex-wrap items-end justify-between gap-x-6 pt-3")}>
-            <div className="flex flex-wrap items-end gap-x-6">
-              <h1 className="pb-2 font-extrabold text-heading tracking-tight">
-                <Link to="/explorar" className="decoration-link-risco underline-offset-3 hover:underline">
-                  Explorar o IFPR
-                </Link>
-              </h1>
-              <Abas />
-            </div>
-            <button
-              type="button"
-              onClick={() => abrir()}
-              className="mb-1.5 flex h-8 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-muted-foreground text-small hover:border-ring/45 hover:text-foreground"
-            >
-              <SearchIcon aria-hidden className="size-4" /> Buscar na base
-              <kbd className={classeAtalho}>{ATALHO_PALETA}</kbd>
-            </button>
+          // Sem botão de busca: a do cabeçalho do app (⌘K) é a mesma paleta.
+          <div className={cn(classeColuna("larga"), "flex flex-wrap items-end gap-x-6 pt-3")}>
+            <h1 className="pb-2 font-extrabold text-heading tracking-tight">
+              <Link to="/explorar" className="decoration-link-risco underline-offset-3 hover:underline">
+                Explorar o IFPR
+              </Link>
+            </h1>
+            <Abas />
           </div>
         )}
       </div>

@@ -170,7 +170,8 @@ it("a revisão na lista com as conversas embaixo: aparece sozinha, recolhida for
       .query(),
   ).toBeNull();
   const link = linkDaRevisao(item);
-  await expect.element(link).toHaveTextContent("PPC de teste");
+  // O objeto no título e, embaixo, a tarefa do catálogo que abre o módulo, com o ícone de Tarefas.
+  await expect.element(link).toHaveTextContent("PPC de testeRevisar um PPC");
   expect(link.element().getAttribute("aria-current")).toBeNull();
 
   // A pessoa abre e fecha (fechadas à mão).
@@ -276,7 +277,7 @@ it("o andamento da leitura com IA escrito na linha; a conversa que pede atençã
   // Na lista por cima (a janela estreita), o foco numa conversa que recolhe vai ao "1 conversa", e a lista fica.
   await page.viewport(1000, 800);
   await expect.poll(() => document.querySelector("[data-lista-trabalhos]")).toBeNull();
-  await page.getByRole("navigation", { name: "Lugares do app" }).getByRole("button", { name: "Trabalhos" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Seus trabalhos" }).click();
   await expect
     .poll(() => document.querySelector("[data-lista-trabalhos]")?.getAttribute("data-lista-trabalhos"))
     .toBe("por-cima");
@@ -345,8 +346,9 @@ it("“Qual é o curso?” refaz a revisão com outro id, e as conversas continu
   await daRevisao(item, nova);
   await expect.element(itemAntigo).not.toBeInTheDocument();
   await expect.element(linkDaRevisao(item)).toHaveAttribute("aria-current", "page");
-  // O arquivo vai de subtítulo quando o título é o curso.
-  await expect.element(linkDaRevisao(item).getByText("PPC de teste.docx")).toBeVisible();
+  // Quando o título é o curso, o arquivo vai na dica, e a tarefa continua de subtítulo.
+  await expect.element(linkDaRevisao(item)).toHaveAttribute("title", "PPC de teste.docx");
+  await expect.element(linkDaRevisao(item).getByText("Revisar um PPC", { exact: true })).toBeVisible();
   await expect
     .element(
       item
@@ -416,7 +418,7 @@ it("a lista só com revisões, sem conversas", async () => {
   revisao.sair();
   const item = itemDaRevisao("PPC de teste");
   await daRevisao(item, lista);
-  await expect.element(trabalhos().getByText("Nenhum trabalho ainda.")).not.toBeInTheDocument();
+  await expect.element(trabalhos().getByText("Nada por aqui ainda.")).not.toBeInTheDocument();
   expect(item.getByRole("button", { name: /conversa/ }).query()).toBeNull();
   expect(trabalhos().getByRole("button", { name: "Selecionar" }).query()).toBeNull();
   expect(achadosDaTela()).toEqual([]);

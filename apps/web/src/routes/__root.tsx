@@ -2,9 +2,9 @@
  * A moldura das telas (`docs/plans/navegacao.md`): o cabeçalho com o logo do app, a busca na base (Ctrl/Cmd+K,
  * a paleta do Explorar), o que está em andamento (`atividades/EmAndamento.tsx`), o estado da conexão e o
  * botão do painel; o aviso de conexão; à esquerda, o trilho com os lugares do app (`trabalhos/Trilho.tsx`:
- * Início, Tarefas, Explorar, "Trabalhos", Ajuda e Configurações) e a lista "Seus trabalhos"
- * (`trabalhos/ListaNaMoldura.tsx`), ao lado ou por cima da tela conforme a largura, que Ctrl/Cmd+B mostra e
- * esconde; a tela da rota e, à direita dela, o painel do app (`painel/PainelDoApp.tsx`), que Ctrl/Cmd+\
+ * Início, Tarefas, Explorar, Ajuda e Configurações) e a lista "Seus trabalhos"
+ * (`trabalhos/ListaNaMoldura.tsx`), ao lado ou por cima da tela conforme a largura, que o botão ◧ do canto
+ * esquerdo do cabeçalho (o par do botão do painel, no canto direito) e Ctrl/Cmd+B mostram e escondem; a tela da rota e, à direita dela, o painel do app (`painel/PainelDoApp.tsx`), que Ctrl/Cmd+\
  * mostra e esconde; Ctrl/Cmd+J abre a aba Conversar com o contexto da tela. As conversas gravadas se
  * carregam uma vez aqui (`trabalhos/ConversasGravadas.tsx`), para a lista e as telas. No desktop, o
  * cabeçalho é a barra de título da janela (`barra-titulo.ts`), os quatro atalhos também vêm do menu Ver, o
@@ -31,7 +31,16 @@ import {
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
-import { Maximize2Icon, PanelRightIcon, PinIcon, PinOffIcon, SearchIcon } from "lucide-react";
+import {
+  Maximize2Icon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
+  PinIcon,
+  PinOffIcon,
+  SearchIcon,
+} from "lucide-react";
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { AnunciosAtividades, EmAndamento } from "../atividades/EmAndamento.tsx";
 import { type BarraTitulo, useBarraTitulo } from "../barra-titulo.ts";
@@ -49,7 +58,15 @@ import { ContextoMemoria, memoriaDa } from "../leitor/carga.ts";
 import logoEscuro from "../marca/logo-escuro.svg";
 import logo from "../marca/logo.svg";
 import { haDialogoAberto } from "../lib/camadas.ts";
-import { ariaAtalho, ATALHO_PAINEL, ATALHO_PALETA, eAtalhoTrabalhos, eComando, eNovaJanela } from "../lib/teclado.ts";
+import {
+  ariaAtalho,
+  ATALHO_PAINEL,
+  ATALHO_PALETA,
+  ATALHO_TRABALHOS,
+  eAtalhoTrabalhos,
+  eComando,
+  eNovaJanela,
+} from "../lib/teclado.ts";
 import { rotaParaGuardar } from "../continuidade/conferir.ts";
 import { abrirEmNovaJanela, useAbrirRota } from "../painel/abrirLink.ts";
 import { contextoParaConversar } from "../painel/conversar.ts";
@@ -117,8 +134,10 @@ function AvisoErroDaTela({ error, reset }: ErrorComponentProps) {
 }
 
 // O botão do painel, em ícone, à direita; aberto, com o grifo ao fundo.
+// O ícone não recebe o clique: os botões ◧ e ◨ trocam de ícone ao clicar, e o `svg` que sai da página antes
+// do `click` não seria reconhecido como parte do botão pelo clique fora da lista e do painel.
 const classeIcone =
-  "flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground data-[status=active]:bg-grifo data-[status=active]:text-foreground [&_svg]:size-[1.125rem]";
+  "flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:pointer-events-none [&_svg]:size-[1.125rem]";
 
 /** O botão da busca no cabeçalho, com o atalho. */
 function BotaoBuscar() {
@@ -256,11 +275,28 @@ function AreaDaTela() {
   );
 }
 
+/** O que o botão ◧ do cabeçalho controla: a lista "Seus trabalhos" (`useColunasDaMoldura`). */
+interface BotaoDaLista {
+  /** O id da lista (`aria-controls`). */
+  readonly lista: string;
+  /** A lista está à vista (ao lado ou por cima). */
+  readonly expandida: boolean;
+  readonly aoAlternar: () => void;
+}
+
 /**
- * O cabeçalho do app: o logo, a busca no meio, e à direita o que está em andamento, a conexão e o painel. Os
- * lugares do app ficam no trilho.
+ * O cabeçalho do app: à esquerda, o botão ◧ da lista "Seus trabalhos" e o logo; a busca no meio; à direita, o
+ * que está em andamento, a conexão e o botão ◨ do painel. Os dois botões ficam no mesmo lugar com a coluna
+ * aberta ou fechada, como num app de barra lateral, e o ícone mostra o que o clique faz (a seta para fechar
+ * ou para abrir), sem grifo; os lugares do app ficam no trilho.
  */
-function CabecalhoCompleto({ barra }: { readonly barra: BarraTitulo | undefined }) {
+function CabecalhoCompleto({
+  barra,
+  botaoDaLista,
+}: {
+  readonly barra: BarraTitulo | undefined;
+  readonly botaoDaLista: BotaoDaLista;
+}) {
   const [painel, controlePainel] = usePainel();
   return (
     <header
@@ -270,7 +306,21 @@ function CabecalhoCompleto({ barra }: { readonly barra: BarraTitulo | undefined 
         barra === undefined ? "py-2" : "drag-region barra-titulo h-12 select-none",
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center">
+      <div className="flex min-w-0 flex-1 items-center gap-x-3">
+        <button
+          type="button"
+          // O clique fora da lista por cima e o do painel por cima não contam este botão (que alterna).
+          data-botao-trabalhos=""
+          onClick={botaoDaLista.aoAlternar}
+          aria-expanded={botaoDaLista.expandida}
+          aria-controls={botaoDaLista.lista}
+          aria-label="Seus trabalhos"
+          aria-keyshortcuts={ariaAtalho("B")}
+          title={`Mostrar ou esconder a lista (${ATALHO_TRABALHOS})`}
+          className={classeIcone}
+        >
+          {botaoDaLista.expandida ? <PanelLeftCloseIcon aria-hidden /> : <PanelLeftOpenIcon aria-hidden />}
+        </button>
         <Link to="/" className="shrink-0 rounded-sm">
           {/* O logo de cada tema (`apps/desktop/scripts/gerar-marca.ts`). */}
           <img src={logo} alt="Simplifica IF" draggable={false} className="block h-6 w-auto dark:hidden" />
@@ -284,14 +334,13 @@ function CabecalhoCompleto({ barra }: { readonly barra: BarraTitulo | undefined 
         <button
           type="button"
           onClick={controlePainel.alternar}
-          data-status={painel.aberto ? "active" : undefined}
           aria-pressed={painel.aberto}
           aria-label="Painel ao lado"
           aria-keyshortcuts={ariaAtalho(ATALHO_PAINEL)}
           title={`Painel ao lado (${ATALHO_PAINEL})`}
           className={classeIcone}
         >
-          <PanelRightIcon aria-hidden />
+          {painel.aberto ? <PanelRightCloseIcon aria-hidden /> : <PanelRightOpenIcon aria-hidden />}
         </button>
       </div>
     </header>
@@ -356,21 +405,25 @@ function MolduraComPaleta() {
   // deixa rolar por código (o `scrollIntoView` até o trecho levava a moldura junto, com o cabeçalho).
   return (
     <div className="relative flex h-dvh flex-col overflow-clip bg-background text-foreground">
-      {compacta ? <CabecalhoCompacto barra={barra} /> : <CabecalhoCompleto barra={barra} />}
+      {compacta ? (
+        <CabecalhoCompacto barra={barra} />
+      ) : (
+        <CabecalhoCompleto
+          barra={barra}
+          botaoDaLista={{
+            lista: idLista,
+            expandida: colunas.aoLado || colunas.porCima,
+            aoAlternar: colunas.alternar,
+          }}
+        />
+      )}
       <AnunciosAtividades />
       <div className="flex flex-col gap-2 px-4 pt-3 empty:hidden">
         <AvisoConexao />
         <AvisoContinuidade />
       </div>
       <div className="flex min-h-0 flex-1">
-        {compacta ? null : (
-          <Trilho
-            lista={idLista}
-            expandida={colunas.aoLado || colunas.porCima}
-            porCima={colunas.porCima}
-            aoAlternar={colunas.alternar}
-          />
-        )}
+        {compacta ? null : <Trilho />}
         {/* A linha que a regra de largura mede: a lista, a tela e o painel (`trabalhos/largura.ts`). */}
         <div ref={linha} className="relative flex min-w-0 flex-1">
           {colunas.aoLado ? <ListaAoLado id={idLista} /> : null}

@@ -5,6 +5,7 @@
  */
 import {
   CheckIcon,
+  ChevronRightIcon,
   CopyIcon,
   ExternalLinkIcon,
   LocateFixedIcon,
@@ -96,6 +97,41 @@ export function BotaoLink({
   );
 }
 
+/**
+ * O título de um `<details>` do leitor, com a seta do app no lugar do ▶ do navegador. O `<details>` leva
+ * `group/recolhivel`, para a seta girar quando abre.
+ */
+export function Resumo({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
+  return (
+    <summary
+      className={cn("flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden", className)}
+    >
+      <ChevronRightIcon
+        aria-hidden
+        className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/recolhivel:rotate-90"
+      />
+      {children}
+    </summary>
+  );
+}
+
+/**
+ * O que, na lateral, se lê uma vez (as relações da norma): com largura, aberto na coluna; no espaço estreito
+ * (o painel, a tela espremida), onde a lateral vem antes do texto, recolhido num bloco, para o texto subir.
+ * O conteúdo sai duas vezes, e o que não vale para a largura fica escondido, como o `Sumario`.
+ */
+export function RecolhidoNoEstreito({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
+  return (
+    <>
+      <div className="hidden space-y-6 @4xl:block">{children}</div>
+      <details className="group/recolhivel rounded-md border border-border p-2 text-sm @4xl:hidden">
+        <Resumo className="font-semibold">{titulo}</Resumo>
+        <div className="mt-3 space-y-6 px-1 pb-1">{children}</div>
+      </details>
+    </>
+  );
+}
+
 export function Secao({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
   return (
     <section aria-label={titulo} className="space-y-1.5">
@@ -174,15 +210,14 @@ export function Cabecalho({
 }) {
   return (
     <header className="@container space-y-5">
-      <div className="flex flex-col gap-x-8 gap-y-3 @3xl:flex-row @3xl:items-start @3xl:justify-between">
+      {/* As ações vêm embaixo do título, numa linha só: ao lado, espremiam o título em duas linhas. */}
+      <div className="space-y-3">
         <div className="min-w-0 space-y-1.5">
           <p className="font-semibold text-muted-foreground text-small">{tipo}</p>
           <h2 className="break-words text-title @3xl:text-display">{titulo}</h2>
           {resumo}
         </div>
-        {acoes ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 text-small @3xl:pt-7">{acoes}</div>
-        ) : null}
+        {acoes ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-small">{acoes}</div> : null}
       </div>
       {children}
     </header>

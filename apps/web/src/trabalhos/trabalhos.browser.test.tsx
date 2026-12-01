@@ -1,6 +1,6 @@
 /**
  * O trilho e a lista "Seus trabalhos" no Chromium, com o app inteiro conectado ao `apps/server` de verdade
- * (`docs/plans/navegacao.md`, etapas 2 e 3): o lugar marcado no trilho, "+ Novo pedido" com o foco na caixa
+ * (`docs/plans/navegacao.md`, etapas 2 e 3): o lugar marcado no trilho, "+ Novo" com o foco na caixa
  * do Início, os grupos por data com "Mostrar mais", o estado escrito e a tarefa de subtítulo, a lista que
  * recolhe sozinha no notebook com o painel aberto e volta quando ele fecha, ⌘B por cima com Esc e o clique
  * fora, a escolha de recolher à mão lembrada ao reabrir e a janela mínima, com a lista sempre por cima.
@@ -62,7 +62,8 @@ function semIngles() {
 }
 
 const trilho = () => page.getByRole("navigation", { name: "Lugares do app" });
-const botaoTrabalhos = () => trilho().getByRole("button", { name: "Trabalhos" });
+/** O botão ◧ do cabeçalho, que mostra e esconde a lista. */
+const botaoTrabalhos = () => page.getByRole("banner").getByRole("button", { name: "Seus trabalhos" });
 const trabalhos = () => page.getByRole("navigation", { name: "Seus trabalhos" });
 const caixaDoInicio = () => page.getByRole("textbox", { name: "O que você precisa hoje?" });
 const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
@@ -90,6 +91,8 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
   expect(page.getByRole("banner").element().querySelectorAll("nav")).toHaveLength(0);
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "true");
   expect(botaoTrabalhos().element().getAttribute("aria-controls")).toBe(trabalhos().element().id);
+  // O trilho só tem lugares: quem mostra e esconde a lista é o botão do cabeçalho.
+  expect(trilho().element().querySelectorAll("button")).toHaveLength(0);
   semIngles();
   // Os rótulos cabem na coluna, sem cortar ("Configurações" é o mais comprido), com a fonte do app.
   await document.fonts.load('600 13px "Hanken Grotesk Variable"');
@@ -119,11 +122,11 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
   expect(marcado()).toBeNull();
 });
 
-it("“+ Novo pedido” leva ao Início com o foco na caixa, também já no Início, sem nada na URL", async () => {
+it("“+ Novo” leva ao Início com o foco na caixa, também já no Início, sem nada na URL", async () => {
   await page.viewport(1600, 900);
   await using app = await montarApp(servidor, "/explorar");
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
-  const novo = trabalhos().getByRole("button", { name: "Novo pedido" });
+  const novo = trabalhos().getByRole("button", { name: "Novo", exact: true });
   await novo.click();
   await expect.element(caixaDoInicio()).toHaveFocus();
   expect(app.roteador.state.location.href).toBe("/");
@@ -192,6 +195,22 @@ it("os grupos por data (Hoje, Esta semana, Antes), “Mostrar mais”, o estado 
   await grupo("Antes").getByRole("button", { name: "Mostrar mais" }).click();
   await expect.element(grupo("Antes").getByRole("listitem")).toHaveLength(35);
   await expect.element(grupo("Antes").getByRole("button", { name: "Mostrar mais" })).not.toBeInTheDocument();
+
+  // "Buscar na lista": todas as palavras, sem acento; em "Antes", tudo o que casou, sem "Mostrar mais".
+  const busca = lista.getByRole("searchbox", { name: "Buscar na lista" });
+  await busca.fill("etica legislacao");
+  await expect.element(lista.getByRole("listitem")).toHaveLength(1);
+  await expect.element(grupo("Esta semana").getByRole("link", { name: /Ementa de Ética e Legislação/ })).toBeVisible();
+  await busca.fill("antiga");
+  await expect.element(grupo("Antes").getByRole("listitem")).toHaveLength(35);
+  await expect.element(grupo("Antes").getByRole("button", { name: "Mostrar mais" })).not.toBeInTheDocument();
+  await busca.fill("nada disso");
+  await expect.element(lista.getByText("Nada encontrado.")).toBeVisible();
+  semIngles();
+  // Esc limpa a busca, e a lista volta inteira.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(busca).toHaveValue("");
+  await expect.element(grupo("Hoje").getByRole("listitem")).toHaveLength(2);
 });
 
 it("no notebook (1366), a lista recolhe sozinha com o painel aberto e volta quando ele fecha; ⌘B a abre por cima", async () => {
@@ -231,7 +250,7 @@ it("no notebook (1366), a lista recolhe sozinha com o painel aberto e volta quan
 
   // Escolher um item fecha a lista e navega.
   await userEvent.keyboard(ATALHO_B);
-  await trabalhos().getByRole("button", { name: "Novo pedido" }).click();
+  await trabalhos().getByRole("button", { name: "Novo", exact: true }).click();
   await expect.element(trabalhos()).not.toBeInTheDocument();
   await expect.element(caixaDoInicio()).toHaveFocus();
 
@@ -266,7 +285,7 @@ it("recolhida à mão, a lista não volta sozinha, e a escolha fica lembrada ao 
     await expect.element(trabalhos()).not.toBeInTheDocument();
   }
   {
-    // Reaberto: continua recolhida. "Trabalhos", com espaço, a traz de volta ao lado.
+    // Reaberto: continua recolhida. O botão ◧, com espaço, a traz de volta ao lado.
     await using _app = await montarApp(servidor, "/", LIGADA);
     await expect.element(caixaDoInicio()).toBeVisible();
     await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
@@ -295,7 +314,7 @@ it("na janela mínima (800 × 560), a lista fica sempre por cima", async () => {
   // Por cima: a tela não se espreme.
   expect(page.getByRole("main").element().getBoundingClientRect().width).toBe(larguraDaTela);
   semIngles();
-  // O botão "Trabalhos" fecha de novo.
+  // O botão ◧ fecha de novo.
   await botaoTrabalhos().click();
   await expect.element(trabalhos()).not.toBeInTheDocument();
 
@@ -326,7 +345,7 @@ it("em 1280 (Full HD a 150%), o painel padrão encolhe e continua coluna, e a li
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "false");
 });
 
-it("na janela estreita, “Trabalhos” abre a lista por cima sem fechar o painel por cima; o Esc fecha também com o foco no trilho", async () => {
+it("na janela estreita, o botão ◧ abre a lista por cima sem fechar o painel por cima; o Esc fecha também com o foco nele", async () => {
   await page.viewport(900, 640);
   await using _app = await montarApp(servidor, "/explorar");
   await expect.element(page.getByRole("heading", { level: 1, name: "Explorar o IFPR" })).toBeVisible();
@@ -337,7 +356,7 @@ it("na janela estreita, “Trabalhos” abre a lista por cima sem fechar o paine
   await expect.element(trabalhos()).toBeVisible();
   await expect.element(painelAoLado()).toBeVisible();
 
-  // O foco volta ao trilho (Shift+Tab desde a lista): ela fica aberta, e o Esc a fecha.
+  // O foco volta ao botão ◧: ela fica aberta, e o Esc a fecha.
   (botaoTrabalhos().element() as HTMLElement).focus();
   await expect.element(trabalhos()).toBeVisible();
   await userEvent.keyboard("{Escape}");
