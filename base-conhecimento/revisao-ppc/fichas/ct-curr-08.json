@@ -46,11 +46,11 @@
       "papel": "fundamento"
     }
   ],
-  "pergunta": "As metodologias previstas sustentam integração curricular e desenvolvimento do perfil do egresso?",
-  "rubrica": "Avaliar se as metodologias descritas vão além de uma lista genérica e se dialogam com a concepção do curso. Considerar que a Resolução CNE/CP nº 2/2026 pede metodologias ativas e orientação para a inovação com tecnologias digitais, incluída a inteligência artificial, que estimulem o protagonismo do estudante (art. 26, VI; art. 28, § 1º, II). Não exigir a menção literal a IA nem metodologias específicas; avaliar se as estratégias são concretas e coerentes com o perfil profissional.",
-  "boa_evidencia": "Descrição metodológica conectada com projetos, integração entre componentes e experiências formativas.",
-  "ma_evidencia": "Metodologias genéricas sem vínculo visível com currículo, avaliação ou perfil profissional.",
-  "escalonar_quando": "Escalonar se houver intenção metodológica, mas sem materialização suficiente na organização curricular.",
+  "pergunta": "As metodologias previstas vão além de rótulos genéricos e explicitam estratégias concretas para o alcance dos resultados operacionais de aprendizagem e do perfil do egresso?",
+  "rubrica": "Avaliar se as metodologias descritas superam uma lista genérica de técnicas ou um enfoque puramente expositivo e explicam como as atividades presenciais e não presenciais mobilizam o estudante para o alcance dos resultados de aprendizagem previstos. Considerar que a Resolução CNE/CP nº 2/2026 exige orientações metodológicas com metodologias ativas e orientação para a inovação com tecnologias digitais, incluída a inteligência artificial, voltadas ao protagonismo do estudante e ao alcance dos resultados de aprendizagem previstos (art. 26, VI; art. 28, § 1º, II). Não exigir a menção literal a IA nem a uma metodologia específica; verificar se as estratégias (ex.: práticas laboratoriais, simulações, estudos de caso, projetos integradores, atividades de campo) têm operacionalização clara e vínculo com os desempenhos técnicos esperados do curso. Não avaliar aqui a coerência transversal com a avaliação (CT-TRANS-02) nem o cômputo da prática profissional na carga horária mínima (CT-CURR-19).",
+  "boa_evidencia": "Descrição metodológica concreta que articula estratégias ativas, práticas técnicas, projetos ou integração entre componentes diretamente ao desenvolvimento dos resultados de aprendizagem esperados pelo estudante.",
+  "ma_evidencia": "Metodologias reduzidas a lista abstrata de rótulos ('metodologias ativas', 'aulas expositivas') ou centradas apenas na transmissão docente, sem indicar como conduzem aos resultados de aprendizagem e ao perfil profissional.",
+  "escalonar_quando": "Escalonar (a_conferir) se houver estratégias metodológicas pertinentes, mas com operacionalização genérica ou vínculo apenas implícito com os resultados de aprendizagem do curso.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

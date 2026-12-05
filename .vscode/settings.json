@@ -1,0 +1,6 @@
+{
+  "diffEditor.wordWrap": "on",
+  "[json]": {
+    "editor.wordWrap": "on"
+  }
+}
