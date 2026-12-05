@@ -83,6 +83,7 @@ describe("migrações do banco das conversas", () => {
         [7, "ConversasDaRevisao"],
         [8, "ContinuacoesDasConversasDaRevisao"],
         [9, "ArquivarTrabalhos"],
+        [10, "ModeloPorBloco"],
       ]);
       const linhas = yield* sql<{ bloco_id: string; uso: string; problemas: string | null }>`
         SELECT bloco_id, uso, problemas FROM revisao_ppc_tentativas_ia
@@ -111,6 +112,7 @@ describe("migrações do banco das conversas", () => {
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
           [9, "ArquivarTrabalhos"],
+          [10, "ModeloPorBloco"],
         ]);
         const linhas = yield* sql<{
           arquivo: string;
@@ -217,6 +219,7 @@ describe("migrações do banco das conversas", () => {
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
           [9, "ArquivarTrabalhos"],
+          [10, "ModeloPorBloco"],
         ]);
         const conversas = yield* sql<{ vista_em: string | null; continua_de: string | null }>`
           SELECT vista_em, continua_de FROM conversas
@@ -292,6 +295,7 @@ describe("migrações do banco das conversas", () => {
         [7, "ConversasDaRevisao"],
         [8, "ContinuacoesDasConversasDaRevisao"],
         [9, "ArquivarTrabalhos"],
+        [10, "ModeloPorBloco"],
       ]);
 
       const [rev] = yield* sql<{ plano: string }>`SELECT plano FROM revisao_ppc_revisoes_ia WHERE id = 'r6'`;
@@ -375,6 +379,7 @@ describe("migrações do banco das conversas", () => {
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
           [9, "ArquivarTrabalhos"],
+          [10, "ModeloPorBloco"],
         ]);
         assert.deepStrictEqual(
           yield* sql`SELECT conversa_id, lista_id, pasta, pendencia, criada_em FROM revisao_ppc_conversas`,
@@ -434,7 +439,7 @@ describe("migrações do banco das conversas", () => {
       const executadas = yield* Banco.rodarMigracoes();
       assert.deepStrictEqual(
         executadas.map(([id, nome]) => `${id}_${nome}`),
-        ["9_ArquivarTrabalhos"],
+        ["9_ArquivarTrabalhos", "10_ModeloPorBloco"],
       );
       const conversa = yield* sql<{ arquivada_em: string | null }>`SELECT arquivada_em FROM conversas WHERE id = 'c'`;
       const lista = yield* sql<{
@@ -442,6 +447,44 @@ describe("migrações do banco das conversas", () => {
       }>`SELECT arquivada_em FROM revisao_ppc_listas_pendencias WHERE id = 'l'`;
       assert.strictEqual(conversa[0]?.arquivada_em, null);
       assert.strictEqual(lista[0]?.arquivada_em, null);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("sobe um banco já na migração 9: acrescenta modelo nos blocos e nas pendências da revisão", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Migrator.make({})({ loader: migracoesAte(9) });
+      yield* sql`
+        INSERT INTO revisao_ppc_revisoes_ia (id, arquivo, sha256, provider, modelo, modo, situacao, plano,
+          estimativa, criada_em, atualizada_em)
+        VALUES ('r', 'PPC.docx', 'abc', 'claude', 'claude-sonnet-5-5', 'completo', 'pausada', '{}', '{}',
+          '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z')
+      `;
+      yield* sql`
+        INSERT INTO revisao_ppc_blocos_ia (revisao_id, bloco_id, resultado, uso, segundos, provider, criado_em)
+        VALUES ('r', 'j-02', '{}', '{}', 3, 'claude', '2026-12-01T10:01:00Z')
+      `;
+      yield* sql`
+        INSERT INTO revisao_ppc_listas_pendencias
+          (id, arquivo, sha256, markdown, linhas_texto_ia, resultado, versao, criada_em, atualizada_em)
+        VALUES ('l', '/docs/PPC.docx', 'abc', '# PPC', '[]', '{}', 1, '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z')
+      `;
+      yield* sql`
+        INSERT INTO revisao_ppc_pendencias_vivas (lista_id, chave, ordem, pendencia, situacao, ia)
+        VALUES ('l', 'k', 0, '{}', 'aberta', 'claude')
+      `;
+
+      const executadas = yield* Banco.rodarMigracoes();
+      assert.deepStrictEqual(
+        executadas.map(([id, nome]) => `${id}_${nome}`),
+        ["10_ModeloPorBloco"],
+      );
+      assert.deepStrictEqual(yield* sql`SELECT modelo FROM revisao_ppc_blocos_ia WHERE bloco_id = 'j-02'`, [
+        { modelo: null },
+      ]);
+      assert.deepStrictEqual(yield* sql`SELECT modelo FROM revisao_ppc_pendencias_vivas WHERE chave = 'k'`, [
+        { modelo: null },
+      ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

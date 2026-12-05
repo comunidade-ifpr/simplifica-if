@@ -18,7 +18,7 @@
  * As ações (`sugerir`, `contestar`, `revisarDeNovo`, `marcar`) passam pelo `ControleRevisao`, que
  * também unifica a recuperação quando o servidor pede o arquivo de novo.
  */
-import { DESCRICOES } from "../../providers.ts";
+import type { ModeloProvider, Provider } from "@simplifica-if/contratos-app";
 import type { PendenciaViva, SugestaoTexto } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import {
   CheckIcon,
@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, type MouseEvent, type ReactNode, useState } from "react";
 import { AvisoErro } from "../../components/AvisoErro.tsx";
+import { MarcaIa } from "../../components/MarcaIa.tsx";
 import { Badge } from "../../components/ui/badge.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Input } from "../../components/ui/input.tsx";
@@ -38,6 +39,7 @@ import { LinhaExpansivel } from "../../components/ui/linha-expansivel.tsx";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu.tsx";
 import { Spinner } from "../../components/ui/spinner.tsx";
 import { Textarea } from "../../components/ui/textarea.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip.tsx";
 import { useApp } from "../../contexto.tsx";
 import { juntarPedidos, pedidoDoLer } from "../../painel/conversar.ts";
 import { useRevisao } from "./contexto.ts";
@@ -50,6 +52,7 @@ import { providerDaRevisao } from "./ControleRevisao.ts";
 import { nomeIa } from "./FaixaIa.tsx";
 import { IndicadorGravidade } from "./IndicadorGravidade.tsx";
 import { gravidadeDe, linkDoCriterio, localizacao, temFichaDeCriterio } from "./lista.ts";
+import { textoJulgadaPor } from "./relatorio.ts";
 
 type Painel = "nenhum" | "sugerir" | "discordar" | "reconferir" | "reconferirIa" | "detalhes";
 
@@ -58,11 +61,14 @@ export const FILETE = { corrigir: "border-grav-corrigir", conferir: "border-grav
 export function LinhaPendencia({
   id,
   viva,
+  modelosPorProvider,
   aoAbrirLink,
   linkNoPpc,
 }: {
   readonly id: string;
   readonly viva: PendenciaViva;
+  /** Modelos já carregados por provider (no nível da lista), para resolver IDs técnicos sem repetir hooks por linha. */
+  readonly modelosPorProvider?: Partial<Readonly<Record<Provider, ReadonlyArray<ModeloProvider>>>>;
   readonly aoAbrirLink: AoAbrirLink;
   /** O trecho no PPC revisado (`ifpr://revisao-ppc/…#p-<chave>`), para "Ver no PPC". */
   readonly linkNoPpc: string;
@@ -92,6 +98,9 @@ export function LinhaPendencia({
     estado.origemArquivoDeNovo.pendencia === viva.chave &&
     ponteDesktop() !== undefined;
   const provider = providerDaRevisao(estado);
+  const modelosJulgadora = viva.julgadaPor === null ? [] : (modelosPorProvider?.[viva.julgadaPor] ?? []);
+  const rotuloJulgadaPor =
+    viva.julgadaPor === null ? null : textoJulgadaPor(viva.julgadaPor, viva.julgadaModelo, modelosJulgadora);
 
   // Fechada a linha, os painéis abertos nela fecham também.
   const painel = aberta ? painelEscolhido : "nenhum";
@@ -120,8 +129,24 @@ export function LinhaPendencia({
         >
           {p.titulo}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-small">
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground text-small">
           {onde === null ? null : <span>{onde}</span>}
+          {viva.julgadaPor === null || rotuloJulgadaPor === null ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span
+                    data-julgada-por={viva.julgadaPor}
+                    aria-label={rotuloJulgadaPor}
+                    className="inline-flex items-center rounded-sm p-0.5 text-muted-foreground transition-transform hover:scale-110 motion-reduce:transition-none"
+                  />
+                }
+              >
+                <MarcaIa provider={viva.julgadaPor} className="size-3.5" />
+              </TooltipTrigger>
+              <TooltipContent>{rotuloJulgadaPor}</TooltipContent>
+            </Tooltip>
+          )}
           {realcada ? (
             <span className="text-grav-ok-texto">Resolvido ao salvar</span>
           ) : feita ? (
@@ -135,6 +160,34 @@ export function LinhaPendencia({
     </div>
   );
 
+  const acaoRapida = retirada ? undefined : (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            disabled={marcando}
+            aria-label={feita ? `Desfazer: ${p.titulo}` : `Marcar como feito: ${p.titulo}`}
+            onClick={() => void revisao.marcar(viva.chave, feita ? "aberta" : "resolvida")}
+            className={cn(
+              "flex size-7 cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+              feita
+                ? "border-grav-ok/50 bg-grav-ok/15 text-grav-ok-texto opacity-100 hover:bg-grav-ok/25"
+                : "border-transparent text-muted-foreground opacity-0 hover:border-border hover:bg-background hover:text-grav-ok-texto group-hover/linha:opacity-100 group-focus-within/linha:opacity-100",
+            )}
+          />
+        }
+      >
+        {marcando ? (
+          <Spinner className="size-3.5" />
+        ) : (
+          <CheckIcon className={cn("size-3.5", feita && "anim-pop-suave")} />
+        )}
+      </TooltipTrigger>
+      <TooltipContent>{feita ? "Desfazer (F)" : "Marcar como feito (F)"}</TooltipContent>
+    </Tooltip>
+  );
+
   return (
     <LinhaExpansivel
       id={id}
@@ -144,37 +197,32 @@ export function LinhaPendencia({
         realcada && "bg-grav-ok/15 duration-150",
       )}
       aberta={aberta}
+      acaoRapida={acaoRapida}
       aoAlternar={() => {
         setPainel("nenhum");
         revisao.alternarPendencia(viva.chave);
       }}
       cabecalho={cabecalho}
     >
-      <div className="flex flex-col gap-5 pt-1 pl-[calc(5.5rem+0.75rem)]">
-        {linkCriterio === null ? null : (
-          <p className="-mt-1 text-small">
-            <button
-              type="button"
-              className="text-left text-muted-foreground link-grifo"
-              onClick={(evento) => aoAbrirLink(linkCriterio, ondeDoClique(evento))}
-            >
-              {p.ficha} · O que este critério confere
-            </button>
-          </p>
-        )}
-        {viva.julgadaPor === null ? null : (
-          <p className="text-muted-foreground text-small" data-julgada-por>
-            Julgada pelo {DESCRICOES[viva.julgadaPor].curto}.
-          </p>
-        )}
-        {retirada ? (
-          <p className="text-muted-foreground text-small">Retirado: a IA conferiu o trecho que você indicou.</p>
-        ) : null}
-        {viva.situacao === "contestada_mantida" ? (
-          <p className="text-muted-foreground text-small">Mantido: sua observação foi registrada.</p>
-        ) : null}
-        {feita && viva.resolvidaPor === "revisarDeNovo" ? (
-          <p className="text-muted-foreground text-small">Feito: conferido no arquivo novo.</p>
+      <div className="flex flex-col gap-4 pt-0.5 pl-[calc(5.5rem+0.75rem)]">
+        {linkCriterio !== null ||
+        retirada ||
+        viva.situacao === "contestada_mantida" ||
+        (feita && viva.resolvidaPor === "revisarDeNovo") ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-small">
+            {linkCriterio === null ? null : (
+              <button
+                type="button"
+                className="text-left text-muted-foreground link-grifo"
+                onClick={(evento) => aoAbrirLink(linkCriterio, ondeDoClique(evento))}
+              >
+                {p.ficha} · O que este critério confere
+              </button>
+            )}
+            {retirada ? <span>Retirado: a IA conferiu o trecho que você indicou.</span> : null}
+            {viva.situacao === "contestada_mantida" ? <span>Mantido: sua observação foi registrada.</span> : null}
+            {feita && viva.resolvidaPor === "revisarDeNovo" ? <span>Feito: conferido no arquivo novo.</span> : null}
+          </div>
         ) : null}
         {p.explicacao === null ? null : (
           <p className="max-w-[68ch] whitespace-pre-line text-body" data-explicacao>
@@ -337,6 +385,7 @@ export function LinhaPendencia({
         {painel === "detalhes" ? (
           <Detalhes
             viva={viva}
+            rotuloJulgadaPor={rotuloJulgadaPor}
             aoVerCriterio={
               linkCriterio === null ? undefined : (evento) => aoAbrirLink(linkCriterio, ondeDoClique(evento))
             }
@@ -565,10 +614,12 @@ function Reconferir({
 
 function Detalhes({
   viva,
+  rotuloJulgadaPor,
   aoVerCriterio,
   aoFechar,
 }: {
   readonly viva: PendenciaViva;
+  readonly rotuloJulgadaPor: string | null;
   /** Abre a ficha do critério; sem ela (a triagem), o critério é só texto. */
   readonly aoVerCriterio: ((evento: MouseEvent) => void) | undefined;
   readonly aoFechar: () => void;
@@ -591,7 +642,7 @@ function Detalhes({
         <dt className="text-muted-foreground">Quem apontou</dt>
         <dd>
           {p.origem === "ia"
-            ? `a conferência com IA${viva.julgadaPor === null ? "" : ` (julgada pelo ${DESCRICOES[viva.julgadaPor].curto})`}, com o trecho e as normas conferidos pelo app`
+            ? `a conferência com IA${rotuloJulgadaPor === null ? "" : ` (${rotuloJulgadaPor.charAt(0).toLowerCase()}${rotuloJulgadaPor.slice(1)})`}, com o trecho e as normas conferidos pelo app`
             : "a conferência automática"}
         </dd>
         <dt className="text-muted-foreground">Tema</dt>

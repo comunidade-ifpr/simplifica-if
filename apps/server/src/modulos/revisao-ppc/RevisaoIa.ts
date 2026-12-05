@@ -45,6 +45,7 @@ import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import { type Atividade, type AvisoNaoAceito, type Provider } from "@simplifica-if/contratos-app";
@@ -61,7 +62,7 @@ import {
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import type * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
 import type * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
-import type * as Motor from "@simplifica-if/motor";
+import * as Motor from "@simplifica-if/motor";
 import { estimar } from "./estimativa.ts";
 import { pedidoT } from "@simplifica-if/ppc/revisao-ia/pedido";
 import { teveTextoParaIa } from "@simplifica-if/ppc/revisao-ia/plano";
@@ -271,6 +272,7 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
   const { exigirAviso } = yield* Preferencias.Preferencias;
   const atividades = yield* Atividades.Atividades;
   const contextoKb = yield* Effect.context<FontesNormativas.FontesNormativas | PacoteRevisaoPpc.PacoteRevisaoPpc>();
+  const motor = yield* Motor.Motor;
   const contextoMotor = yield* Effect.context<Motor.Motor | FileSystem.FileSystem>();
   const aleatorio = yield* SecureRandom.SecureRandom;
   const execucoes = yield* FiberMap.make<string>();
@@ -485,13 +487,21 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
     plano: PlanoRevisaoIa,
     prontos: ReadonlyMap<string, ResultadoBloco>,
     iaDosBlocos: ReadonlyMap<string, Provider>,
+    modeloDosBlocos: ReadonlyMap<string, string | null>,
     completa: boolean,
   ) {
     const lista = yield* listaDa(registro);
-    /** A IA que julgou cada ficha: a do bloco que a leu. */
+    /** A IA e o modelo que julgaram cada ficha: os do bloco que a leu. */
     const iaDaFicha = new Map(
       [...prontos].flatMap(([bloco, resultado]) =>
         resultado.resultados.map((r) => [r.ficha, iaDosBlocos.get(bloco) ?? registro.provider] as const),
+      ),
+    );
+    const modeloDaFicha = new Map<string, string | null>(
+      [...prontos].flatMap(([bloco, resultado]) =>
+        resultado.resultados.map(
+          (r) => [r.ficha, modeloDosBlocos.has(bloco) ? modeloDosBlocos.get(bloco)! : registro.modelo] as const,
+        ),
       ),
     );
     const ia = unirResultadosIa(lista.resultadosIa, {
@@ -509,7 +519,7 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
     const atuais = yield* persistencia.pendencias(lista.id);
     const existentes = new Set(atuais.map((p) => p.chave));
     const chavesResultado = new Set<string>();
-    const novas: { chave: string; pendencia: PendenciaRevisao; ia: Provider | null }[] = [];
+    const novas: { chave: string; pendencia: PendenciaRevisao; ia: Provider | null; modelo: string | null }[] = [];
     // Depois de uma conferência ao salvar, as pendências do código são as do arquivo salvo: a montagem
     // sobre o texto revisado não traz de volta as que ela resolveu ou reescreveu.
     const doCodigoConferido = lista.codigoConferido;
@@ -522,6 +532,12 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
         chave,
         pendencia,
         ia: pendencia.origem === "ia" ? (iaDaFicha.get(pendencia.ficha) ?? registro.provider) : null,
+        modelo:
+          pendencia.origem === "ia"
+            ? modeloDaFicha.has(pendencia.ficha)
+              ? modeloDaFicha.get(pendencia.ficha)!
+              : registro.modelo
+            : null,
       });
     }
     // Se uma ficha foi relida depois de "Encerrar leitura por aqui" ou era híbrida escalada e foi
@@ -582,14 +598,38 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
     andamentos.set(id, andando);
     gravadosEmCache.delete(id);
     pausados.delete(id);
+    const resolverModelo = (provider: Provider, modelo: string | null) =>
+      motor.detectar(provider).pipe(
+        Effect.timeoutOption(Duration.seconds(3)),
+        Effect.map((opt) => {
+          if (Option.isNone(opt)) return modelo;
+          const modelos = opt.value.modelos ?? [];
+          if (modelo !== null) return modelos.find((m) => m.id === modelo)?.nome ?? modelo;
+          const padrao = modelos.find((m) => m.padrao === true);
+          return padrao?.nome ?? padrao?.id ?? null;
+        }),
+      );
+    const modeloAtual = yield* resolverModelo(registro.provider, registro.modelo);
     const gravados = yield* persistencia.blocos(id);
     const prontos = new Map(gravados.map((b) => [b.bloco, b.resultado as ResultadoBloco] as const));
-    /** A IA que leu cada bloco pronto: a desta leitura nos que ela lê; a da revisão nos de antes da migração 5. */
+    /** A IA e o modelo que leram cada bloco pronto: os desta leitura nos que ela lê; os da revisão nos anteriores. */
     const iaDosBlocos = new Map(gravados.map((b) => [b.bloco, b.provider ?? registro.provider] as const));
+    const modeloDosBlocos = new Map(
+      gravados.map(
+        (b) =>
+          [
+            b.bloco,
+            b.modelo ?? (b.provider === null || b.provider === registro.provider ? registro.modelo : null),
+          ] as const,
+      ),
+    );
     const total = plano.blocos.length;
     // O app pode ter fechado entre gravar um bloco e mesclá-lo: o que já estava pronto entra de novo.
     if (prontos.size > 0)
-      yield* comTrava(registro, mesclar(registro, plano, prontos, iaDosBlocos, prontos.size === total));
+      yield* comTrava(
+        registro,
+        mesclar(registro, plano, prontos, iaDosBlocos, modeloDosBlocos, prontos.size === total),
+      );
     /** A pausa que não interrompe o bloco irmão (tempo esgotado, provider caído): nada novo começa. */
     let pausa: PausaRevisao | null = null;
 
@@ -622,12 +662,15 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
           uso: julgado.uso,
           segundos: julgado.segundos,
           provider: registro.provider,
+          modelo: modeloAtual,
         });
         prontos.set(bloco.id, julgado.resultado);
         iaDosBlocos.set(bloco.id, registro.provider);
+        modeloDosBlocos.set(bloco.id, modeloAtual);
         gravadosEmCache.delete(id);
         // Os achados do bloco já na lista; o último bloco é mesclado de novo na conclusão.
-        if (prontos.size < total) yield* comTrava(registro, mesclar(registro, plano, prontos, iaDosBlocos, false));
+        if (prontos.size < total)
+          yield* comTrava(registro, mesclar(registro, plano, prontos, iaDosBlocos, modeloDosBlocos, false));
       },
       (efeito, bloco) =>
         efeito.pipe(
@@ -688,7 +731,7 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
       registro,
       Effect.gen(function* () {
         // Na trava da lista, que `mesclar` acabou de achar: ela não some no meio.
-        const listaId = yield* mesclar(registro, plano, prontos, iaDosBlocos, true);
+        const listaId = yield* mesclar(registro, plano, prontos, iaDosBlocos, modeloDosBlocos, true);
         yield* regravarCopia((yield* persistencia.buscarLista(listaId))!, { persistencia, revisor, fs });
         return (yield* persistencia.buscarLista(listaId))!.resultado;
       }),

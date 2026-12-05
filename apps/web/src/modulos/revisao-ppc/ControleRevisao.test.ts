@@ -54,6 +54,7 @@ function criarPendencia(chave: string, extra: Partial<PendenciaViva> = {}): Pend
     sugestao: null,
     aceitaIa: true,
     julgadaPor: null,
+    julgadaModelo: null,
     ...extra,
   };
 }

@@ -69,6 +69,7 @@ const viva = (p: PendenciaRevisao, situacao: PendenciaViva["situacao"] = "aberta
   sugestao: null,
   aceitaIa: true,
   julgadaPor: null,
+  julgadaModelo: null,
 });
 
 const criterio = (ficha: string, ordemTema: number, estado: CriterioRevisao["estado"]): CriterioRevisao => ({

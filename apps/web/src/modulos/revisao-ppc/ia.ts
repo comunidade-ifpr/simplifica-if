@@ -108,6 +108,45 @@ export function textoAndamento(estado: Pick<EstadoRevisaoIa, "blocos">): string 
 export const blocosProntos = (estado: Pick<EstadoRevisaoIa, "blocos">): number =>
   estado.blocos.filter((b) => b.estado === "pronto").length;
 
+/** Progresso contínuo da conferência com IA (para a barra e contador ao vivo). */
+export function progressoRevisaoIa(estado: Pick<EstadoRevisaoIa, "blocos">): {
+  readonly blocosProntos: number;
+  readonly blocosTotal: number;
+  readonly criteriosProntos: number;
+  readonly criteriosTotal: number;
+  /** Porcentagem 0..100, contando um leve avanço dos blocos em andamento para a barra não parecer travada. */
+  readonly percentual: number;
+} {
+  const blocosTotal = estado.blocos.length;
+  let prontos = 0;
+  let criteriosProntos = 0;
+  let criteriosTotal = 0;
+  let emAndamentoPeso = 0;
+  for (const b of estado.blocos) {
+    const peso = Math.max(1, b.fichas);
+    criteriosTotal += peso;
+    if (b.estado === "pronto") {
+      prontos += 1;
+      criteriosProntos += peso;
+    } else if (b.estado === "em_andamento") {
+      emAndamentoPeso += peso * 0.25;
+    }
+  }
+  const percentual =
+    criteriosTotal === 0
+      ? 0
+      : prontos === blocosTotal
+        ? 100
+        : Math.min(
+            96,
+            Math.max(
+              prontos > 0 || emAndamentoPeso > 0 ? 4 : 0,
+              Math.round(((criteriosProntos + emAndamentoPeso) / criteriosTotal) * 100),
+            ),
+          );
+  return { blocosProntos: prontos, blocosTotal, criteriosProntos, criteriosTotal, percentual };
+}
+
 /* ---------------------------------------------------------------- "Ver andamento" */
 
 const ETAPA: Readonly<Record<EtapaBlocoIa, string>> = {
@@ -132,11 +171,21 @@ export type SituacaoBlocoPainel = "pronto" | "lendo" | "pausado" | "fila";
 
 export interface LinhaAndamento {
   readonly id: string;
+  /** A ordem do tema no parecer (para saltar direto para ele na lista). */
+  readonly ordemTema: number;
+  /** Se o bloco é transversal (não tem tema único na coluna da esquerda). */
+  readonly transversal: boolean;
   /** O tema do bloco ("Critérios transversais" no T). */
   readonly titulo: string;
   readonly situacao: SituacaoBlocoPainel;
   /** O que aconteceu ou está acontecendo, numa frase curta; vazio na fila (o rótulo já diz). */
   readonly detalhe: string;
+  /** Texto amigável da etapa em andamento (sem os tempos). */
+  readonly etapaTexto: string;
+  /** Tempos e último sinal da IA, separados para alinhar à direita em `tabular-nums`. */
+  readonly telemetria: string;
+  /** Quantos pontos o bloco pronto encontrou (0 = tudo certo). */
+  readonly pendenciasEncontradas: number;
   /** Os critérios do bloco (títulos humanos). */
   readonly criterios: ReadonlyArray<string>;
 }
@@ -162,29 +211,56 @@ export function linhasAndamento(
     const n = (vistos.get(b.ordemTema) ?? 0) + 1;
     vistos.set(b.ordemTema, n);
     const titulo = total > 1 ? `${tituloDoBloco(b)} (${n} de ${total})` : tituloDoBloco(b);
-    const base = { id: b.id, titulo, criterios: b.titulosFichas };
+    const base = {
+      id: b.id,
+      ordemTema: b.ordemTema,
+      transversal: b.tipo === "transversal",
+      titulo,
+      criterios: b.titulosFichas,
+      pendenciasEncontradas: b.pendenciasEncontradas,
+    };
     if (b.estado === "pronto") {
       const pontos =
         b.pendenciasEncontradas === 0
           ? "nenhum ponto"
           : plural(b.pendenciasEncontradas, "ponto encontrado", "pontos encontrados");
       const tempo = b.segundos === null ? "" : ` em ${duracao(b.segundos)}`;
-      return { ...base, situacao: "pronto", detalhe: `Conferido${tempo}; ${pontos}.` };
+      return {
+        ...base,
+        situacao: "pronto",
+        detalhe: `Conferido${tempo}; ${pontos}.`,
+        etapaTexto: "",
+        telemetria: b.segundos === null ? "" : duracao(b.segundos),
+      };
     }
     if (b.estado === "em_andamento") {
       const ha = desde(b.iniciadoEm, agora);
       const sinal = desde(b.ultimaAtividadeEm, agora);
       const etapa = ETAPA[b.etapa ?? "aguardando"];
+      const etapaCap = `${etapa.charAt(0).toUpperCase()}${etapa.slice(1)}`;
       const partes = [
-        `${etapa.charAt(0).toUpperCase()}${etapa.slice(1)}`,
+        etapaCap,
         ha === null ? "" : `conferindo há ${duracao(ha)}`,
         sinal === null ? "" : `último sinal da IA há ${duracao(sinal)}`,
       ].filter(Boolean);
-      return { ...base, situacao: "lendo", detalhe: `${partes.join("; ")}.` };
+      const tel = [ha === null ? "" : duracao(ha), sinal === null ? "" : `sinal há ${duracao(sinal)}`].filter(Boolean);
+      return {
+        ...base,
+        situacao: "lendo",
+        detalhe: `${partes.join("; ")}.`,
+        etapaTexto: etapaCap,
+        telemetria: tel.join(" · "),
+      };
     }
     if (estado.blocoPausado === b.id && (estado.situacao === "pausada" || estado.situacao === "falhou"))
-      return { ...base, situacao: "pausado", detalhe: "A conferência parou neste tema." };
-    return { ...base, situacao: "fila", detalhe: "" };
+      return {
+        ...base,
+        situacao: "pausado",
+        detalhe: "A conferência parou neste tema.",
+        etapaTexto: "A conferência parou neste tema",
+        telemetria: "",
+      };
+    return { ...base, situacao: "fila", detalhe: "", etapaTexto: "", telemetria: "" };
   });
 }
 

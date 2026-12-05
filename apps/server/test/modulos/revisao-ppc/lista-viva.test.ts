@@ -1456,8 +1456,8 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
           // Duas vezes (o bloco e a retomada): a mesma lista, sem duplicar, e o "Feito" fica.
           for (let i = 0; i < 2; i++)
             yield* persistencia.mesclarIa("l1", mesclagem, [
-              { chave: "k1", pendencia: base, ia: null },
-              { chave: "k2", pendencia: daIa, ia: "claude" },
+              { chave: "k1", pendencia: base, ia: null, modelo: null },
+              { chave: "k2", pendencia: daIa, ia: "claude", modelo: "claude-sonnet-5-5" },
             ]);
           const depois = yield* persistencia.pendencias("l1");
           assert.deepStrictEqual(

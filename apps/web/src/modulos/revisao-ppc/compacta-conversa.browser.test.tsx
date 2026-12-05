@@ -98,7 +98,7 @@ it("ao entrar, o painel recolhe e o rascunho de outra conversa fica; cada pendê
 
   // Abrir uma pendência leva a caixa ao rascunho da conversa dela, com o PPC e a pendência.
   await fichas.getByRole("button", { name: "Tirar o PPC do contexto" }).click();
-  const linhas = pendencias.element().querySelectorAll<HTMLElement>("li[data-chave] > div > button");
+  const linhas = pendencias.element().querySelectorAll<HTMLElement>("li[data-chave] button[data-cabecalho]");
   linhas[0]!.click();
   await expect.element(fichas.getByText(/^Pendência: /)).toBeVisible();
   await expect.element(fichas.getByText("PPC de teste", { exact: true })).toBeVisible();

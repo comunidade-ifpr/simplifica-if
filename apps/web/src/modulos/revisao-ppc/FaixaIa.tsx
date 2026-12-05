@@ -10,7 +10,15 @@
 import type { Provider } from "@simplifica-if/contratos-app";
 import type { EstadoRevisaoIa, ModoRevisaoIa } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { Link } from "@tanstack/react-router";
-import { ChevronDownIcon, PauseIcon, PlayIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  ChevronDownIcon,
+  PauseIcon,
+  PlayIcon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { AvisoErro } from "../../components/AvisoErro.tsx";
 import { MarcaIa } from "../../components/MarcaIa.tsx";
@@ -29,6 +37,7 @@ import {
   contagemTemas,
   type LinhaAndamento,
   linhasAndamento,
+  progressoRevisaoIa,
   rodapeAndamento,
   textoAndamento,
   textoEstimativa,
@@ -84,41 +93,116 @@ const ROTULO_SITUACAO: Readonly<Record<LinhaAndamento["situacao"], string>> = {
   fila: "Na fila",
 };
 
-/** O painel "Ver andamento": um tema por linha, na ordem do parecer, e o uso no rodapé. */
-export function PainelAndamento({ estado }: { readonly estado: EstadoRevisaoIa }) {
+/** O painel "Ver andamento": hierarquia clara por bloco (ativos em destaque, prontos clicáveis, fila agrupada). */
+export function PainelAndamento({
+  estado,
+  aoIrAoTema,
+}: {
+  readonly estado: EstadoRevisaoIa;
+  /** Filtra a lista pelo tema de um bloco pronto que encontrou pontos. */
+  readonly aoIrAoTema?: (ordemTema: number) => void;
+}) {
   const modelos = useModelos(estado.provider);
   const lendo = estado.blocos.some((b) => b.estado === "em_andamento");
   const agora = useAgora(lendo);
   const linhas = linhasAndamento(estado, agora);
+  const [filaAberta, setFilaAberta] = useState(false);
+
+  const visiveis = linhas.filter((l) => l.situacao !== "fila");
+  const naFila = linhas.filter((l) => l.situacao === "fila");
+
   return (
     <div className="flex flex-col gap-3 border-border border-t pt-3">
-      <ol aria-label="Andamento por tema" className="flex flex-col gap-2">
-        {linhas.map((l) => (
-          <li key={l.id} className="flex items-start gap-3 text-small">
-            <span aria-hidden className={cn("mt-1.5 block size-2 shrink-0 rounded-full", MARCA[l.situacao])} />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span>
-                <span className="font-semibold">{l.titulo}</span>{" "}
-                <span className="text-muted-foreground">
-                  · {ROTULO_SITUACAO[l.situacao]}
-                  {l.detalhe === "" ? "" : `: ${l.detalhe}`}
-                </span>
-              </span>
-              {l.situacao === "lendo" || l.situacao === "pausado" ? (
-                <ul aria-label={`Critérios de ${l.titulo}`} className="flex flex-col text-muted-foreground text-micro">
-                  {l.criterios.map((c) => (
-                    <li key={c}>{c}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {l.situacao === "pausado" && estado.motivo !== null ? (
-                <span className="text-grav-conferir-texto text-micro">{estado.motivo}</span>
-              ) : null}
-            </span>
+      <ol aria-label="Andamento por tema" className="flex flex-col gap-1.5">
+        {visiveis.map((l) => (
+          <li
+            key={l.id}
+            className={cn(
+              "flex flex-col gap-1.5 rounded-md px-2.5 py-2 text-small",
+              l.situacao === "lendo" && "bg-muted/50 ring-1 ring-border/70",
+              l.situacao === "pausado" && "bg-grav-conferir-fundo/40 ring-1 ring-grav-conferir/30",
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {l.situacao === "pronto" ? (
+                  <CheckCircle2Icon aria-hidden className="size-4 shrink-0 text-grav-ok-texto" />
+                ) : (
+                  <span aria-hidden className={cn("block size-2 shrink-0 rounded-full", MARCA[l.situacao])} />
+                )}
+                <span className="font-semibold">{l.titulo}</span>
+                {l.situacao === "pronto" ? (
+                  l.pendenciasEncontradas === 0 ? (
+                    <span className="inline-flex items-center rounded-full bg-grav-ok/15 px-2 py-0.5 text-grav-ok-texto text-micro">
+                      Tudo certo
+                    </span>
+                  ) : aoIrAoTema !== undefined && !l.transversal ? (
+                    <button
+                      type="button"
+                      onClick={() => aoIrAoTema(l.ordemTema)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-grav-conferir-fundo px-2 py-0.5 text-grav-conferir-texto text-micro transition-opacity hover:opacity-80"
+                    >
+                      {plural(l.pendenciasEncontradas, "ponto encontrado", "pontos encontrados")}
+                      <ArrowRightIcon aria-hidden className="size-3" />
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-grav-conferir-fundo px-2 py-0.5 text-grav-conferir-texto text-micro">
+                      {plural(l.pendenciasEncontradas, "ponto encontrado", "pontos encontrados")}
+                    </span>
+                  )
+                ) : (
+                  <span className="text-muted-foreground text-micro">
+                    {l.etapaTexto || ROTULO_SITUACAO[l.situacao]}
+                  </span>
+                )}
+              </div>
+              {l.telemetria === "" ? null : (
+                <span className="shrink-0 text-micro text-muted-foreground tabular-nums">{l.telemetria}</span>
+              )}
+            </div>
+            {l.situacao === "lendo" || l.situacao === "pausado" ? (
+              <ul
+                aria-label={`Critérios de ${l.titulo}`}
+                className="ml-1 flex flex-col gap-0.5 border-border border-l-2 pl-3 text-micro text-muted-foreground"
+              >
+                {l.criterios.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            ) : null}
+            {l.situacao === "pausado" && estado.motivo !== null ? (
+              <span className="ml-4 text-grav-conferir-texto text-micro">{estado.motivo}</span>
+            ) : null}
           </li>
         ))}
       </ol>
-      <p className="text-micro text-muted-foreground">{rodapeAndamento(estado, modelos)}</p>
+      {naFila.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            aria-expanded={filaAberta}
+            onClick={() => setFilaAberta((v) => !v)}
+            className="inline-flex w-fit cursor-pointer items-center gap-1.5 px-2.5 text-micro text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronDownIcon
+              aria-hidden
+              className={cn("size-3.5 transition-transform motion-reduce:transition-none", filaAberta && "rotate-180")}
+            />
+            {plural(naFila.length, "Mais 1 bloco na fila", `Mais ${naFila.length} blocos na fila`)}
+          </button>
+          {filaAberta ? (
+            <ol aria-label="Blocos na fila" className="flex flex-col gap-1 px-2.5 opacity-75">
+              {naFila.map((l) => (
+                <li key={l.id} className="flex items-center gap-2.5 text-micro text-muted-foreground">
+                  <span aria-hidden className={cn("block size-2 shrink-0 rounded-full", MARCA.fila)} />
+                  <span>{l.titulo}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </div>
+      ) : null}
+      <p className="px-2.5 text-micro text-muted-foreground">{rodapeAndamento(estado, modelos)}</p>
     </div>
   );
 }
@@ -138,24 +222,129 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
   const { estado } = ia;
   const provider = providerEfetivoIa(ia);
   const [andamento, setAndamento] = useState(false);
+  const [estadoAnterior, setEstadoAnterior] = useState(estado);
+  const [prontosConhecidos, setProntosConhecidos] = useState<ReadonlySet<string> | null>(() =>
+    estado?.situacao === "em_andamento"
+      ? new Set(estado.blocos.filter((b) => b.estado === "pronto").map((b) => b.id))
+      : null,
+  );
+  const [descoberta, setDescoberta] = useState<{
+    readonly id: string;
+    readonly tema: string;
+    readonly ordemTema: number;
+    readonly transversal: boolean;
+    readonly pontos: number;
+  } | null>(null);
+
+  // Detecta blocos que acabam de ficar prontos durante a leitura para mostrar uma pílula viva de descoberta.
+  if (estadoAnterior !== estado) {
+    setEstadoAnterior(estado);
+    if (estado === undefined || estado.situacao !== "em_andamento") {
+      if (prontosConhecidos !== null) setProntosConhecidos(null);
+      if (descoberta !== null) setDescoberta(null);
+    } else {
+      const prontosAgora = estado.blocos.filter((b) => b.estado === "pronto");
+      if (prontosConhecidos === null) {
+        setProntosConhecidos(new Set(prontosAgora.map((b) => b.id)));
+      } else {
+        const novo = prontosAgora.find((b) => !prontosConhecidos.has(b.id));
+        if (novo !== undefined) {
+          setProntosConhecidos(new Set(prontosAgora.map((b) => b.id)));
+          setDescoberta({
+            id: novo.id,
+            tema: novo.tipo === "transversal" ? "Critérios transversais" : novo.tema,
+            ordemTema: novo.ordemTema,
+            transversal: novo.tipo === "transversal",
+            pontos: novo.pendenciasEncontradas,
+          });
+        }
+      }
+    }
+  }
+
   const modelos = useModelos(estado?.provider ?? provider);
   const nome = nomeIa(estado?.provider ?? provider);
   const rotulo = "Conferência com IA";
   const faltamTexto = `${faltam === 1 ? "Falta" : "Faltam"} ${plural(faltam, "critério que pede", "critérios que pedem")} leitura.`;
+
+  const irAoTema = (ordemTema: number) => {
+    revisao.escolherTema(ordemTema);
+  };
+
   const painel =
-    andamento && estado !== undefined && estado.blocos.length > 0 ? <PainelAndamento estado={estado} /> : null;
+    andamento && estado !== undefined && estado.blocos.length > 0 ? (
+      <PainelAndamento estado={estado} aoIrAoTema={irAoTema} />
+    ) : null;
   const verAndamento = <BotaoAndamento aberto={andamento} aoAlternar={() => setAndamento((a) => !a)} />;
 
   if (estado?.situacao === "em_andamento" || estado?.situacao === "pausada") {
     const pausada = estado.situacao === "pausada";
     const podeEncerrar = pausada && blocosProntos(estado) > 0;
+    const prog = progressoRevisaoIa(estado);
     // No limite da assinatura, as outras IAs prontas continuam a leitura (`docs/plans/multitarefa.md`, decisão 4).
     const outras = (ia.usaveis ?? []).filter((outra) => outra !== estado.provider);
+    const barraProgresso = (
+      <div className="flex flex-col gap-1.5">
+        <div
+          role="progressbar"
+          aria-label="Progresso da conferência com IA"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={prog.percentual}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className={cn(
+              "h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none",
+              pausada ? "bg-grav-conferir" : "bg-primary anim-barra-viva",
+            )}
+            style={{ width: `${prog.percentual}%` }}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-muted-foreground">
+          <span className="tabular-nums">
+            {prog.criteriosProntos} de {prog.criteriosTotal} critérios conferidos ({prog.percentual}%)
+          </span>
+          {!pausada && descoberta !== null ? (
+            <span className="inline-flex items-center gap-1.5">
+              {descoberta.pontos > 0 && !descoberta.transversal ? (
+                <button
+                  type="button"
+                  onClick={() => irAoTema(descoberta.ordemTema)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-grav-conferir-fundo px-2 py-0.5 text-grav-conferir-texto transition-opacity hover:opacity-80"
+                >
+                  {descoberta.tema}: {plural(descoberta.pontos, "ponto novo", "pontos novos")}
+                  <ArrowRightIcon aria-hidden className="size-3" />
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-grav-ok/15 px-2 py-0.5 text-grav-ok-texto">
+                  <CheckCircle2Icon aria-hidden className="size-3" />
+                  {descoberta.tema}:{" "}
+                  {descoberta.pontos === 0 ? "tudo certo" : plural(descoberta.pontos, "ponto novo", "pontos novos")}
+                </span>
+              )}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    );
     return (
-      <Caixa rotulo={rotulo} abaixo={painel}>
+      <Caixa
+        rotulo={rotulo}
+        abaixo={
+          <>
+            {barraProgresso}
+            {painel}
+          </>
+        }
+      >
         <div className="flex min-w-0 flex-col gap-1">
           <p className="flex items-center gap-2 font-semibold text-body" role="status">
-            {pausada ? null : <Spinner />}
+            {pausada ? (
+              <MarcaIa provider={estado.provider} className="size-4 opacity-60" />
+            ) : (
+              <MarcaIa provider={estado.provider} className="size-4 anim-pulso-ia" />
+            )}
             {pausada ? `Conferência pausada — ${contagemTemas(estado)}` : textoAndamento(estado)}
           </p>
           <p className="max-w-[68ch] text-muted-foreground text-small">

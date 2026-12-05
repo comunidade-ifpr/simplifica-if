@@ -9,6 +9,7 @@
  * de tela), e cada tema, outro `group`.
  */
 import type { CriterioRevisao, EstadoCriterio } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import { useEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 import { type OndeAbrir, ondeDoClique } from "../../painel/abrirLink.ts";
 import { nomeEstadoCriterio } from "./criterio.ts";
@@ -29,12 +30,20 @@ const TRACO: Readonly<Record<EstadoCriterio, string>> = {
  */
 function Traco({
   criterio,
+  lendo,
+  atrasoOndaMs,
+  atrasoAcenderMs,
   aoAbrir,
 }: {
   readonly criterio: CriterioRevisao;
+  readonly lendo: boolean;
+  readonly atrasoOndaMs: number;
+  readonly atrasoAcenderMs: number | undefined;
   readonly aoAbrir: (ficha: string, onde: OndeAbrir) => void;
 }) {
   const nome = `${criterio.ficha} · ${criterio.titulo}: ${nomeEstadoCriterio(criterio.estado)}. Ver o critério`;
+  const pulsando = lendo && criterio.estado === "nao_lido";
+  const acendendo = atrasoAcenderMs !== undefined;
   return (
     <button
       type="button"
@@ -45,9 +54,18 @@ function Traco({
     >
       <span
         aria-hidden
+        style={
+          acendendo
+            ? { animationDelay: `${atrasoAcenderMs}ms` }
+            : pulsando
+              ? { animationDelay: `${atrasoOndaMs}ms` }
+              : undefined
+        }
         className={cn(
           "block h-[22px] w-1.5 rounded-[1px] transition-colors duration-500 motion-reduce:transition-none",
           TRACO[criterio.estado],
+          pulsando && "border-primary/70 bg-primary/20 anim-onda-regua",
+          acendendo && "anim-acender-regua",
         )}
       />
     </button>
@@ -57,30 +75,74 @@ function Traco({
 export function ReguaCriterios({
   criterios,
   tema,
+  temasEmLeitura,
   aoAbrirCriterio,
 }: {
   readonly criterios: ReadonlyArray<CriterioRevisao>;
   /** O tema escolhido na lista (nulo: todos), realçado. */
   readonly tema: number | null;
+  /** Ordens dos temas cujos blocos estão sendo conferidos pela IA agora (efeito onda nos traços). */
+  readonly temasEmLeitura?: ReadonlySet<number>;
   /** Abre a ficha do critério (no painel, numa tela de trabalho). */
   readonly aoAbrirCriterio: (ficha: string, onde: OndeAbrir) => void;
 }) {
+  const [estadosAnteriores, setEstadosAnteriores] = useState<ReadonlyMap<string, EstadoCriterio>>(
+    () => new Map(criterios.map((c) => [c.ficha, c.estado] as const)),
+  );
+  const [criteriosRef, setCriteriosRef] = useState(criterios);
+  const [recemLidos, setRecemLidos] = useState<ReadonlyMap<string, number>>(() => new Map());
+
+  // Quando critérios passam de `nao_lido` para decididos, acendem em cascata rápida (~25 ms por traço).
+  if (criteriosRef !== criterios) {
+    setCriteriosRef(criterios);
+    const revelados: string[] = [];
+    for (const c of criterios) {
+      if (estadosAnteriores.get(c.ficha) === "nao_lido" && c.estado !== "nao_lido") {
+        revelados.push(c.ficha);
+      }
+    }
+    setEstadosAnteriores(new Map(criterios.map((c) => [c.ficha, c.estado] as const)));
+    if (revelados.length > 0) {
+      const atrasos = new Map<string, number>(recemLidos);
+      revelados.forEach((ficha, idx) => atrasos.set(ficha, Math.min(idx * 25, 600)));
+      setRecemLidos(atrasos);
+    }
+  }
+
+  useEffect(() => {
+    if (recemLidos.size === 0) return;
+    const limpar = setTimeout(() => setRecemLidos(new Map()), Math.min(recemLidos.size * 25, 600) + 500);
+    return () => clearTimeout(limpar);
+  }, [recemLidos]);
+
   const grupos = gruposDaRegua(criterios);
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label={`Régua de critérios. ${resumoRegua(criterios)}`} className="flex flex-wrap gap-y-2">
         {grupos.map((g) => {
           const resumo = resumoGrupo(g);
+          const lendoGrupo = temasEmLeitura?.has(g.ordem) === true;
           return (
             <div
               key={g.ordem}
               role="group"
               title={resumo}
               aria-label={resumo}
-              className={cn("-mx-[1px] flex rounded-sm px-1 py-1", tema === g.ordem && "bg-muted ring-1 ring-border")}
+              className={cn(
+                "-mx-[1px] flex rounded-sm px-1 py-1 transition-colors duration-300 motion-reduce:transition-none",
+                tema === g.ordem && "bg-muted ring-1 ring-border",
+                lendoGrupo && tema !== g.ordem && "bg-primary/5",
+              )}
             >
-              {g.criterios.map((c) => (
-                <Traco key={c.ficha} criterio={c} aoAbrir={aoAbrirCriterio} />
+              {g.criterios.map((c, idx) => (
+                <Traco
+                  key={c.ficha}
+                  criterio={c}
+                  lendo={lendoGrupo}
+                  atrasoOndaMs={(idx % 12) * 75}
+                  atrasoAcenderMs={recemLidos.get(c.ficha)}
+                  aoAbrir={aoAbrirCriterio}
+                />
               ))}
             </div>
           );

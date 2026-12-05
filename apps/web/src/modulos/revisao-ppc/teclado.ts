@@ -17,8 +17,8 @@ export function teclasDaLista(
 ): void {
   const alvo = evento.target as HTMLElement;
   const item = alvo.closest<HTMLElement>("li[data-chave]");
-  if (item === null || alvo !== item.querySelector("button")) return;
-  const botoes = [...evento.currentTarget.querySelectorAll<HTMLElement>("li[data-chave] > div > button")];
+  if (item === null || alvo !== item.querySelector("button[data-cabecalho]")) return;
+  const botoes = [...evento.currentTarget.querySelectorAll<HTMLElement>("li[data-chave] button[data-cabecalho]")];
   const i = botoes.indexOf(alvo);
   if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
     evento.preventDefault();

@@ -113,6 +113,8 @@ export interface RegistroPendencia {
   readonly sugestao: SugestaoTexto | null;
   /** A IA que julgou a pendência da leitura com IA; nula nas do código e nas de antes da migração 5. */
   readonly ia: Provider | null;
+  /** O modelo usado no julgamento da pendência pela IA; nulo nas do código e nas de antes da migração 10. */
+  readonly modelo: string | null;
 }
 
 export type NovaLista = Omit<
@@ -205,6 +207,8 @@ export interface RegistroBlocoIa<Resultado = unknown> {
   readonly segundos: number;
   /** A IA que leu o bloco; nula nos blocos de antes da migração 5 (a IA era a da revisão). */
   readonly provider: Provider | null;
+  /** O modelo que leu o bloco; nulo nos blocos de antes da migração 10 (o modelo era o da revisão). */
+  readonly modelo: string | null;
 }
 
 export interface TentativaGravada {
@@ -273,7 +277,12 @@ export class RevisoesPpc extends Context.Service<
     readonly mesclarIa: (
       id: string,
       mesclagem: MesclagemIa,
-      pendencias: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao; ia: Provider | null }>,
+      pendencias: ReadonlyArray<{
+        chave: string;
+        pendencia: PendenciaRevisao;
+        ia: Provider | null;
+        modelo: string | null;
+      }>,
       /** Chaves da IA de uma leitura anterior que não existem mais no resultado recalculado. */
       obsoletas?: ReadonlyArray<string>,
     ) => Effect.Effect<void>;
@@ -471,6 +480,7 @@ const LinhaPendencia = Schema.Struct({
   resolvida_por: Schema.NullOr(Schema.String),
   sugestao: Schema.NullOr(SugestaoJson),
   ia: Schema.NullOr(Schema.String),
+  modelo: Schema.NullOr(Schema.String),
 });
 
 const LinhaEvento = Schema.Struct({
@@ -515,6 +525,7 @@ const LinhaBloco = Schema.Struct({
   uso: UsoJson,
   segundos: Schema.Number,
   provider: Schema.NullOr(Schema.String),
+  modelo: Schema.NullOr(Schema.String),
 });
 
 const lerLinhasLista = Schema.decodeUnknownEffect(Schema.Array(LinhaLista));
@@ -648,7 +659,8 @@ const make = Effect.gen(function* () {
           if (ant) {
             yield* sql`
               UPDATE revisao_ppc_pendencias_vivas AS nova SET
-                situacao = velha.situacao, resolvida_por = velha.resolvida_por, sugestao = velha.sugestao, ia = velha.ia
+                situacao = velha.situacao, resolvida_por = velha.resolvida_por, sugestao = velha.sugestao,
+                ia = velha.ia, modelo = velha.modelo
               FROM revisao_ppc_pendencias_vivas AS velha
               WHERE nova.lista_id = ${l.id} AND velha.lista_id = ${ant.id} AND velha.chave = nova.chave
             `;
@@ -760,7 +772,7 @@ const make = Effect.gen(function* () {
 
   const pendencias = Effect.fn("RevisoesPpc.pendencias")(function* (id: string) {
     const linhas = yield* lerPendencias(
-      yield* sql`SELECT chave, ordem, pendencia, situacao, resolvida_por, sugestao, ia FROM revisao_ppc_pendencias_vivas WHERE lista_id = ${id} ORDER BY ordem`,
+      yield* sql`SELECT chave, ordem, pendencia, situacao, resolvida_por, sugestao, ia, modelo FROM revisao_ppc_pendencias_vivas WHERE lista_id = ${id} ORDER BY ordem`,
     );
     return linhas.map((l): RegistroPendencia => ({
       chave: l.chave,
@@ -770,6 +782,7 @@ const make = Effect.gen(function* () {
       resolvidaPor: l.resolvida_por as RegistroPendencia["resolvidaPor"],
       sugestao: l.sugestao,
       ia: l.ia as Provider | null,
+      modelo: l.modelo,
     }));
   }, Effect.orDie);
 
@@ -1025,7 +1038,12 @@ const make = Effect.gen(function* () {
   const mesclarIa = Effect.fn("RevisoesPpc.mesclarIa")(function* (
     id: string,
     m: MesclagemIa,
-    novas: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao; ia: Provider | null }>,
+    novas: ReadonlyArray<{
+      chave: string;
+      pendencia: PendenciaRevisao;
+      ia: Provider | null;
+      modelo: string | null;
+    }>,
     obsoletas: ReadonlyArray<string> = [],
   ) {
     const data = yield* agora;
@@ -1042,8 +1060,8 @@ const make = Effect.gen(function* () {
         let ordem = maior + 1;
         for (const p of novas)
           yield* sql`
-            INSERT OR IGNORE INTO revisao_ppc_pendencias_vivas (lista_id, chave, ordem, pendencia, situacao, resolvida_por, sugestao, ia)
-            VALUES (${id}, ${p.chave}, ${ordem++}, ${yield* codificarPendencia(p.pendencia)}, 'aberta', NULL, NULL, ${p.ia})
+            INSERT OR IGNORE INTO revisao_ppc_pendencias_vivas (lista_id, chave, ordem, pendencia, situacao, resolvida_por, sugestao, ia, modelo)
+            VALUES (${id}, ${p.chave}, ${ordem++}, ${yield* codificarPendencia(p.pendencia)}, 'aberta', NULL, NULL, ${p.ia}, ${p.modelo})
           `;
         yield* sql`
           UPDATE revisao_ppc_listas_pendencias SET resultado = ${resultado}, resultados_ia = ${resultadosIa},
@@ -1229,15 +1247,15 @@ const make = Effect.gen(function* () {
   const gravarBloco = Effect.fn("RevisoesPpc.gravarBloco")(function* (revisao: string, b: RegistroBlocoIa) {
     const data = yield* agora;
     yield* sql`
-      INSERT OR REPLACE INTO revisao_ppc_blocos_ia (revisao_id, bloco_id, resultado, uso, segundos, provider, criado_em)
-      VALUES (${revisao}, ${b.bloco}, ${yield* codificarDesconhecido(b.resultado)}, ${yield* codificarUso(b.uso)}, ${b.segundos}, ${b.provider}, ${data})
+      INSERT OR REPLACE INTO revisao_ppc_blocos_ia (revisao_id, bloco_id, resultado, uso, segundos, provider, modelo, criado_em)
+      VALUES (${revisao}, ${b.bloco}, ${yield* codificarDesconhecido(b.resultado)}, ${yield* codificarUso(b.uso)}, ${b.segundos}, ${b.provider}, ${b.modelo}, ${data})
     `;
     yield* sql`UPDATE revisao_ppc_revisoes_ia SET atualizada_em = ${data} WHERE id = ${revisao}`;
   }, Effect.orDie);
 
   const blocos = Effect.fn("RevisoesPpc.blocos")(function* (revisao: string) {
     const linhas = yield* lerBlocos(
-      yield* sql`SELECT bloco_id, resultado, uso, segundos, provider FROM revisao_ppc_blocos_ia WHERE revisao_id = ${revisao}`,
+      yield* sql`SELECT bloco_id, resultado, uso, segundos, provider, modelo FROM revisao_ppc_blocos_ia WHERE revisao_id = ${revisao}`,
     );
     return linhas.map((l): RegistroBlocoIa => ({
       bloco: l.bloco_id,
@@ -1245,6 +1263,7 @@ const make = Effect.gen(function* () {
       uso: l.uso,
       segundos: l.segundos,
       provider: l.provider as Provider | null,
+      modelo: l.modelo,
     }));
   }, Effect.orDie);
 

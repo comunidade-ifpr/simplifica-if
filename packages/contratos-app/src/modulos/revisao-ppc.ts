@@ -348,6 +348,11 @@ export const PendenciaViva = Schema.Struct({
    * antes de a leitura gravar a IA de cada bloco.
    */
   julgadaPor: Schema.NullOr(Provider),
+  /**
+   * O modelo usado no julgamento da pendência pela IA (nome legível ou id); nulo nas do código e nas de
+   * antes de a leitura gravar o modelo de cada bloco.
+   */
+  julgadaModelo: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 });
 export type PendenciaViva = typeof PendenciaViva.Type;
 

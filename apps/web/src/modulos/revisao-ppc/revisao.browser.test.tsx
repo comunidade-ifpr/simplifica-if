@@ -130,6 +130,7 @@ const viva: PendenciaViva = {
   sugestao: null,
   aceitaIa: true,
   julgadaPor: null,
+  julgadaModelo: null,
 };
 
 it("a linha recolhida mostra só o título, em até duas linhas; aberta, a explicação com as quebras, o que falta em lista e o trecho com 'Copiar trecho'", async () => {
@@ -370,8 +371,9 @@ it("a faixa pausada: 'Ver andamento' abre o painel por tema, e 'Encerrar confer�
   await page.getByRole("button", { name: "Ver andamento" }).click();
   const painel = page.getByRole("list", { name: "Andamento por tema" });
   await expect.element(painel).toBeVisible();
-  await expect.element(painel.getByText("Conferido em 30 s; 1 ponto encontrado.", { exact: false })).toBeVisible();
-  await expect.element(painel.getByText("A conferência parou neste tema.", { exact: false })).toBeVisible();
+  await expect.element(painel.getByText("1 ponto encontrado", { exact: false })).toBeVisible();
+  await expect.element(painel.getByText("30 s", { exact: false })).toBeVisible();
+  await expect.element(painel.getByText("A conferência parou neste tema", { exact: false })).toBeVisible();
   await expect.element(painel.getByText(pausada.motivo)).toBeVisible();
   // Sem o nome do modelo (a detecção falhou), o rodapé não mostra o identificador técnico.
   await expect.element(page.getByText(/^Uso: .+ tokens de entrada/)).toBeVisible();

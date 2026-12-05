@@ -480,8 +480,12 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
       historico: eventos.filter((e) => e.chave === p.chave).map(({ chave: _, ...e }) => e),
       sugestao: p.sugestao,
       aceitaIa: p.pendencia.ficha !== "TRIAGEM",
-      // A pendência da IA de antes da IA por bloco foi julgada pela IA da lista.
+      // A pendência da IA de antes da IA/modelo por bloco usa o da lista (só quando o provider bate).
       julgadaPor: p.pendencia.origem === "ia" ? (p.ia ?? registro.provider) : null,
+      julgadaModelo:
+        p.pendencia.origem === "ia"
+          ? (p.modelo ?? (p.ia === null || p.ia === registro.provider ? registro.modelo : null))
+          : null,
     }));
     return {
       id: registro.id,

@@ -12,6 +12,7 @@ import {
   duracao,
   leiturasPorTerminar,
   linhasAndamento,
+  progressoRevisaoIa,
   rodapeAndamento,
   textoAndamento,
   textoConclusao,
@@ -122,6 +123,13 @@ describe("o andamento", () => {
       { ordem: 3, tema: "Estágio", prontos: 0, total: 1, emAndamento: false },
     ]);
     expect(blocosProntos(estado)).toBe(2);
+    expect(progressoRevisaoIa(estado)).toEqual({
+      blocosProntos: 2,
+      blocosTotal: 4,
+      criteriosProntos: 4,
+      criteriosTotal: 8,
+      percentual: 56,
+    });
   });
 
   test("o texto da faixa durante a leitura, com os temas lidos em paralelo", () => {

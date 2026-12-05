@@ -3,7 +3,8 @@
  * `revisao_ppc_`. A migração inicial do núcleo (`persistencia/migracoes/0001_Inicial.ts`, arquivo de
  * composição) chama `criar` num bloco à parte, e as seguintes chamam as mudanças (`0002`:
  * `adicionarProblemasDasTentativas`; `0003`: `adicionarArquivoAcompanhado`; `0004`: `adicionarConversaAoLado`; `0005`: `adicionarIaPorBloco`;
- * `0006`: `migrarVocabularioRevisaoPpc`; `0007`: `separarConversasDaRevisao`);
+ * `0006`: `migrarVocabularioRevisaoPpc`; `0007`: `separarConversasDaRevisao`; `0008`: `seguirContinuacoesDasConversas`;
+ * `0009`: `adicionarArquivamento`; `0010`: `adicionarModeloPorBloco`);
  * o módulo não tem migrador próprio.
  *
  * Revisão de PPC com IA:
@@ -160,6 +161,13 @@ export const adicionarIaPorBloco = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`ALTER TABLE revisao_ppc_blocos_ia ADD COLUMN provider TEXT`;
   yield* sql`ALTER TABLE revisao_ppc_pendencias_vivas ADD COLUMN ia TEXT`;
+});
+
+/** Migração 10: o modelo usado em cada bloco e em cada pendência julgada pela IA. */
+export const adicionarModeloPorBloco = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE revisao_ppc_blocos_ia ADD COLUMN modelo TEXT`;
+  yield* sql`ALTER TABLE revisao_ppc_pendencias_vivas ADD COLUMN modelo TEXT`;
 });
 
 /** Cria as tabelas e os índices do módulo. Só a migração a chama. */

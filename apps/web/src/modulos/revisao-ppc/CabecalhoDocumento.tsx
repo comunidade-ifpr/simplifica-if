@@ -20,6 +20,8 @@ export interface AcoesDocumento {
   /** O texto do PPC no painel de leitura, desde o começo. */
   readonly aoAbrirAoLado: () => void;
   readonly aoAbrirNoWord: () => void;
+  /** Baixa o relatório completo da revisão em Markdown. */
+  readonly aoExportarRelatorio: () => void;
   readonly abrindo: boolean;
   /** "Acompanhar no Word"; indefinido com a revisão já acompanhando um arquivo, fora do desktop. */
   readonly aoAcompanhar: (() => void) | undefined;
@@ -82,6 +84,7 @@ export function CabecalhoDocumento({
             <MenuItem disabled={acoes.abrindo} onClick={acoes.aoAbrirNoWord}>
               Abrir cópia comentada
             </MenuItem>
+            <MenuItem onClick={acoes.aoExportarRelatorio}>Exportar relatório (.md)</MenuItem>
             {acoes.aoMostrarNaPasta === undefined ? null : (
               <MenuItem onClick={acoes.aoMostrarNaPasta}>Mostrar na pasta</MenuItem>
             )}

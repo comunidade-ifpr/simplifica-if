@@ -16,8 +16,10 @@
  * Teclado na lista: ↑ e ↓ andam pelas linhas, Enter abre e fecha, F marca como feito (ou desfaz). ⌘J leva o
  * PPC e a pendência aberta à conversa ao lado (`conversa.ts`).
  */
-import { DIAS_LISTA } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import { use, useEffect, useId, useRef, useState } from "react";
+import type { ModeloProvider, Provider } from "@simplifica-if/contratos-app";
+import { DIAS_LISTA, type ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import { CheckCircle2Icon, SparklesIcon } from "lucide-react";
+import { use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DialogoApagar } from "../../apagar/DialogoApagar.tsx";
 import type { NotaApagar } from "../../apagar/textos.ts";
 import { AvisoErro } from "../../components/AvisoErro.tsx";
@@ -26,12 +28,15 @@ import { Button } from "../../components/ui/button.tsx";
 import { Input } from "../../components/ui/input.tsx";
 import { Nota } from "../../components/ui/nota.tsx";
 import { Spinner } from "../../components/ui/spinner.tsx";
+import { TooltipProvider } from "../../components/ui/tooltip.tsx";
 import { useApp } from "../../contexto.tsx";
+import { useModelos } from "../../tarefas/modelos.ts";
 import { useAbrirLink } from "../../painel/abrirLink.ts";
 import { ContextoMemoria } from "../../leitor/carga.ts";
 import { useFocoNaPendencia, useRevisao, useRevisaoNaTela } from "./contexto.ts";
 import { dataCurta } from "../../lib/formato.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
+import { cn } from "~/lib/utils";
 import { obterArquivo } from "./arquivo.ts";
 import { chaveDaRolagem, depoisDeApagarRevisao } from "./apagarRevisao.ts";
 import { Acompanhamento } from "./Acompanhamento.tsx";
@@ -49,12 +54,14 @@ import {
   descreverCurso,
   doBloqueio,
   fraseResultado,
+  gravidadeDe,
   idDaLinha,
   linkDoCriterio,
   linkDoPpc,
   naoLidos,
   ordenar,
   passouPelaIa,
+  pendente,
   principais,
   temasDaNavegacao,
   textoFeitas,
@@ -62,8 +69,34 @@ import {
 } from "./lista.ts";
 import { nomeDoArquivo, plural } from "../../lib/texto.ts";
 import { textosApagarRevisao } from "./apagar.ts";
-import { NavTemas, SeletorTema } from "./NavTemas.tsx";
+import { NavTemas, ProgressoFeitas, SeletorTema } from "./NavTemas.tsx";
 import { ReguaCriterios } from "./ReguaCriterios.tsx";
+import { nomeArquivoRelatorio, relatorioRevisaoMarkdown } from "./relatorio.ts";
+
+type FiltroLista = "todas" | "corrigir" | "conferir" | "feitas";
+
+const CONFETES = [
+  { left: "8%", delay: "0ms", cor: "bg-grav-ok" },
+  { left: "18%", delay: "90ms", cor: "bg-grifo" },
+  { left: "31%", delay: "160ms", cor: "bg-grav-ok" },
+  { left: "46%", delay: "40ms", cor: "bg-grifo" },
+  { left: "62%", delay: "130ms", cor: "bg-grav-ok" },
+  { left: "77%", delay: "70ms", cor: "bg-grifo" },
+  { left: "89%", delay: "180ms", cor: "bg-grav-ok" },
+] as const;
+
+function baixarRelatorioMarkdown(
+  lista: ListaPendencias,
+  modelosPorProvider: Partial<Readonly<Record<Provider, ReadonlyArray<ModeloProvider>>>>,
+): void {
+  const md = relatorioRevisaoMarkdown(lista, { modelosPorProvider, geradoEm: new Date() });
+  const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nomeArquivoRelatorio(lista.arquivoOriginal);
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function Leitura({
   aoSair,
@@ -83,6 +116,12 @@ export function Leitura({
   const apagou = useRef(false);
   const [compactando, setCompactando] = useState(false);
   const [naoCompactou, setNaoCompactou] = useState(false);
+  const [filtro, setFiltro] = useState<FiltroLista>("todas");
+  const [temaZerado, setTemaZerado] = useState<{ readonly ordem: number; readonly nome: string } | null>(null);
+  const [mostrarConfete, setMostrarConfete] = useState(false);
+  const temasAntes = useRef<Map<number, number> | null>(null);
+  const abertasAntes = useRef<number | null>(null);
+  const listaIdRef = useRef<string | undefined>(undefined);
   const dicaTeclado = useId();
 
   // Ao voltar de Configurações, reconfere as IAs disponíveis sem perturbar uma leitura ativa.
@@ -94,11 +133,80 @@ export function Leitura({
   useRevisaoNaTela();
   useFocoNaPendencia("pendencia");
 
+  // Carrega os modelos uma vez no nível da tela para tooltips e relatório exportado.
+  const modelosClaude = useModelos("claude");
+  const modelosCodex = useModelos("codex");
+  const modelosAntigravity = useModelos("antigravity");
+  const modelosPorProvider = useMemo(
+    () => ({ claude: modelosClaude, codex: modelosCodex, antigravity: modelosAntigravity }),
+    [modelosClaude, modelosCodex, modelosAntigravity],
+  );
+
   const lista = estado.lista;
+  const lendoAgora = lendoComIa(estado);
+
+  // Reseta referências locais ao trocar de revisão.
+  useEffect(() => {
+    if (listaIdRef.current !== lista?.id) {
+      listaIdRef.current = lista?.id;
+      temasAntes.current = null;
+      abertasAntes.current = null;
+      setTemaZerado(null);
+      setMostrarConfete(false);
+      setFiltro("todas");
+    }
+  }, [lista?.id]);
+
+  // Detecta micro-celebrações: tema recém-zerado e 100% da lista resolvida.
+  useEffect(() => {
+    if (lista === undefined) return;
+    const temasAtuais = temasDaNavegacao(lista);
+    const mapaAtual = new Map(temasAtuais.map((t) => [t.ordem, t.abertas] as const));
+    const cAtual = contagens(lista);
+    const abertasAgora = cAtual.corrigir + cAtual.conferir;
+
+    if (temasAntes.current !== null) {
+      const zerou = temasAtuais.find(
+        (t) => !t.naoLido && t.abertas === 0 && (temasAntes.current!.get(t.ordem) ?? 0) > 0,
+      );
+      if (zerou !== undefined) {
+        setTemaZerado({ ordem: zerou.ordem, nome: zerou.tema });
+      }
+    }
+    temasAntes.current = mapaAtual;
+
+    if (
+      !lendoAgora &&
+      abertasAntes.current !== null &&
+      abertasAntes.current > 0 &&
+      abertasAgora === 0 &&
+      cAtual.total > 0
+    ) {
+      setMostrarConfete(true);
+    }
+    abertasAntes.current = abertasAgora;
+  }, [lista, lendoAgora]);
+
+  useEffect(() => {
+    if (temaZerado === null) return;
+    const timer = setTimeout(() => setTemaZerado(null), 3500);
+    return () => clearTimeout(timer);
+  }, [temaZerado]);
+
+  useEffect(() => {
+    if (!mostrarConfete) return;
+    const timer = setTimeout(() => setMostrarConfete(false), 1900);
+    return () => clearTimeout(timer);
+  }, [mostrarConfete]);
+
+  const temasEmLeitura = useMemo(() => {
+    const blocos = estado.ia.estado?.situacao === "em_andamento" ? estado.ia.estado.blocos : [];
+    return new Set(blocos.filter((b) => b.estado === "em_andamento").map((b) => b.ordemTema));
+  }, [estado.ia.estado]);
+
   if (lista === undefined) return null;
 
   const r = lista.resultado;
-  const lendoAgora = lendoComIa(estado);
 
   const escolherCorrigida = async () => {
     if (ponte === undefined) {
@@ -140,6 +248,8 @@ export function Leitura({
     URL.revokeObjectURL(url);
   };
 
+  const exportarRelatorio = () => baixarRelatorioMarkdown(lista, modelosPorProvider);
+
   const apagar = async (pastaParaLixeira: boolean): Promise<NotaApagar | null> => {
     await revisao.apagarLista();
     apagou.current = true;
@@ -157,9 +267,23 @@ export function Leitura({
   };
 
   const c = contagens(lista);
+  const abertasTotal = c.corrigir + c.conferir;
+  const tudoResolvido = c.total > 0 && abertasTotal === 0;
   const temas = temasDaNavegacao(lista);
   const doTema = principais(lista).filter((v) => estado.tema === null || v.pendencia.ordemTema === estado.tema);
-  const linhas = ordenar(doTema);
+  const contagensTema = {
+    todas: doTema.length,
+    corrigir: doTema.filter((v) => pendente(v) && gravidadeDe(v.pendencia) === "corrigir").length,
+    conferir: doTema.filter((v) => pendente(v) && gravidadeDe(v.pendencia) === "conferir").length,
+    feitas: doTema.filter((v) => v.situacao === "resolvida").length,
+  };
+  const filtradas = doTema.filter((v) => {
+    if (filtro === "corrigir") return pendente(v) && gravidadeDe(v.pendencia) === "corrigir";
+    if (filtro === "conferir") return pendente(v) && gravidadeDe(v.pendencia) === "conferir";
+    if (filtro === "feitas") return v.situacao === "resolvida";
+    return true;
+  });
+  const linhas = ordenar(filtradas);
   const versaoPpc = versaoDoPpc(lista);
   const temaAtual = temas.find((t) => t.ordem === estado.tema);
   const bloqueio = doBloqueio(lista);
@@ -211,6 +335,7 @@ export function Leitura({
           acoes={{
             aoAbrirAoLado: () => abrirLink(linkDoPpc(lista.id, versaoPpc), "painel"),
             aoAbrirNoWord: () => void revisao.abrirNoWord(),
+            aoExportarRelatorio: exportarRelatorio,
             abrindo: estado.abrindoWord,
             aoAcompanhar:
               aoCompactar !== undefined
@@ -288,8 +413,10 @@ export function Leitura({
           {fraseResultado(lista)}
         </h2>
         <ReguaCriterios
+          key={lista.id}
           criterios={r.criterios}
           tema={estado.tema}
+          temasEmLeitura={temasEmLeitura}
           aoAbrirCriterio={(ficha, onde) => abrirLink(linkDoCriterio(lista.id, ficha), onde)}
         />
       </section>
@@ -305,7 +432,7 @@ export function Leitura({
       {estado.conclusao === null ? null : (
         <ConclusaoIa texto={estado.conclusao} aoFechar={() => revisao.fecharConclusao()} />
       )}
-      {r.leituraIa !== "completa" ? <FaixaIa faltam={naoLidos(r)} /> : null}
+      {r.leituraIa !== "completa" ? <FaixaIa key={lista.id} faltam={naoLidos(r)} /> : null}
       {estado.erro === undefined ? null : <AvisoErro erro={estado.erro} />}
       {estado.erro === undefined || estado.origemArquivoDeNovo !== "lista" || ponte === undefined ? null : (
         <Button variant="outline" className="self-start" onClick={() => void revisao.escolherArquivoDeNovo()}>
@@ -319,8 +446,11 @@ export function Leitura({
             <NavTemas
               temas={temas}
               tema={estado.tema}
+              temaRecemZerado={temaZerado?.ordem ?? null}
               aoEscolher={(tema) => revisao.escolherTema(tema)}
               feitas={textoFeitas(c)}
+              contagemFeitas={c.feitas}
+              contagemTotal={c.total}
               sobre={sobre}
             />
           </div>
@@ -339,36 +469,113 @@ export function Leitura({
             <SeletorTema temas={temas} tema={estado.tema} aoEscolher={(tema) => revisao.escolherTema(tema)} />
           </div>
           {/* Abaixo de 960 px de tela, o seletor já diz o tema: o título fica só para o leitor de tela. */}
-          <h2 className="sr-only text-title @min-[960px]/tela:not-sr-only">{temaAtual?.tema ?? "Todos os temas"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="sr-only text-title @min-[960px]/tela:not-sr-only">{temaAtual?.tema ?? "Todos os temas"}</h2>
+            {temaZerado !== null ? (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full bg-grav-ok/15 px-2.5 py-0.5 text-grav-ok-texto text-micro anim-pop-suave"
+              >
+                <CheckCircle2Icon aria-hidden className="size-3.5" />
+                Tema zerado: {temaZerado.nome}
+              </span>
+            ) : null}
+          </div>
+          {tudoResolvido && !lendoAgora ? (
+            <section
+              aria-label="Revisão concluída"
+              className="relative overflow-hidden rounded-xl border border-grav-ok/35 bg-grav-ok/10 px-4 py-3.5"
+            >
+              {mostrarConfete ? (
+                <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-12 overflow-hidden">
+                  {CONFETES.map((p) => (
+                    <span
+                      key={p.left}
+                      style={{ left: p.left, animationDelay: p.delay }}
+                      className={cn("absolute top-0 block size-2 rounded-[2px] anim-confete", p.cor)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex items-start gap-3">
+                <SparklesIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-grav-ok-texto anim-pop-suave" />
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-semibold text-body text-grav-ok-texto">
+                    Todas as pendências desta lista foram resolvidas!
+                  </p>
+                  <p className="text-muted-foreground text-small">
+                    Ótimo trabalho. Lembre-se de que esta é uma revisão prévia: confira a cópia no Word antes de enviar
+                    à PROENS.
+                  </p>
+                </div>
+              </div>
+            </section>
+          ) : null}
+          {doTema.length > 0 ? (
+            <div role="group" aria-label="Filtrar pendências" className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "todas", rotulo: "Todas", n: contagensTema.todas },
+                  { id: "corrigir", rotulo: "Corrigir", n: contagensTema.corrigir },
+                  { id: "conferir", rotulo: "Conferir", n: contagensTema.conferir },
+                  { id: "feitas", rotulo: "Feitas", n: contagensTema.feitas },
+                ] as const
+              ).map((chip) => {
+                const ativo = filtro === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={ativo}
+                    onClick={() => setFiltro(chip.id)}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-micro transition-colors motion-reduce:transition-none",
+                      ativo
+                        ? "border-foreground/20 bg-foreground text-background"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <span>{chip.rotulo}</span>
+                    <span className={cn("tabular-nums", ativo ? "opacity-80" : "opacity-65")}>{chip.n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           <p id={dicaTeclado} hidden>
             {DICA_TECLADO}
           </p>
           {linhas.length ? (
-            <ul
-              className="border-border border-t"
-              aria-describedby={dicaTeclado}
-              onKeyDown={(evento) => teclasDaLista(evento, lista, estado.marcando, revisao)}
-            >
-              {linhas.map((v) => (
-                <li key={v.chave} data-chave={v.chave}>
-                  <LinhaPendencia
-                    id={idDaLinha(v.chave)}
-                    viva={v}
-                    aoAbrirLink={abrirLink}
-                    linkNoPpc={`${linkDoPpc(lista.id, versaoPpc)}#p-${v.chave}`}
-                  />
-                </li>
-              ))}
-            </ul>
+            <TooltipProvider delay={150}>
+              <ul
+                className="border-border border-t"
+                aria-describedby={dicaTeclado}
+                onKeyDown={(evento) => teclasDaLista(evento, lista, estado.marcando, revisao)}
+              >
+                {linhas.map((v) => (
+                  <li key={v.chave} data-chave={v.chave}>
+                    <LinhaPendencia
+                      id={idDaLinha(v.chave)}
+                      viva={v}
+                      modelosPorProvider={modelosPorProvider}
+                      aoAbrirLink={abrirLink}
+                      linkNoPpc={`${linkDoPpc(lista.id, versaoPpc)}#p-${v.chave}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </TooltipProvider>
           ) : (
             <p className="max-w-[68ch] text-muted-foreground text-body">
-              {temaAtual?.naoLido
-                ? "Ninguém leu este tema ainda: os critérios dele pedem leitura, sua ou da IA."
-                : "Nada para corrigir nem para conferir aqui, nos critérios lidos."}
+              {filtro !== "todas" && doTema.length > 0
+                ? "Nenhuma pendência neste filtro."
+                : temaAtual?.naoLido
+                  ? "Ninguém leu este tema ainda: os critérios dele pedem leitura, sua ou da IA."
+                  : "Nada para corrigir nem para conferir aqui, nos critérios lidos."}
             </p>
           )}
           <div className="flex flex-col gap-3 pt-4 @min-[960px]/tela:hidden">
-            <p className="font-semibold text-small tabular-nums">{textoFeitas(c)}</p>
+            <ProgressoFeitas texto={textoFeitas(c)} feitas={c.feitas} total={c.total} />
             {sobre}
           </div>
         </div>
