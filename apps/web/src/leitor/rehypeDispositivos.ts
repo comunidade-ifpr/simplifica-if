@@ -27,6 +27,8 @@ export interface AnotacaoLinha {
   readonly id: string;
   readonly linhaInicio: number;
   readonly linhaFim: number;
+  /** Texto curto exibido junto ao trecho destacado (ex.: código da ficha "CT-IDENT-05"). */
+  readonly etiqueta?: string;
   readonly rotulo: string;
   readonly tom: "corrigir" | "conferir" | "ok";
   readonly ativa: boolean;
@@ -280,6 +282,27 @@ export function aplicar(arvore: NoHast, opcoes: OpcoesDispositivos): void {
     }
     const PRIORIDADE_TOM = { corrigir: 0, conferir: 1, ok: 2 } as const;
     const SIMBOLO_TOM = { corrigir: "●", conferir: "◐", ok: "✓" } as const;
+    /** Em `<tr>`, os marcadores entram na última célula para manter HTML válido na tabela. */
+    const ondeInserirMarcadores = (destino: NoHast): NoHast => {
+      if (destino.tagName !== "tr") return destino;
+      const celulas = (destino.children ?? []).filter(
+        (filho) => filho.type === "element" && (filho.tagName === "td" || filho.tagName === "th"),
+      );
+      return celulas.at(-1) ?? destino;
+    };
+    const criarMarcador = (a: AnotacaoLinha, indice: number): NoHast => ({
+      type: "element",
+      tagName: "button",
+      properties: {
+        type: "button",
+        "data-anotacao-id": a.id,
+        "aria-label": a.rotulo,
+        "aria-pressed": a.ativa ? "true" : "false",
+        title: a.rotulo,
+        className: ["marcador-anotacao", `marcador-anotacao-${a.tom}`, ...(a.ativa ? ["marcador-anotacao-ativa"] : [])],
+      },
+      children: [{ type: "text", value: `${SIMBOLO_TOM[a.tom]} ${a.etiqueta ?? String(indice + 1)}` }],
+    });
     for (const [destino, lista] of porDestino) {
       const tomMaisForte = lista.reduce<AnotacaoLinha["tom"]>(
         (atual, a) => (PRIORIDADE_TOM[a.tom] < PRIORIDADE_TOM[atual] ? a.tom : atual),
@@ -299,6 +322,14 @@ export function aplicar(arvore: NoHast, opcoes: OpcoesDispositivos): void {
           "data-anotacao-unica": unica.id,
           title: unica.rotulo,
         };
+        if (unica.etiqueta !== undefined) {
+          const alvoMarcador = ondeInserirMarcadores(destino);
+          alvoMarcador.children = [
+            ...(alvoMarcador.children ?? []),
+            { type: "text", value: " " },
+            criarMarcador(unica, 0),
+          ];
+        }
       } else {
         const ativaAtual = lista.find((a) => a.ativa)?.id ?? "";
         destino.properties = {
@@ -308,24 +339,9 @@ export function aplicar(arvore: NoHast, opcoes: OpcoesDispositivos): void {
           "data-anotacao-ativa": ativaAtual,
           title: lista.map((a, i) => `${i + 1}. ${a.rotulo}`).join("\n"),
         };
-        const marcadores: NoHast[] = lista.map((a, i) => ({
-          type: "element",
-          tagName: "button",
-          properties: {
-            type: "button",
-            "data-anotacao-id": a.id,
-            "aria-label": a.rotulo,
-            "aria-pressed": a.ativa ? "true" : "false",
-            title: a.rotulo,
-            className: [
-              "marcador-anotacao",
-              `marcador-anotacao-${a.tom}`,
-              ...(a.ativa ? ["marcador-anotacao-ativa"] : []),
-            ],
-          },
-          children: [{ type: "text", value: `${SIMBOLO_TOM[a.tom]} ${i + 1}` }],
-        }));
-        destino.children = [...(destino.children ?? []), { type: "text", value: " " }, ...marcadores];
+        const marcadores = lista.map((a, i) => criarMarcador(a, i));
+        const alvoMarcador = ondeInserirMarcadores(destino);
+        alvoMarcador.children = [...(alvoMarcador.children ?? []), { type: "text", value: " " }, ...marcadores];
       }
     }
   }

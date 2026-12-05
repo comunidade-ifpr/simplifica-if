@@ -41,7 +41,7 @@ export const LIMITES_RESPOSTA = {
   lacuna: 200,
   evidencias: 5,
   trecho: 400,
-  oQueFazer: 300,
+  oQueFazer: 1500,
   fontes: 10,
   resumo: 800,
   /** O que a decisão exigiria e não veio no conteúdo entregue (`nao_recebido`). */

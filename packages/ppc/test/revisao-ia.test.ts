@@ -504,6 +504,21 @@ describe("conferência da resposta", () => {
       entrada,
     );
     expect(lacunas.problemas.has("CT-CURR-03")).toBe(true);
+    // o_que_fazer comporta orientação + até 3 exemplos de reescrita (até 1500 caracteres)
+    const comExemplos = conferirResposta(
+      resposta(resultado("CT-CURR-03", { o_que_fazer: "x".repeat(1200) })),
+      bloco,
+      doBloco,
+      entrada,
+    );
+    expect(comExemplos.problemas.has("CT-CURR-03")).toBe(false);
+    const oQueFazerLongo = conferirResposta(
+      resposta(resultado("CT-CURR-03", { o_que_fazer: "x".repeat(1501) })),
+      bloco,
+      doBloco,
+      entrada,
+    );
+    expect(oQueFazerLongo.problemas.get("CT-CURR-03")![0]).toContain("fora do contrato");
     const enorme = conferirResposta(`{"resultados": [], "x": "${"y".repeat(90_000)}"}`, bloco, doBloco, entrada);
     expect(enorme.problemas.get("*")![0]).toContain("não é um objeto JSON válido");
   });

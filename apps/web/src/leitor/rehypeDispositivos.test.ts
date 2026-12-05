@@ -249,6 +249,99 @@ describe("âncora sem elemento na linha", () => {
   });
 });
 
+describe("anotações clicáveis com etiqueta da ficha", () => {
+  it("exibe o código da ficha junto ao parágrafo quando há uma anotação com etiqueta", () => {
+    const saida = html("Concepção pedagógica do curso.", {
+      ancoras: new Map(),
+      destaque: null,
+      deslocamento: 0,
+      anotacoes: new Map([
+        [
+          1,
+          [
+            {
+              id: "k1",
+              linhaInicio: 1,
+              linhaFim: 1,
+              etiqueta: "CT-IDENT-05",
+              rotulo: "CT-IDENT-05 · Corrigir · Concepção de EPT",
+              tom: "corrigir",
+              ativa: true,
+            },
+          ],
+        ],
+      ]),
+    });
+    expect(saida).toContain('class="anotacao-bloco anotacao-corrigir anotacao-ativa"');
+    expect(saida).toContain('data-anotacao-unica="k1"');
+    expect(saida).toContain(
+      '<button type="button" data-anotacao-id="k1" aria-label="CT-IDENT-05 · Corrigir · Concepção de EPT" aria-pressed="true" title="CT-IDENT-05 · Corrigir · Concepção de EPT" class="marcador-anotacao marcador-anotacao-corrigir marcador-anotacao-ativa">● CT-IDENT-05</button>',
+    );
+  });
+
+  it("exibe todas as fichas quando duas anotações caem no mesmo bloco", () => {
+    const saida = html("Concepção pedagógica do curso.", {
+      ancoras: new Map(),
+      destaque: null,
+      deslocamento: 0,
+      anotacoes: new Map([
+        [
+          1,
+          [
+            {
+              id: "k1",
+              linhaInicio: 1,
+              linhaFim: 1,
+              etiqueta: "CT-IDENT-05",
+              rotulo: "CT-IDENT-05 · Corrigir",
+              tom: "corrigir",
+              ativa: false,
+            },
+            {
+              id: "k2",
+              linhaInicio: 1,
+              linhaFim: 1,
+              etiqueta: "CT-IDENT-06",
+              rotulo: "CT-IDENT-06 · Conferir",
+              tom: "conferir",
+              ativa: true,
+            },
+          ],
+        ],
+      ]),
+    });
+    expect(saida).toContain('data-anotacoes="k1\nk2"');
+    expect(saida).toContain(">● CT-IDENT-05</button>");
+    expect(saida).toContain(">◐ CT-IDENT-06</button>");
+  });
+
+  it("em linha de tabela, insere a etiqueta dentro da última célula", () => {
+    const md = ["| Item | Valor |", "| --- | --- |", "| Carga horária | 800 h |"].join("\n");
+    const saida = html(md, {
+      ancoras: new Map(),
+      destaque: null,
+      deslocamento: 0,
+      anotacoes: new Map([
+        [
+          3,
+          [
+            {
+              id: "k3",
+              linhaInicio: 3,
+              linhaFim: 3,
+              etiqueta: "CT-CURR-02",
+              rotulo: "CT-CURR-02 · Corrigir",
+              tom: "corrigir",
+              ativa: false,
+            },
+          ],
+        ],
+      ]),
+    });
+    expect(saida).toMatch(/<td>800 h <button[^>]*data-anotacao-id="k3"[^>]*>● CT-CURR-02<\/button><\/td><\/tr>/);
+  });
+});
+
 describe("linhasDoTrecho", () => {
   it("vai da âncora até o último descendente", () => {
     expect(linhasDoTrecho(ANCORAS, "art28")).toEqual({ inicio: 3, fim: 8 });

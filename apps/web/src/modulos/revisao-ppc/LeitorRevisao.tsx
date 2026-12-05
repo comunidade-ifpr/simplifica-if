@@ -13,7 +13,7 @@ import type { LinkDeModulo } from "../../leitor/linksDeModulo.ts";
 import type { AoAbrirLink } from "../../painel/abrirLink.ts";
 import { useRevisao } from "./contexto.ts";
 import { LeitorCriterio } from "./LeitorCriterio.tsx";
-import { criterioDoCaminho, gravidadeDe, pendente, TIPO_LINK } from "./lista.ts";
+import { criterioDoCaminho, gravidadeDe, pendente, temFichaDeCriterio, TIPO_LINK } from "./lista.ts";
 
 /**
  * O PPC que a pessoa está revisando (`ifpr://revisao-ppc/<lista>/<versão>#p-<chave>`): o texto convertido do
@@ -80,12 +80,19 @@ function LeitorPpc({
           const feita = viva?.situacao === "resolvida";
           const tom: AnotacaoLinha["tom"] = feita ? "ok" : grav;
           const titulo = viva?.pendencia.titulo ?? a.rotulo;
+          const ficha = viva?.pendencia.ficha;
+          const etiqueta = ficha === undefined ? undefined : temFichaDeCriterio(ficha) ? ficha : "Triagem";
           const prefixo = feita ? "Feito" : grav === "corrigir" ? "Corrigir" : "Conferir";
+          const rotulo =
+            etiqueta === undefined
+              ? `${prefixo} · ${titulo} (clique para abrir ou fechar na listagem)`
+              : `${etiqueta} · ${prefixo} · ${titulo} (clique para abrir ou fechar na listagem)`;
           anotacoes.push({
             id: chave,
             linhaInicio: a.linha_inicio,
             linhaFim: a.linha_fim,
-            rotulo: `${prefixo} · ${titulo} (clique para abrir ou fechar na listagem)`,
+            ...(etiqueta === undefined ? {} : { etiqueta }),
+            rotulo,
             tom,
             ativa: aberta === chave,
           });

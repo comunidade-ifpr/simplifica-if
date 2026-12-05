@@ -214,7 +214,7 @@ const CONTRATO = (
     '- "titulo": até 120, o problema numa frase curta, que se entende sozinha numa lista (o que está errado ou falta, e onde), sem ponto final, sem siglas de sistema nem códigos de ficha; quando o estado é atende ou nao_se_aplica, o que o PPC traz;',
     '- "justificativa": até 600, uma ou duas frases para a coordenação do curso, sem siglas de sistema nem códigos de ficha;',
     '- "evidencias": até 5 itens { "trecho": "..." }, cada trecho literal de 25 a 200 (veja a regra abaixo);',
-    '- "lacunas": até 5 frases de até 200, o que falta; "o_que_fazer": até 300, o ajuste no PPC em uma frase (vazio se atende);',
+    '- "lacunas": até 5 frases de até 200, o que falta; "o_que_fazer": até 1500, o ajuste no PPC (vazio se atende; em ajustes simples, uma frase; quando a rubrica pedir exemplos de reescrita, inclua até 3 exemplos curtos no formato `Em vez de "..." → "..."`, um por linha, a partir da redação real deste PPC e do curso);',
     '- "fontes": até 10 IDs exatos de fonte do contexto acima, como br/cne-cp/res/2026/2#art29-par2, a norma sem # ou cnct; sem fonte adequada, lista vazia;',
     '- "nao_recebido": até 3 frases de até 200, as partes do PPC que a decisão exigiria e que não vieram no conteúdo entregue (componentes listados como não entregues, seção ausente do recorte, trecho encurtado); lista vazia quando nada faltou.',
     bloco.tipo === "tematico"
