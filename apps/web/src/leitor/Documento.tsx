@@ -1,9 +1,10 @@
 /**
  * O texto de uma norma ou de um PPC no leitor (M1.6): o Markdown da base vira HTML na hora, pelo
  * `react-markdown` (sem `rehype-raw` nem `innerHTML`: o PPC é entrada não confiável, e o HTML cru do
- * arquivo some), com o plugin `rehypeDispositivos`, que põe o `id` de cada dispositivo ou seção e o
- * `<mark>` no trecho citado. Com `realce` (o trecho de uma pendência, no PPC em revisão), a frase exata
- * se pinta dentro do `<mark>` (`realce.ts`), e o leitor rola até ela.
+ * arquivo some), com o plugin `rehypeDispositivos`, que põe o `id` de cada dispositivo ou seção e, quando
+ * `destacarAlvo` é verdadeiro (padrão, para normas), envolve o trecho citado em `<mark>`. Com `realce` (o
+ * trecho de uma pendência, no PPC em revisão), a frase exata se pinta via `CSS.highlights` (`realce.ts`) —
+ * dentro do `<mark>` ou, com `destacarAlvo={false}`, a partir do bloco do `alvo` — e o leitor rola até ela.
  *
  * Desempenho: o documento é dividido em blocos (`blocos.ts`). O bloco do trecho pedido se monta
  * primeiro, e o leitor rola até ele; os outros se montam um a um, no tempo ocioso do navegador, a
@@ -53,6 +54,8 @@ function ImagemOmitida({ alt }: ComponentProps<"img">) {
 
 const COMPONENTES: Components = { a: LinkMarkdown, img: ImagemOmitida };
 const PLUGINS_REMARK = [remarkGfm, remarkMarcadores, remarkQuebras];
+/** Elementos de bloco equivalentes a `RECEBEM_ID` em `rehypeDispositivos.ts`, para sair de um `<span id>` interno. */
+const BLOCO_ANCORA = "p, li, h1, h2, h3, h4, h5, h6, blockquote, tr, pre";
 
 type Trecho = { readonly inicio: number; readonly fim: number };
 
@@ -64,6 +67,7 @@ const BlocoMarkdown = memo(
     ancoras,
     anotacoes,
     destaque,
+    ehAlvo,
     divisoes,
     prefixo,
     noCabecalho,
@@ -72,6 +76,8 @@ const BlocoMarkdown = memo(
     readonly ancoras: ReadonlyMap<number, ReadonlyArray<string>>;
     readonly anotacoes: ReadonlyMap<number, ReadonlyArray<AnotacaoLinha>> | undefined;
     readonly destaque: Trecho | null;
+    /** Bloco que contém o alvo da navegação: fica `content-visibility: visible` para a rolagem acertar. */
+    readonly ehAlvo: boolean;
     readonly divisoes: ReadonlySet<number>;
     readonly prefixo: string;
     /** No primeiro bloco da norma, o que o cabeçalho da página já mostra (`remarkSemRepetir`). */
@@ -116,10 +122,7 @@ const BlocoMarkdown = memo(
       [prefixo],
     );
     return (
-      <div
-        className={destaque === null ? "bloco-documento" : "bloco-documento bloco-alvo"}
-        data-linha={bloco.linhaInicial}
-      >
+      <div className={ehAlvo ? "bloco-documento bloco-alvo" : "bloco-documento"} data-linha={bloco.linhaInicial}>
         <ReactMarkdown
           remarkPlugins={pluginsRemark}
           rehypePlugins={plugins}
@@ -141,6 +144,7 @@ const BlocoMarkdown = memo(
     antes.prefixo === depois.prefixo &&
     antes.noCabecalho?.titulo === depois.noCabecalho?.titulo &&
     antes.noCabecalho?.ementa === depois.noCabecalho?.ementa &&
+    antes.ehAlvo === depois.ehAlvo &&
     antes.destaque?.inicio === depois.destaque?.inicio &&
     antes.destaque?.fim === depois.destaque?.fim,
 );
@@ -173,6 +177,7 @@ export function Documento({
   rotulo,
   realce = null,
   noCabecalho = null,
+  destacarAlvo = true,
   anotacoes,
   aoClicarAnotacao,
 }: {
@@ -191,6 +196,8 @@ export function Documento({
   readonly realce?: string | null;
   /** O título e a ementa que o cabeçalho da página mostra: o começo do texto que os repete não aparece. */
   readonly noCabecalho?: NoCabecalho | null;
+  /** Grifa o trecho do `alvo` com `<mark class="trecho-citado">` (padrão `true`, para normas; `false` no PPC em revisão, que usa anotações por ficha). */
+  readonly destacarAlvo?: boolean;
   /** Anotações clicáveis no texto (ex.: todas as pendências da revisão marcadas no PPC). */
   readonly anotacoes?: ReadonlyArray<AnotacaoLinha>;
   /** Chamado ao clicar num marcador de anotação (ou num bloco com anotação única, sem seleção de texto). */
@@ -292,20 +299,42 @@ export function Documento({
     }
   });
 
-  // A frase exata dentro do destaque, depois da rolagem até o bloco (os efeitos rodam na ordem).
+  // A frase exata dentro do destaque (ou a partir do bloco alvo, quando `destacarAlvo` é falso), depois da rolagem.
   useLayoutEffect(() => {
     const raiz = conteiner.current;
     if (realce === null || trecho === null || raiz === null || !("highlights" in CSS)) return;
-    const faixas = faixasDoRealce(textosDe([...raiz.querySelectorAll("mark.trecho-citado")]), realce);
+    let blocoAlvo: Element | null = null;
+    let elementos: Element[];
+    if (destacarAlvo) {
+      elementos = [...raiz.querySelectorAll("mark.trecho-citado")];
+    } else if (alvo !== null) {
+      const el = raiz.querySelector(`[id="${CSS.escape(instancia.id(alvo))}"]`);
+      blocoAlvo =
+        el !== null && el.tagName === "SPAN" && el.childNodes.length === 0
+          ? (el.closest(BLOCO_ANCORA) ?? el.parentElement)
+          : el;
+      elementos = blocoAlvo === null ? [] : [blocoAlvo];
+    } else {
+      elementos = [];
+    }
+    let faixas = faixasDoRealce(textosDe(elementos), realce);
+    if (faixas.length === 0 && !destacarAlvo && blocoAlvo !== null) {
+      const alvoFixo = blocoAlvo;
+      const blocosAlvo = [...raiz.querySelectorAll(".bloco-alvo")];
+      const desdeAlvo = textosDe(blocosAlvo).filter(
+        (no) => (alvoFixo.compareDocumentPosition(no) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      );
+      faixas = faixasDoRealce(desdeAlvo, realce);
+    }
     if (faixas.length === 0) return;
     const apagar = pintar(NOME_REALCE, faixas);
-    raiz.classList.add("com-realce");
+    if (destacarAlvo) raiz.classList.add("com-realce");
     rolarAte(faixas[0]!);
     return () => {
       apagar();
-      raiz.classList.remove("com-realce");
+      if (destacarAlvo) raiz.classList.remove("com-realce");
     };
-  }, [realce, trecho]);
+  }, [realce, trecho, destacarAlvo, alvo, instancia]);
 
   return (
     <AbrirLink value={aoAbrirLink}>
@@ -363,7 +392,8 @@ export function Documento({
                 divisoes={divisoes}
                 prefixo={instancia.prefixo}
                 noCabecalho={i === 0 ? noCabecalho : null}
-                destaque={trecho !== null && i >= primeiro && i <= ultimo ? trecho : null}
+                ehAlvo={trecho !== null && i >= primeiro && i <= ultimo}
+                destaque={destacarAlvo && trecho !== null && i >= primeiro && i <= ultimo ? trecho : null}
               />
             ) : (
               <EspacoReservado key={bloco.linhaInicial} bloco={bloco} />

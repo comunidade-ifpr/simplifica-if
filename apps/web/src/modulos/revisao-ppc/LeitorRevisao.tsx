@@ -154,15 +154,9 @@ function LeitorPpc({
                     versão corrigida). Abaixo, o documento inteiro.
                   </AlertDescription>
                 </Alert>
-              ) : atual !== undefined ? (
+              ) : atual !== undefined && atual.tipo === "pendencia" ? (
                 <FaixaTrecho
-                  rotulo={
-                    atual.tipo !== "pendencia"
-                      ? atual.rotulo
-                      : doc.trechos.some((t) => t.id === atual.id)
-                        ? "o trecho apontado"
-                        : "a seção apontada"
-                  }
+                  rotulo={doc.trechos.some((t) => t.id === atual.id) ? "o trecho apontado" : "a seção apontada"}
                   alvo={atual.id}
                 />
               ) : null}
@@ -174,6 +168,7 @@ function LeitorPpc({
                   aoAbrirLink={aoAbrirLink}
                   rotulo="Texto do PPC em revisão"
                   realce={doc.trechos.find((t) => t.id === atual?.id)?.texto ?? null}
+                  destacarAlvo={false}
                   anotacoes={anotacoes}
                   aoClicarAnotacao={(chave) => revisao.alternarDoDocumento(lista, chave)}
                 />

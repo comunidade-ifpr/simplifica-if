@@ -86,15 +86,15 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   const revisado = page.getByRole("article", { name: "PPC em revisão" });
   await expect.element(revisado.getByRole("heading", { level: 2, name: "PPC de teste.docx" })).toBeVisible();
   await expect.element(revisado.getByText(/Trecho citado: o trecho apontado, destacado no texto/)).toBeVisible();
+  // No PPC em revisão, só os parágrafos com pendência levam marcação (sem grifo amarelo de norma).
   await expect
-    .poll(() =>
-      [...revisado.element().querySelectorAll("mark.trecho-citado")].map((m) => m.textContent ?? "").join(" "),
-    )
+    .poll(() => [...revisado.element().querySelectorAll(".anotacao-bloco")].map((m) => m.textContent ?? "").join(" "))
     .toContain("Atendimento Educacional Especializado");
   // dentro do bloco, a frase exata do trecho, realçada
   await expect
     .poll(() => [...(CSS.highlights.get("trecho-exato") ?? [])].map((r) => (r as Range).toString()).join(" "))
     .toContain("Atendimento Educacional Especializado");
+  expect(revisado.element().querySelectorAll("mark.trecho-citado")).toHaveLength(0);
   // ⌘F (macOS) ou Ctrl+F busca no texto do painel: a contagem e a ocorrência atual realçada.
   await userEvent.keyboard(NO_MAC ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}");
   const busca = page.getByRole("searchbox", { name: "Buscar no texto" });

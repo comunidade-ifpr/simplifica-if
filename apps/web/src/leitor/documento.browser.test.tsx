@@ -436,3 +436,62 @@ it("índice de seções do PPC: acompanha a rolagem, abre o link e permite escon
   await page.getByRole("button", { name: "Mostrar barra lateral" }).click();
   await expect.element(indice).toBeVisible();
 });
+
+it("destacarAlvo=false: sem grifo amarelo, realça a partir do alvo (mesmo cruzando blocos e com texto repetido antes) e ignora etiqueta", async () => {
+  const md = [
+    "## Seção 1", // 1
+    "",
+    "Frase repetida antes do alvo.", // 3
+    "",
+    "Linha com **negrito** e a âncora compartilhada.", // 5
+    "Frase repetida antes do alvo.", // 6 (mesmo parágrafo multilinha: <span id> interno)
+    "",
+    "Continuação no parágrafo seguinte.", // 8
+  ].join("\n");
+  const doc = {
+    link: "ifpr://revisao-ppc/lista/v1",
+    markdown: md,
+    ancoras: [
+      { id: "secao-1", rotulo: "Seção 1", tipo: "secao", pai: null, linha_inicio: 1, linha_fim: 8, revogado: false },
+      { id: "p-1", rotulo: "Pendência", tipo: "pendencia", pai: null, linha_inicio: 6, linha_fim: 8, revogado: false },
+    ],
+  };
+  const conteiner = montar(
+    <Documento
+      documento={doc}
+      alvo="p-1"
+      aoAbrirLink={() => {}}
+      rotulo="PPC"
+      destacarAlvo={false}
+      realce="Frase repetida antes do alvo … Continuação no parágrafo seguinte"
+      anotacoes={[
+        {
+          id: "1",
+          linhaInicio: 6,
+          linhaFim: 8,
+          etiqueta: "CT-IDENT-05",
+          rotulo: "CT-IDENT-05 · Corrigir",
+          tom: "corrigir",
+          ativa: true,
+        },
+      ]}
+    />,
+  );
+  await expect.poll(() => CSS.highlights.get("trecho-exato")?.size).toBe(2);
+  const [primeira, segunda] = [...CSS.highlights.get("trecho-exato")!] as Range[];
+  expect(primeira!.toString()).toBe("Frase repetida antes do alvo");
+  expect(segunda!.toString()).toBe("Continuação no parágrafo seguinte");
+  // Realçou a ocorrência a partir do alvo (parágrafo 2, não o parágrafo 1 anterior).
+  expect(primeira!.startContainer.parentElement?.closest("p")?.textContent).toContain("Linha com negrito");
+  // Sem grifo amarelo de norma nem classe .com-realce.
+  expect(conteiner.querySelectorAll("mark.trecho-citado")).toHaveLength(0);
+  expect(conteiner.querySelector(".com-realce")).toBeNull();
+  // Etiqueta da ficha presente e ignorada por textosDe.
+  const anotado = conteiner.querySelector(".anotacao-bloco")!;
+  expect(anotado.textContent).toContain("CT-IDENT-05");
+  expect(
+    textosDe([anotado])
+      .map((n) => n.data)
+      .join(" "),
+  ).not.toContain("CT-IDENT-05");
+});

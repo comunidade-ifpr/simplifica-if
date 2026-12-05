@@ -1,7 +1,7 @@
 /**
- * O realce da frase exata no leitor: dentro das linhas destacadas (o bloco inteiro, `mark.trecho-citado`),
- * acha o trecho da pendência e o pinta com a CSS Custom Highlight API (`::highlight(trecho-exato)`), sem
- * mexer no DOM que o React montou.
+ * O realce da frase exata no leitor: dentro do trecho citado (`mark.trecho-citado`) ou a partir do bloco
+ * do `alvo` (no PPC em revisão, sem `<mark>`), acha o trecho da pendência e o pinta com a CSS Custom
+ * Highlight API (`::highlight(trecho-exato)`), sem mexer no DOM que o React montou.
  *
  * A comparação usa só letras e dígitos, sem acento nem caixa: o trecho guardado pode trazer marcação do
  * Markdown que a tela não mostra (`**`, `_`, `#`, `|`, `<br>`, o número de um item de lista) e espaços onde ela
@@ -106,13 +106,13 @@ export function faixasDoRealce(nos: ReadonlyArray<Text>, trecho: string): Range[
   return faixas;
 }
 
-/** Os nós de texto dos elementos, na ordem, sem o anúncio oculto do destaque ("Trecho citado: "). */
+/** Os nós de texto dos elementos, na ordem, sem o anúncio oculto do destaque nem as etiquetas de ficha. */
 export function textosDe(elementos: ReadonlyArray<Element>): Text[] {
   const nos: Text[] = [];
   for (const elemento of elementos) {
     const andar = document.createTreeWalker(elemento, NodeFilter.SHOW_TEXT);
     for (let no = andar.nextNode(); no !== null; no = andar.nextNode())
-      if (!no.parentElement?.closest(".sr-only")) nos.push(no as Text);
+      if (!no.parentElement?.closest(".sr-only, .marcador-anotacao")) nos.push(no as Text);
   }
   return nos;
 }
