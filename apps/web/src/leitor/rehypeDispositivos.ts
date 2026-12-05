@@ -22,6 +22,16 @@ interface NoHast {
   position?: { start: { line: number }; end: { line: number } };
 }
 
+/** Anotação clicável numa linha do documento (ex.: pendência da revisão no PPC em Markdown). */
+export interface AnotacaoLinha {
+  readonly id: string;
+  readonly linhaInicio: number;
+  readonly linhaFim: number;
+  readonly rotulo: string;
+  readonly tom: "corrigir" | "conferir" | "ok";
+  readonly ativa: boolean;
+}
+
 export interface OpcoesDispositivos {
   /** Os IDs das âncoras pela linha do arquivo em que começam (`ancorasPorLinha`). */
   readonly ancoras: ReadonlyMap<number, ReadonlyArray<string>>;
@@ -35,6 +45,8 @@ export interface OpcoesDispositivos {
   readonly divisoes?: ReadonlySet<number>;
   /** O que vai antes de cada `id` (o da instância do leitor, `instancia.ts`); padrão: nada. */
   readonly prefixo?: string;
+  /** Anotações clicáveis por linha de início (marcadas no bloco e com pinos inline clicáveis). */
+  readonly anotacoes?: ReadonlyMap<number, ReadonlyArray<AnotacaoLinha>>;
 }
 
 /** As âncoras agrupadas pela linha de início. */
@@ -244,6 +256,78 @@ export function aplicar(arvore: NoHast, opcoes: OpcoesDispositivos): void {
     for (const c of candidatos) if (c.linha <= l && (alvo === undefined || c.linha >= linha(alvo)!)) alvo = c.no;
     const destino = alvo ?? arvore;
     destino.children = [...ids.map(ancoraVazia), ...(destino.children ?? [])];
+  }
+
+  // Anotações clicáveis (ex.: todas as pendências marcadas diretamente no PPC em Markdown).
+  if (opcoes.anotacoes !== undefined && opcoes.anotacoes.size > 0) {
+    const porDestino = new Map<NoHast, AnotacaoLinha[]>();
+    const blocosCandidatos = candidatos.filter((c) => RECEBEM_ID.has(c.no.tagName ?? ""));
+    for (const [l, lista] of opcoes.anotacoes) {
+      if (l < inicioDoBloco || l > fimDoBloco) continue;
+      let alvo: NoHast | undefined;
+      for (const c of blocosCandidatos) {
+        if (c.linha === l) {
+          alvo = c.no;
+          break;
+        }
+        if (c.linha < l && (alvo === undefined || c.linha >= linha(alvo)!)) alvo = c.no;
+      }
+      const destino = alvo ?? blocosCandidatos[0]?.no;
+      if (destino === undefined) continue;
+      const grupo = porDestino.get(destino);
+      if (grupo !== undefined) grupo.push(...lista);
+      else porDestino.set(destino, [...lista]);
+    }
+    const PRIORIDADE_TOM = { corrigir: 0, conferir: 1, ok: 2 } as const;
+    const SIMBOLO_TOM = { corrigir: "●", conferir: "◐", ok: "✓" } as const;
+    for (const [destino, lista] of porDestino) {
+      const tomMaisForte = lista.reduce<AnotacaoLinha["tom"]>(
+        (atual, a) => (PRIORIDADE_TOM[a.tom] < PRIORIDADE_TOM[atual] ? a.tom : atual),
+        lista[0]!.tom,
+      );
+      const algumaAtiva = lista.some((a) => a.ativa);
+      const classesAtuais = Array.isArray(destino.properties?.["className"])
+        ? [...(destino.properties!["className"] as string[])]
+        : [];
+      classesAtuais.push("anotacao-bloco", `anotacao-${tomMaisForte}`);
+      if (algumaAtiva) classesAtuais.push("anotacao-ativa");
+      if (lista.length === 1) {
+        const unica = lista[0]!;
+        destino.properties = {
+          ...destino.properties,
+          className: classesAtuais,
+          "data-anotacao-unica": unica.id,
+          title: unica.rotulo,
+        };
+      } else {
+        const ativaAtual = lista.find((a) => a.ativa)?.id ?? "";
+        destino.properties = {
+          ...destino.properties,
+          className: classesAtuais,
+          "data-anotacoes": lista.map((a) => a.id).join("\n"),
+          "data-anotacao-ativa": ativaAtual,
+          title: lista.map((a, i) => `${i + 1}. ${a.rotulo}`).join("\n"),
+        };
+        const marcadores: NoHast[] = lista.map((a, i) => ({
+          type: "element",
+          tagName: "button",
+          properties: {
+            type: "button",
+            "data-anotacao-id": a.id,
+            "aria-label": a.rotulo,
+            "aria-pressed": a.ativa ? "true" : "false",
+            title: a.rotulo,
+            className: [
+              "marcador-anotacao",
+              `marcador-anotacao-${a.tom}`,
+              ...(a.ativa ? ["marcador-anotacao-ativa"] : []),
+            ],
+          },
+          children: [{ type: "text", value: `${SIMBOLO_TOM[a.tom]} ${i + 1}` }],
+        }));
+        destino.children = [...(destino.children ?? []), { type: "text", value: " " }, ...marcadores];
+      }
+    }
   }
 }
 

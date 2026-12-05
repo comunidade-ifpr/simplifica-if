@@ -634,6 +634,107 @@ mark.diferenca {
 }
 
 /*
+ * Anotações clicáveis no leitor do PPC em revisão (estilo comentários do Word): filete lateral na cor
+ * da gravidade e área inteira clicável (mesma linguagem visual da listagem); marcadores numéricos sem
+ * borda só quando 2+ pendências caem no mesmo parágrafo/seção.
+ */
+.documento-leitor .anotacao-bloco {
+  border-left: 3px solid transparent;
+  border-radius: 0.25rem;
+  padding-left: 0.625rem;
+  margin-left: -0.625rem;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.documento-leitor .anotacao-corrigir {
+  border-left-color: var(--grav-corrigir);
+  background-color: color-mix(in srgb, var(--grav-corrigir) 7%, transparent);
+}
+
+.documento-leitor .anotacao-corrigir:hover {
+  background-color: color-mix(in srgb, var(--grav-corrigir) 13%, transparent);
+}
+
+.documento-leitor .anotacao-conferir {
+  border-left-color: var(--grav-conferir);
+  background-color: color-mix(in srgb, var(--grav-conferir) 8%, transparent);
+}
+
+.documento-leitor .anotacao-conferir:hover {
+  background-color: color-mix(in srgb, var(--grav-conferir) 14%, transparent);
+}
+
+.documento-leitor .anotacao-ok {
+  border-left-color: color-mix(in srgb, var(--grav-ok) 55%, transparent);
+}
+
+.documento-leitor .anotacao-ok:hover {
+  background-color: color-mix(in srgb, var(--grav-ok) 9%, transparent);
+}
+
+.documento-leitor .anotacao-ativa.anotacao-corrigir {
+  background-color: color-mix(in srgb, var(--grav-corrigir) 15%, transparent);
+}
+
+.documento-leitor .anotacao-ativa.anotacao-conferir {
+  background-color: color-mix(in srgb, var(--grav-conferir) 17%, transparent);
+}
+
+.documento-leitor .anotacao-ativa.anotacao-ok {
+  background-color: color-mix(in srgb, var(--grav-ok) 12%, transparent);
+}
+
+.documento-leitor .marcador-anotacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.25rem;
+  border-radius: 0.25rem;
+  border: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms ease;
+}
+
+.documento-leitor .marcador-anotacao:hover {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.documento-leitor .marcador-anotacao:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.documento-leitor .marcador-anotacao-corrigir {
+  color: var(--grav-corrigir-texto);
+}
+
+.documento-leitor .marcador-anotacao-conferir {
+  color: var(--grav-conferir-texto);
+}
+
+.documento-leitor .marcador-anotacao-ok {
+  color: var(--grav-ok-texto);
+  opacity: 0.75;
+}
+
+.documento-leitor .marcador-anotacao-ativa {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 1;
+}
+
+/*
  * Micro-animações da revisão de PPC: pulso vivo da marca da IA, onda na régua durante a leitura,
  * cascata ao revelar critérios e micro-celebrações (todas desligadas em `prefers-reduced-motion`).
  */
@@ -711,6 +812,27 @@ mark.diferenca {
   }
 }
 
+@keyframes piscar-foco {
+  0% {
+    background-color: color-mix(in srgb, var(--cor-foco, var(--info)) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+[data-gravidade="corrigir"] {
+  --cor-foco: var(--grav-corrigir);
+}
+
+[data-gravidade="conferir"] {
+  --cor-foco: var(--grav-conferir);
+}
+
+[data-gravidade="ok"] {
+  --cor-foco: var(--grav-ok);
+}
+
 .anim-pulso-ia {
   animation: pulso-ia 2s ease-in-out infinite;
 }
@@ -742,15 +864,24 @@ mark.diferenca {
   animation: confete-cair 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
+.anim-piscar-foco {
+  animation: piscar-foco 950ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-pulso-ia,
   .anim-barra-viva,
   .anim-onda-regua,
   .anim-acender-regua,
-  .anim-pop-suave {
+  .anim-pop-suave,
+  .anim-piscar-foco {
     animation: none;
   }
   .anim-confete {
     display: none;
+  }
+  .documento-leitor .anotacao-bloco,
+  .documento-leitor .marcador-anotacao {
+    transition: none;
   }
 }

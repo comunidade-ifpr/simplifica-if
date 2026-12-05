@@ -36,7 +36,7 @@ import { type Bloco, blocoDaLinha, dividirEmBlocos, ordemDeMontagem } from "./bl
 import { pintar } from "./destaques.ts";
 import { useInstanciaLeitor } from "./instancia.ts";
 import { faixasDoRealce, NOME_REALCE, rolarAte, textosDe } from "./realce.ts";
-import { ancorasPorLinha, linhasDoTrecho, rehypeDispositivos } from "./rehypeDispositivos.ts";
+import { type AnotacaoLinha, ancorasPorLinha, linhasDoTrecho, rehypeDispositivos } from "./rehypeDispositivos.ts";
 import { type NoCabecalho, remarkMarcadores, remarkQuebras, remarkSemRepetir } from "./remarkLeitor.ts";
 import { ancorasDoSumario, linhasDeDivisao } from "./sumario.ts";
 import type { AoAbrirLink } from "../painel/abrirLink.ts";
@@ -56,10 +56,13 @@ const PLUGINS_REMARK = [remarkGfm, remarkMarcadores, remarkQuebras];
 
 type Trecho = { readonly inicio: number; readonly fim: number };
 
+export type { AnotacaoLinha };
+
 const BlocoMarkdown = memo(
   function BlocoMarkdown({
     bloco,
     ancoras,
+    anotacoes,
     destaque,
     divisoes,
     prefixo,
@@ -67,6 +70,7 @@ const BlocoMarkdown = memo(
   }: {
     readonly bloco: Bloco;
     readonly ancoras: ReadonlyMap<number, ReadonlyArray<string>>;
+    readonly anotacoes: ReadonlyMap<number, ReadonlyArray<AnotacaoLinha>> | undefined;
     readonly destaque: Trecho | null;
     readonly divisoes: ReadonlySet<number>;
     readonly prefixo: string;
@@ -89,10 +93,18 @@ const BlocoMarkdown = memo(
       (): Options["rehypePlugins"] => [
         [
           rehypeDispositivos,
-          { ancoras, destaque, divisoes, prefixo, deslocamento: bloco.linhaInicial - 1, linhaFinal: bloco.linhaFinal },
+          {
+            ancoras,
+            anotacoes,
+            destaque,
+            divisoes,
+            prefixo,
+            deslocamento: bloco.linhaInicial - 1,
+            linhaFinal: bloco.linhaFinal,
+          },
         ],
       ],
-      [ancoras, destaque, divisoes, prefixo, bloco.linhaInicial, bloco.linhaFinal],
+      [ancoras, anotacoes, destaque, divisoes, prefixo, bloco.linhaInicial, bloco.linhaFinal],
     );
     // As notas de rodapé do GFM também levam o prefixo nos `id` (o título delas, no `rehypeDispositivos`).
     const opcoesRehype = useMemo(
@@ -124,6 +136,7 @@ const BlocoMarkdown = memo(
   (antes, depois) =>
     antes.bloco === depois.bloco &&
     antes.ancoras === depois.ancoras &&
+    antes.anotacoes === depois.anotacoes &&
     antes.divisoes === depois.divisoes &&
     antes.prefixo === depois.prefixo &&
     antes.noCabecalho?.titulo === depois.noCabecalho?.titulo &&
@@ -160,6 +173,8 @@ export function Documento({
   rotulo,
   realce = null,
   noCabecalho = null,
+  anotacoes,
+  aoClicarAnotacao,
 }: {
   /** Uma norma ou um PPC da base, ou o PPC revisado (`ifpr://revisao-ppc/…`): o texto, as âncoras e o link sem fragmento. */
   readonly documento: Pick<DadosDocumento, "markdown" | "ancoras"> & {
@@ -176,6 +191,10 @@ export function Documento({
   readonly realce?: string | null;
   /** O título e a ementa que o cabeçalho da página mostra: o começo do texto que os repete não aparece. */
   readonly noCabecalho?: NoCabecalho | null;
+  /** Anotações clicáveis no texto (ex.: todas as pendências da revisão marcadas no PPC). */
+  readonly anotacoes?: ReadonlyArray<AnotacaoLinha>;
+  /** Chamado ao clicar num marcador de anotação (ou num bloco com anotação única, sem seleção de texto). */
+  readonly aoClicarAnotacao?: (id: string) => void;
 }) {
   const instancia = useInstanciaLeitor();
   const blocos = useMemo(() => dividirEmBlocos(documento.markdown), [documento.markdown]);
@@ -183,6 +202,16 @@ export function Documento({
     () => ancorasPorLinha([...documento.ancoras, ...ancorasDoSumario(documento.sumario ?? [])]),
     [documento.ancoras, documento.sumario],
   );
+  const anotacoesPorLinha = useMemo(() => {
+    if (anotacoes === undefined || anotacoes.length === 0) return undefined;
+    const mapa = new Map<number, AnotacaoLinha[]>();
+    for (const a of anotacoes) {
+      const lista = mapa.get(a.linhaInicio);
+      if (lista !== undefined) lista.push(a);
+      else mapa.set(a.linhaInicio, [a]);
+    }
+    return mapa;
+  }, [anotacoes]);
   const divisoes = useMemo(() => linhasDeDivisao(documento.sumario ?? []), [documento.sumario]);
   const trecho = useMemo(
     () => (alvo === null ? null : linhasDoTrecho(documento.ancoras as ReadonlyArray<Ancora>, alvo)),
@@ -282,13 +311,55 @@ export function Documento({
     <AbrirLink value={aoAbrirLink}>
       <div ref={caixa} className="relative">
         <BarraSelecao conteiner={conteiner} caixa={caixa} documento={documento.link} prefixo={instancia.prefixo} />
-        <div ref={conteiner} role="document" aria-label={rotulo} className="markdown documento-leitor" data-conteudo>
+        <div
+          ref={conteiner}
+          role="document"
+          aria-label={rotulo}
+          className="markdown documento-leitor"
+          data-conteudo
+          onClick={
+            aoClicarAnotacao === undefined
+              ? undefined
+              : (evento) => {
+                  const alvoEl = evento.target instanceof HTMLElement ? evento.target : null;
+                  if (alvoEl === null) return;
+                  const botao = alvoEl.closest<HTMLElement>("[data-anotacao-id]");
+                  if (botao !== null) {
+                    const id = botao.dataset.anotacaoId;
+                    if (id !== undefined) {
+                      evento.preventDefault();
+                      aoClicarAnotacao(id);
+                    }
+                    return;
+                  }
+                  if (alvoEl.closest("a, button") !== null) return;
+                  const selecao = window.getSelection();
+                  if (selecao !== null && !selecao.isCollapsed) return;
+                  const blocoUnico = alvoEl.closest<HTMLElement>("[data-anotacao-unica]");
+                  const idUnico = blocoUnico?.dataset.anotacaoUnica;
+                  if (idUnico !== undefined) {
+                    aoClicarAnotacao(idUnico);
+                    return;
+                  }
+                  const blocoMultiplo = alvoEl.closest<HTMLElement>("[data-anotacoes]");
+                  if (blocoMultiplo !== null) {
+                    const ids = (blocoMultiplo.dataset.anotacoes ?? "").split("\n").filter(Boolean);
+                    if (ids.length === 0) return;
+                    const ativa = blocoMultiplo.dataset.anotacaoAtiva ?? "";
+                    const idx = ids.indexOf(ativa);
+                    const proximo = idx === -1 ? ids[0]! : ids[(idx + 1) % ids.length]!;
+                    aoClicarAnotacao(proximo);
+                  }
+                }
+          }
+        >
           {blocos.map((bloco, i) =>
             visiveis.has(i) ? (
               <BlocoMarkdown
                 key={bloco.linhaInicial}
                 bloco={bloco}
                 ancoras={ancoras}
+                anotacoes={anotacoesPorLinha}
                 divisoes={divisoes}
                 prefixo={instancia.prefixo}
                 noCabecalho={i === 0 ? noCabecalho : null}

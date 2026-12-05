@@ -16,7 +16,15 @@ export interface SecaoDoIndice {
   readonly titulo: string;
   readonly link: string;
   readonly linha: number;
+  /** Indicador opcional de anotações/pendências abertas na seção. */
+  readonly indicador?: { readonly quantidade: number; readonly tom: "corrigir" | "conferir" | "ok" };
 }
+
+const COR_INDICADOR = {
+  corrigir: "bg-grav-corrigir",
+  conferir: "bg-grav-conferir",
+  ok: "bg-grav-ok",
+} as const;
 
 export function IndiceSecoes({
   secoes,
@@ -60,9 +68,15 @@ export function IndiceSecoes({
                     instancia.irPara({ id: s.id, linha: s.linha });
                   }
                 }}
-                className="block w-full rounded-md px-2 py-1 text-left text-muted-foreground text-small hover:bg-muted hover:text-foreground aria-[current]:bg-accent aria-[current]:font-semibold aria-[current]:text-accent-foreground"
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-muted-foreground text-small hover:bg-muted hover:text-foreground aria-[current]:bg-accent aria-[current]:font-semibold aria-[current]:text-accent-foreground"
               >
-                {s.titulo}
+                <span className="min-w-0 truncate">{s.titulo}</span>
+                {s.indicador === undefined ? null : (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-micro tabular-nums">
+                    <span aria-hidden className={`block size-1.5 rounded-full ${COR_INDICADOR[s.indicador.tom]}`} />
+                    {s.indicador.quantidade}
+                  </span>
+                )}
               </button>
             </li>
           ))}

@@ -7,7 +7,9 @@ import type {
   ResultadoRevisaoPpc,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import {
+  agruparPorSecao,
   comoFoiConferida,
+  correspondeBusca,
   buscarCnct,
   chavesNovas,
   contagens,
@@ -342,5 +344,58 @@ describe("o filtro por gravidade", () => {
     expect(doFiltro([a, b], "tudo")).toEqual([a, b]);
     expect(doFiltro([a, b], "corrigir")).toEqual([a]);
     expect(doFiltro([a, b], "conferir")).toEqual([b]);
+  });
+});
+
+describe("ordem do PPC, agrupamento por seção e busca rápida", () => {
+  test("ordena por numeração hierárquica da seção e usa linhas exatas quando disponíveis", () => {
+    const s9 = viva({ ...pendencia("S9", 1, "nao_atende"), secao: "9 INFRAESTRUTURA" });
+    const s222 = viva({ ...pendencia("S222", 2, "a_conferir"), secao: "2.2.2 Objetivos específicos" });
+    const s221 = viva({ ...pendencia("S221", 3, "a_conferir"), secao: "2.2.1 Objetivo geral" });
+    const s111 = viva({ ...pendencia("S111", 4, "a_conferir"), secao: "1.1.1 Dados Gerais" });
+    const semSecao = viva({ ...pendencia("SEM", 1, "nao_atende"), secao: null });
+
+    expect(ordenar([s9, s222, semSecao, s221, s111], "documento").map((v) => v.pendencia.ficha)).toEqual([
+      "S111",
+      "S221",
+      "S222",
+      "S9",
+      "SEM",
+    ]);
+
+    // Com mapa de posições reais no Markdown, a linha manda.
+    const posicoes = new Map([
+      [s9.chave, 10],
+      [s221.chave, 50],
+      [s222.chave, 60],
+    ]);
+    expect(ordenar([s222, s221, s9, semSecao], "documento", posicoes).map((v) => v.pendencia.ficha)).toEqual([
+      "S9",
+      "S221",
+      "S222",
+      "SEM",
+    ]);
+  });
+
+  test("agrupa por seção mantendo a ordem e nomeia pendências sem seção", () => {
+    const a = viva({ ...pendencia("A", 1, "nao_atende"), secao: "2.2.1 Objetivo geral" });
+    const b = viva({ ...pendencia("B", 2, "a_conferir"), secao: "2.2.1 Objetivo geral" });
+    const c = viva({ ...pendencia("C", 3, "a_conferir"), secao: null });
+    const grupos = agruparPorSecao([a, b, c]);
+    expect(grupos.map((g) => [g.secao, g.itens.length])).toEqual([
+      ["2.2.1 Objetivo geral", 2],
+      ["Documento todo / ausências", 1],
+    ]);
+  });
+
+  test("correspondeBusca ignora acentos e encontra por seção, título ou trecho", () => {
+    const p = viva({
+      ...pendencia("OBJ", 1, "a_conferir"),
+      secao: "2.2.2 Objetivos específicos",
+      titulo: "Alinhamento pedagógico a conferir",
+    });
+    expect(correspondeBusca(p, "2.2.2")).toBe(true);
+    expect(correspondeBusca(p, "especificos pedagogico")).toBe(true);
+    expect(correspondeBusca(p, "infraestrutura")).toBe(false);
   });
 });

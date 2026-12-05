@@ -40,7 +40,12 @@ export function documentoRevisado(entrada: {
   for (const { chave, pendencia } of entrada.pendencias) {
     if (pendencia.trecho === null) {
       // A pendência sobre a seção inteira abre no título dela, sem trecho para destacar.
-      const secao = ementario !== null && pendencia.secao === ementario.titulo ? ementario : undefined;
+      const secao =
+        ementario !== null && pendencia.secao === ementario.titulo
+          ? ementario
+          : pendencia.secao !== null
+            ? secoes.find((s) => s.titulo === pendencia.secao)
+            : undefined;
       if (secao !== undefined)
         ancoras.push({
           id: `p-${chave}`,

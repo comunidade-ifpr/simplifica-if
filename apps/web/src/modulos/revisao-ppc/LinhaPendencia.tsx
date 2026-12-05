@@ -160,33 +160,61 @@ export function LinhaPendencia({
     </div>
   );
 
-  const acaoRapida = retirada ? undefined : (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            disabled={marcando}
-            aria-label={feita ? `Desfazer: ${p.titulo}` : `Marcar como feito: ${p.titulo}`}
-            onClick={() => void revisao.marcar(viva.chave, feita ? "aberta" : "resolvida")}
-            className={cn(
-              "flex size-7 cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-              feita
-                ? "border-grav-ok/50 bg-grav-ok/15 text-grav-ok-texto opacity-100 hover:bg-grav-ok/25"
-                : "border-transparent text-muted-foreground opacity-0 hover:border-border hover:bg-background hover:text-grav-ok-texto group-hover/linha:opacity-100 group-focus-within/linha:opacity-100",
-            )}
-          />
-        }
-      >
-        {marcando ? (
-          <Spinner className="size-3.5" />
-        ) : (
-          <CheckIcon className={cn("size-3.5", feita && "anim-pop-suave")} />
+  const temLocalNoPpc = p.trecho !== null || p.secao !== null;
+  const acaoRapida =
+    !temLocalNoPpc && retirada ? undefined : (
+      <div className="flex items-center gap-0.5">
+        {temLocalNoPpc ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={`Ver no PPC: ${p.titulo}`}
+                  onClick={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))}
+                  className={cn(
+                    "flex size-7 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted-foreground transition-all duration-150 hover:border-border hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                    aberta
+                      ? "opacity-80"
+                      : "opacity-0 group-hover/linha:opacity-100 group-focus-within/linha:opacity-100",
+                  )}
+                />
+              }
+            >
+              <FileSearchIcon className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent>Ver no PPC</TooltipContent>
+          </Tooltip>
+        ) : null}
+        {retirada ? null : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  disabled={marcando}
+                  aria-label={feita ? `Desfazer: ${p.titulo}` : `Marcar como feito: ${p.titulo}`}
+                  onClick={() => void revisao.marcar(viva.chave, feita ? "aberta" : "resolvida")}
+                  className={cn(
+                    "flex size-7 cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                    feita
+                      ? "border-grav-ok/50 bg-grav-ok/15 text-grav-ok-texto opacity-100 hover:bg-grav-ok/25"
+                      : "border-transparent text-muted-foreground opacity-0 hover:border-border hover:bg-background hover:text-grav-ok-texto group-hover/linha:opacity-100 group-focus-within/linha:opacity-100",
+                  )}
+                />
+              }
+            >
+              {marcando ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <CheckIcon className={cn("size-3.5", feita && "anim-pop-suave")} />
+              )}
+            </TooltipTrigger>
+            <TooltipContent>{feita ? "Desfazer (F)" : "Marcar como feito (F)"}</TooltipContent>
+          </Tooltip>
         )}
-      </TooltipTrigger>
-      <TooltipContent>{feita ? "Desfazer (F)" : "Marcar como feito (F)"}</TooltipContent>
-    </Tooltip>
-  );
+      </div>
+    );
 
   return (
     <LinhaExpansivel

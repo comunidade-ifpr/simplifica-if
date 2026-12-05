@@ -45,8 +45,16 @@ export function useFocoNaPendencia(prefixo: PrefixoLinha): void {
   useEffect(() => {
     if (focar === null) return;
     const botao = document.getElementById(`${idDaLinha(focar, prefixo)}-botao`);
-    botao?.scrollIntoView({ block: "center" });
+    const linha = botao?.closest("li") ?? botao;
+    linha?.scrollIntoView({ block: "start" });
     botao?.focus({ preventScroll: true });
+    if (linha !== null && linha !== undefined) {
+      linha.classList.remove("anim-piscar-foco");
+      // Força reflow para reiniciar a animação se o mesmo item for focado novamente.
+      void linha.offsetWidth;
+      linha.classList.add("anim-piscar-foco");
+      linha.addEventListener("animationend", () => linha.classList.remove("anim-piscar-foco"), { once: true });
+    }
     revisao.focou();
   }, [focar, prefixo, revisao]);
 }

@@ -154,11 +154,89 @@ export function fraseResultado(lista: ListaPendencias): string {
 /** "4 de 11 feitas". */
 export const textoFeitas = (c: Contagens): string => `${c.feitas} de ${c.total} ${c.total === 1 ? "feita" : "feitas"}`;
 
+export type TipoOrdenacao = "prioridade" | "documento";
+
+/** Normaliza texto para busca rápida (sem acentos, minúsculas). */
+const normalizarBusca = (texto: string): string =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/** Confere se a pendência casa com a busca rápida (seção, título, explicação, trecho, critério ou tema). */
+export function correspondeBusca(viva: PendenciaViva, consulta: string): boolean {
+  const termos = normalizarBusca(consulta).trim().split(/\s+/).filter(Boolean);
+  if (termos.length === 0) return true;
+  const p = viva.pendencia;
+  const alvo = normalizarBusca(
+    [p.secao ?? "", p.titulo, p.explicacao ?? "", p.trecho ?? "", p.ficha, p.tituloFicha, p.tema].join(" "),
+  );
+  return termos.every((t) => alvo.includes(t));
+}
+
 /**
- * A ordem da lista: o que pede trabalho antes do que já foi feito ou retirado; dentro de cada parte,
- * corrigir antes de conferir, e depois a ordem do parecer.
+ * Extrai a numeração hierárquica inicial de uma seção ("2.2.1 Objetivo geral" → [2, 2, 1]).
+ * Seções sem número vão depois das numeradas, ordenadas pelo nome; `null` (documento todo) vai no fim.
  */
-export function ordenar(pendencias: ReadonlyArray<PendenciaViva>): ReadonlyArray<PendenciaViva> {
+function chaveSecaoNatural(secao: string | null): {
+  readonly grupo: number;
+  readonly nums: number[];
+  readonly texto: string;
+} {
+  if (secao === null || secao.trim() === "") return { grupo: 2, nums: [], texto: "" };
+  const limpo = secao.trim();
+  const match = limpo.match(/^(\d+(?:\.\d+)*)\b/);
+  if (match !== null) {
+    return {
+      grupo: 0,
+      nums: match[1]!.split(".").map((n) => Number(n)),
+      texto: normalizarBusca(limpo),
+    };
+  }
+  return { grupo: 1, nums: [], texto: normalizarBusca(limpo) };
+}
+
+function compararSecoes(a: string | null, b: string | null): number {
+  const ca = chaveSecaoNatural(a);
+  const cb = chaveSecaoNatural(b);
+  if (ca.grupo !== cb.grupo) return ca.grupo - cb.grupo;
+  const tam = Math.max(ca.nums.length, cb.nums.length);
+  for (let i = 0; i < tam; i++) {
+    const na = ca.nums[i];
+    const nb = cb.nums[i];
+    if (na === undefined) return -1;
+    if (nb === undefined) return 1;
+    if (na !== nb) return na - nb;
+  }
+  return ca.texto.localeCompare(cb.texto, "pt-BR");
+}
+
+/**
+ * A ordem da lista:
+ * - `prioridade` (padrão): o que pede trabalho antes do que já foi feito ou retirado; dentro de cada parte,
+ *   corrigir antes de conferir, e depois a ordem do parecer.
+ * - `documento`: ordem real no texto do PPC (`posicoes`, linha de início de cada pendência no Markdown) com
+ *   fallback pela numeração hierárquica da seção (`1.1.1` → `2.2.1` → `2.2.2` → `5.1` → `9`).
+ */
+export function ordenar(
+  pendencias: ReadonlyArray<PendenciaViva>,
+  modo: TipoOrdenacao = "prioridade",
+  posicoes?: ReadonlyMap<string, number>,
+): ReadonlyArray<PendenciaViva> {
+  if (modo === "documento") {
+    return [...pendencias].sort((a, b) => {
+      const la = posicoes?.get(a.chave);
+      const lb = posicoes?.get(b.chave);
+      if (la !== undefined && lb !== undefined && la !== lb) return la - lb;
+      if (la !== undefined && lb === undefined) return -1;
+      if (la === undefined && lb !== undefined) return 1;
+      const cmpSecao = compararSecoes(a.pendencia.secao, b.pendencia.secao);
+      if (cmpSecao !== 0) return cmpSecao;
+      const ga = gravidadeDe(a.pendencia) === "corrigir" ? 0 : 1;
+      const gb = gravidadeDe(b.pendencia) === "corrigir" ? 0 : 1;
+      return ga - gb;
+    });
+  }
   const chave = (v: PendenciaViva) => [
     v.situacao === "resolvida" || v.situacao === "contestada_aceita" ? 1 : 0,
     gravidadeDe(v.pendencia) === "corrigir" ? 0 : 1,
@@ -169,6 +247,24 @@ export function ordenar(pendencias: ReadonlyArray<PendenciaViva>): ReadonlyArray
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
     return 0;
   });
+}
+
+export interface GrupoSecao {
+  /** Rótulo da seção no PPC (ou "Documento todo / ausências" quando sem seção). */
+  readonly secao: string;
+  readonly itens: ReadonlyArray<PendenciaViva>;
+}
+
+/** Agrupa pendências já ordenadas por `ordenar(..., "documento")` preservando a ordem de aparição no texto. */
+export function agruparPorSecao(pendencias: ReadonlyArray<PendenciaViva>): ReadonlyArray<GrupoSecao> {
+  const grupos = new Map<string, PendenciaViva[]>();
+  for (const v of pendencias) {
+    const rotulo = v.pendencia.secao?.trim() || "Documento todo / ausências";
+    const lista = grupos.get(rotulo);
+    if (lista !== undefined) lista.push(v);
+    else grupos.set(rotulo, [v]);
+  }
+  return [...grupos].map(([secao, itens]) => ({ secao, itens }));
 }
 
 /* ---------------------------------------------------------------- régua */

@@ -454,6 +454,18 @@ export class ControleRevisao {
     this.atualizar({ tema: null, aberta: chave, focar: chave, novas });
   }
 
+  /**
+   * Clique numa marcação dentro do PPC em Markdown: abre e foca a pendência na listagem ao lado, ou fecha
+   * se ela já estiver aberta.
+   */
+  alternarDoDocumento(lista: string, chave: string): void {
+    if (this.estado.fase === "resultado" && this.estado.lista?.id === lista && this.estado.aberta === chave) {
+      this.alternarPendencia(chave);
+      return;
+    }
+    this.irParaPendencia(lista, chave);
+  }
+
   /** A lista na tela rolou até a pendência de `focar` e a focou (ou não a achou). */
   focou(): void {
     if (this.estado.focar !== null) this.atualizar({ focar: null });
