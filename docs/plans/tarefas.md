@@ -244,8 +244,7 @@ Dentro da revisão, quase nada: o "Detalhes" da pendência mostra só o título 
    - **O que mostra, em linguagem de quem revisa e não de prompt:**
      - o que confere (`pergunta`);
      - por que (as `referencias_normativas`, com links `ifpr://` para as normas e o selo de vigência);
-     - o que conta como atendido e como não atendido (`boa_evidencia`, `ma_evidencia`);
-     - quando fica "a conferir" (`escalonar_quando`);
+     - os três níveis de resultado: atendido (`atende`), a conferir (`a_conferir`) e não atendido (`nao_atende`);
      - como o app confere: o modo traduzido ("o app confere sozinho", "o app acha o trecho e a IA confirma", "a IA julga as seções de…"), com a `justificativa`;
      - neste PPC: o estado do critério nesta revisão, com o trecho e a pendência.
    - **Na conversa ao lado:** a ficha da pendência passa a levar o texto do critério, visível nela (decisão 3 do [plano da multitarefa](multitarefa.md)).

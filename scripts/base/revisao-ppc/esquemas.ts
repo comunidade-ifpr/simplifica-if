@@ -53,9 +53,9 @@ export const esquemaFicha = Schema.Struct({
   ),
   pergunta: Schema.String,
   rubrica: Schema.String,
-  boa_evidencia: Schema.String,
-  ma_evidencia: Schema.String,
-  escalonar_quando: Schema.optionalKey(Schema.String),
+  atende: Schema.String,
+  a_conferir: Schema.optionalKey(Schema.String),
+  nao_atende: Schema.String,
   evidencia_minima: inteiroPositivo,
   estados_permitidos: Schema.Array(esquemaEstadoCriterio),
   feedback_autores: Schema.optionalKey(

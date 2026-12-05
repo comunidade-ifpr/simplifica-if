@@ -82,9 +82,9 @@
   ],
   "pergunta": "O PPC referencia, de forma reconhecível, os marcos institucionais, o CNCT e a legislação profissional indicada para o curso quando houver?",
   "rubrica": "Verificar se a seção de referências inclui os marcos nacionais atuais aplicáveis ao curso técnico integrado (DCNEM 2024, DCN da EPT 2026 e CNCT; nas demais formas de oferta, DCN da EPT 2026 e CNCT), os marcos institucionais do IFPR (PDI, PPI, Regimento Geral ou norma institucional equivalente) e, quando `contexto_estrutural.cnct.comparacao_catalogo.correspondencia.legislacao_profissional` trouxer norma específica, se essa legislação profissional aparece ou é tratada adequadamente.",
-  "boa_evidencia": "Lista que articula DCNEM 2024 (no integrado), DCN da EPT 2026, CNCT, referências institucionais centrais e legislação profissional específica indicada pelo catálogo para a identidade e a oferta do curso técnico.",
-  "ma_evidencia": "Referências genéricas, sem os marcos atuais de Ensino Médio e EPT, sem os marcos institucionais do IFPR, sem CNCT ou sem legislação profissional específica indicada pelo catálogo quando aplicável.",
-  "escalonar_quando": "Escalonar se parte dos referenciais essenciais estiver presente, mas a suficiência institucional, setorial, profissional ou normativa atual da base documental permanecer duvidosa.",
+  "atende": "Lista que articula DCNEM 2024 (no integrado), DCN da EPT 2026, CNCT, referências institucionais centrais e legislação profissional específica indicada pelo catálogo para a identidade e a oferta do curso técnico.",
+  "a_conferir": "Quando parte dos referenciais essenciais estiver presente, mas a suficiência institucional, setorial, profissional ou normativa atual da base documental permanecer duvidosa.",
+  "nao_atende": "Referências genéricas, sem os marcos atuais de Ensino Médio e EPT, sem os marcos institucionais do IFPR, sem CNCT ou sem legislação profissional específica indicada pelo catálogo quando aplicável.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

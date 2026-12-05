@@ -69,9 +69,9 @@ const formatarFicha = (f: FichaIa) =>
     `### ${f.id} — ${f.titulo} (${f.criticidade})`,
     `Pergunta: ${f.pergunta}`,
     `Rubrica: ${f.rubrica}`,
-    f.boa_evidencia ? `Boa evidência: ${f.boa_evidencia}` : "",
-    f.ma_evidencia ? `Má evidência: ${f.ma_evidencia}` : "",
-    f.escalonar_quando ? `Quando escalonar (a_conferir): ${f.escalonar_quando}` : "",
+    f.atende ? `Atendido: ${f.atende}` : "",
+    f.a_conferir ? `A conferir: ${f.a_conferir}` : "",
+    f.nao_atende ? `Não atendido: ${f.nao_atende}` : "",
     `Estados permitidos: ${f.estados_permitidos.join(", ")}`,
   ]
     .filter(Boolean)

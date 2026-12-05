@@ -87,9 +87,9 @@
   ],
   "pergunta": "A estrutura curricular contempla os componentes obrigatórios da Formação Geral Básica e os conteúdos legais específicos aplicáveis ao ensino médio integrado?",
   "rubrica": "Verificar se a matriz curricular e/ou o ementário tornam observável a presença dos componentes curriculares obrigatórios da Formação Geral Básica do ensino médio: língua portuguesa e suas literaturas, língua inglesa, artes, educação física, matemática, biologia, física, química, filosofia, geografia, história e sociologia, conforme art. 35-D da LDB e art. 17 da Resolução CNE/CEB nº 2/2024. A ausência ou impossibilidade de localizar qualquer componente deve ser apontada explicitamente. Conteúdos legais específicos podem ser considerados como verificação complementar, sem substituir a exigência dos componentes obrigatórios.",
-  "boa_evidencia": "Matriz e/ou ementas indicam de forma rastreável todos os componentes obrigatórios da FGB e, complementarmente, mostram onde conteúdos legais específicos aparecem, seja em componentes próprios, projetos integradores, práticas interdisciplinares ou ementas explicitamente relacionadas.",
-  "ma_evidencia": "Ausência ou impossibilidade de localizar um ou mais componentes obrigatórios da FGB, omissão de conteúdos legais centrais ou menções genéricas sem possibilidade de localizar sua oferta curricular.",
-  "escalonar_quando": "Escalonar se a presença de qualquer componente obrigatório depender de inferência frágil, se houver nomenclaturas ambíguas ou se matriz e ementas não permitirem confirmar a cobertura material.",
+  "atende": "Matriz e/ou ementas indicam de forma rastreável todos os componentes obrigatórios da FGB e, complementarmente, mostram onde conteúdos legais específicos aparecem, seja em componentes próprios, projetos integradores, práticas interdisciplinares ou ementas explicitamente relacionadas.",
+  "a_conferir": "Quando a presença de qualquer componente obrigatório depender de inferência frágil, se houver nomenclaturas ambíguas ou se a matriz e as ementas não permitirem confirmar a cobertura material.",
+  "nao_atende": "Ausência ou impossibilidade de localizar um ou mais componentes obrigatórios da FGB, omissão de conteúdos legais centrais ou menções genéricas sem possibilidade de localizar sua oferta curricular.",
   "evidencia_minima": 3,
   "estados_permitidos": [
     "atende",

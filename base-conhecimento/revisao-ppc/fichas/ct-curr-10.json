@@ -38,9 +38,9 @@
   "referencias_normativas": [],
   "pergunta": "A representação gráfica do processo formativo, quando presente, é coerente com a organização curricular documentada?",
   "rubrica": "Avaliar se o fluxograma ou diagrama curricular reforça, e não contradiz, a estrutura da matriz e da progressão do curso.",
-  "boa_evidencia": "Ativo multimodal ou descrição ancorada em seção de representação gráfica coerente com a matriz.",
-  "ma_evidencia": "Fluxograma ausente, ilegível ou incompatível com períodos, componentes ou lógica formativa descritos.",
-  "escalonar_quando": "Escalonar se a representação existir, mas a evidência visual não bastar para fechamento seguro.",
+  "atende": "Ativo multimodal ou descrição ancorada em seção de representação gráfica coerente com a matriz.",
+  "a_conferir": "Quando a representação existir, mas a evidência visual não bastar para fechamento seguro.",
+  "nao_atende": "Fluxograma ausente, ilegível ou incompatível com períodos, componentes ou lógica formativa descritos.",
   "evidencia_minima": 1,
   "estados_permitidos": [
     "atende",

@@ -38,9 +38,9 @@
   "referencias_normativas": [],
   "pergunta": "Os princípios norteadores do curso sustentam uma proposta de formação integral com coerência pedagógica?",
   "rubrica": "Verificar se a seção conceitual explicita princípios orientadores e se eles têm relação com a organização da formação.",
-  "boa_evidencia": "Lista ou desenvolvimento de princípios acompanhados de consequências formativas ou metodológicas.",
-  "ma_evidencia": "Enumeração sem explicação ou ausência de vínculo entre princípios e proposta curricular.",
-  "escalonar_quando": "Escalonar se os princípios forem citados, mas sem concretização suficiente.",
+  "atende": "Lista ou desenvolvimento de princípios acompanhados de consequências formativas ou metodológicas.",
+  "a_conferir": "Quando os princípios forem citados, mas sem concretização suficiente.",
+  "nao_atende": "Enumeração sem explicação ou ausência de vínculo entre princípios e proposta curricular.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

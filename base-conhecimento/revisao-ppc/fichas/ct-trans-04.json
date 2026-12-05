@@ -73,9 +73,9 @@
   "referencias_normativas": [],
   "pergunta": "O conjunto currículo-docentes-infraestrutura forma uma base institucional coerente para a oferta do curso?",
   "rubrica": "Este cartão observa a compatibilidade entre o que será ofertado, quem sustentará a oferta e com quais meios. Verificar também se o corpo docente previsto tem formação para desenvolver as competências do perfil do egresso e se cada componente da matriz tem docente com formação compatível (a habilitação componente a componente é avaliada pela CT-SUP-15; aqui, a correspondência de conjunto entre perfil, matriz e quadro docente), e se os componentes práticos têm laboratórios ou ambientes correspondentes na infraestrutura.",
-  "boa_evidencia": "Correspondência plausível entre componentes formativos, equipe e ambientes institucionais.",
-  "ma_evidencia": "Oferta curricular exigente sem recursos humanos ou físicos visíveis para sustentá-la.",
-  "escalonar_quando": "Escalonar se a aderência parecer provável, mas não suficientemente demonstrada.",
+  "atende": "Correspondência plausível entre componentes formativos, equipe e ambientes institucionais.",
+  "a_conferir": "Quando a aderência parecer provável, mas não suficientemente demonstrada.",
+  "nao_atende": "Oferta curricular exigente sem recursos humanos ou físicos visíveis para sustentá-la.",
   "evidencia_minima": 3,
   "estados_permitidos": [
     "atende",

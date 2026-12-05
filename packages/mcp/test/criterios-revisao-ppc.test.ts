@@ -32,7 +32,9 @@ const FICHA = {
   execucao: { modo: "focal", justificativa: "Busca semântica do trecho de egressos." },
   pergunta: "O PPC descreve o acompanhamento de egressos?",
   rubrica: "Conferir a metodologia e o cronograma do acompanhamento.",
-  boa_evidencia: "Metodologia e cronograma do acompanhamento.",
+  atende: "Metodologia e cronograma do acompanhamento.",
+  a_conferir: "Quando o acompanhamento for citado sem detalhar a metodologia ou o cronograma.",
+  nao_atende: "Ausência de metodologia ou cronograma de acompanhamento de egressos.",
   referencias_normativas: [{ ref: "br/cne-cp/res/2026/2", dispositivo: "#art28-xviii", papel: "fundamento" }],
 };
 const PATH = "base-conhecimento/revisao-ppc/fichas/ct-teste-01.json";
@@ -78,7 +80,20 @@ describe("criterios_revisao_ppc", () => {
       expect(c!.id).toBe("CT-TESTE-01");
       expect(c!.topicos).toEqual(["egressos"]);
       expect(c!.execucao).toEqual({ modo: "focal", justificativa: "Busca semântica do trecho de egressos." });
-      expect(c!.campos.map((campo) => campo.campo)).toEqual(["pergunta", "rubrica", "boa_evidencia"]);
+      expect(c!.campos.map((campo) => campo.campo)).toEqual([
+        "pergunta",
+        "rubrica",
+        "atende",
+        "a_conferir",
+        "nao_atende",
+      ]);
+      expect(c!.campos.map((campo) => campo.rotulo)).toEqual([
+        "O que confere",
+        "Como avaliar",
+        "Atendido",
+        "A conferir",
+        "Não atendido",
+      ]);
       expect(c!.campos[0]!.fonte).toEqual({ path: PATH, linha_inicio: 10, linha_fim: 10 });
       expect(c!.referencias).toEqual([
         {

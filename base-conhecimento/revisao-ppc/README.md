@@ -6,7 +6,7 @@ O kb compila as fichas, os tópicos e os marcos no `kb.sqlite` (`pnpm kb:compila
 
 ## Estrutura
 
-- `fichas/`: um JSON por ficha (`ct-*.json`), com pergunta, rubrica, evidências, referências normativas, criticidade (`bloqueante`, `obrigatorio`, `recomendado`), estados permitidos (`atende`, `nao_atende`, `a_conferir`, `nao_se_aplica`) e o modo de execução no app.
+- `fichas/`: um JSON por ficha (`ct-*.json`), com pergunta, rubrica, critérios de resultado (`atende`, `a_conferir`, `nao_atende`), referências normativas, criticidade (`bloqueante`, `obrigatorio`, `recomendado`), estados permitidos (`atende`, `nao_atende`, `a_conferir`, `nao_se_aplica`) e o modo de execução no app.
 - `topicos.json`: a taxonomia semântica que organiza os tópicos das fichas por tema, sem depender da numeração do PPC, incluindo os tipos de seção do PPC de cada tópico (`secoes`). A ligação tópico ↔ ficha é derivada de `topicos_tematicos` de cada ficha.
 - `marcos-normativos.json`: os temas normativos (DCN da EPT, DCNEM, EJA, assistência estudantil). Cada um traz a identificação (`id`, `tema`, `linha` com os atos do tema por ID canônico, `aplica_a`, fichas), a regra de transição e a orientação de análise. A norma vigente, as substituídas, as antecessoras e os dispositivos revogados são derivados de `base-conhecimento/relacoes.yaml` na leitura.
 
@@ -23,7 +23,7 @@ Cada ficha declara `execucao: { modo, justificativa }`. A justificativa diz o qu
 
 Os verificadores, o estado `a_conferir` de tudo o que depende de extração e a precisão medida nos PPCs técnicos da base estão no [README do `packages/ppc`](../../packages/ppc/README.md#pré-conferência-sem-ia-fichas-d). Passar uma ficha para D é uma mudança versionada: o verificador, o registro e os casos de teste entram no mesmo commit.
 
-O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-ia/`): `ficha_id`, `estado` entre os `estados_permitidos` da ficha, `confianca`, `justificativa`, `evidencias[].trecho`, `lacunas`, `o_que_fazer`, `fontes` com os IDs canônicos e `nao_recebido` (o que a decisão exigiria e não veio no conteúdo entregue: vai à tela, como "A revisão não viu", e nunca ao comentário no Word; o texto da pendência fala só do PPC). Por isso, editar `pergunta`, `rubrica`, `boa_evidencia`, `ma_evidencia`, `escalonar_quando`, `consultas`, `ancoras_semanticas` ou `topicos_tematicos` de uma ficha S ou J muda o que a IA recebe no app. Mudar o `modo` muda o bloco em que a ficha vai.
+O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-ia/`): `ficha_id`, `estado` entre os `estados_permitidos` da ficha, `confianca`, `justificativa`, `evidencias[].trecho`, `lacunas`, `o_que_fazer`, `fontes` com os IDs canônicos e `nao_recebido` (o que a decisão exigiria e não veio no conteúdo entregue: vai à tela, como "A revisão não viu", e nunca ao comentário no Word; o texto da pendência fala só do PPC). Por isso, editar `pergunta`, `rubrica`, `atende`, `a_conferir`, `nao_atende`, `consultas`, `ancoras_semanticas` ou `topicos_tematicos` de uma ficha S ou J muda o que a IA recebe no app. Mudar o `modo` muda o bloco em que a ficha vai.
 
 ### Coerência entre seções
 

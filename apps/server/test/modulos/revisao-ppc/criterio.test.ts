@@ -73,6 +73,7 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       assert.strictEqual(aee.modo, "hibrido");
       assert.isNotNull(aee.pergunta);
       assert.isNotNull(aee.atendido);
+      assert.isNotNull(aee.aConferir);
       assert.isNotNull(aee.naoAtendido);
       assert.deepStrictEqual(
         aee.normas.map((n) => n.norma),

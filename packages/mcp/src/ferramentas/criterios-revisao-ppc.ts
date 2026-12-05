@@ -41,9 +41,9 @@ export const Entrada = Schema.Struct({
 export const CAMPOS_CRITERIO = [
   ["pergunta", "O que confere"],
   ["rubrica", "Como avaliar"],
-  ["boa_evidencia", "Conta como atendido"],
-  ["ma_evidencia", "Conta como não atendido"],
-  ["escalonar_quando", "Fica a conferir quando"],
+  ["atende", "Atendido"],
+  ["a_conferir", "A conferir"],
+  ["nao_atende", "Não atendido"],
 ] as const;
 
 /** Como o app confere o critério (`execucao.modo`), em linguagem de quem revisa. */
@@ -75,7 +75,7 @@ const Criterio = Schema.Struct({
   path: Schema.String,
   topicos: Schema.Array(Schema.String),
   execucao: Schema.Struct({ modo: Schema.NullOr(Schema.String), justificativa: Schema.NullOr(Schema.String) }),
-  /** Os campos de texto (pergunta, rubrica, evidências, escalonamento), cada um com a linha no arquivo. */
+  /** Os campos de texto (pergunta, rubrica e critérios de atendido, a conferir e não atendido), cada um com a linha no arquivo. */
   campos: Schema.Array(
     Schema.Struct({ campo: Schema.String, rotulo: Schema.String, texto: Schema.String, fonte: Fonte }),
   ),

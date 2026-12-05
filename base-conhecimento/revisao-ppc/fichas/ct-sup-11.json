@@ -48,9 +48,9 @@
   "referencias_normativas": [],
   "pergunta": "A infraestrutura do PPC reconhece condições mínimas de acessibilidade física e arquitetônica?",
   "rubrica": "Identificar se a seção de infraestrutura registra condições de acesso e permanência para estudantes com deficiência.",
-  "boa_evidencia": "Menções a rampas, elevadores, sinalização, banheiros adaptados ou política institucional equivalente.",
-  "ma_evidencia": "Infraestrutura totalmente silenciosa sobre acessibilidade física.",
-  "escalonar_quando": "Escalonar se a acessibilidade aparecer apenas em termos genéricos, sem apoio material.",
+  "atende": "Menções a rampas, elevadores, sinalização, banheiros adaptados ou política institucional equivalente.",
+  "a_conferir": "Quando a acessibilidade aparecer apenas em termos genéricos, sem apoio material.",
+  "nao_atende": "Infraestrutura totalmente silenciosa sobre acessibilidade física.",
   "evidencia_minima": 1,
   "estados_permitidos": [
     "atende",

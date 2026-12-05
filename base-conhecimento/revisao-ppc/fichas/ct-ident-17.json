@@ -82,9 +82,9 @@
   ],
   "pergunta": "Quando o PPC tratar da política de cotas e reserva de vagas, o texto faz referência normativa adequada e evita reproduzir regras desatualizadas ou materialmente erradas?",
   "rubrica": "Verificar se a seção 1.1.2 ou equivalente registra a observância da Lei nº 12.711/2012 com suas alterações vigentes, especialmente as promovidas pelas Leis nº 13.409/2016 e nº 14.723/2023, ou se remete de forma segura à política institucional e ao edital sem reproduzir regras superadas. Se o PPC optar por detalhar grupos beneficiários, renda, percentuais ou critérios de distribuição, o texto não deve contrariar a legislação vigente. Não é necessário copiar a lei integralmente, mas é inadequado reproduzir critérios antigos como se fossem atuais.",
-  "boa_evidencia": "Trecho que menciona a observância da Lei nº 12.711/2012 e alterações vigentes, ou que resume a política de cotas de modo compatível com a legislação atual, sem números, grupos ou critérios manifestamente ultrapassados.",
-  "ma_evidencia": "Texto que descreve cotas com referência legal antiga sem atualização, omite alterações relevantes quando pretende detalhar a política, usa critério de renda ou grupos beneficiários superados, ou apresenta regra de reserva de vagas em desacordo com a legislação vigente.",
-  "escalonar_quando": "Escalonar se o PPC detalhar percentuais, grupos ou critérios de renda e houver dúvida sobre atualização normativa; se mencionar apenas a Lei nº 12.711/2012 sem indicar alterações vigentes; ou se houver possível conflito entre o texto do PPC, a política institucional e a legislação federal atual.",
+  "atende": "Trecho que menciona a observância da Lei nº 12.711/2012 e alterações vigentes, ou que resume a política de cotas de modo compatível com a legislação atual, sem números, grupos ou critérios manifestamente ultrapassados.",
+  "a_conferir": "Quando o PPC detalhar percentuais, grupos ou critérios de renda e houver dúvida sobre a atualização normativa; quando mencionar apenas a Lei nº 12.711/2012 sem indicar alterações vigentes; ou quando houver possível conflito entre o texto do PPC, a política institucional e a legislação federal atual.",
+  "nao_atende": "Texto que descreve cotas com referência legal antiga sem atualização, omite alterações relevantes quando pretende detalhar a política, usa critério de renda ou grupos beneficiários superados, ou apresenta regra de reserva de vagas em desacordo com a legislação vigente.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

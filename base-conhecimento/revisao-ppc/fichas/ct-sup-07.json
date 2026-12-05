@@ -52,9 +52,9 @@
   ],
   "pergunta": "A infraestrutura descrita é compatível, em nível institucional, com a execução da proposta curricular e com os componentes práticos da matriz?",
   "rubrica": "Avaliar se laboratórios, biblioteca, acervo e espaços de aprendizagem descritos no PPC sustentam a oferta e os componentes práticos da matriz. Quando houver atividades a distância, verificar também o ambiente virtual de aprendizagem e, se houver, a infraestrutura dos polos (Resolução CNE/CP nº 2/2026, art. 28, XII). A comparação item a item com a infraestrutura mínima do CNCT é da CT-SUP-22: não repeti-la aqui.",
-  "boa_evidencia": "Seção de infraestrutura com ambientes identificáveis, aderentes ao curso e aos componentes práticos da matriz.",
-  "ma_evidencia": "Infraestrutura genérica, desconectada do curso ou sem menção a laboratórios centrais para os componentes práticos.",
-  "escalonar_quando": "Escalonar se a infraestrutura for parcialmente descrita, sem vínculo claro com componentes práticos.",
+  "atende": "Seção de infraestrutura com ambientes identificáveis, aderentes ao curso e aos componentes práticos da matriz.",
+  "a_conferir": "Quando a infraestrutura for parcialmente descrita, sem vínculo claro com componentes práticos.",
+  "nao_atende": "Infraestrutura genérica, desconectada do curso ou sem menção a laboratórios centrais para os componentes práticos.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

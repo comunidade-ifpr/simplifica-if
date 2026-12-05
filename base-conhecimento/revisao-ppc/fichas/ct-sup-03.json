@@ -36,9 +36,9 @@
   "referencias_normativas": [],
   "pergunta": "O PPC apresenta política de assistência estudantil e acompanhamento discente de forma concreta?",
   "rubrica": "Verificar se há descrição institucional de apoio ao estudante, permanência e acompanhamento pedagógico.",
-  "boa_evidencia": "Menção a políticas, setores e formas de apoio ao estudante com alguma concretude operacional.",
-  "ma_evidencia": "Apenas afirmação genérica de acolhimento sem mecanismos ou setores identificáveis.",
-  "escalonar_quando": "Escalonar se houver apoio descrito de forma muito abstrata ou incompleta.",
+  "atende": "Menção a políticas, setores e formas de apoio ao estudante com alguma concretude operacional.",
+  "a_conferir": "Quando houver apoio descrito de forma muito abstrata ou incompleta.",
+  "nao_atende": "Apenas afirmação genérica de acolhimento sem mecanismos ou setores identificáveis.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

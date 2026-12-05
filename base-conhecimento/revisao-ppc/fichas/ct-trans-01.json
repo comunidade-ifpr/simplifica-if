@@ -58,9 +58,9 @@
   "referencias_normativas": [],
   "pergunta": "Há coerência suficiente entre o que o curso promete formar, o perfil do egresso e o que efetivamente aparece na matriz curricular?",
   "rubrica": "Trata-se de um cartão transversal de coerência global. Exige leitura articulada dos objetivos, perfil e organização curricular. Conferir a cobertura nos dois sentidos: cada competência do perfil do egresso tem objetivo específico correspondente e cada objetivo específico se reflete em competência ou componente; e cada objetivo específico e cada competência têm ao menos um componente curricular reconhecível que os desenvolve. Lacuna pontual sem efeito na formação prometida é recomendação, não nao_atende.",
-  "boa_evidencia": "Objetivos, competências e componentes convergentes, sem lacunas formativas evidentes.",
-  "ma_evidencia": "Perfil profissional amplo sem cobertura curricular percebida ou matriz desalinhada com os objetivos. Objetivos específicos sem componente correspondente, ou competências do perfil sem objetivo nem componente que as desenvolva.",
-  "escalonar_quando": "Escalonar se houver coerência parcial, mas persistirem vazios relevantes entre intenção formativa e currículo.",
+  "atende": "Objetivos, competências e componentes convergentes, sem lacunas formativas evidentes.",
+  "a_conferir": "Quando houver coerência parcial, mas persistirem vazios relevantes entre intenção formativa e currículo.",
+  "nao_atende": "Perfil profissional amplo sem cobertura curricular percebida ou matriz desalinhada com os objetivos. Objetivos específicos sem componente correspondente, ou competências do perfil sem objetivo nem componente que as desenvolva.",
   "evidencia_minima": 3,
   "estados_permitidos": [
     "atende",

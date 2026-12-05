@@ -4,7 +4,7 @@
  * criticidade e como o app confere; "Neste PPC" (o estado do critério nesta revisão, a pendência com o
  * trecho, a marcação dela e "Ir à pendência", que abre a revisão se ela não está na tela); o que confere;
  * por que (as normas, que abrem no Ler, com a situação de vigência; o CNCT, no curso da revisão; a
- * referência externa, só pelo nome); o que conta como atendido e como não atendido; e quando fica "a conferir". É critério da
+ * referência externa, só pelo nome); e os três níveis de resultado (atendido, a conferir e não atendido). É critério da
  * tarefa, não fonte normativa: não aparece no Explorar.
  *
  * Vem de `revisaoPpc.criterio`. Com a lista aberta na revisão, a leitura se refaz a cada mudança dela,
@@ -169,7 +169,7 @@ export function LeitorCriterio({
   return (
     <ComCarga carga={lido} titulo="Não foi possível ler este critério">
       {(ficha) => (
-        <article aria-label="Critério da revisão" className="@container flex flex-col gap-5">
+        <article aria-label="Critério da revisão" className="flex flex-col gap-5">
           <header className="flex flex-col gap-1.5">
             <p className="font-semibold text-muted-foreground text-small">Critério da tarefa “Revisar um PPC”</p>
             <h2 className="break-words text-title">{ficha.titulo}</h2>
@@ -200,37 +200,48 @@ export function LeitorCriterio({
             </Bloco>
           )}
 
-          {ficha.atendido === null && ficha.naoAtendido === null ? null : (
-            <div className="grid gap-4 @lg:grid-cols-2">
+          {ficha.atendido === null && ficha.aConferir === null && ficha.naoAtendido === null ? null : (
+            <div className="flex flex-col gap-3">
               {ficha.atendido === null ? null : (
-                <Bloco
-                  rotulo={
-                    <span className="inline-flex items-center gap-1.5">
-                      <CheckIcon aria-hidden className="size-3.5 text-grav-ok-texto" /> Conta como atendido
-                    </span>
-                  }
-                >
-                  <p className="text-small">{ficha.atendido}</p>
-                </Bloco>
+                <div className="border-grav-ok/50 border-l-2 pl-3">
+                  <Bloco
+                    rotulo={
+                      <span className="inline-flex items-center gap-1.5 text-grav-ok-texto">
+                        <CheckIcon aria-hidden className="size-3.5" /> Atendido
+                      </span>
+                    }
+                  >
+                    <p className="max-w-[68ch] text-small">{ficha.atendido}</p>
+                  </Bloco>
+                </div>
+              )}
+              {ficha.aConferir === null ? null : (
+                <div className="border-grav-conferir/60 border-l-2 pl-3">
+                  <Bloco
+                    rotulo={
+                      <span className="inline-flex items-center gap-1.5 text-grav-conferir-texto">
+                        <GlifoGravidade gravidade="conferir" /> A conferir
+                      </span>
+                    }
+                  >
+                    <p className="max-w-[68ch] text-small">{ficha.aConferir}</p>
+                  </Bloco>
+                </div>
               )}
               {ficha.naoAtendido === null ? null : (
-                <Bloco
-                  rotulo={
-                    <span className="inline-flex items-center gap-1.5">
-                      <GlifoGravidade gravidade="corrigir" /> Não atendido
-                    </span>
-                  }
-                >
-                  <p className="text-small">{ficha.naoAtendido}</p>
-                </Bloco>
+                <div className="border-grav-corrigir/60 border-l-2 pl-3">
+                  <Bloco
+                    rotulo={
+                      <span className="inline-flex items-center gap-1.5 text-grav-corrigir-texto">
+                        <GlifoGravidade gravidade="corrigir" /> Não atendido
+                      </span>
+                    }
+                  >
+                    <p className="max-w-[68ch] text-small">{ficha.naoAtendido}</p>
+                  </Bloco>
+                </div>
               )}
             </div>
-          )}
-
-          {ficha.aConferir === null ? null : (
-            <Bloco rotulo="Quando fica “a conferir”">
-              <p className="text-small">{ficha.aConferir}</p>
-            </Bloco>
           )}
 
           <p className="text-muted-foreground text-micro">

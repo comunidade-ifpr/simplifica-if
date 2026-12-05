@@ -43,9 +43,9 @@
   ],
   "pergunta": "As ocupações CBO associadas ao curso no CNCT são consideradas de modo coerente na identidade profissional e no perfil do egresso?",
   "rubrica": "Comparar a identidade profissional, funções e ocupações mencionadas no PPC com `contexto_estrutural.cnct.comparacao_catalogo.correspondencia.ocupacoes_cbo`, sem exigir transcrição literal, mas verificando compatibilidade material.",
-  "boa_evidencia": "Perfil, atuação ou justificativa do curso dialogam com as ocupações CBO associadas no CNCT ou com funções profissionais equivalentes.",
-  "ma_evidencia": "O PPC associa o egresso a ocupações incompatíveis com o CNCT ou omite totalmente a identidade ocupacional quando ela é necessária para delimitar a habilitação.",
-  "escalonar_quando": "Escalonar se houver menções profissionais genéricas, mas não for possível concluir aderência às ocupações CBO do catálogo.",
+  "atende": "Perfil, atuação ou justificativa do curso dialogam com as ocupações CBO associadas no CNCT ou com funções profissionais equivalentes.",
+  "a_conferir": "Quando houver menções profissionais genéricas, sem que seja possível concluir a aderência às ocupações CBO do catálogo.",
+  "nao_atende": "O PPC associa o egresso a ocupações incompatíveis com o CNCT ou omite totalmente a identidade ocupacional quando ela é necessária para delimitar a habilitação.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

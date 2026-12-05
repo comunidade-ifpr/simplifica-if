@@ -51,7 +51,7 @@ const FICHAS_INVALIDAS: Array<Mutacao<ObjetoJson & { referencias_normativas: Obj
   ["evidencia_minima fracionária", ["$.evidencia_minima"], (f) => void (f.evidencia_minima = 1.5)],
   ["evidencia_minima em texto", ["$.evidencia_minima"], (f) => void (f.evidencia_minima = "2")],
   ["estado fora do enum", ["$.estados_permitidos[1]"], (f) => void (f.estados_permitidos = ["atende", "parcial"])],
-  ["escalonar_quando nulo", ["$.escalonar_quando"], (f) => void (f.escalonar_quando = null)],
+  ["a_conferir nulo", ["$.a_conferir"], (f) => void (f.a_conferir = null)],
   [
     "feedback_autores com campo a mais",
     ["$.feedback_autores.extra"],

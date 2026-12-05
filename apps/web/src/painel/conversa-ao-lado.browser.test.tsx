@@ -53,10 +53,10 @@ it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volt
   const pendencia = fichas.getByText(/^Pendência: O AEE aparece como componente/);
   (pendencia.element().closest("summary") as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
-  // A ficha da pendência leva o texto do critério, à vista: o que ele confere e o que conta como atendido.
+  // A ficha da pendência leva o texto do critério, à vista: o que ele confere e os critérios de atendimento.
   await expect.element(fichas.getByText(/Critério da revisão: CT-CURR-22 — AEE não incorporado/)).toBeVisible();
   await expect.element(fichas.getByText(/O que confere: /)).toBeVisible();
-  await expect.element(fichas.getByText(/Conta como atendido: /)).toBeVisible();
+  await expect.element(fichas.getByText(/Atendido: /)).toBeVisible();
   await caixa.fill("O que falta no AEE?");
   await userEvent.keyboard("{Enter}");
   const mensagens = painel.getByRole("log", { name: "Mensagens" });

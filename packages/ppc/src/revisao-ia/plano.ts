@@ -31,9 +31,9 @@ export type FichaIa = {
   topicos: string[];
   pergunta: string;
   rubrica: string;
-  boa_evidencia?: string | undefined;
-  ma_evidencia?: string | undefined;
-  escalonar_quando?: string | undefined;
+  atende?: string | undefined;
+  a_conferir?: string | undefined;
+  nao_atende?: string | undefined;
   estados_permitidos: string[];
   /** Termos de busca (`consultas` e `ancoras_semanticas` da ficha), para achar o trecho. */
   termos: string[];
@@ -53,9 +53,9 @@ export function fichaIa(json: Record<string, unknown>): FichaIa {
     topicos: lista(json["topicos_tematicos"]),
     pergunta: texto(json["pergunta"]),
     rubrica: texto(json["rubrica"]),
-    boa_evidencia: texto(json["boa_evidencia"]) || undefined,
-    ma_evidencia: texto(json["ma_evidencia"]) || undefined,
-    escalonar_quando: texto(json["escalonar_quando"]) || undefined,
+    atende: texto(json["atende"]) || undefined,
+    a_conferir: texto(json["a_conferir"]) || undefined,
+    nao_atende: texto(json["nao_atende"]) || undefined,
     estados_permitidos: lista(json["estados_permitidos"]).length ? lista(json["estados_permitidos"]) : [...ESTADOS_IA],
     termos: [...new Set([...lista(json["consultas"]), ...lista(json["ancoras_semanticas"])])],
   };

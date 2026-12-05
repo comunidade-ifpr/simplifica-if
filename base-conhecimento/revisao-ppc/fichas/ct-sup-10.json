@@ -46,9 +46,9 @@
   "referencias_normativas": [],
   "pergunta": "O PPC registra políticas ou instâncias transversais de diversidade, equidade e direitos estudantis?",
   "rubrica": "Identificar se o documento reconhece e articula políticas institucionais transversais relevantes para o estudante.",
-  "boa_evidencia": "Menções claras a NEABI, NUGED ou políticas institucionais correlatas.",
-  "ma_evidencia": "Ausência total de menção ou referências apenas decorativas.",
-  "escalonar_quando": "Escalonar se o tema aparecer de forma tangencial, sem indicação institucional clara.",
+  "atende": "Menções claras a NEABI, NUGED ou políticas institucionais correlatas.",
+  "a_conferir": "Quando o tema aparecer de forma tangencial, sem indicação institucional clara.",
+  "nao_atende": "Ausência total de menção ou referências apenas decorativas.",
   "evidencia_minima": 1,
   "estados_permitidos": [
     "atende",

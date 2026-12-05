@@ -37,9 +37,9 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   await expect.element(neste.getByText("Para corrigir")).toBeVisible();
   await expect.element(neste.getByText(/^O AEE aparece como componente/)).toBeVisible();
   await expect.element(ficha.getByText("O que confere")).toBeVisible();
-  await expect.element(ficha.getByText("Conta como atendido")).toBeVisible();
-  await expect.element(ficha.getByText(/Não atendido$/)).toBeVisible();
-  await expect.element(ficha.getByText("Quando fica “a conferir”")).toBeVisible();
+  await expect.element(ficha.getByRole("heading", { name: "Atendido", exact: true })).toBeVisible();
+  await expect.element(ficha.getByRole("heading", { name: "A conferir", exact: true })).toBeVisible();
+  await expect.element(ficha.getByRole("heading", { name: "Não atendido", exact: true })).toBeVisible();
   // As normas do "Por que" são da base: abrem no Ler.
   const porQue = ficha.getByRole("region", { name: "Por que" });
   await expect.element(porQue.getByRole("button", { name: /^Nota/ })).toBeVisible();

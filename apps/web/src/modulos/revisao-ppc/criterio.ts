@@ -67,9 +67,9 @@ export function textoDoCriterio(ficha: FichaCriterio): string {
   return [
     `Critério da revisão: ${ficha.id} — ${ficha.titulo}${ficha.criticidade === null ? "" : ` (${nomeCriticidade(ficha.criticidade)})`}`,
     ficha.pergunta === null ? "" : `O que confere: ${ficha.pergunta}`,
-    ficha.atendido === null ? "" : `Conta como atendido: ${ficha.atendido}`,
+    ficha.atendido === null ? "" : `Atendido: ${ficha.atendido}`,
+    ficha.aConferir === null ? "" : `A conferir: ${ficha.aConferir}`,
     ficha.naoAtendido === null ? "" : `Não atendido: ${ficha.naoAtendido}`,
-    ficha.aConferir === null ? "" : `Fica “a conferir” quando: ${ficha.aConferir}`,
   ]
     .filter(Boolean)
     .join("\n");

@@ -56,9 +56,9 @@
   ],
   "pergunta": "A política de atendimento aos estudantes trata da inclusão e da acessibilidade dos estudantes público da educação especial?",
   "rubrica": "Verificar se a política de atendimento do PPC trata da inclusão e da acessibilidade dos estudantes público da educação especial. A Resolução CNE/CP nº 2/2026 exige que o PPC trate da acessibilidade para a inclusão dos estudantes público da educação especial (art. 28, V) e das condições de acessibilidade, tecnologias assistivas e adaptações razoáveis (art. 5º). A distinção entre AEE, adaptação e flexibilização é da CT-SUP-19; as instâncias e a normativa de inclusão, da CT-SUP-18.",
-  "boa_evidencia": "Trechos sobre NAPNE, acessibilidade, atendimento especializado e referências normativas pertinentes.",
-  "ma_evidencia": "Uso difuso de termos de inclusão sem políticas, setores ou responsabilidades claras.",
-  "escalonar_quando": "Escalonar se houver menções pontuais, mas sem definição institucional suficiente.",
+  "atende": "Trechos sobre NAPNE, acessibilidade, atendimento especializado e referências normativas pertinentes.",
+  "a_conferir": "Quando houver menções pontuais, mas sem definição institucional suficiente.",
+  "nao_atende": "Uso difuso de termos de inclusão sem políticas, setores ou responsabilidades claras.",
   "evidencia_minima": 2,
   "estados_permitidos": [
     "atende",

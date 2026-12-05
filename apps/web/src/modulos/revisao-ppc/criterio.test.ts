@@ -48,9 +48,9 @@ describe("a ficha do critério em linguagem de quem revisa", () => {
     expect(texto.split("\n")).toEqual([
       "Critério da revisão: CT-SUP-17 — Formação pedagógica e desenvolvimento docente previstos (Obrigatório)",
       "O que confere: O PPC mostra a formação pedagógica?",
-      "Conta como atendido: Política de formação pedagógica.",
+      "Atendido: Política de formação pedagógica.",
+      "A conferir: Remissão genérica demais.",
       "Não atendido: Nenhuma menção.",
-      "Fica “a conferir” quando: Remissão genérica demais.",
     ]);
     const p = {
       titulo: "Sem formação pedagógica",
