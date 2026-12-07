@@ -4,15 +4,22 @@
   "dominio": "transversal",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "transversal",
-    "justificativa": "Julgamento transversal sobre os resumos dos temas: currículo, corpo docente e infraestrutura."
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara perfil e matriz curricular com corpo docente e infraestrutura."
   },
-  "topicos_tematicos": [
-    "corpo_docente_gestao",
-    "infraestrutura",
-    "matriz_curricular",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "perfil_egresso",
+      "matriz_curricular",
+      "corpo_docente",
+      "infraestrutura"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ]
+  },
   "ancoras_semanticas": [
     "Coerência entre currículo, corpo docente e infraestrutura",
     "Corpo docente, equipe técnica e gestão do curso",
@@ -72,9 +79,9 @@
   ],
   "referencias_normativas": [],
   "pergunta": "O conjunto currículo-docentes-infraestrutura forma uma base institucional coerente para a oferta do curso?",
-  "rubrica": "Este cartão observa a compatibilidade entre o que será ofertado, quem sustentará a oferta e com quais meios. Verificar também se o corpo docente previsto tem formação para desenvolver as competências do perfil do egresso e se cada componente da matriz tem docente com formação compatível (a habilitação componente a componente é avaliada pela CT-SUP-15; aqui, a correspondência de conjunto entre perfil, matriz e quadro docente), e se os componentes práticos têm laboratórios ou ambientes correspondentes na infraestrutura.",
+  "rubrica": "Cruzar diretamente a matriz curricular e o perfil do egresso com o corpo docente e a infraestrutura descritos no PPC. Procurar lacunas ou incompatibilidades concretas e nomeadas entre itens específicos: por exemplo, eixo ou bloco de componentes técnicos da matriz sem nenhuma área docente correspondente no quadro, ou componente prático/laboratorial previsto na matriz sem laboratório ou ambiente compatível na seção de infraestrutura (a habilitação componente a componente é da CT-SUP-15 e a comparação item a item com o mínimo do CNCT é da CT-SUP-22). Quando a equipe e os ambientes descritos sustentarem o conjunto da matriz sem lacuna concreta nomeável, marcar atende — não emitir a_conferir genérico.",
   "atende": "Correspondência plausível entre componentes formativos, equipe e ambientes institucionais.",
-  "a_conferir": "Quando a aderência parecer provável, mas não suficientemente demonstrada.",
+  "a_conferir": "Apenas quando um componente prático ou área técnica específica da matriz não tiver ambiente ou área docente claramente identificável porque o PPC descreve a equipe ou a infraestrutura de forma agregada demais para confirmar a cobertura daquele item.",
   "nao_atende": "Oferta curricular exigente sem recursos humanos ou físicos visíveis para sustentá-la.",
   "evidencia_minima": 3,
   "estados_permitidos": [

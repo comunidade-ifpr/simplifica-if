@@ -4,13 +4,17 @@
   "dominio": "suporte",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: NEABI, NAPNE, NUGEDIS e afins (termos)."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao",
-    "temas_transversais_cidadania"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "atendimento_estudante",
+      "acessibilidade_inclusao"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "Políticas transversais de atendimento e diversidade",
     "AEE, acessibilidade e inclusão",

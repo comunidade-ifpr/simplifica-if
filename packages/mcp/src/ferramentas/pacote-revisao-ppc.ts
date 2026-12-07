@@ -25,7 +25,7 @@ const LITERAL_MINIMO = 300;
 export const Entrada = Schema.Struct({
   tarefa: textoAparado(
     { minimo: 1, maximo: 1000 },
-    'a tarefa da revisão de PPC: uma ficha ("CT-CURR-12"), várias separadas por vírgula ("CT-CURR-12,CT-IDENT-01"), um tópico ("estagio") ou "todas"',
+    'a tarefa da revisão de PPC: uma ficha ("CT-CURR-12"), várias separadas por vírgula ("CT-CURR-12,CT-IDENT-01"), um tópico ("estagio_tfc") ou "todas"',
   ),
   ppc: opcional(
     textoAparado(
@@ -122,7 +122,7 @@ const Secao = Schema.Struct({
   path: Texto,
   linha_inicio: Linha,
   linha_fim: Linha,
-  /** Por que a seção entrou: `topico:<id>` ou `busca:<ficha>:<consulta>`. */
+  /** Por que a seção entrou: `escopo:<tipo>` ou `busca:<ficha>:<consulta>`. */
   motivo: Schema.Array(Texto),
   texto: Texto,
 });

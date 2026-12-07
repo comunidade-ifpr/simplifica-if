@@ -28,17 +28,16 @@ it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volt
   await using app = await montarApp(servidor, "/revisao-ppc");
   const { api } = app.contexto;
   await page.getByRole("button", { name: "Escolher o PPC" }).click();
-  const linha = page.getByRole("button", { name: /O AEE aparece como componente/ });
+  const linha = page.getByRole("button", { name: /^Corrigir O AEE aparece como componente/ });
   await linha.click();
   const conversarSobre = page.getByRole("main").getByRole("button", { name: "Conversar sobre esta pendência" });
   await conversarSobre.click();
 
-  // As fichas da revisão, já incluídas: o PPC e a pendência; o .docx é oferta.
+  // As fichas da revisão, já incluídas: o PPC e a pendência.
   const painel = painelAoLado();
   const fichas = painel.getByRole("region", { name: "Vai junto com a pergunta" });
   await expect.element(fichas.getByText("PPC de teste", { exact: true })).toBeVisible();
   await expect.element(fichas.getByText(/^Pendência: O AEE aparece como componente/)).toBeVisible();
-  await expect.element(fichas.getByRole("button", { name: "Anexar o .docx" })).toBeVisible();
   const caixa = painel.getByRole("textbox", { name: "Pergunta à IA" });
   await expect.element(caixa).toHaveFocus();
   semIngles();
@@ -105,7 +104,6 @@ it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volt
   await conversarSobre.click();
   await expect.element(mensagens.getByText("O que falta no AEE?")).toBeVisible();
   await expect.element(fichas.getByText("PPC de teste", { exact: true })).toBeVisible();
-  await fichas.getByRole("button", { name: "Anexar o .docx" }).click();
   await caixa.fill("E agora, com o PPC?");
   await userEvent.keyboard("{Enter}");
   await expect.element(mensagens.getByText("E agora, com o PPC?")).toBeVisible();
@@ -116,10 +114,8 @@ it("da revisão: a ficha tirada não vai à pasta; a conversa da pendência volt
   await expect.element(foiAgora.getByText(/Leia o arquivo inteiro antes de responder/)).toBeVisible();
   await mensagens.getByRole("button", { name: "Permitir" }).click();
   await expect.element(mensagens.getByRole("button", { name: "Res. CNE/CP nº 1/2021" }).last()).toBeVisible();
-  // O Markdown do PPC, a nota e a cópia do .docx entraram na pasta só agora.
-  await expect
-    .poll(arquivos)
-    .toEqual(expect.arrayContaining(["PPC de teste.docx", "PPC em revisão.md", "Sobre o PPC.md"]));
+  // O Markdown do PPC e a nota entraram na pasta só agora.
+  await expect.poll(arquivos).toEqual(expect.arrayContaining(["PPC em revisão.md", "Sobre o PPC.md"]));
   semIngles();
 
   // ⤢: a conversa vai à tela cheia, e a aba diz isso; "Trazer de volta" volta à revisão.

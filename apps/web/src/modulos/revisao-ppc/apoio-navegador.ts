@@ -1,16 +1,15 @@
 /**
  * Apoio dos testes de navegador da revisão de PPC (os `*.browser.test.tsx` desta pasta): a ponte com o PPC
- * sintético do servidor de teste, a revisão prévia pelo botão "Escolher o PPC", a coluna ao lado do Word (a
- * janela compacta), as conversas que o servidor abre ao lado de uma revisão, como outra janela faria, e a
- * revisão na lista "Seus trabalhos".
+ * sintético do servidor de teste, a revisão prévia pelo botão "Escolher o PPC", as conversas que o servidor
+ * abre ao lado de uma revisão, como outra janela faria, e a revisão na lista "Seus trabalhos".
  */
 import type { ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import type { JanelaDesktop, PonteDesktop } from "@simplifica-if/contratos-app/ponte";
-import { expect, vi } from "vite-plus/test";
+import type { PonteDesktop } from "@simplifica-if/contratos-app/ponte";
+import { expect } from "vite-plus/test";
 import { type Locator, page } from "vite-plus/test/browser";
 import type { ServidorTeste } from "../../../vite.config.ts";
 import { aguardar, listaDeTrabalhos, montarApp } from "../../../test/navegador.tsx";
-import { ponteDoServidor, ponteTeste } from "../../../test/ponte.ts";
+import { ponteDoServidor } from "../../../test/ponte.ts";
 import type { Api } from "../../conexao/api.ts";
 import type { ContextoApp } from "../../contexto.tsx";
 import type { ControleRevisao } from "./ControleRevisao.ts";
@@ -33,29 +32,6 @@ export async function escolherOPpc(revisao: ControleRevisao): Promise<ListaPende
   });
 }
 
-/**
- * A ponte com a janela compacta simulada, que guarda os pedidos de ligar, desligar e do alfinete. `liga` diz se
- * o desktop liga o modo (falso: a janela que não saiu da tela cheia a tempo).
- */
-export function ponteComJanela(
-  servidor: ServidorTeste,
-  {
-    plataforma = "darwin",
-    abrirDocumento = async () => {},
-    liga = true,
-  }: {
-    readonly plataforma?: "darwin" | "win32";
-    readonly abrirDocumento?: (caminho: string) => Promise<void>;
-    readonly liga?: boolean;
-  } = {},
-) {
-  const compacta = vi.fn(async (ligar: boolean) => ligar && liga);
-  const naFrente = vi.fn(async (_sempre: boolean) => {});
-  const janela: JanelaDesktop = { ...ponteTeste().janela, plataforma, compacta, naFrente };
-  ponteDaRevisao(servidor, { abrirDocumento, janela });
-  return { compacta, naFrente };
-}
-
 /** A revisão do PPC de teste na tela inteira, a 1280 × 900. */
 export async function montarComRevisao(servidor: ServidorTeste) {
   await page.viewport(1280, 900);
@@ -67,13 +43,6 @@ export async function montarComRevisao(servidor: ServidorTeste) {
     throw erro;
   }
   return app;
-}
-
-/** "Corrigir no Word": o modo liga, e a janela vira a coluna (o desktop encolhe a janela; aqui, a página). */
-export async function paraAColuna({ roteador }: Pick<Awaited<ReturnType<typeof montarApp>>, "roteador">) {
-  await page.getByRole("button", { name: "Corrigir no Word" }).click();
-  await expect.poll(() => roteador.state.location.search).toMatchObject({ compacto: 1 });
-  await page.viewport(380, 760);
 }
 
 /** Espera o turno da conversa terminar no servidor. */
@@ -88,7 +57,7 @@ export async function respondida(api: Api, conversa: string): Promise<void> {
 /** Uma conversa ao lado da revisão `lista`, aberta pelo servidor (como outra janela faria), já respondida. */
 export async function conversaPeloServidor(api: Api, lista: string, texto: string): Promise<string> {
   const { conversa } = await api.chamar((c) =>
-    c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false, docx: false }),
+    c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false }),
   );
   await api.chamar((c) => c["conversa.enviar"]({ sessao: conversa, texto }));
   await respondida(api, conversa);
@@ -108,7 +77,7 @@ export async function conversaVista(
   texto: string,
 ): Promise<string> {
   const { conversa } = await api.chamar((c) =>
-    c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false, docx: false }),
+    c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false }),
   );
   const id = `conversa:${conversa}`;
   // O servidor publica a "resposta pronta" no fim do turno, antes de `marcarVista` poder tirá-la.

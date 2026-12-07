@@ -65,7 +65,7 @@ const EXCLUIDOS = new Set(["curitiba/tecnico-em-enfermagem"]);
 export type Par = {
   ppc: string;
   ficha: string;
-  modo: "focal" | "tematico";
+  modo: "local";
   /** O PPC tem a evidência do gabarito (medidor offline). */
   noPpc: boolean;
   /** O conteúdo entregue à ficha tem a evidência. */
@@ -78,7 +78,7 @@ export type LinhaExecucao = {
   curso: string | null;
   criterio: CriterioInconclusivo;
   bloco: string;
-  tipo: "focal" | "tematico";
+  tipo: "local";
   fichas: string[];
   pedido: string;
   fontes: string[];
@@ -144,14 +144,14 @@ const selecionar = Effect.gen(function* () {
   // na revisão real); cada ficha no máximo `maxPorFicha` vezes, para variar os critérios (menos no
   // estrato raro, que entra inteiro).
   const estrato = (p: Par) => `${p.modo}-${p.noPpc ? "com" : "sem"}`;
-  const ESTRATOS = ["focal-com", "focal-sem", "tematico-com", "tematico-sem"];
+  const ESTRATOS = ["local-com", "local-sem"];
   const todos = [...candidatos.values()].flat();
   const disponiveis = Object.fromEntries(ESTRATOS.map((e) => [e, todos.filter((p) => estrato(p) === e).length]));
-  const igual = Math.ceil(totalPares / 4);
+  const igual = Math.ceil(totalPares / ESTRATOS.length);
   const raros = ESTRATOS.filter((e) => disponiveis[e]! < igual);
   const sobra = totalPares - raros.reduce((t, e) => t + disponiveis[e]!, 0);
   const cotas = new Map(
-    ESTRATOS.map((e) => [e, raros.includes(e) ? disponiveis[e]! : Math.ceil(sobra / (4 - raros.length))]),
+    ESTRATOS.map((e) => [e, raros.includes(e) ? disponiveis[e]! : Math.ceil(sobra / (ESTRATOS.length - raros.length))]),
   );
   const noEstrato = new Map<string, number>();
   const daFicha = new Map<string, number>();
@@ -250,7 +250,7 @@ const rodar = Effect.gen(function* () {
               curso,
               criterio,
               bloco: bloco.id,
-              tipo: bloco.tipo as "focal" | "tematico",
+              tipo: "local",
               fichas: bloco.fichas,
               pedido: bloco.pedido,
               fontes: bloco.fontes,

@@ -11,7 +11,7 @@
  *   janela certa. O aviso, que todas pedem, sai uma vez só (`avisos.ts`).
  * - **Quantas e onde:** no máximo `MAXIMO_JANELAS` abertas (a tecla repetida, um laço, não enchem a tela);
  *   a nova abre em cascata a partir da que pediu, dentro da área útil da tela dela, e no centro dessa área
- *   quando a que pediu está no modo compacto, maximizada ou em tela cheia (`medidasDaJanelaNova`).
+ *   quando a que pediu está maximizada ou em tela cheia (`medidasDaJanelaNova`).
  * - **A continuidade** é só da principal: ela grava onde a pessoa estava (também ao fechar, mesmo com
  *   outras abertas) e é ela que volta ao reabrir. As outras não gravam nem voltam. Fechada a principal, as
  *   que ficam seguem sem gravar, e a próxima janela aberta passa a ser a principal e grava daí em diante,
@@ -21,7 +21,13 @@
  * Sem o `electron`: o `main.ts` passa a `BrowserWindow`, e os testes, as falsas.
  */
 import type { ContinuidadeDaJanela } from "@simplifica-if/contratos-app/ponte";
-import type { Retangulo } from "./compacta.ts";
+
+export interface Retangulo {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 
 /** O argumento do renderer com o que a janela faz da continuidade (`webPreferences.additionalArguments`). */
 const PREFIXO_CONTINUIDADE = "--simplifica-continuidade=";
@@ -49,16 +55,17 @@ export function continuidadeDoArgv(argv: ReadonlyArray<string>): ContinuidadeDaJ
 /** Quantas janelas podem estar abertas ao mesmo tempo. */
 export const MAXIMO_JANELAS = 10;
 
-/** O tamanho da janela nova (cabendo na área útil). */
+/** O tamanho da janela nova (cabendo na área útil) e o tamanho mínimo dela. */
 export const TAMANHO_JANELA = { largura: 1280, altura: 820 } as const;
+export const MINIMO_JANELA = { largura: 800, altura: 560 } as const;
 
 /** O deslocamento da cascata. */
 const DESLOCAMENTO_JANELA = 28;
 
 /**
  * As medidas da janela nova, na área útil (`areaUtil`) da tela da que pediu (`referencia`): em cascata, 28
- * px abaixo e à direita dela (voltando à borda da área quando não cabe), ou, com `centro` (a que pediu no
- * modo compacto, maximizada ou em tela cheia), no centro da área. Sempre o tamanho normal, cabendo na área.
+ * px abaixo e à direita dela (voltando à borda da área quando não cabe), ou, com `centro` (a que pediu
+ * maximizada ou em tela cheia), no centro da área. Sempre o tamanho normal, cabendo na área.
  */
 export function medidasDaJanelaNova(referencia: Retangulo, areaUtil: Retangulo, centro: boolean): Retangulo {
   const width = Math.min(TAMANHO_JANELA.largura, areaUtil.width);
@@ -104,15 +111,14 @@ export function urlDaRota(urlJanela: string, rota: string): string {
 }
 
 /**
- * A rota que a página mostra (o caminho e a busca da URL dela), sem o `compacto=1`: a revisão no modo
- * compacto é a mesma revisão. `undefined` para a página fora da origem da interface.
+ * A rota que a página mostra (o caminho e a busca da URL dela). `undefined` para a página fora da origem
+ * da interface.
  */
 export function rotaDaPagina(urlPagina: string, urlJanela: string): string | undefined {
   try {
     const pagina = new URL(urlPagina);
     const app = new URL(urlJanela);
     if (pagina.protocol !== app.protocol || pagina.host !== app.host) return undefined;
-    pagina.searchParams.delete("compacto");
     return `${pagina.pathname}${pagina.search}`;
   } catch {
     return undefined;
@@ -167,30 +173,6 @@ export function criarConjuntoJanelas<J extends JanelaDoConjunto>() {
 }
 
 export type ConjuntoJanelas<J extends JanelaDoConjunto> = ReturnType<typeof criarConjuntoJanelas<J>>;
-
-/**
- * Um valor por janela, criado no primeiro uso (o modo compacto de cada uma) e esquecido quando ela fecha
- * (com `aoEsquecer`, que solta o que o valor ainda segura: a espera da tela cheia).
- */
-export function porJanela<J extends object, V>(criar: (janela: J) => V, aoEsquecer?: (valor: V) => void) {
-  const valores = new Map<J, V>();
-  return {
-    de(janela: J): V {
-      const atual = valores.get(janela);
-      if (atual !== undefined) return atual;
-      const novo = criar(janela);
-      valores.set(janela, novo);
-      return novo;
-    },
-    /** O valor, só se já existe (sem criar). */
-    existente: (janela: J): V | undefined => valores.get(janela),
-    esquecer(janela: J): void {
-      const valor = valores.get(janela);
-      valores.delete(janela);
-      if (valor !== undefined) aoEsquecer?.(valor);
-    },
-  };
-}
 
 /** O remetente de um pedido do IPC, como o `ipc.ts` o vê. */
 export interface Remetente<J> {

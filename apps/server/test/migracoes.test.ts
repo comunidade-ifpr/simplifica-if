@@ -74,7 +74,7 @@ describe("migrações do banco das conversas", () => {
         VALUES ('r', 'j-02', 1, '{"entrada":15542}', 12.7, '[]', '2026-11-26T14:55:50Z')
       `;
 
-      assert.deepStrictEqual(yield* Banco.rodarMigracoes(), [
+      assert.deepStrictEqual(yield* Migrator.make({})({ loader: migracoesAte(10) }), [
         [2, "ProblemasDasTentativas"],
         [3, "ArquivoAcompanhado"],
         [4, "ConversaAoLado"],
@@ -104,7 +104,7 @@ describe("migrações do banco das conversas", () => {
           versao_copia, criada_em, atualizada_em)
         VALUES ('l', '/docs/PPC.docx', 'abc', '# PPC', '[]', '{}', 3, 3, '2026-11-26T14:55:15Z', '2026-11-26T14:59:18Z')
       `;
-        assert.deepStrictEqual(yield* Banco.rodarMigracoes(), [
+        assert.deepStrictEqual(yield* Migrator.make({})({ loader: migracoesAte(10) }), [
           [3, "ArquivoAcompanhado"],
           [4, "ConversaAoLado"],
           [5, "AtividadesEContinuacao"],
@@ -213,7 +213,7 @@ describe("migrações do banco das conversas", () => {
           INSERT INTO revisao_ppc_pendencias_vivas (lista_id, chave, ordem, pendencia, situacao)
           VALUES ('l', 'k', 0, '{}', 'aberta')
         `;
-        assert.deepStrictEqual(yield* Banco.rodarMigracoes(), [
+        assert.deepStrictEqual(yield* Migrator.make({})({ loader: migracoesAte(10) }), [
           [5, "AtividadesEContinuacao"],
           [6, "VocabularioRevisaoPpc"],
           [7, "ConversasDaRevisao"],
@@ -290,7 +290,7 @@ describe("migrações do banco das conversas", () => {
             1, 1, '2026-11-26T14:55:15Z', '2026-11-26T14:59:18Z')
         `;
 
-      assert.deepStrictEqual(yield* Banco.rodarMigracoes(), [
+      assert.deepStrictEqual(yield* Migrator.make({})({ loader: migracoesAte(10) }), [
         [6, "VocabularioRevisaoPpc"],
         [7, "ConversasDaRevisao"],
         [8, "ContinuacoesDasConversasDaRevisao"],
@@ -375,7 +375,7 @@ describe("migrações do banco das conversas", () => {
             ('c', 'claude', '/docs/PPC Enfermagem – conversa', 'liberada', '2026-11-26T14:59:18Z', '2026-11-26T14:59:18Z', NULL),
             ('c2', 'codex', '/docs/PPC Enfermagem – conversa', 'liberada', '2026-11-26T15:10:00Z', '2026-11-26T15:10:00Z', 'c')
         `;
-        assert.deepStrictEqual(yield* Banco.rodarMigracoes(), [
+        assert.deepStrictEqual(yield* Migrator.make({})({ loader: migracoesAte(10) }), [
           [7, "ConversasDaRevisao"],
           [8, "ContinuacoesDasConversasDaRevisao"],
           [9, "ArquivarTrabalhos"],
@@ -436,7 +436,7 @@ describe("migrações do banco das conversas", () => {
         VALUES ('l', '/docs/PPC.docx', 'sha', '# PPC', '[]', '{}', 1, '2026-11-30T10:00:00Z', '2026-11-30T10:00:00Z')
       `;
 
-      const executadas = yield* Banco.rodarMigracoes();
+      const executadas = yield* Migrator.make({})({ loader: migracoesAte(10) });
       assert.deepStrictEqual(
         executadas.map(([id, nome]) => `${id}_${nome}`),
         ["9_ArquivarTrabalhos", "10_ModeloPorBloco"],
@@ -474,7 +474,7 @@ describe("migrações do banco das conversas", () => {
         VALUES ('l', 'k', 0, '{}', 'aberta', 'claude')
       `;
 
-      const executadas = yield* Banco.rodarMigracoes();
+      const executadas = yield* Migrator.make({})({ loader: migracoesAte(10) });
       assert.deepStrictEqual(
         executadas.map(([id, nome]) => `${id}_${nome}`),
         ["10_ModeloPorBloco"],
@@ -486,6 +486,71 @@ describe("migrações do banco das conversas", () => {
         { modelo: null },
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect(
+    "migração 11: remove revisao_ppc_copias_comentadas, colunas legadas da lista e registros antigos de revisao_ppc_*, preservando conversas do núcleo",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Migrator.make({})({ loader: migracoesAte(10) });
+        yield* sql`
+          INSERT INTO conversas (id, provider, pasta_trabalho, titulo, estado, criada_em, atualizada_em)
+          VALUES ('c11', 'claude', '/tmp/c11', 'Conversa livre', 'liberada', '2026-12-06T10:00:00Z', '2026-12-06T10:00:00Z')
+        `;
+        yield* sql`
+          INSERT INTO revisao_ppc_copias_comentadas (caminho, sha256, gravada_em)
+          VALUES ('/docs/copia.docx', 'abc', '2026-12-06T10:00:00Z')
+        `;
+        yield* sql`
+          INSERT INTO revisao_ppc_revisoes_ia (id, arquivo, sha256, provider, modelo, modo, situacao, plano,
+            estimativa, criada_em, atualizada_em)
+          VALUES ('r11', '/docs/PPC.docx', 'abc', 'claude', null, 'rapido', 'pausada', '{}', '{}',
+            '2026-12-06T10:00:00Z', '2026-12-06T10:00:00Z')
+        `;
+        yield* sql`
+          INSERT INTO revisao_ppc_listas_pendencias (id, arquivo, sha256, markdown, linhas_texto_ia, resultado, versao,
+            versao_copia, arquivo_acompanhado, sha256_conferido, codigo_conferido, markdown_conferido, criada_em, atualizada_em)
+          VALUES ('l11', '/docs/PPC.docx', 'abc', '# PPC', '[]', '{}', 1, 1, '/docs/copia.docx', 'def', 1, '# PPC',
+            '2026-12-06T10:00:00Z', '2026-12-06T10:00:00Z')
+        `;
+        yield* sql`
+          INSERT INTO revisao_ppc_pendencias_vivas (lista_id, chave, ordem, pendencia, situacao)
+          VALUES ('l11', 'k11', 0, '{}', 'aberta')
+        `;
+
+        const executadas = yield* Banco.rodarMigracoes();
+        assert.deepStrictEqual(executadas, [[11, "SemWordEEvidenciasMultiplas"]]);
+
+        const tabelas = (yield* sql<{ name: string }>`SELECT name FROM sqlite_master WHERE type = 'table'`).map(
+          (t) => t.name,
+        );
+        assert.notInclude(tabelas, "revisao_ppc_copias_comentadas");
+
+        const colunas = (yield* sql<{ name: string }>`PRAGMA table_info(revisao_ppc_listas_pendencias)`).map(
+          (c) => c.name,
+        );
+        for (const removida of [
+          "versao_copia",
+          "arquivo_acompanhado",
+          "sha256_conferido",
+          "codigo_conferido",
+          "markdown_conferido",
+        ]) {
+          assert.notInclude(colunas, removida);
+        }
+
+        assert.strictEqual(
+          (yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM revisao_ppc_listas_pendencias`)[0]?.n,
+          0,
+        );
+        assert.strictEqual((yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM revisao_ppc_revisoes_ia`)[0]?.n, 0);
+        assert.strictEqual(
+          (yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM revisao_ppc_pendencias_vivas`)[0]?.n,
+          0,
+        );
+        assert.strictEqual((yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM conversas WHERE id = 'c11'`)[0]?.n, 1);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("recusa o histórico com uma migração de outro nome, sem aplicar a deste código", () =>

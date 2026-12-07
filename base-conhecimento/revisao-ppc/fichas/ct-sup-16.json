@@ -4,12 +4,16 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: contagem do quadro docente × CH da matriz."
   },
-  "topicos_tematicos": [
-    "corpo_docente_gestao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "corpo_docente"
+    ],
+    "tema_ui": "equipe_infraestrutura"
+  },
   "ancoras_semanticas": [
     "Quantitativo e disponibilidade docente sustentam a oferta",
     "Corpo docente, equipe técnica e gestão do curso",

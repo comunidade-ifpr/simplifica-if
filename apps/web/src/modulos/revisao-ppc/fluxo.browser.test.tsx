@@ -3,7 +3,7 @@
  * a revisão prévia sem IA, com o Worker de verdade e a ponte do desktop simulada (o diálogo devolve o PPC
  * sintético do servidor de teste), do cartão do Início ao resultado, e o arquivo que não existe.
  */
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { abrirPaleta, iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../../test/navegador.tsx";
 import { NO_MAC } from "../../lib/teclado.ts";
@@ -11,10 +11,8 @@ import { ponteDaRevisao } from "./apoio-navegador.ts";
 
 const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 
-it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, a lista por tema e a cópia comentada", async () => {
-  const abrirDocumento = vi.fn(async (_caminho: string) => {});
-  const mostrarNaPasta = vi.fn(async (_caminho: string) => {});
-  ponteDaRevisao(servidor, { abrirDocumento, mostrarNaPasta });
+it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, a lista por tema e o leitor em Markdown", async () => {
+  ponteDaRevisao(servidor);
   await page.viewport(1366, 900);
   await using app = await montarApp(servidor);
 
@@ -67,10 +65,10 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   // A coluna de temas filtra a lista; a pendência abre com o que fazer, o trecho e a fonte pelo nome.
   await page
     .getByRole("navigation", { name: "Temas" })
-    .getByRole("button", { name: /AEE e inclusão/ })
+    .getByRole("button", { name: /inclusão e AEE/ })
     .click();
-  await expect.element(page.getByRole("heading", { name: "Acesso, permanência, AEE e inclusão" })).toBeVisible();
-  const linha = page.getByRole("button", { name: /O AEE aparece como componente/ });
+  await expect.element(page.getByRole("heading", { name: "Atendimento, inclusão e AEE" })).toBeVisible();
+  const linha = page.getByRole("button", { name: /^Corrigir O AEE aparece como componente/ });
   await linha.click();
   await expect.element(page.getByText("O que fazer")).toBeVisible();
   await expect.element(page.getByText("Atendimento Educacional Especializado", { exact: true })).toBeVisible();
@@ -82,7 +80,7 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await fonte.click();
   await expect.element(painelAoLado()).toBeVisible();
   // "Ver no PPC": o texto convertido do arquivo, no painel, com o trecho da pendência destacado.
-  await page.getByRole("button", { name: "Ver no PPC" }).click();
+  await page.getByRole("button", { name: "Ver no PPC", exact: true }).click();
   const revisado = page.getByRole("article", { name: "PPC em revisão" });
   await expect.element(revisado.getByRole("heading", { level: 2, name: "PPC de teste.docx" })).toBeVisible();
   await expect.element(revisado.getByText(/Trecho citado: o trecho apontado, destacado no texto/)).toBeVisible();
@@ -106,14 +104,14 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await expect.element(busca).not.toBeInTheDocument();
   expect(CSS.highlights.has("busca")).toBe(false);
   await page.getByRole("banner").getByRole("button", { name: "Painel ao lado" }).click();
-  // "Ver PPC": o texto do PPC no painel, desde o começo.
-  await page.getByRole("button", { name: "Ver PPC" }).click();
+  // "Abrir PPC ao lado": ação principal que abre o texto do PPC no painel, desde o começo.
+  await page.getByRole("button", { name: "Abrir PPC ao lado" }).click();
   await expect
     .element(page.getByRole("article", { name: "PPC em revisão" }).getByRole("heading", { name: "PPC de teste.docx" }))
     .toBeVisible();
   // Com o painel aberto, a tela fica estreita: o seletor de tema (o do app, não o nativo) no lugar da coluna.
   const seletor = page.getByRole("combobox", { name: "Tema" });
-  await expect.element(seletor).toHaveTextContent("Acesso, permanência, AEE e inclusão (1)");
+  await expect.element(seletor).toHaveTextContent("Atendimento, inclusão e AEE (1)");
   await seletor.click();
   await page.getByRole("option", { name: "Todos os temas" }).click();
   await expect.element(seletor).toHaveTextContent("Todos os temas");
@@ -126,24 +124,11 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   semIngles();
 
   // "Feito" esmaece a linha e conta; F, com o foco na linha, desfaz.
-  await page.getByRole("button", { name: "Feito" }).click();
+  await page.getByRole("button", { name: "Feito", exact: true }).click();
   await expect.element(page.getByText(/^1 de \d+ feitas?$/).first()).toBeInTheDocument();
   (linha.element() as HTMLElement).focus();
   await userEvent.keyboard("f");
   await expect.element(page.getByText(/^0 de \d+ feitas?$/).first()).toBeInTheDocument();
-
-  // "Abrir cópia comentada" no ⋯ regrava a cópia comentada e a abre; "Mostrar na pasta" a exibe.
-  await page.getByRole("button", { name: "Mais ações do documento" }).click();
-  await page.getByRole("menuitem", { name: "Abrir cópia comentada" }).click();
-  // A cópia é desta revisão: o nome leva a data e a hora em que ela foi feita.
-  const copiaDaRevisao = new RegExp(
-    `^${servidor.pasta.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/PPC de teste - revisão prévia \\(Simplifica IF\\) \\d{4}-\\d{2}-\\d{2} \\d{2}h\\d{2}\\.docx$`,
-  );
-  await expect.poll(() => abrirDocumento).toHaveBeenCalledWith(expect.stringMatching(copiaDaRevisao));
-  const comentado = abrirDocumento.mock.calls.at(-1)![0] as string;
-  await page.getByRole("button", { name: "Mais ações do documento" }).click();
-  await page.getByRole("menuitem", { name: "Mostrar na pasta" }).click();
-  await expect.poll(() => mostrarNaPasta).toHaveBeenCalledWith(comentado);
 
   // "Qual é o curso?": a escolha no CNCT revisa de novo, e o bloqueio sai.
   await page.getByRole("combobox", { name: "Qual é o curso?" }).fill("enferm");
@@ -158,12 +143,11 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await page.getByRole("button", { name: "Mais ações do documento" }).click();
   await page.getByRole("menuitem", { name: "Apagar esta revisão" }).click();
   const confirmacao = page.getByRole("alertdialog", { name: "Apagar a revisão de “PPC de teste.docx”?" });
-  await expect.element(confirmacao.getByText(/^A cópia comentada/)).toBeVisible();
-  await expect.element(confirmacao.getByText(comentado)).toBeVisible();
+  await expect.element(confirmacao.getByText(/^Seu arquivo/)).toBeVisible();
   await confirmacao.getByRole("button", { name: "Cancelar" }).click();
   await expect.element(confirmacao).not.toBeInTheDocument();
   // Com o PPC no painel, apagar o tira de lá também.
-  await page.getByRole("button", { name: "Ver PPC" }).click();
+  await page.getByRole("button", { name: "Abrir PPC ao lado" }).click();
   const painelLeitura = painelAoLado();
   await expect.element(painelLeitura.getByRole("article", { name: "PPC em revisão" })).toBeVisible();
   await page.getByRole("button", { name: "Mais ações do documento" }).click();
@@ -184,7 +168,7 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
   const frase = page.getByRole("heading", { name: /critérios que o app confere sozinho\.$/ });
   await expect.element(frase).toBeVisible();
   // A 1366 × 768, com a faixa da IA e o bloqueio do curso, a primeira pendência já está na primeira tela.
-  const primeira = page.getByRole("button", { name: /O AEE aparece como componente/ });
+  const primeira = page.getByRole("button", { name: /^Corrigir O AEE aparece como componente/ });
   await expect.element(primeira).toBeVisible();
   expect(primeira.element().getBoundingClientRect().bottom).toBeLessThan(768);
 

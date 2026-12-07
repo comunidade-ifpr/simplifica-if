@@ -11,9 +11,10 @@ import { type AndamentoTrabalhador, atender, type PedidoTrabalhador } from "./tr
 const porta = NodeWorkerThreads.parentPort;
 if (porta !== null)
   porta.once("message", (pedido: PedidoTrabalhador) => {
-    const { resposta, transferir } = atender(pedido, (etapa) =>
+    const { resposta } = atender(pedido, (etapa) =>
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- porta de Worker, não janela
       porta.postMessage({ andamento: etapa } satisfies AvisoAndamento<AndamentoTrabalhador>),
     );
-    porta.postMessage(resposta, [...transferir]);
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- porta de Worker, não janela
+    porta.postMessage(resposta);
   });

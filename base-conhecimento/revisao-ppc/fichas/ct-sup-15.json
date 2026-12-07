@@ -4,12 +4,19 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: habilitação docente × componentes."
   },
-  "topicos_tematicos": [
-    "corpo_docente_gestao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "corpo_docente"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "equipe_infraestrutura"
+  },
   "ancoras_semanticas": [
     "Habilitação docente compatível com os componentes da oferta",
     "Corpo docente, equipe técnica e gestão do curso",

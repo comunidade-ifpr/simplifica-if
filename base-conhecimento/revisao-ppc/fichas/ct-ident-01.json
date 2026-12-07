@@ -7,9 +7,17 @@
     "modo": "hibrido",
     "justificativa": "Denominação do curso no início do PPC contra a do CNCT."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "pretextual",
+      "identificacao"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Denominação do curso alinhada ao CNCT",
     "Identificação e características da oferta",

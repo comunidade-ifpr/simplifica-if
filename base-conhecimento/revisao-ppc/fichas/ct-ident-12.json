@@ -4,12 +4,16 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: clareza, especificidade e formulação operacional das competências do perfil do egresso."
   },
-  "topicos_tematicos": [
-    "perfil_egresso_mundo_trabalho"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
   "ancoras_semanticas": [
     "Perfil do egresso redigido com clareza e especificidade",
     "Perfil do egresso, competências e mundo do trabalho",

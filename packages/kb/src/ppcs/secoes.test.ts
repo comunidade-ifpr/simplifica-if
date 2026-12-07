@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   classificarTitulo,
   ehCabecalhoDePagina,
+  ehSecaoMistaConcepcaoMetodologia,
   limparTitulo,
   numeracaoDoTitulo,
   palavrasDeCampi,
@@ -108,6 +109,44 @@ describe("taxonomias", () => {
       expect(classificarTitulo(titulo, "tecnico")).toBe("ementas");
     expect(classificarTitulo("3 OBJETIVOS DO CURSO", "tecnico")).toBe("objetivos");
   });
+
+  test("separa concepcao_pedagogica de metodologias e reconhece títulos mistos", () => {
+    expect(TAXONOMIAS.tecnico.tipos.some((d) => d.tipo === "metodologias")).toBe(true);
+    expect(TAXONOMIAS.geral.tipos.some((d) => d.tipo === "metodologias")).toBe(true);
+
+    for (const titulo of [
+      "3 CONCEPÇÃO DO CURSO",
+      "Concepção pedagógica",
+      "Fundamentos filosóficos",
+      "6.1 PRESSUPOSTOS PEDAGÓGICOS",
+      "2. PRINCÍPIOS E FUNDAMENTOS PEDAGÓGICOS",
+    ]) {
+      expect([titulo, classificarTitulo(titulo, "tecnico")]).toEqual([titulo, "concepcao_pedagogica"]);
+      expect(ehSecaoMistaConcepcaoMetodologia(titulo), titulo).toBe(false);
+    }
+
+    for (const titulo of [
+      "5.2 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS",
+      "Metodologia de ensino",
+      "Procedimentos metodológicos",
+      "Estratégias pedagógicas",
+      "3.2 PRESSUPOSTOS METODOLÓGICOS",
+      "6.2 ORIENTAÇÃO METODOLÓGICA",
+      "3.2 TECNOLOGIAS DIGITAIS DE INFORMAÇÃO E COMUNICAÇÃO",
+    ]) {
+      expect([titulo, classificarTitulo(titulo, "tecnico")]).toEqual([titulo, "metodologias"]);
+      expect(ehSecaoMistaConcepcaoMetodologia(titulo), titulo).toBe(false);
+    }
+
+    for (const titulo of [
+      "5.1 PRESSUPOSTOS PEDAGÓGICOS E ORIENTAÇÕES METODOLÓGICAS",
+      "Concepção e metodologia",
+      "3.2 FUNDAMENTOS TEÓRICO-METODOLÓGICOS",
+    ]) {
+      expect([titulo, classificarTitulo(titulo, "tecnico")]).toEqual([titulo, "concepcao_pedagogica"]);
+      expect(ehSecaoMistaConcepcaoMetodologia(titulo), titulo).toBe(true);
+    }
+  });
 });
 
 describe("segmentação", () => {
@@ -210,6 +249,32 @@ describe("título do ementário", () => {
     expect(
       classificarTitulo("16.1 Plano(s) de Ensino dos Componentes Curriculares elencados na Matriz Curricular", "geral"),
     ).toBe("ementas");
+  });
+
+  test("cabeçalho METODOLOGIA dentro do ementário não vira seção metodologias (cartão em negrito)", () => {
+    const md = [
+      "---",
+      "id: ppc:a/b",
+      "---",
+      "## 3.10.1 Ementas dos Componentes Curriculares",
+      "**Curso**: Técnico em Agroindústria **Componente Curricular**: Filosofia IV **Carga Horária (hora aula)**: 40 **EMENTA**",
+      "O problema da liberdade.",
+      "## METODOLOGIA",
+      "Aulas expositivas e seminários.",
+      "## BIBLIOGRAFIA BÁSICA",
+      "- Livro.",
+      "## 4 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS",
+      "As metodologias do curso combinam oficinas e projetos integradores.",
+    ].join("\n");
+    const secoes = segmentarPpc(md, "tecnico");
+    expect(secoes.map((s) => [s.tipo, s.titulo])).toEqual([
+      ["ementas", "3.10.1 Ementas dos Componentes Curriculares"],
+      [
+        "ementas",
+        "Curso: Técnico em Agroindústria Componente Curricular: Filosofia IV Carga Horária (hora aula): 40 EMENTA",
+      ],
+      ["metodologias", "4 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS"],
+    ]);
   });
 });
 

@@ -15,9 +15,11 @@ import {
   gravidadeDe,
   localizacao,
   naoLidos,
+  ORDEM_CRUZAMENTOS,
   ordenar,
   passouPelaIa,
   principais,
+  TITULO_CRUZAMENTOS,
 } from "./lista.ts";
 
 /**
@@ -150,79 +152,114 @@ export function relatorioRevisaoMarkdown(
     return linhas.join("\n");
   }
 
-  // Agrupamento por tema na ordem do parecer
-  const porTema = new Map<number, { tema: string; itens: PendenciaViva[] }>();
-  for (const v of listaPrincipal) {
-    const grupo = porTema.get(v.pendencia.ordemTema) ?? { tema: v.pendencia.tema, itens: [] };
-    grupo.itens.push(v);
-    porTema.set(v.pendencia.ordemTema, grupo);
-  }
-  const grupos = [...porTema.entries()].sort(([a], [b]) => a - b);
+  const locais = listaPrincipal.filter(
+    (v) => v.pendencia.escopo !== "transversal" && v.pendencia.ordemTema !== ORDEM_CRUZAMENTOS,
+  );
+  const cruzamentos = listaPrincipal.filter(
+    (v) => v.pendencia.escopo === "transversal" || v.pendencia.ordemTema === ORDEM_CRUZAMENTOS,
+  );
 
-  linhas.push("## Pendências por tema");
-  linhas.push("");
+  const escreverPendencia = (v: PendenciaViva) => {
+    const p = v.pendencia;
+    const grav = gravidadeDe(p) === "corrigir" ? "Corrigir" : "Conferir";
+    const onde = localizacao(p);
+    const origem =
+      v.julgadaPor !== null
+        ? textoJulgadaPor(v.julgadaPor, v.julgadaModelo, opcoes?.modelosPorProvider?.[v.julgadaPor])
+        : "Conferência automática";
 
-  for (const [, grupo] of grupos) {
-    const ordenadas = ordenar(grupo.itens);
-    linhas.push(`### ${grupo.tema}`);
+    linhas.push(`#### ${MARCA_SITUACAO[v.situacao]} [${grav}] ${p.titulo}`);
     linhas.push("");
-    for (const v of ordenadas) {
-      const p = v.pendencia;
-      const grav = gravidadeDe(p) === "corrigir" ? "Corrigir" : "Conferir";
-      const onde = localizacao(p);
-      const origem =
-        v.julgadaPor !== null
-          ? textoJulgadaPor(v.julgadaPor, v.julgadaModelo, opcoes?.modelosPorProvider?.[v.julgadaPor])
-          : "Conferência automática";
+    const meta = [
+      `Situação: ${ROTULO_SITUACAO[v.situacao]}`,
+      `Critério: ${p.ficha}`,
+      onde === null ? null : `Local: ${onde}`,
+      origem,
+    ].filter(Boolean);
+    linhas.push(`*${meta.join(" · ")}*`);
+    linhas.push("");
 
-      linhas.push(`#### ${MARCA_SITUACAO[v.situacao]} [${grav}] ${p.titulo}`);
+    if (p.explicacao !== null && p.explicacao.trim() !== "") {
+      linhas.push(p.explicacao.trim());
       linhas.push("");
-      const meta = [
-        `Situação: ${ROTULO_SITUACAO[v.situacao]}`,
-        `Critério: ${p.ficha}`,
-        onde === null ? null : `Local: ${onde}`,
-        origem,
-      ].filter(Boolean);
-      linhas.push(`*${meta.join(" · ")}*`);
-      linhas.push("");
-
-      if (p.explicacao !== null && p.explicacao.trim() !== "") {
-        linhas.push(p.explicacao.trim());
-        linhas.push("");
-      }
-
-      const faltas = p.faltas.map((f) => f.trim()).filter(Boolean);
-      if (faltas.length > 0) {
-        linhas.push("**O que falta:**");
-        for (const falta of faltas) linhas.push(`- ${falta}`);
-        linhas.push("");
-      }
-
-      if (p.oQueFazer.trim() !== "") {
-        linhas.push(`**${grav === "Corrigir" ? "O que fazer" : "O que conferir"}:** ${p.oQueFazer.trim()}`);
-        linhas.push("");
-      }
-
-      if (p.trecho !== null && p.trecho.trim() !== "") {
-        linhas.push("**Trecho no PPC:**");
-        linhas.push(formatarBlocoCitacao(p.trecho));
-        linhas.push("");
-      }
-
-      if (v.sugestao !== null && v.sugestao.texto.trim() !== "") {
-        linhas.push("**Sugestão de redação:**");
-        linhas.push(formatarBlocoCitacao(v.sugestao.texto));
-        linhas.push("");
-      }
-
-      if (p.fontes.length > 0) {
-        linhas.push("**Fontes:**");
-        for (const fonte of p.fontes) {
-          linhas.push(fonte.url ? `- [${fonte.rotulo}](${fonte.url})` : `- ${fonte.rotulo}`);
-        }
-        linhas.push("");
-      }
     }
+
+    const faltas = p.faltas.map((f) => f.trim()).filter(Boolean);
+    if (faltas.length > 0) {
+      linhas.push("**O que falta:**");
+      for (const falta of faltas) linhas.push(`- ${falta}`);
+      linhas.push("");
+    }
+
+    if (p.oQueFazer.trim() !== "") {
+      linhas.push(`**${grav === "Corrigir" ? "O que fazer" : "O que conferir"}:** ${p.oQueFazer.trim()}`);
+      linhas.push("");
+    }
+
+    if (p.evidencias.length === 1) {
+      const ev = p.evidencias[0]!;
+      if (ev.trecho.trim() !== "") {
+        const cabecalho = [ev.papel, ev.secao].filter(Boolean).join(" · ");
+        linhas.push(cabecalho ? `**Trecho no PPC (${cabecalho}):**` : "**Trecho no PPC:**");
+        linhas.push(formatarBlocoCitacao(ev.trecho));
+        linhas.push("");
+      }
+    } else if (p.evidencias.length > 1) {
+      linhas.push("**Pontos comparados no PPC:**");
+      linhas.push("");
+      for (const [i, ev] of p.evidencias.entries()) {
+        if (ev.trecho.trim() === "") continue;
+        const rotulo = [ev.papel, ev.secao].filter(Boolean).join(" · ") || `Ponto ${i + 1}`;
+        linhas.push(`- **${rotulo}**`);
+        linhas.push("");
+        linhas.push(formatarBlocoCitacao(ev.trecho));
+        linhas.push("");
+      }
+    } else if (p.secaoAlvo !== null && p.secaoAlvo.trim() !== "") {
+      linhas.push(`**Seção no PPC:** ${p.secaoAlvo.trim()}`);
+      linhas.push("");
+    }
+
+    if (v.sugestao !== null && v.sugestao.texto.trim() !== "") {
+      linhas.push("**Sugestão de redação:**");
+      linhas.push(formatarBlocoCitacao(v.sugestao.texto));
+      linhas.push("");
+    }
+
+    if (p.fontes.length > 0) {
+      linhas.push("**Fontes:**");
+      for (const fonte of p.fontes) {
+        linhas.push(fonte.url ? `- [${fonte.rotulo}](${fonte.url})` : `- ${fonte.rotulo}`);
+      }
+      linhas.push("");
+    }
+  };
+
+  // Agrupamento dos critérios locais por tema na ordem do parecer
+  if (locais.length > 0) {
+    const porTema = new Map<number, { tema: string; itens: PendenciaViva[] }>();
+    for (const v of locais) {
+      const grupo = porTema.get(v.pendencia.ordemTema) ?? { tema: v.pendencia.tema, itens: [] };
+      grupo.itens.push(v);
+      porTema.set(v.pendencia.ordemTema, grupo);
+    }
+    const grupos = [...porTema.entries()].sort(([a], [b]) => a - b);
+
+    linhas.push("## Pendências por tema");
+    linhas.push("");
+
+    for (const [, grupo] of grupos) {
+      const ordenadas = ordenar(grupo.itens);
+      linhas.push(`### ${grupo.tema}`);
+      linhas.push("");
+      for (const v of ordenadas) escreverPendencia(v);
+    }
+  }
+
+  if (cruzamentos.length > 0) {
+    linhas.push(`## ${TITULO_CRUZAMENTOS}`);
+    linhas.push("");
+    for (const v of ordenar(cruzamentos)) escreverPendencia(v);
   }
 
   return linhas.join("\n");

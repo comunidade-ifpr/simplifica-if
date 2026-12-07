@@ -48,7 +48,7 @@ export function importaDoModulo(arquivo: string): boolean {
 
 /** Os arquivos de composição que citam um módulo só pelo nome: não importam de `modulos/`. */
 export const ARQUIVOS_QUE_CITAM: ReadonlyArray<string> = [
-  // a ponte do desktop: o sufixo, os métodos e os canais (o pacote fica sem import, para o bundle do desktop)
+  // a ponte do desktop: os métodos e os canais (o pacote fica sem import, para o bundle do desktop)
   "packages/contratos-app/src/ponte.ts",
   // os nomes dos módulos que o app traz
   "packages/mcp/src/modulos.ts",

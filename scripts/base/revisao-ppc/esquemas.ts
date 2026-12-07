@@ -13,17 +13,29 @@ import { RE_ID_NORMA } from "@simplifica-if/kb/normas/ids";
 import { esquemaReferenciaNormativa } from "@simplifica-if/kb/normas/referencia-estruturada";
 import {
   CRITICIDADES,
+  ESCOPOS_CRITERIO,
   ESTADOS_CRITERIO,
+  ESTRUTURAS_PPC,
   esquemaCriticidade,
+  esquemaEscopoFicha,
   esquemaEstadoCriterio,
   esquemaModoExecucao,
+  esquemaTemaUi,
   MODOS_EXECUCAO,
+  SUBTIPOS_TRANSVERSAL,
 } from "@simplifica-if/kb/revisao-ppc/constantes";
 
 /** Inteiro (seguro, como o `z.int()`) maior ou igual a 1. */
 const inteiroPositivo = Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1));
 
-export { CRITICIDADES, ESTADOS_CRITERIO as ESTADOS, MODOS_EXECUCAO };
+export {
+  CRITICIDADES,
+  ESCOPOS_CRITERIO,
+  ESTADOS_CRITERIO as ESTADOS,
+  ESTRUTURAS_PPC,
+  MODOS_EXECUCAO,
+  SUBTIPOS_TRANSVERSAL,
+};
 
 const execucao = Schema.Struct({
   modo: esquemaModoExecucao,
@@ -42,7 +54,7 @@ export const esquemaFicha = Schema.Struct({
   dominio: Schema.Literals(["identidade", "curriculo", "suporte", "transversal"]),
   criticidade: esquemaCriticidade,
   execucao,
-  topicos_tematicos: textos,
+  escopo: esquemaEscopoFicha,
   ancoras_semanticas: textos,
   consultas: textos,
   referencias_normativas: Schema.optionalKey(
@@ -72,7 +84,7 @@ export const esquemaTopicos = Schema.Struct({
   descricao: Schema.String,
   topicos: Schema.Array(
     Schema.Struct({
-      id: Schema.String.check(Schema.isPattern(/^[a-z_]+$/)),
+      id: esquemaTemaUi,
       titulo: Schema.String.check(Schema.isMinLength(1)),
       grupo: Schema.String.check(Schema.isMinLength(1)),
       descricao: Schema.String.check(Schema.isMinLength(1)),

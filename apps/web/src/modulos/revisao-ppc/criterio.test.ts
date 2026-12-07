@@ -1,8 +1,16 @@
 import type { FichaCriterio, PendenciaRevisao } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { describe, expect, test } from "vite-plus/test";
-import { textoDaPendencia } from "./conversa.ts";
 import { nomeCurtoLink } from "../../tarefas/textos.ts";
-import { comoConfere, nomeCriticidade, nomeDaReferencia, nomeEstadoCriterio, textoDoCriterio } from "./criterio.ts";
+import { textoDaPendencia } from "./conversa.ts";
+import {
+  comoConfere,
+  nomeCriticidade,
+  nomeDaReferencia,
+  nomeEscopoCriterio,
+  nomeEstadoCriterio,
+  nomeModoExecucao,
+  textoDoCriterio,
+} from "./criterio.ts";
 
 const ficha: FichaCriterio = {
   id: "CT-SUP-17",
@@ -13,27 +21,38 @@ const ficha: FichaCriterio = {
   atendido: "Política de formação pedagógica.",
   naoAtendido: "Nenhuma menção.",
   aConferir: "Remissão genérica demais.",
-  modo: "tematico",
+  modo: "ia",
+  escopo: "local",
+  subtipoTransversal: null,
   justificativa: null,
   secoes: ["Corpo docente", "Gestão do curso"],
   nestePpc: { estado: "a_conferir", mensagem: "", pendencia: null },
 };
 
 describe("a ficha do critério em linguagem de quem revisa", () => {
-  test("como o critério é conferido, pelo modo, sem o nome técnico do modo", () => {
-    expect(comoConfere({ modo: "hibrido", secoes: [] })).toBe(
+  test("como o critério é conferido, pelo modo e escopo", () => {
+    expect(comoConfere({ modo: "hibrido", escopo: "local", secoes: [] })).toBe(
       "O app confere primeiro sozinho; se não conseguir concluir, a IA lê o trecho.",
-    );
-    expect(comoConfere({ modo: "focal", secoes: ["X"] })).toBe(
-      "O app acha no PPC os trechos que tratam disso, e a IA confirma o que eles dizem.",
     );
     expect(comoConfere(ficha)).toBe(
       "A IA lê as seções de Corpo docente e Gestão do curso; o app confere o trecho e as normas que ela cita.",
     );
-    expect(comoConfere({ modo: "tematico", secoes: [] })).toMatch(/^A IA lê as seções inteiras do tema/);
-    expect(comoConfere({ modo: "transversal", secoes: [] })).toMatch(/^No fim da revisão, a IA compara os temas/);
-    for (const modo of ["hibrido", "focal", "tematico", "transversal"] as const)
-      expect(comoConfere({ modo, secoes: [] })).not.toMatch(/Híbrido|Focal|Temático|Transversal|código/);
+    expect(comoConfere({ modo: "ia", escopo: "local", secoes: [] })).toMatch(/^A IA lê as seções do escopo/);
+    expect(comoConfere({ modo: "ia", escopo: "transversal", secoes: ["Identificação", "Matriz curricular"] })).toBe(
+      "A IA cruza as seções de Identificação e Matriz curricular; o app confere os trechos e as normas que ela cita.",
+    );
+    expect(comoConfere({ modo: "ia", escopo: "transversal", secoes: [] })).toMatch(
+      /^A IA cruza duas ou mais seções do PPC/,
+    );
+    expect(nomeModoExecucao("hibrido")).toBe("Híbrido");
+    expect(nomeModoExecucao("ia")).toBe("IA");
+    expect(nomeEscopoCriterio({ escopo: "local", subtipoTransversal: null })).toBe("Local");
+    expect(nomeEscopoCriterio({ escopo: "transversal", subtipoTransversal: "consistencia" })).toBe(
+      "Cruzamento entre seções (consistência)",
+    );
+    expect(nomeEscopoCriterio({ escopo: "transversal", subtipoTransversal: "coerencia" })).toBe(
+      "Cruzamento entre seções (coerência)",
+    );
   });
 
   test("a criticidade e o estado por extenso", () => {
@@ -43,7 +62,7 @@ describe("a ficha do critério em linguagem de quem revisa", () => {
     expect(nomeEstadoCriterio("nao_lido")).toBe("ainda não lido");
   });
 
-  test("o texto do critério, e a pendência que o leva no lugar do título", () => {
+  test("o texto do critério, e a pendência que o leva no lugar do título (local e transversal)", () => {
     const texto = textoDoCriterio(ficha);
     expect(texto.split("\n")).toEqual([
       "Critério da revisão: CT-SUP-17 — Formação pedagógica e desenvolvimento docente previstos (Obrigatório)",
@@ -58,12 +77,27 @@ describe("a ficha do critério em linguagem de quem revisa", () => {
       faltas: [],
       naoVisto: [],
       oQueFazer: "",
-      secao: null,
-      trecho: null,
+      escopo: "local",
+      evidencias: [],
+      secaoAlvo: null,
       tituloFicha: ficha.titulo,
     } as unknown as PendenciaRevisao;
     expect(textoDaPendencia(p)).toBe(`Sem formação pedagógica\nCritério da revisão: ${ficha.titulo}`);
     expect(textoDaPendencia(p, texto)).toBe(`Sem formação pedagógica\n\n${texto}`);
+
+    const transversal = {
+      ...p,
+      escopo: "transversal",
+      titulo: "Carga horária divergente",
+      evidencias: [
+        { secao: "1.1 Dados gerais", trecho: "1200 horas", papel: "Na identificação" },
+        { secao: "5.4 Matriz", trecho: "1600 horas", papel: "Na matriz" },
+      ],
+    } as unknown as PendenciaRevisao;
+    const textoTransversal = textoDaPendencia(transversal);
+    expect(textoTransversal).toContain("Pontos comparados no PPC:");
+    expect(textoTransversal).toContain("- Na identificação · 1.1 Dados gerais: “1200 horas”");
+    expect(textoTransversal).toContain("- Na matriz · 5.4 Matriz: “1600 horas”");
   });
 
   test('o nome das referências: a norma pelo nome curto; o CNCT e a externa pelo título, não "Norma"', () => {

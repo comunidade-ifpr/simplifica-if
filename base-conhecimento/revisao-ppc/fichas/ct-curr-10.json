@@ -4,12 +4,21 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: presença da representação gráfica (a conversão a detecta); a coerência fica com a pessoa (imagem)."
   },
-  "topicos_tematicos": [
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "itinerario_formativo",
+      "organizacao_curricular",
+      "matriz_curricular"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Representação gráfica coerente com a organização curricular",
     "Matriz curricular, integralização e componentes",

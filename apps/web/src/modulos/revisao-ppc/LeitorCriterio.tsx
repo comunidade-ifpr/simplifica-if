@@ -1,11 +1,12 @@
 /**
  * A ficha de um critério da revisão no Ler (`ifpr://revisao-ppc/<lista>/criterio/<ID>`), em linguagem de
  * quem revisa (`docs/plans/tarefas.md`, "Os critérios são da tarefa, não da base"): o código, a
- * criticidade e como o app confere; "Neste PPC" (o estado do critério nesta revisão, a pendência com o
- * trecho, a marcação dela e "Ir à pendência", que abre a revisão se ela não está na tela); o que confere;
- * por que (as normas, que abrem no Ler, com a situação de vigência; o CNCT, no curso da revisão; a
- * referência externa, só pelo nome); e os três níveis de resultado (atendido, a conferir e não atendido). É critério da
- * tarefa, não fonte normativa: não aparece no Explorar.
+ * criticidade, o escopo (`Local` ou `Cruzamento entre seções` + subtipo), o modo (`Híbrido` ou `IA`) e as
+ * seções; "Neste PPC" (o estado do critério nesta revisão, a pendência com suas evidências ou seção alvo, a
+ * marcação dela e "Ir à pendência", que abre a revisão se ela não está na tela); o que confere; por que (as
+ * normas, que abrem no Ler, com a situação de vigência; o CNCT, no curso da revisão; a referência externa, só
+ * pelo nome); e os três níveis de resultado (atendido, a conferir e não atendido). É critério da tarefa, não
+ * fonte normativa: não aparece no Explorar.
  *
  * Vem de `revisaoPpc.criterio`. Com a lista aberta na revisão, a leitura se refaz a cada mudança dela,
  * para o "Neste PPC" acompanhar a pendência marcada como feita.
@@ -14,7 +15,7 @@ import type { FichaCriterio, SituacaoPendencia } from "@simplifica-if/contratos-
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import { useApi, useApp, useJanelaCompacta } from "../../contexto.tsx";
+import { useApi } from "../../contexto.tsx";
 import { vigenciaDaNorma } from "../../explorar/colecoes.ts";
 import { SituacaoVigencia } from "../../explorar/Vigencia.tsx";
 import { useCarga } from "../../leitor/carga.ts";
@@ -22,7 +23,14 @@ import { BotaoLink, ComCarga } from "../../leitor/pecas.tsx";
 import type { AoAbrirLink } from "../../painel/abrirLink.ts";
 import { dispositivoPorExtenso, nomeCurtoLink } from "../../tarefas/textos.ts";
 import { useRevisao } from "./contexto.ts";
-import { comoConfere, nomeCriticidade, nomeDaReferencia, nomeEstadoCriterio } from "./criterio.ts";
+import {
+  comoConfere,
+  nomeCriticidade,
+  nomeDaReferencia,
+  nomeEscopoCriterio,
+  nomeEstadoCriterio,
+  nomeModoExecucao,
+} from "./criterio.ts";
 import { GlifoGravidade } from "./IndicadorGravidade.tsx";
 import { TIPO_LINK } from "./lista.ts";
 
@@ -57,23 +65,28 @@ const SITUACOES: Readonly<Record<SituacaoPendencia, string | null>> = {
 };
 
 function NestePpc({ lista, ficha }: { readonly lista: string; readonly ficha: FichaCriterio }) {
-  const app = useApp();
   const [, revisao] = useRevisao();
   const navegar = useNavigate();
-  const [janela] = useJanelaCompacta();
   const naRevisao = useRouterState({
     select: (s) => s.location.pathname === "/revisao-ppc" && (s.location.search as { id?: unknown }).id === lista,
   });
   const { estado: situacao, mensagem, pendencia } = ficha.nestePpc;
   const gravidade = situacao === "nao_atende" ? "corrigir" : situacao === "a_conferir" ? "conferir" : null;
   // A lista na tela rola até a pendência e a foca (`focar`); de outra tela ou com outra revisão aberta, a
-  // revisão do critério abre antes. Na janela compacta, o painel cobre a coluna: ele se fecha.
+  // revisão do critério abre antes.
   const irParaPendencia = (chave: string) => {
     revisao.irParaPendencia(lista, chave);
-    if (janela.ligada && naRevisao) app.painel.fechar();
     if (!naRevisao) void navegar({ to: "/revisao-ppc", search: { id: lista } });
   };
   const marcada = pendencia === null ? null : SITUACOES[pendencia.situacao];
+  const secaoUnica =
+    pendencia === null
+      ? null
+      : pendencia.evidencias.length === 1
+        ? pendencia.evidencias[0]!.secao
+        : pendencia.evidencias.length === 0
+          ? pendencia.secaoAlvo
+          : null;
   return (
     <section aria-label="Neste PPC" className="flex flex-col gap-1.5 rounded-xl bg-muted/60 p-3 text-small">
       <h3 className="font-semibold text-muted-foreground">Neste PPC</h3>
@@ -97,16 +110,32 @@ function NestePpc({ lista, ficha }: { readonly lista: string; readonly ficha: Fi
         {mensagem === "" || pendencia !== null ? null : <span className="text-muted-foreground">{mensagem}</span>}
       </p>
       {pendencia === null ? null : (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <p className={pendencia.situacao === "resolvida" ? "line-through decoration-1" : undefined}>
             {pendencia.titulo}
-            {pendencia.secao === null ? null : <span className="text-muted-foreground"> · {pendencia.secao}</span>}
+            {secaoUnica === null ? null : <span className="text-muted-foreground"> · {secaoUnica}</span>}
           </p>
-          {pendencia.trecho === null ? null : (
+          {pendencia.evidencias.length === 1 ? (
             <blockquote className="border-border border-l-2 pl-3 font-serif text-muted-foreground">
-              {pendencia.trecho}
+              {pendencia.evidencias[0]!.trecho}
             </blockquote>
-          )}
+          ) : pendencia.evidencias.length > 1 ? (
+            <ul className="flex flex-col gap-2">
+              {pendencia.evidencias.map((ev, i) => {
+                const rotulo = [ev.papel, ev.secao].filter(Boolean).join(" · ");
+                return (
+                  // A ordem das evidências vem fixa do servidor.
+                  // oxlint-disable-next-line react/no-array-index-key
+                  <li key={i} className="flex flex-col gap-0.5">
+                    {rotulo ? <span className="font-medium text-micro text-muted-foreground">{rotulo}</span> : null}
+                    <blockquote className="border-border border-l-2 pl-3 font-serif text-muted-foreground">
+                      {ev.trecho}
+                    </blockquote>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
           <p>
             <button type="button" className="text-left link-grifo" onClick={() => irParaPendencia(pendencia.chave)}>
               Ir à pendência
@@ -176,10 +205,18 @@ export function LeitorCriterio({
             <p className="text-muted-foreground text-small">
               <span className="font-mono">{ficha.id}</span>
               {ficha.criticidade === null ? null : ` · ${nomeCriticidade(ficha.criticidade)}`}
-              {" · "}
+              {` · ${nomeEscopoCriterio(ficha)} · Modo: ${nomeModoExecucao(ficha.modo)}`}
+            </p>
+            <p className="text-muted-foreground text-small">
               <span className="font-semibold">Como é conferido:</span> {comoConfere(ficha)}
               {ficha.justificativa === null ? null : ` ${ficha.justificativa}`}
             </p>
+            {ficha.secoes.length > 0 ? (
+              <p className="text-muted-foreground text-small">
+                <span className="font-semibold">{ficha.escopo === "transversal" ? "Seções cruzadas:" : "Seções:"}</span>{" "}
+                {ficha.secoes.join(", ")}
+              </p>
+            ) : null}
           </header>
 
           <NestePpc lista={lista} ficha={ficha} />

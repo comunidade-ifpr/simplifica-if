@@ -1,26 +1,39 @@
 /**
- * Revisão com IA (M1.11, etapa 4): o plano da revisão, em código e sem IA.
+ * Revisão com IA: o plano da revisão, em código e sem IA.
  *
- * Depois da pré-conferência (as 12 fichas D, sem IA), as fichas S e J vão à IA em **blocos**, cada um
- * numa sessão curta do motor, sem ferramentas, com o contexto já pronto:
+ * Depois da pré-conferência em código (as 12 fichas `hibrido`), as fichas de IA (mais eventuais
+ * fichas `hibrido` escaladas) vão à IA em **blocos**, cada um numa sessão curta do motor, sem
+ * ferramentas, com o contexto já pronto:
  *
- * - **S** (o código acha o trecho, a IA confirma): lotes de até `TAMANHO_LOTE_S` fichas do mesmo tema;
- *   cada ficha leva o recorte do PPC (1 a 3 mil caracteres) que o código achou pelos termos dela;
- * - **J** (julgamento sobre a seção): uma sessão por tema, com só as seções do PPC dos tópicos das
- *   fichas do tema (sem as achadas por busca), até `LIMITE_SECOES_J` caracteres;
- * - **T** (transversais, `tipo_escopo: transversal`): uma sessão no fim, sobre os **resumos** que os
- *   temas J devolvem e os resultados já conferidos, nunca sobre o PPC inteiro.
+ * - **Locais** (`escopo.tipo === "local"`): lotes isolados de até `TAMANHO_LOTE_LOCAL` fichas do
+ *   mesmo `tema_ui` (e quebráveis por tamanho via `particionarBlocosLocais` acima de
+ *   `LIMITE_LOTE_LOCAL_CHARS`); cada ficha recebe estritamente seu próprio recorte de `escopo.secoes`
+ *   e só pode citar evidências dele e das `escopo.estruturas` que declara;
+ * - **Transversais** (`escopo.tipo === "transversal"`): divididos em 2 blocos no fim —
+ *   `transversal-consistencia` (contradições objetivas entre seções) e `transversal-coerencia`
+ *   (alinhamento pedagógico e institucional) — sobre as `escopo.pontas`, `escopo.estruturas` e os
+ *   resultados já conferidos.
  *
- * Os temas seguem a ordem do parecer da PROENS (`TEMAS` de `temas.ts`). O modo **rápido** leva
- * as fichas que bloqueiam a submissão (`BLOQ`) e as dos temas que mais fazem a PROENS devolver PPC
- * (`TEMAS_RAPIDO`); o **completo**, todas as S e J.
+ * Os temas seguem a ordem de `TEMAS` (`temas.ts`, alinhada aos 12 `TEMAS_UI`). O modo **rápido**
+ * leva as fichas `bloqueante`, as dos temas em `TEMAS_RAPIDO` e as `hibrido` escaladas; o
+ * **completo**, todas as fichas `ia` e as `hibrido` escaladas.
  *
  * Tudo aqui é função pura sobre dados planos: o servidor busca as fichas, as seções e o contexto
  * normativo no `kb.sqlite` e grava o plano, para que a revisão retome sem refazê-lo.
  */
-import { ehModoExecucao, type ModoExecucao } from "@simplifica-if/kb/revisao-ppc/constantes";
-import { TEMAS, ordemDoTema } from "../temas.ts";
+import * as Schema from "effect/Schema";
+import {
+  ehModoExecucao,
+  type EscopoFicha,
+  esquemaEscopoFicha,
+  type ModoExecucao,
+  SUBTIPOS_TRANSVERSAL,
+  type SubtipoTransversal,
+} from "@simplifica-if/kb/revisao-ppc/constantes";
+import { ORDEM_ANTES_DE_COMECAR, ORDEM_CRUZAMENTOS, ordemDoEscopo, tituloDoTema } from "../temas.ts";
 import { ESTADOS_IA } from "./resposta.ts";
+
+const decodificarEscopo = Schema.decodeUnknownSync(esquemaEscopoFicha);
 
 /** O que a revisão com IA usa de uma ficha da revisão de PPC (o JSON canônico, campos lidos). */
 export type FichaIa = {
@@ -28,29 +41,30 @@ export type FichaIa = {
   titulo: string;
   criticidade: string;
   modo: ModoExecucao;
-  topicos: string[];
+  escopo: EscopoFicha;
   pergunta: string;
   rubrica: string;
   atende?: string | undefined;
   a_conferir?: string | undefined;
   nao_atende?: string | undefined;
   estados_permitidos: string[];
-  /** Termos de busca (`consultas` e `ancoras_semanticas` da ficha), para achar o trecho. */
+  /** Termos de busca (`consultas` e `ancoras_semanticas` da ficha), para pontuar e localizar trechos. */
   termos: string[];
 };
 
-/** Lê uma ficha do JSON canônico (o `dados_json` da tabela `fichas` do `kb.sqlite`). */
+/** Lê uma ficha do JSON canônico (o `dados_json` da tabela `revisao_ppc_fichas` do `kb.sqlite`). */
 export function fichaIa(json: Record<string, unknown>): FichaIa {
   const texto = (v: unknown) => (typeof v === "string" ? v : "");
   const lista = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   const execucao = (json["execucao"] ?? {}) as { modo?: unknown };
-  const modo: ModoExecucao = ehModoExecucao(execucao.modo) ? execucao.modo : "tematico";
+  const modo: ModoExecucao = ehModoExecucao(execucao.modo) ? execucao.modo : "ia";
+  const escopo = structuredClone(decodificarEscopo(json["escopo"]));
   return {
     id: texto(json["id"]),
     titulo: texto(json["titulo"]),
     criticidade: texto(json["criticidade"]),
     modo,
-    topicos: lista(json["topicos_tematicos"]),
+    escopo,
     pergunta: texto(json["pergunta"]),
     rubrica: texto(json["rubrica"]),
     atende: texto(json["atende"]) || undefined,
@@ -62,29 +76,38 @@ export function fichaIa(json: Record<string, unknown>): FichaIa {
 }
 
 export type ModoRevisaoIa = "rapido" | "completo";
-export type TipoBloco = "focal" | "tematico" | "transversal";
+export type TipoBloco = "local" | "transversal";
 
 export type Bloco = {
-  /** `focal-02-1` (tema 2, primeiro lote focal), `tematico-02` (tema 2), `transversal` (transversais). */
+  /**
+   * `local-01-1` (tema 1, primeiro lote local), `transversal-consistencia` ou
+   * `transversal-coerencia`.
+   */
   id: string;
   tipo: TipoBloco;
+  /** Preenchido apenas nos blocos `transversal` (`"consistencia"` ou `"coerencia"`). */
+  subtipo?: SubtipoTransversal | undefined;
   tema: string;
   ordemTema: number;
   fichas: string[];
 };
 
-/** Temas do modo rápido: os que mais fazem a PROENS devolver PPC (contagem dos pareceres, proposta B). */
+/** Temas do modo rápido: os que mais fazem a PROENS devolver PPC. */
 export const TEMAS_RAPIDO: readonly string[] = [
   "Identificação e oferta",
-  "Matriz e estrutura curricular",
-  "Ementário e referências",
+  "Organização curricular e matriz",
+  "Ementário e bibliografias",
 ];
 
-export const TAMANHO_LOTE_S = 6;
+/** Máximo de fichas locais por lote antes da checagem de teto de caracteres. */
+export const TAMANHO_LOTE_LOCAL = 6;
+
+/** Teto aproximado de caracteres das seções/recortes de um lote local antes de quebrar em outro lote. */
+export const LIMITE_LOTE_LOCAL_CHARS = 32_000;
 
 /**
  * As fichas que a IA avalia no modo: as `hibrido` só entram quando escaladas pela pré-conferência
- * (`escaladas`); no rápido, as `bloqueante`, as dos `TEMAS_RAPIDO` e as `hibrido` escaladas.
+ * (`escaladas`); no rápido, as `bloqueante`, as locais dos `TEMAS_RAPIDO` e as `hibrido` escaladas.
  */
 export function fichasDoModo(
   fichas: readonly FichaIa[],
@@ -94,59 +117,101 @@ export function fichasDoModo(
   return fichas.filter((f) => {
     if (f.modo === "hibrido") return escaladas?.has(f.id) ?? false;
     if (modo === "completo") return true;
-    return f.criticidade === "bloqueante" || TEMAS_RAPIDO.includes(TEMAS[ordemDoTema(f.topicos)]!.titulo);
+    return (
+      f.criticidade === "bloqueante" ||
+      (f.escopo.tipo === "local" && TEMAS_RAPIDO.includes(tituloDoTema(ordemDoEscopo(f.escopo))))
+    );
   });
 }
 
-const ehTransversal = (f: FichaIa) => f.modo === "transversal";
+const dois = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Os blocos na ordem do parecer: em cada tema, os lotes `focal` (incluindo fichas `hibrido` escaladas)
- * e depois o `tematico`; os `transversal` no fim.
+ * Os blocos na ordem de `TEMAS`:
+ * - em cada tema local (`1..11`), lotes isolados de até `tamanhoLote` fichas (incluindo `hibrido` escaladas);
+ * - no fim (`ORDEM_CRUZAMENTOS`), até 2 blocos transversais: `transversal-consistencia` e `transversal-coerencia`.
  */
 export function planejarBlocos(
   fichas: readonly FichaIa[],
   modo: ModoRevisaoIa,
-  tamanhoLote = TAMANHO_LOTE_S,
+  tamanhoLote = TAMANHO_LOTE_LOCAL,
   escaladas?: ReadonlySet<string>,
-) {
+): Bloco[] {
   const doModo = fichasDoModo(fichas, modo, escaladas);
   const blocos: Bloco[] = [];
-  const dois = (n: number) => String(n).padStart(2, "0");
-  TEMAS.forEach((tema, ordemTema) => {
-    const doTema = doModo.filter((f) => !ehTransversal(f) && ordemDoTema(f.topicos) === ordemTema);
-    const focais = doTema.filter((f) => f.modo === "focal" || f.modo === "hibrido").map((f) => f.id);
-    for (let i = 0; i * tamanhoLote < focais.length; i++)
+  for (let ordemTema = ORDEM_ANTES_DE_COMECAR + 1; ordemTema < ORDEM_CRUZAMENTOS; ordemTema++) {
+    const doTema = doModo
+      .filter((f) => f.escopo.tipo === "local" && ordemDoEscopo(f.escopo) === ordemTema)
+      .map((f) => f.id);
+    const tema = tituloDoTema(ordemTema);
+    for (let i = 0; i * tamanhoLote < doTema.length; i++) {
       blocos.push({
-        id: `focal-${dois(ordemTema)}-${i + 1}`,
-        tipo: "focal",
-        tema: tema.titulo,
+        id: `local-${dois(ordemTema)}-${i + 1}`,
+        tipo: "local",
+        tema,
         ordemTema,
-        fichas: focais.slice(i * tamanhoLote, (i + 1) * tamanhoLote),
+        fichas: doTema.slice(i * tamanhoLote, (i + 1) * tamanhoLote),
       });
-    const tematicas = doTema.filter((f) => f.modo === "tematico").map((f) => f.id);
-    if (tematicas.length)
+    }
+  }
+  const temaCruzamentos = tituloDoTema(ORDEM_CRUZAMENTOS);
+  for (const subtipo of SUBTIPOS_TRANSVERSAL) {
+    const ids = doModo.filter((f) => f.escopo.tipo === "transversal" && f.escopo.subtipo === subtipo).map((f) => f.id);
+    if (ids.length) {
       blocos.push({
-        id: `tematico-${dois(ordemTema)}`,
-        tipo: "tematico",
-        tema: tema.titulo,
-        ordemTema,
-        fichas: tematicas,
+        id: `transversal-${subtipo}`,
+        tipo: "transversal",
+        subtipo,
+        tema: temaCruzamentos,
+        ordemTema: ORDEM_CRUZAMENTOS,
+        fichas: ids,
       });
-  });
-  const transversais = doModo.filter(ehTransversal).map((f) => f.id);
-  if (transversais.length)
-    blocos.push({
-      id: "transversal",
-      tipo: "transversal",
-      tema: TEMAS.at(-1)!.titulo,
-      ordemTema: TEMAS.length - 1,
-      fichas: transversais,
-    });
+    }
+  }
   return blocos;
 }
 
-/** As fichas de IA que o modo deixa de fora (para o aviso do título). */
+/**
+ * Quebra lotes locais quando a soma dos tamanhos das fichas do lote (ex.: recortes ou seções únicas)
+ * ultrapassa `limiteChars` (padrão: `LIMITE_LOTE_LOCAL_CHARS`), renumerando os lotes de cada tema
+ * (`local-05-1`, `local-05-2`, …). Blocos transversais passam intactos.
+ */
+export function particionarBlocosLocais(
+  blocos: readonly Bloco[],
+  tamanhoDaFicha: (fichaId: string) => number,
+  limiteChars = LIMITE_LOTE_LOCAL_CHARS,
+): Bloco[] {
+  const saida: Bloco[] = [];
+  const indicePorTema = new Map<number, number>();
+  const proximoId = (ordemTema: number) => {
+    const n = (indicePorTema.get(ordemTema) ?? 0) + 1;
+    indicePorTema.set(ordemTema, n);
+    return `local-${dois(ordemTema)}-${n}`;
+  };
+  for (const bloco of blocos) {
+    if (bloco.tipo !== "local" || bloco.fichas.length <= 1) {
+      saida.push(bloco.tipo === "local" ? { ...bloco, id: proximoId(bloco.ordemTema) } : bloco);
+      continue;
+    }
+    let atual: string[] = [];
+    let acumulado = 0;
+    for (const id of bloco.fichas) {
+      const tam = Math.max(0, tamanhoDaFicha(id));
+      if (atual.length > 0 && acumulado + tam > limiteChars) {
+        saida.push({ ...bloco, id: proximoId(bloco.ordemTema), fichas: atual });
+        atual = [id];
+        acumulado = tam;
+      } else {
+        atual.push(id);
+        acumulado += tam;
+      }
+    }
+    if (atual.length > 0) saida.push({ ...bloco, id: proximoId(bloco.ordemTema), fichas: atual });
+  }
+  return saida;
+}
+
+/** As fichas de IA que o modo deixa de fora. */
 export function fichasForaDoModo(
   fichas: readonly FichaIa[],
   modo: ModoRevisaoIa,
@@ -166,16 +231,16 @@ export type SecaoTexto = {
   texto: string;
   /** O tipo de seção do `kb` (taxonomia `tecnico`), quando se sabe. */
   tipo?: string | undefined;
-  /** A seção veio pelo tópico da ficha (`topicos-secoes.yaml`), não só pela busca. */
-  doTopico?: boolean | undefined;
+  /** A seção veio diretamente do escopo declarado da ficha (`escopo:<tipo>`), não só do fallback de busca. */
+  doEscopo?: boolean | undefined;
 };
 
-/**
- * Teto do recorte de uma ficha S. Era 3 mil, por parágrafos com termos; o diagnóstico do teste real
- * mostrou que trazer a seção certa inteira vale mais (veja `recorteDaFicha`).
- */
-export const LIMITE_RECORTE_S = 4500;
-export const LIMITE_SECOES_J = 30_000;
+/** Teto do recorte de uma ficha local (1–3 seções focadas cabem inteiras na grande maioria dos PPCs). */
+export const LIMITE_RECORTE_LOCAL = 10_000;
+
+/** Teto do recorte de uma ficha transversal (cobre 2–4 pontas distintas). */
+export const LIMITE_RECORTE_TRANSVERSAL = 12_000;
+
 const LIMITE_PARAGRAFO = 2500;
 
 /**
@@ -255,11 +320,11 @@ export function semAsLinhas(secao: Pick<SecaoTexto, "texto" | "linhaFim">, linha
 
 export type OpcoesRecorte = {
   limite?: number;
-  /** Seções (pela linha do título) que o comum do bloco já traz inteiras (o quadro): ficam de fora aqui. */
+  /** Seções (pela linha do título) que as estruturas já trazem inteiras (o quadro): ficam de fora aqui. */
   excluirLinhas?: ReadonlySet<number>;
   /** Tira as linhas de tabela das seções destes tipos (a matriz, que vai à parte em TSV). */
   semTabelaEm?: ReadonlySet<string>;
-  /** Linhas do Markdown que o comum do bloco já traz (o ementário inteiro): saem das seções. */
+  /** Linhas do Markdown que as estruturas já trazem (o ementário inteiro): saem das seções. */
   semLinhas?: ReadonlySet<number>;
 };
 
@@ -268,13 +333,13 @@ const FIGURA_NO_TITULO = /representacao grafica|fluxograma|figura|organograma|im
 const FIGURA = "(seção sem texto no documento convertido: provavelmente só uma figura, que a conversão não lê)";
 
 /**
- * O recorte de uma ficha, guiado pela estrutura. As seções vêm pelo tópico da ficha ou pela busca e
- * são pontuadas pelos termos dela **no título** (peso 3: num quadro de identificação, o rótulo está no
- * título e o valor no corpo) e no corpo, mais 1 se vieram pelo tópico.
+ * O recorte de uma ficha, guiado pela estrutura e pelo `escopo`. As seções vêm do `escopo` da ficha
+ * (`escopo.secoes` ou `escopo.pontas`) ou do fallback por busca e são pontuadas pelos termos dela
+ * **no título** (peso 3: num quadro de identificação, o rótulo está no título e o valor no corpo) e
+ * no corpo, mais 1 se vieram diretamente do escopo (`doEscopo`).
  *
- * 1. Cobertura: cada tipo de seção dos tópicos da ficha entra com o primeiro parágrafo da sua seção
- *    mais pontuada (uma transversal precisa de objetivos **e** perfil **e** avaliação, não de três
- *    pedaços da maior seção).
+ * 1. Cobertura: cada tipo de seção do escopo da ficha entra com o primeiro parágrafo da sua seção
+ *    mais pontuada (uma transversal precisa de todas as pontas, não de três pedaços da maior seção).
  * 2. Preenchimento: as seções entram inteiras, da mais pontuada à menos, enquanto cabem em `limite`; a
  *    que não cabe entra com o primeiro parágrafo e os de mais termos. Uma seção que não cabe não para a
  *    escolha: uma menor, mais abaixo, ainda pode caber.
@@ -282,7 +347,8 @@ const FIGURA = "(seção sem texto no documento convertido: provavelmente só um
  * Sem nenhuma seção pontuada, o começo da primeira (`achou: false`).
  */
 export function recorteDaFicha(ficha: FichaIa, secoes: readonly SecaoTexto[], opcoes: OpcoesRecorte = {}) {
-  const limite = opcoes.limite ?? LIMITE_RECORTE_S;
+  const limite =
+    opcoes.limite ?? (ficha.escopo.tipo === "transversal" ? LIMITE_RECORTE_TRANSVERSAL : LIMITE_RECORTE_LOCAL);
   const termos = [...new Set(ficha.termos.map(dobrar).filter((t) => t.length >= 4))];
   const candidatas = secoes
     .filter((s) => !opcoes.excluirLinhas?.has(s.linhaInicio))
@@ -292,13 +358,13 @@ export function recorteDaFicha(ficha: FichaIa, secoes: readonly SecaoTexto[], op
     .map((s, ordem) => {
       const texto = s.tipo && opcoes.semTabelaEm?.has(s.tipo) ? semTabela(s.texto) : s.texto;
       // Seção de figura sem corpo (a representação gráfica): entra com a nota. Outro título vazio (um
-      // subtítulo da matriz) não entra: no teste real, a nota num subtítulo virou "falta o 3º semestre".
+      // subtítulo da matriz) não entra.
       const corpo = texto.trim() ? texto : FIGURA_NO_TITULO.test(dobrar(s.titulo)) ? FIGURA : "";
       return {
         s,
         ordem,
         texto: corpo,
-        pontos: 3 * contar(termos, s.titulo) + contar(termos, texto) + (s.doTopico ? 1 : 0),
+        pontos: 3 * contar(termos, s.titulo) + contar(termos, texto) + (s.doEscopo ? 1 : 0),
       };
     })
     // Sem corpo, a seção é só o título ("6.7 EMENTÁRIO", com os componentes nas seções seguintes): não
@@ -314,7 +380,7 @@ export function recorteDaFicha(ficha: FichaIa, secoes: readonly SecaoTexto[], op
 
   const tiposVistos = new Set<string>();
   for (const c of pontuadas) {
-    if (!c.s.doTopico || !c.s.tipo || tiposVistos.has(c.s.tipo)) continue;
+    if (!c.s.doEscopo || !c.s.tipo || tiposVistos.has(c.s.tipo)) continue;
     tiposVistos.add(c.s.tipo);
     const primeiro = paragrafos(c.texto)[0] ?? "";
     const texto =
@@ -365,27 +431,4 @@ export function recorteDaFicha(ficha: FichaIa, secoes: readonly SecaoTexto[], op
       .map((e) => `### ${e.s.titulo} (linhas ${e.s.linhaInicio}–${e.s.linhaFim})\n${e.texto}`)
       .join("\n\n"),
   };
-}
-
-/** As seções de um tema J, inteiras até `limite`; acima disso, cada uma encurtada na proporção. */
-export function secoesDoTema(
-  secoesOriginais: readonly SecaoTexto[],
-  limite = LIMITE_SECOES_J,
-  semTabelaEm?: ReadonlySet<string>,
-  semLinhas?: ReadonlySet<number>,
-): string {
-  const secoes = secoesOriginais
-    .map((s) => ({ ...s, texto: semAsLinhas(s, semLinhas) }))
-    .map((s) => (s.tipo && semTabelaEm?.has(s.tipo) ? { ...s, texto: semTabela(s.texto) } : s))
-    .filter((s) => s.texto.length > 0);
-  const total = secoes.reduce((t, s) => t + s.texto.length, 0);
-  const fator = total > limite ? limite / total : 1;
-  return secoes
-    .map((s) => {
-      const corte = Math.floor(s.texto.length * fator);
-      const texto =
-        corte < s.texto.length ? `${s.texto.slice(0, corte)}\n[… seção encurtada pelo Simplifica IF …]` : s.texto;
-      return `### ${s.titulo} (linhas ${s.linhaInicio}–${s.linhaFim})\n${texto}`;
-    })
-    .join("\n\n");
 }

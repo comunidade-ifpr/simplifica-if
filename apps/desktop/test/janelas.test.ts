@@ -141,9 +141,9 @@ describe("janela nova", () => {
     });
   });
 
-  test("a partir da coluna compacta (ou da maximizada): o tamanho normal, no centro da tela dela", () => {
-    const coluna = { x: AREA.width - 380, y: 25, width: 380, height: 875 };
-    const medidas = medidasDaJanelaNova(coluna, AREA, true);
+  test("a partir da maximizada (ou da tela cheia): o tamanho normal, no centro da tela dela", () => {
+    const maximizada = { x: 0, y: 25, width: 1440, height: 875 };
+    const medidas = medidasDaJanelaNova(maximizada, AREA, true);
     expect(medidas).toEqual({ x: 80, y: 53, width: 1280, height: 820 });
     expect(medidas.x + medidas.width).toBeLessThanOrEqual(AREA.x + AREA.width);
   });
@@ -252,8 +252,8 @@ describe("rota da janela nova", () => {
     expect(rotaValida(rota, MAXIMO_ROTA_JANELA)).toBeUndefined();
   });
 
-  test("a rota que a página mostra, sem o compacto e só na origem da interface", () => {
-    expect(rotaDaPagina(`${URL_APP}revisao-ppc?id=r1&compacto=1`, URL_APP)).toBe("/revisao-ppc?id=r1");
+  test("a rota que a página mostra, só na origem da interface", () => {
+    expect(rotaDaPagina(`${URL_APP}revisao-ppc?id=r1`, URL_APP)).toBe("/revisao-ppc?id=r1");
     expect(rotaDaPagina(`${URL_APP}`, URL_APP)).toBe("/");
     expect(rotaDaPagina("https://exemplo.org/conversa?id=a", URL_APP)).toBeUndefined();
     expect(rotaDaPagina("não é url", URL_APP)).toBeUndefined();

@@ -4,12 +4,20 @@
   "dominio": "curriculo",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: tabela da matriz convertida (componentes, períodos, CH); a IA só olha se a matriz não for reconhecida."
   },
-  "topicos_tematicos": [
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "matriz_curricular",
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Matriz curricular estruturada e legível",
     "Matriz curricular, integralização e componentes",

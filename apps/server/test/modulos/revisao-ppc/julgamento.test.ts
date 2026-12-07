@@ -117,14 +117,20 @@ describe("resultado do bloco", () => {
       id: "CT-CURR-05",
       titulo: "Ementas completas e auditáveis",
       criticidade: "bloqueante",
-      modo: "focal",
-      topicos: ["ementario_bibliografias"],
+      modo: "ia",
+      escopo: { tipo: "local", secoes: ["ementas"], tema_ui: "ementario" },
       pergunta: "",
       rubrica: "",
       estados_permitidos: ["atende", "nao_atende", "a_conferir", "nao_se_aplica"],
       termos: [],
     };
-    const bloco = { id: "focal-04-1", tipo: "focal" as const, tema: "Ementário", ordemTema: 4, fichas: [ficha.id] };
+    const bloco = {
+      id: "local-06-1",
+      tipo: "local" as const,
+      tema: "Ementário e bibliografias",
+      ordemTema: 6,
+      fichas: [ficha.id],
+    };
     const conferir = conferidorDoBloco({
       bloco,
       fichas: [ficha],

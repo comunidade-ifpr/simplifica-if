@@ -4,14 +4,23 @@
   "dominio": "transversal",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "transversal",
+    "modo": "ia",
     "justificativa": "Julgamento transversal com memória de cálculo: reconstitui a carga horária a partir do horário de oferta, da duração da hora-aula, dos dias letivos e da matriz. A divergência entre os totais declarados nas seções é desta ficha. A comparação do total com o mínimo do CNCT e das DCN fica com CT-CURR-02, e a distribuição semanal com CT-CURR-23."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta",
-    "matriz_curricular",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "consistencia",
+    "pontas": [
+      "identificacao",
+      "carga_horaria",
+      "prazo_integralizacao",
+      "matriz_curricular"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ]
+  },
   "ancoras_semanticas": [
     "Fechamento aritmético entre horário, dias letivos e carga horária",
     "horário de oferta",

@@ -7,10 +7,15 @@
     "modo": "hibrido",
     "justificativa": "Atos de legislação profissional que o CNCT indica para o curso contra as citações resolvidas do PPC."
   },
-  "topicos_tematicos": [
-    "perfil_egresso_mundo_trabalho",
-    "referencias_normativas"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso",
+      "legislacao",
+      "referencias"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
   "ancoras_semanticas": [
     "Legislação profissional CNCT tratada quando aplicável",
     "Perfil do egresso, competências e mundo do trabalho",

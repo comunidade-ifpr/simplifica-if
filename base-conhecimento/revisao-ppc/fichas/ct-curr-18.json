@@ -7,9 +7,18 @@
     "modo": "hibrido",
     "justificativa": "Componentes obrigatórios da Formação Geral Básica procurados pelo nome nas tabelas da matriz e do ementário; só se aplica ao integrado."
   },
-  "topicos_tematicos": [
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "matriz_curricular",
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Componentes obrigatórios e conteúdos legais da FGB contemplados",
     "Matriz curricular, integralização e componentes",

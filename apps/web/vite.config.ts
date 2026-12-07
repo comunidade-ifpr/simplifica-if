@@ -37,7 +37,7 @@ export interface ServidorTeste {
   readonly pasta: string;
   /** Um PPC sintético em DOCX, dentro de `pasta`. */
   readonly ppc: string;
-  /** O mesmo PPC corrigido, em `pasta/salvo/`, para simular o salvamento no Word (`salvarNoWord`). */
+  /** O mesmo PPC corrigido, em `pasta/salvo/`, para testar a importação de nova versão do PPC. */
   readonly ppcSalvo: string;
   /** Um documento em Markdown, dentro de `pasta`, para anexar às tarefas. */
   readonly parecer: string;
@@ -132,6 +132,7 @@ const navegador = {
       "@base-ui/react/radio",
       "@base-ui/react/radio-group",
       "@base-ui/react/select",
+      "@base-ui/react/tooltip",
       "@base-ui/react/use-render",
       "class-variance-authority",
       "lucide-react",
@@ -161,19 +162,6 @@ const navegador = {
         simularInstalacaoClaude: async (_contexto, sinal: string) => {
           if (!sinal.endsWith(`${NodePath.sep}claude-instalado`)) throw new Error(`não é o sinal do Claude: ${sinal}`);
           NodeFS.writeFileSync(sinal, "");
-        },
-        /**
-         * Simula o Word salvando o arquivo acompanhado da revisão: o PPC corrigido do servidor de teste por
-         * cima da cópia comentada (só a cópia, numa pasta temporária dos testes).
-         */
-        salvarNoWord: async (_contexto, de: string, para: string) => {
-          if (!/[\\/]simplifica-web-pasta-[^\\/]+[\\/]salvo[\\/]PPC de teste\.docx$/.test(de))
-            throw new Error(`não é o PPC corrigido do servidor de teste: ${de}`);
-          if (
-            !/[\\/]simplifica-web-pasta-[^\\/]+[\\/][^\\/]+ - revisão prévia \(Simplifica IF\)[^\\/]*\.docx$/.test(para)
-          )
-            throw new Error(`não é uma cópia comentada dos testes: ${para}`);
-          NodeFS.copyFileSync(de, para);
         },
         /** Simula a pessoa editando no Word um arquivo de uma pasta de tarefa (só dentro de "Simplifica IF/"). */
         editarArquivoDeTarefa: async (_contexto, caminho: string, texto: string) => {

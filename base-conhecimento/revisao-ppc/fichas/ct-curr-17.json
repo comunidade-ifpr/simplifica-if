@@ -4,12 +4,17 @@
   "dominio": "curriculo",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: itinerários do CNCT × termos do PPC."
   },
-  "topicos_tematicos": [
-    "aproveitamento_certificacao_tfc"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "itinerario_formativo",
+      "certificados_diplomas"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Itinerários formativos coerentes com o CNCT",
     "Aproveitamento, certificação intermediária e trabalho final",

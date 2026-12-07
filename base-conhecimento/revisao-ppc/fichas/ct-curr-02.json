@@ -7,10 +7,19 @@
     "modo": "hibrido",
     "justificativa": "Carga horária total extraída do PPC contra o mínimo do CNCT e o da forma integrada (3.000 h, Res. CNE/CP nº 2/2026, art. 29); como a extração não tem revisão humana, o valor abaixo do mínimo sai a conferir. Totais diferentes entre seções são da CT-TRANS-12."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta",
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "carga_horaria",
+      "matriz_curricular",
+      "identificacao"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Carga horária total apresentada com consistência",
     "Identificação e características da oferta",

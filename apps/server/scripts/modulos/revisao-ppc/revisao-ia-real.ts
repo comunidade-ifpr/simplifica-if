@@ -83,7 +83,7 @@ const programa = Effect.gen(function* () {
   if (soBloco !== undefined) {
     const bloco = plano.blocos.find((b) => b.id === soBloco);
     if (!bloco || bloco.tipo === "transversal")
-      return yield* Effect.die(`bloco ${soBloco} não serve (use focal ou tematico)`);
+      return yield* Effect.die(`bloco ${soBloco} não serve (use um bloco local)`);
     const porId = new Map(plano.fichas.map((f) => [f.id, f]));
     const julgado = yield* julgarBloco({
       provider,
@@ -154,7 +154,6 @@ const programa = Effect.gen(function* () {
       .map((r) => r.ficha),
     pendenciasIa: pendencias.filter((p) => p.origem === "ia").length,
     pendenciasCodigo: pendencias.filter((p) => p.origem === "codigo").length,
-    arquivoComentado: final.resultado?.arquivoComentado ?? null,
   };
   yield* fs.writeFileString(NodePath.join(saida, `revisao-${provider}-${modo}.json`), JSON.stringify(resumo, null, 2));
   yield* Console.log(JSON.stringify(resumo, null, 2));

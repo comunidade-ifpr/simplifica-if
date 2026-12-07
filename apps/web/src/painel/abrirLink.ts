@@ -4,9 +4,6 @@
  * Explorar, abrem na tela (`/explorar/ver`), porque lá não há o que manter. ⌥-clique (Alt+clique) e ⇧↵
  * abrem no outro lugar. As reuniões do Consepe não têm link `ifpr://` e continuam abrindo na tela delas.
  *
- * No modo compacto da janela, só o painel cabe na coluna: todo link abre nele, também o ⌥-clique. O botão
- * que pede a tela ("Abrir em tela cheia") ainda a abre, e o modo compacto desliga antes (`__root.tsx`).
- *
  * A rota de uma atividade (a bandeja, o aviso do sistema) que é a conversa da aba Conversar abre no painel
  * (`useAbrirRota`).
  *
@@ -61,7 +58,7 @@ export function abrirEmNovaJanela(rota: string): boolean {
 
 /** A função única que abre um link no painel ou na tela. */
 export function useAbrirLink(): AoAbrirLink {
-  const { painel, janela } = useApp();
+  const { painel } = useApp();
   const navegar = useNavigate();
   const roteador = useRouter();
   return useCallback(
@@ -70,19 +67,17 @@ export function useAbrirLink(): AoAbrirLink {
         if (abrirEmNovaJanela(roteador.buildLocation({ to: "/explorar/ver", search: { link } }).href)) return;
         onde = "padrao";
       }
-      const aoLado =
-        onde === "painel" ||
-        (onde !== "tela" && (janela.obter().ligada || (onde === "padrao") === painel.emTelaDeTrabalho()));
+      const aoLado = onde === "painel" || (onde !== "tela" && (onde === "padrao") === painel.emTelaDeTrabalho());
       if (aoLado) painel.abrirLink(link);
       else void navegar({ to: "/explorar/ver", search: { link } });
     },
-    [painel, janela, navegar, roteador],
+    [painel, navegar, roteador],
   );
 }
 
 /**
  * Abre a rota de uma atividade (a bandeja, o aviso do sistema): a conversa que está na aba Conversar abre no
- * painel, sem tirar a pessoa da tela (nem do modo compacto); as outras rotas, na tela. A rota é opaca para o
+ * painel, sem tirar a pessoa da tela; as outras rotas, na tela. A rota é opaca para o
  * servidor; quem a lê aqui é o núcleo da interface, que conhece o painel.
  */
 export function useAbrirRota(): (rota: string) => void {

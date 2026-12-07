@@ -17,22 +17,15 @@
  *   ao ser criada (no painel ou na tela cheia), pelo gatilho da tabela (`persistencia/tabelas.ts`): apagar a
  *   original não a deixa órfã, e a continuação apagada devolve a linha à anterior. O painel que ainda pede a
  *   anterior recebe a última da cadeia (`nova`, para a interface reler a lista).
- * - **A pendência que muda de chave** (a conferência ao salvar que lhe dá outro trecho, a leitura com IA que
- *   a substitui): a conversa fica na lista da revisão, com a chave antiga, e a interface a mostra sem a
- *   pendência; "Conversar sobre esta pendência" na nova abre outra. A que muda antes do primeiro envio
- *   também: a conversa nasce ligada à chave pedida (a da origem no painel), com o tema que a interface
- *   mandou (`tema`), e não como geral.
- * - **O que vai à pasta é o que a ficha pede, no envio.** Com `ppc`, o Markdown do PPC (`ARQUIVO_PPC`: o
- *   texto do último arquivo conferido ao salvar, ou o revisado), com um sumário de seções e linhas no topo,
- *   e a nota com o caminho do `.docx` que está no Word; com `docx`, a cópia do `.docx`. Sem a ficha, nada
- *   entra, e a seção da pendência só vai na instrução se a ficha da pendência ficou.
+ * - **O que vai à pasta é o que a ficha pede, no envio.** Com `ppc`, o Markdown do PPC (`ARQUIVO_PPC`), com
+ *   um sumário de seções e linhas no topo, e a nota com o caminho do `.docx` importado. Sem a ficha, nada
+ *   entra, e as seções da pendência só vão na instrução se `chave` foi passada.
  * - **Sempre atual** (decisão 9): as escritas que trocam o texto da lista passam por aqui (`trocarCurso`,
- *   `revisarArquivoNovo` e a conferência ao salvar, por `conferirAcompanhado` e `acompanharLista`), e o
- *   Markdown e a nota que já estão nas pastas de todas as conversas da lista são regravados logo depois, na
- *   vez da lista, seja qual for o lugar de onde a próxima mensagem sai (o painel ou a tela cheia). A pasta
- *   avisa a IA da mudança no turno seguinte (`PastasTrabalho.abrirTurno`), e o aviso fica na conversa; a
- *   ficha do PPC diz a hora (`atualizadoEm`). "Qual é o curso?" troca o id da lista: as linhas das
- *   conversas e a origem delas passam à lista nova.
+ *   `revisarArquivoNovo`), e o Markdown e a nota que já estão nas pastas de todas as conversas da lista são
+ *   regravados logo depois, na vez da lista, seja qual for o lugar de onde a próxima mensagem sai (o painel
+ *   ou a tela cheia). A pasta avisa a IA da mudança no turno seguinte (`PastasTrabalho.abrirTurno`), e o
+ *   aviso fica na conversa; a ficha do PPC diz a hora (`atualizadoEm`). "Qual é o curso?" troca o id da
+ *   lista: as linhas das conversas e a origem delas passam à lista nova.
  * - **Revisão apagada:** `apagarLista` apaga a lista (`ListaViva.apagar`) e passa a origem de todas as
  *   conversas ao lado (as ligadas e as que as continuaram com outra IA) a "revisão apagada"; as conversas e
  *   as pastas ficam. A revisão que expira (`DIAS_LISTA` sem uso dela nem das conversas ao lado dela) sai do
@@ -50,7 +43,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
-import * as Stream from "effect/Stream";
 import {
   type AvisoNaoAceito,
   type FalhaPasta,
@@ -61,9 +53,9 @@ import {
 import {
   type ConversaSobre,
   DIAS_LISTA,
-  type EventoAcompanhamento,
   FalhaRevisaoPpc,
   type ListaPendencias,
+  type PendenciaRevisao,
   type ResultadoArquivoNovo,
   type ResumoRevisaoPpc,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
@@ -77,7 +69,6 @@ import * as Historico from "../../persistencia/Historico.ts";
 import * as Preferencias from "../../persistencia/Preferencias.ts";
 import * as ListaViva from "./ListaViva.ts";
 import * as RevisoesPpc from "./persistencia/RevisoesPpc.ts";
-import * as RevisorPpc from "./RevisorPpc.ts";
 
 export interface EntradaConversarSobre {
   readonly lista: string;
@@ -87,19 +78,18 @@ export interface EntradaConversarSobre {
   readonly pendencia?: string;
   /** O tema da pasta nova quando a `pendencia` já não está na lista (mudou de chave antes do envio). */
   readonly tema?: string;
-  /** A pendência em foco (a ficha dela ficou), por cuja seção a instrução de leitura manda começar. */
+  /** A pendência em foco (a ficha dela ficou), por cujas seções a instrução de leitura manda começar. */
   readonly chave?: string;
   readonly provider: Provider;
   readonly modelo?: string;
   readonly esforco?: NivelEsforco;
   readonly ppc: boolean;
-  readonly docx: boolean;
 }
 
-/** O Markdown do PPC na pasta: um nome só, que "Enviar a versão corrigida" com outro arquivo regrava. */
+/** O Markdown do PPC na pasta: um nome só, que "Importar nova versão do PPC" regrava. */
 export const ARQUIVO_PPC = "PPC em revisão.md";
 
-/** A nota da pasta, ao lado do Markdown: qual `.docx` está no Word e onde. */
+/** A nota da pasta, ao lado do Markdown: qual `.docx` foi importado na revisão. */
 export const NOTA = "Sobre o PPC.md";
 
 /** A origem da conversa ao lado depois que a revisão sai. */
@@ -130,10 +120,6 @@ export class ConversaAoLado extends Context.Service<
     ) => Effect.Effect<ListaPendencias, FalhaRevisaoPpc>;
     /** `ListaViva.revisarArquivoNovo`, com o Markdown da pasta regravado. */
     readonly revisarArquivoNovo: (id: string, arquivo: string) => Effect.Effect<ResultadoArquivoNovo, FalhaRevisaoPpc>;
-    /** `ListaViva.verificarAcompanhado`, com o Markdown da pasta regravado se houve conferência. */
-    readonly conferirAcompanhado: (id: string) => Effect.Effect<void>;
-    /** `ListaViva.acompanharLista`, com o Markdown da pasta regravado a cada conferência. */
-    readonly acompanharLista: (id: string) => Stream.Stream<EventoAcompanhamento, FalhaRevisaoPpc>;
   }
 >()("@simplifica-if/server/modulos/revisao-ppc/ConversaAoLado") {}
 
@@ -163,7 +149,7 @@ export function markdownDaConversa(
   const cabeca = [
     `# ${nomeDoArquivo(arquivo)}`,
     "",
-    `O texto do PPC em revisão no Simplifica IF, convertido do .docx. Leia-o inteiro antes de responder. A nota “${NOTA}”, nesta pasta, diz qual arquivo está no Word.`,
+    `O texto do PPC em revisão no Simplifica IF, convertido do .docx importado. Leia-o inteiro antes de responder. A nota “${NOTA}”, nesta pasta, identifica o arquivo original.`,
     "",
     "## Sumário (seção e linha neste arquivo)",
     "",
@@ -182,19 +168,14 @@ export function markdownDaConversa(
   };
 }
 
-/** A nota com os caminhos: o `.docx` que está no Word (o acompanhado) e o revisado. */
-export function notaDaConversa(registro: Pick<RevisoesPpc.RegistroLista, "arquivo" | "arquivoAcompanhado">): string {
+/** A nota com o caminho do `.docx` importado na revisão. */
+export function notaDaConversa(registro: Pick<RevisoesPpc.RegistroLista, "arquivo">): string {
   const linhas = [
     "# O PPC desta conversa",
     "",
-    registro.arquivoAcompanhado === null
-      ? `O arquivo revisado: ${registro.arquivo}`
-      : `O arquivo que está no Word, acompanhado pelo app: ${registro.arquivoAcompanhado}`,
-    ...(registro.arquivoAcompanhado === null || registro.arquivoAcompanhado === registro.arquivo
-      ? []
-      : ["", `O arquivo revisado: ${registro.arquivo}`]),
+    `Arquivo importado na revisão: ${registro.arquivo}`,
     "",
-    "O Markdown ao lado é uma cópia em texto, refeita pelo app quando o arquivo é salvo no Word. Para mudar o PPC, a pessoa edita o .docx no Word.",
+    "O Markdown ao lado é uma cópia em texto do PPC, atualizada quando uma nova versão é importada na revisão. Para mudar o PPC, a pessoa edita o documento original no editor de texto.",
     "",
   ];
   return linhas.join("\n");
@@ -232,26 +213,55 @@ export const resumoDaRevisao = (lista: RevisoesPpc.ResumoLista): ResumoRevisaoPp
   ...(lista.arquivadaEm === null ? {} : { arquivadaEm: lista.arquivadaEm }),
 });
 
+/** As seções únicas de uma pendência (todas as das evidências ou `secaoAlvo`), na ordem. */
+function secoesDaPendencia(p: Pick<PendenciaRevisao, "evidencias" | "secaoAlvo">): ReadonlyArray<string> {
+  const vistas = new Set<string>();
+  const lista: string[] = [];
+  for (const e of p.evidencias) {
+    if (e.secao !== null && !vistas.has(e.secao)) {
+      vistas.add(e.secao);
+      lista.push(e.secao);
+    }
+  }
+  if (lista.length === 0 && p.secaoAlvo !== null) lista.push(p.secaoAlvo);
+  return lista;
+}
+
+const formatarSecao = (s: { readonly titulo: string; readonly linha: number | undefined }) =>
+  `“${s.titulo}”${s.linha === undefined ? "" : ` (linha ${s.linha})`}`;
+
+const formatarSecoes = (
+  secoes: ReadonlyArray<{ readonly titulo: string; readonly linha: number | undefined }>,
+): string => {
+  if (secoes.length === 0) return "";
+  if (secoes.length === 1) return `a seção ${formatarSecao(secoes[0]!)}`;
+  const partes = secoes.map(formatarSecao);
+  return `as seções ${partes.slice(0, -1).join(", ")} e ${partes.at(-1)!}`;
+};
+
 /** A instrução que vai na ficha do PPC (e fica à vista na mensagem gravada). */
 export function instrucaoDoPpc(
   gravado: "novo" | "regravado" | "igual",
-  secao: { readonly titulo: string; readonly linha: number | undefined } | undefined,
+  secoes: ReadonlyArray<{ readonly titulo: string; readonly linha: number | undefined }>,
   atualizadoEm: string | null,
 ): string {
-  const naSecao =
-    secao === undefined ? "" : `seção “${secao.titulo}”${secao.linha === undefined ? "" : ` (linha ${secao.linha})`}`;
-  if (gravado === "novo")
-    return `Leia o arquivo inteiro antes de responder${naSecao === "" ? "" : `, começando pela ${naSecao}`}.`;
+  const nasSecoes = formatarSecoes(secoes);
+  const porSecoes =
+    secoes.length === 0
+      ? ""
+      : secoes.length === 1
+        ? `, começando pela ${nasSecoes.slice(2)}`
+        : `, começando pelas ${nasSecoes.slice(3)}`;
+  if (gravado === "novo") return `Leia o arquivo inteiro antes de responder${porSecoes}.`;
   if (gravado === "regravado")
-    return `O texto foi atualizado com o último salvamento do PPC: releia o arquivo${naSecao === "" ? "" : `, começando pela ${naSecao}`}, antes de responder.`;
-  const atualizado = atualizadoEm === null ? "" : ", atualizado com o último salvamento";
-  return `O PPC continua nesse arquivo${atualizado}${naSecao === "" ? "" : `; veja a ${naSecao}`}.`;
+    return `O texto foi atualizado com a nova versão do PPC: releia o arquivo${porSecoes}, antes de responder.`;
+  const atualizado = atualizadoEm === null ? "" : ", atualizado com a nova versão importada";
+  return `O PPC continua nesse arquivo${atualizado}${nasSecoes === "" ? "" : `; veja ${nasSecoes}`}.`;
 }
 
 const make = Effect.gen(function* () {
   const persistencia = yield* RevisoesPpc.RevisoesPpc;
   const viva = yield* ListaViva.ListaViva;
-  const revisor = yield* RevisorPpc.RevisorPpc;
   const pastas = yield* PastasTrabalho.PastasTrabalho;
   const conversas = yield* Conversas.Conversas;
   const historico = yield* Historico.Historico;
@@ -269,12 +279,9 @@ const make = Effect.gen(function* () {
   for (const conversa of yield* persistencia.conversasLigadas)
     if (Option.isNone(yield* historico.buscar(conversa))) yield* persistencia.desligarConversa(conversa);
 
-  /** O texto do PPC como vai à pasta: o do último arquivo conferido ao salvar, ou o revisado. */
+  /** O texto do PPC como vai à pasta (sem as linhas de texto dirigido a IA). */
   const markdownDa = (registro: RevisoesPpc.RegistroLista) =>
-    markdownDaConversa(
-      registro.arquivo,
-      registro.markdownConferido ?? retirarTextoParaIa(registro.markdown, registro.linhasTextoParaIa),
-    );
+    markdownDaConversa(registro.arquivo, retirarTextoParaIa(registro.markdown, registro.linhasTextoParaIa));
 
   /** Grava o Markdown e a nota; devolve o que houve com o Markdown. */
   const gravarPpc = Effect.fn("ConversaAoLado.gravarPpc")(function* (
@@ -331,16 +338,6 @@ const make = Effect.gen(function* () {
     return { ultima: atual, cadeia };
   });
 
-  /** O `.docx` para anexar: liberado, um arquivo comum e dentro do limite do revisor. */
-  const lerDocx = Effect.fn("ConversaAoLado.lerDocx")(function* (original: string) {
-    yield* revisor.exigirLiberado(original);
-    const naoLeu = () =>
-      new FalhaRevisaoPpc({ arquivo: original, motivo: "Não foi possível ler o .docx para anexar." });
-    const info = yield* fs.stat(original).pipe(Effect.mapError(naoLeu));
-    if (info.type !== "File" || Number(info.size) > RevisorPpc.LIMITES.bytesDoArquivo) return yield* naoLeu();
-    return yield* fs.readFile(original).pipe(Effect.mapError(naoLeu));
-  });
-
   const conversarSobre = Effect.fn("ConversaAoLado.conversarSobre")(function* (entrada: EntradaConversarSobre) {
     yield* exigirAviso;
     return yield* vez.withPermits(1)(
@@ -350,9 +347,6 @@ const make = Effect.gen(function* () {
           const registro = yield* persistencia.buscarLista(entrada.lista);
           if (registro === null)
             return yield* new FalhaRevisaoPpc({ arquivo: "", motivo: "Esta revisão não existe mais no app." });
-          // O `.docx` antes de tudo: sem ele (a revisão reaberta sem o arquivo liberado), nada se cria.
-          const original = registro.arquivoAcompanhado ?? registro.arquivo;
-          const docx = entrada.docx ? yield* lerDocx(original) : undefined;
 
           // A conversa pedida: a que o painel já tem (uma das ligadas, ou a continuação de uma delas); sem ela,
           // a nascida da pendência pedida. A ligada segue pela continuação, se continuou com outra IA (a linha
@@ -394,8 +388,6 @@ const make = Effect.gen(function* () {
             conversa = ligada.conversa;
             pasta = ligada.pasta;
           } else {
-            // A pendência que mudou de chave antes do primeiro envio (o salvamento lhe deu outro trecho) liga a
-            // conversa à chave pedida, a do painel, com o tema que a interface mandou.
             const tema =
               daPendencia !== undefined
                 ? temaDaPendencia(daPendencia.pendencia)
@@ -438,34 +430,26 @@ const make = Effect.gen(function* () {
           if (entrada.ppc) {
             const md = markdownDa(registro);
             const gravado = yield* gravarPpc(pasta, registro, md);
-            const titulo =
-              entrada.chave === undefined
-                ? null
-                : (pendencias.find((p) => p.chave === entrada.chave)?.pendencia.secao ?? null);
+            const emFoco =
+              entrada.chave === undefined ? undefined : pendencias.find((p) => p.chave === entrada.chave)?.pendencia;
+            const secoes =
+              emFoco === undefined
+                ? []
+                : secoesDaPendencia(emFoco).map((titulo) => ({ titulo, linha: md.linhaDaSecao(titulo) }));
             const atualizadoEm = gravado === "novo" ? null : (atualizados.get(pasta) ?? null);
             ppc = {
               arquivo: ARQUIVO_PPC,
-              instrucao: instrucaoDoPpc(
-                gravado,
-                titulo === null ? undefined : { titulo, linha: md.linhaDaSecao(titulo) },
-                atualizadoEm,
-              ),
+              instrucao: instrucaoDoPpc(gravado, secoes, atualizadoEm),
               atualizadoEm,
             };
           }
 
-          let anexado: string | null = null;
-          if (docx !== undefined) {
-            anexado = nomeDoArquivo(original);
-            yield* pastas.gravar(pasta, anexado, docx);
-          }
           // `nova`: as conversas da lista mudaram (a aberta agora, ou a continuação de uma delas), ou a conversa
           // não é a que o painel pediu (a continuação dela).
           return {
             conversa,
             nova: nova || (entrada.conversa !== undefined && conversa !== entrada.conversa),
             ppc,
-            docx: anexado,
           } satisfies ConversaSobre;
         }),
       ),
@@ -562,13 +546,6 @@ const make = Effect.gen(function* () {
     return resultado;
   });
 
-  const conferirAcompanhado = Effect.fn("ConversaAoLado.conferirAcompanhado")(function* (id: string) {
-    if (yield* viva.verificarAcompanhado(id)) yield* regravar(id);
-  });
-
-  const acompanharLista = (id: string) =>
-    viva.acompanharLista(id).pipe(Stream.tap((evento) => (evento.tipo === "conferido" ? regravar(id) : Effect.void)));
-
   yield* expirar;
 
   return ConversaAoLado.of({
@@ -582,13 +559,11 @@ const make = Effect.gen(function* () {
     ),
     trocarCurso,
     revisarArquivoNovo,
-    conferirAcompanhado,
-    acompanharLista,
   });
 });
 
 /**
- * Pede a `ListaViva`, as `RevisoesPpc`, o `RevisorPpc`, as `PastasTrabalho`, as `Conversas`, o
- * `Historico`, as `Preferencias`, o `FileSystem` e o `Path`.
+ * Pede a `ListaViva`, as `RevisoesPpc`, as `PastasTrabalho`, as `Conversas`, o `Historico`, as `Preferencias`,
+ * o `FileSystem` e o `Path`.
  */
 export const layer = Layer.effect(ConversaAoLado, make);

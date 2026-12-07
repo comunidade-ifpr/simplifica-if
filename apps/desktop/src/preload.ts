@@ -88,10 +88,6 @@ const ponte: PonteDesktop = {
         ipcRenderer.removeListener(CANAIS.abrirRota, aoReceber);
       };
     },
-    compacta: async (ligar) => (await ipcRenderer.invoke(CANAIS.janelaCompacta, ligar)) === true,
-    naFrente: async (sempre) => {
-      await ipcRenderer.invoke(CANAIS.janelaNaFrente, sempre);
-    },
     antesDeSair: (gravar) => {
       const aoReceber = (_evento: unknown, pedido: unknown) => {
         if (typeof pedido !== "number") return;

@@ -4,12 +4,22 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: campus, forma, formato, duração e prazo em vários pontos × dados institucionais; da carga horária total, só a presença (a divergência entre seções é da CT-TRANS-12)."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "identificacao",
+      "formato_oferta",
+      "carga_horaria",
+      "prazo_integralizacao"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Coerência da apresentação institucional do curso",
     "Identificação e características da oferta",

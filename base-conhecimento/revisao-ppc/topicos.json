@@ -1,12 +1,12 @@
 {
-  "versao": 1,
-  "descricao": "Taxonomia canônica das fichas de análise por tópicos semânticos. Não usa nem pressupõe numeração fixa de seções do PPC.",
+  "versao": 2,
+  "descricao": "Taxonomia canônica dos 12 temas da revisão de PPC (11 temas locais por seção + cruzamentos entre seções), alinhada a TEMAS_UI.",
   "topicos": [
     {
       "id": "identificacao_oferta",
-      "titulo": "Identificação e características da oferta",
-      "grupo": "Identidade do curso",
-      "descricao": "Localiza fichas sobre denominação, eixo tecnológico, forma de oferta, carga horária, duração, modalidade, turno, vagas e requisitos de acesso.",
+      "titulo": "Identificação e oferta",
+      "grupo": "Por seção do PPC",
+      "descricao": "Agrupa critérios sobre denominação, eixo tecnológico, forma e formato de oferta, carga horária, duração, modalidade, turno, vagas e requisitos de acesso.",
       "secoes": [
         "pretextual",
         "identificacao",
@@ -20,7 +20,8 @@
         "características do curso",
         "dados do curso",
         "apresentação do curso",
-        "oferta do curso"
+        "oferta do curso",
+        "requisitos e formas de acesso"
       ],
       "termos_busca": [
         "denominação",
@@ -35,18 +36,20 @@
         "formato de oferta",
         "semipresencial",
         "a distância",
-        "prazo de integralização"
+        "prazo de integralização",
+        "reserva de vagas",
+        "cotas"
       ]
     },
     {
       "id": "justificativa_objetivos",
-      "titulo": "Justificativa, objetivos e demanda social",
-      "grupo": "Identidade do curso",
-      "descricao": "Agrupa fichas que avaliam justificativa institucional, demanda regional, objetivos geral/específicos e coerência entre finalidade do curso e percurso formativo.",
+      "titulo": "Justificativa e objetivos",
+      "grupo": "Por seção do PPC",
+      "descricao": "Agrupa critérios que avaliam justificativa institucional, demanda regional e objetivos geral e específicos do curso.",
       "secoes": [
+        "contexto_institucional",
         "justificativa",
-        "objetivos",
-        "contexto_institucional"
+        "objetivos"
       ],
       "aliases_titulo": [
         "justificativa",
@@ -65,47 +68,44 @@
       ]
     },
     {
-      "id": "concepcao_metodologias",
-      "titulo": "Concepção pedagógica e metodologias",
-      "grupo": "Projeto pedagógico",
-      "descricao": "Reúne fichas sobre concepção de Educação Profissional e Tecnológica, integração entre teoria e prática, metodologias, práticas profissionais e coerência pedagógica.",
+      "id": "concepcao_curso",
+      "titulo": "Concepção do curso",
+      "grupo": "Por seção do PPC",
+      "descricao": "Reúne critérios sobre concepção de Educação Profissional e Tecnológica, formação integral e princípios pedagógicos norteadores.",
       "secoes": [
-        "concepcao_pedagogica",
-        "organizacao_curricular",
-        "ensino_pesquisa_extensao"
+        "concepcao_pedagogica"
       ],
       "aliases_titulo": [
         "concepção do curso",
         "concepção pedagógica",
-        "metodologia",
-        "metodologias de ensino",
-        "práticas profissionais"
+        "princípios e fundamentos pedagógicos",
+        "pressupostos pedagógicos"
       ],
       "termos_busca": [
+        "concepção do curso",
         "trabalho como princípio educativo",
         "pesquisa como princípio pedagógico",
-        "integração teoria prática",
-        "metodologias",
-        "prática profissional",
-        "projeto integrador"
+        "formação integral",
+        "princípios norteadores",
+        "indissociabilidade"
       ]
     },
     {
-      "id": "perfil_egresso_mundo_trabalho",
-      "titulo": "Perfil do egresso, competências e mundo do trabalho",
-      "grupo": "Identidade do curso",
-      "descricao": "Conecta perfil profissional, competências, campos de atuação, Catálogo Nacional de Cursos Técnicos, verticalização e aderência ao mundo do trabalho.",
+      "id": "perfil_egresso",
+      "titulo": "Perfil do egresso e CNCT",
+      "grupo": "Por seção do PPC",
+      "descricao": "Conecta perfil profissional de conclusão, competências, campos de atuação, ocupações CBO, registro profissional e aderência ao CNCT e ao mundo do trabalho.",
       "secoes": [
         "perfil_egresso",
-        "mundo_trabalho",
-        "itinerario_formativo"
+        "mundo_trabalho"
       ],
       "aliases_titulo": [
         "perfil do egresso",
         "perfil profissional",
         "competências profissionais",
         "campo de atuação",
-        "mundo do trabalho"
+        "mundo do trabalho",
+        "registro profissional"
       ],
       "termos_busca": [
         "competências",
@@ -113,19 +113,20 @@
         "campo de atuação",
         "ocupações",
         "CNCT",
-        "verticalização",
-        "mundo do trabalho"
+        "mundo do trabalho",
+        "registro profissional",
+        "conselho profissional",
+        "legislação profissional"
       ]
     },
     {
-      "id": "matriz_curricular",
-      "titulo": "Matriz curricular, integralização e componentes",
-      "grupo": "Organização curricular",
-      "descricao": "Abrange estrutura curricular, carga horária, distribuição por período, componentes obrigatórios, atividades, integralização e coerência da matriz.",
+      "id": "organizacao_matriz",
+      "titulo": "Organização curricular e matriz",
+      "grupo": "Por seção do PPC",
+      "descricao": "Abrange estrutura curricular, matriz, distribuição semanal, componentes obrigatórios da FGB, temas transversais, cidadania, itinerários formativos e integração curricular.",
       "secoes": [
-        "matriz_curricular",
         "organizacao_curricular",
-        "carga_horaria",
+        "matriz_curricular",
         "itinerario_formativo"
       ],
       "aliases_titulo": [
@@ -133,24 +134,31 @@
         "matriz curricular",
         "estrutura curricular",
         "itinerário formativo",
-        "integralização curricular"
+        "integralização curricular",
+        "temas transversais"
       ],
       "termos_busca": [
         "matriz",
         "componentes curriculares",
         "carga horária",
         "integralização",
-        "período",
-        "semestre",
-        "ano",
-        "atividade curricular"
+        "itinerário formativo",
+        "formação geral básica",
+        "temas transversais",
+        "direitos humanos",
+        "educação ambiental",
+        "relações étnico-raciais",
+        "educação política",
+        "direitos da cidadania",
+        "prática profissional",
+        "projeto integrador"
       ]
     },
     {
-      "id": "ementario_bibliografias",
-      "titulo": "Ementário, bibliografias e conteúdos",
-      "grupo": "Organização curricular",
-      "descricao": "Localiza fichas que analisam ementas, objetivos de componentes, conteúdos, bibliografia básica/complementar e atualização do acervo.",
+      "id": "ementario",
+      "titulo": "Ementário e bibliografias",
+      "grupo": "Por seção do PPC",
+      "descricao": "Localiza critérios que analisam ementas, objetivos de componentes e bibliografia básica e complementar no ementário.",
       "secoes": [
         "ementas"
       ],
@@ -171,19 +179,24 @@
       ]
     },
     {
-      "id": "estagio",
-      "titulo": "Estágio curricular",
-      "grupo": "Organização curricular",
-      "descricao": "Agrupa fichas que avaliam decisão de obrigatoriedade, carga horária, convênios, campos pretendidos, orientação, supervisão e coerência normativa do estágio.",
+      "id": "estagio_tfc",
+      "titulo": "Estágio, aproveitamento e TFC",
+      "grupo": "Por seção do PPC",
+      "descricao": "Agrupa critérios sobre estágio curricular (obrigatoriedade, convênios, orientação, campos), aproveitamento de estudos, certificação de conhecimentos, diplomas e trabalho final.",
       "secoes": [
-        "estagio_praticas"
+        "estagio_praticas",
+        "aproveitamento_estudos",
+        "certificados_diplomas",
+        "trabalho_conclusao"
       ],
       "aliases_titulo": [
         "estágio",
         "estágio curricular",
-        "estágio obrigatório",
-        "estágio não obrigatório",
-        "prática de estágio"
+        "aproveitamento de estudos",
+        "certificação de conhecimentos",
+        "expedição de diplomas e certificados",
+        "trabalho final de curso",
+        "TFC"
       ],
       "termos_busca": [
         "estágio",
@@ -192,108 +205,73 @@
         "orientação de estágio",
         "supervisão de estágio",
         "concedente",
-        "agente de integração",
-        "convênio"
-      ]
-    },
-    {
-      "id": "aproveitamento_certificacao_tfc",
-      "titulo": "Aproveitamento, certificação intermediária e trabalho final",
-      "grupo": "Organização curricular",
-      "descricao": "Reúne fichas sobre aproveitamento de estudos, certificação intermediária, terminalidade, trabalho final ou instrumentos equivalentes quando previstos.",
-      "secoes": [
-        "aproveitamento_estudos",
-        "certificados_diplomas",
-        "itinerario_formativo",
-        "trabalho_conclusao"
-      ],
-      "aliases_titulo": [
-        "aproveitamento de estudos",
-        "certificação intermediária",
-        "terminalidade",
-        "trabalho final de curso",
-        "TFC"
-      ],
-      "termos_busca": [
+        "convênio",
         "aproveitamento",
         "certificação",
-        "terminalidade",
+        "diploma",
         "trabalho final",
-        "TFC",
-        "certificado intermediário",
-        "competências já desenvolvidas"
+        "TFC"
       ]
     },
     {
-      "id": "avaliacao_aprendizagem",
-      "titulo": "Avaliação do processo de ensino-aprendizagem",
-      "grupo": "Projeto pedagógico",
-      "descricao": "Organiza fichas voltadas a critérios, instrumentos, recuperação, avaliação contínua, coerência metodológica e tratamento de necessidades educacionais específicas.",
+      "id": "metodologias_avaliacao",
+      "titulo": "Metodologias e avaliação",
+      "grupo": "Por seção do PPC",
+      "descricao": "Organiza critérios sobre metodologias e estratégias pedagógicas, avaliação da aprendizagem, recuperação, progressão parcial, avaliação periódica do PPC e acompanhamento de egressos.",
       "secoes": [
-        "avaliacao"
+        "metodologias",
+        "avaliacao",
+        "avaliacao_curso",
+        "acompanhamento_egresso"
       ],
       "aliases_titulo": [
-        "avaliação",
+        "metodologias e estratégias pedagógicas",
+        "orientações metodológicas",
         "avaliação da aprendizagem",
-        "avaliação do processo de ensino-aprendizagem",
         "recuperação de estudos",
         "progressão parcial",
-        "regime de dependência"
+        "avaliação do PPC",
+        "acompanhamento de egressos"
       ],
       "termos_busca": [
+        "metodologias",
+        "metodologias ativas",
+        "tecnologias digitais",
         "avaliação",
         "instrumentos avaliativos",
-        "critérios",
         "recuperação",
-        "progressão",
         "progressão parcial",
         "dependência",
-        "regime de dependência",
         "conselho de classe",
-        "necessidades educacionais específicas"
+        "avaliação do PPC",
+        "autoavaliação",
+        "egresso"
       ]
     },
     {
-      "id": "assistencia_estudantil_permanencia",
-      "titulo": "Assistência estudantil, permanência e êxito",
-      "grupo": "Suporte ao estudante",
-      "descricao": "Reúne fichas sobre políticas de permanência, assistência estudantil, acompanhamento discente, ingresso e suporte ao itinerário do estudante.",
+      "id": "atendimento_inclusao",
+      "titulo": "Atendimento, inclusão e AEE",
+      "grupo": "Por seção do PPC",
+      "descricao": "Reúne critérios sobre políticas de assistência estudantil, permanência e êxito, atendimento ao estudante, AEE, AICE, adaptação/flexibilização curricular, acessibilidade e diversidade.",
       "secoes": [
-        "atendimento_estudante"
+        "atendimento_estudante",
+        "acessibilidade_inclusao"
       ],
       "aliases_titulo": [
         "assistência estudantil",
         "permanência e êxito",
         "atendimento ao estudante",
-        "acompanhamento discente"
+        "atendimento educacional especializado",
+        "AEE",
+        "acessibilidade",
+        "inclusão"
       ],
       "termos_busca": [
         "permanência",
         "êxito",
         "assistência estudantil",
-        "evasão",
         "acompanhamento",
         "monitoria",
-        "apoio pedagógico"
-      ]
-    },
-    {
-      "id": "aee_acessibilidade_inclusao",
-      "titulo": "AEE, acessibilidade e inclusão",
-      "grupo": "Suporte ao estudante",
-      "descricao": "Agrupa fichas sobre atendimento educacional especializado, AICE, adaptação, flexibilização, acessibilidade física/pedagógica/comunicacional e inclusão.",
-      "secoes": [
-        "acessibilidade_inclusao",
-        "atendimento_estudante"
-      ],
-      "aliases_titulo": [
-        "atendimento educacional especializado",
-        "AEE",
-        "acessibilidade",
-        "inclusão",
-        "necessidades educacionais específicas"
-      ],
-      "termos_busca": [
         "AEE",
         "AICE",
         "adaptação curricular",
@@ -301,25 +279,30 @@
         "acessibilidade",
         "inclusão",
         "NAPNE",
+        "NEABI",
+        "NUGED",
         "tecnologia assistiva"
       ]
     },
     {
-      "id": "corpo_docente_gestao",
-      "titulo": "Corpo docente, equipe técnica e gestão do curso",
-      "grupo": "Condições de oferta",
-      "descricao": "Organiza fichas sobre docentes, titulação, habilitação, coordenação, colegiado/NDE equivalente, equipe pedagógica e capacidade de gestão da oferta.",
+      "id": "equipe_infraestrutura",
+      "titulo": "Equipe, gestão e infraestrutura",
+      "grupo": "Por seção do PPC",
+      "descricao": "Organiza critérios sobre corpo docente, habilitação, disponibilidade, formação pedagógica, coordenação, colegiado, laboratórios, biblioteca, acessibilidade física e infraestrutura mínima.",
       "secoes": [
-        "pretextual",
         "corpo_docente",
-        "gestao_curso"
+        "gestao_curso",
+        "infraestrutura"
       ],
       "aliases_titulo": [
         "corpo docente",
         "equipe técnica",
         "gestão do curso",
         "coordenação do curso",
-        "colegiado"
+        "colegiado",
+        "infraestrutura",
+        "laboratórios",
+        "biblioteca"
       ],
       "termos_busca": [
         "docente",
@@ -328,26 +311,7 @@
         "habilitação",
         "coordenação",
         "colegiado",
-        "equipe pedagógica",
-        "técnicos administrativos"
-      ]
-    },
-    {
-      "id": "infraestrutura",
-      "titulo": "Infraestrutura, laboratórios e acervo",
-      "grupo": "Condições de oferta",
-      "descricao": "Reúne fichas sobre espaços físicos, laboratórios, equipamentos, biblioteca, acervo, acessibilidade espacial e suficiência da infraestrutura.",
-      "secoes": [
-        "infraestrutura"
-      ],
-      "aliases_titulo": [
-        "infraestrutura",
-        "laboratórios",
-        "biblioteca",
-        "acervo",
-        "instalações físicas"
-      ],
-      "termos_busca": [
+        "técnicos administrativos",
         "laboratório",
         "equipamento",
         "biblioteca",
@@ -358,35 +322,10 @@
       ]
     },
     {
-      "id": "avaliacao_ppc_egressos",
-      "titulo": "Avaliação do PPC e acompanhamento de egressos",
-      "grupo": "Avaliação institucional",
-      "descricao": "Agrupa fichas que verificam avaliação periódica do projeto pedagógico, acompanhamento de egressos, revisão curricular e retroalimentação institucional.",
-      "secoes": [
-        "avaliacao_curso",
-        "acompanhamento_egresso"
-      ],
-      "aliases_titulo": [
-        "avaliação do PPC",
-        "avaliação do curso",
-        "acompanhamento de egressos",
-        "autoavaliação"
-      ],
-      "termos_busca": [
-        "egresso",
-        "autoavaliação",
-        "avaliação do PPC",
-        "revisão curricular",
-        "CPA",
-        "acompanhamento",
-        "indicadores"
-      ]
-    },
-    {
-      "id": "referencias_normativas",
-      "titulo": "Referências, base legal e normas institucionais",
-      "grupo": "Fundamentação normativa",
-      "descricao": "Concentra fichas que conferem fundamentação legal, vigência normativa, referências bibliográficas/normativas e coerência com atos institucionais.",
+      "id": "base_legal",
+      "titulo": "Base legal e referências",
+      "grupo": "Por seção do PPC",
+      "descricao": "Concentra critérios que conferem fundamentação legal, vigência normativa, referências institucionais e aderência formal à ABNT.",
       "secoes": [
         "legislacao",
         "referencias"
@@ -405,6 +344,7 @@
         "parecer",
         "norma",
         "referências",
+        "ABNT",
         "DCNEPT",
         "DCN da EPT",
         "DCNEM",
@@ -413,58 +353,25 @@
       ]
     },
     {
-      "id": "temas_transversais_cidadania",
-      "titulo": "Temas transversais, cidadania e direitos humanos",
-      "grupo": "Projeto pedagógico",
-      "descricao": "Reúne fichas sobre educação política, direitos da cidadania, direitos humanos, educação ambiental, relações étnico-raciais, cultura afro-brasileira/indígena, diversidade e formação cidadã.",
-      "secoes": [
-        "organizacao_curricular",
-        "concepcao_pedagogica"
-      ],
-      "aliases_titulo": [
-        "temas transversais",
-        "direitos humanos",
-        "educação ambiental",
-        "relações étnico-raciais",
-        "diversidade",
-        "educação política",
-        "direitos da cidadania",
-        "realidade social e política"
-      ],
-      "termos_busca": [
-        "direitos humanos",
-        "educação ambiental",
-        "relações étnico-raciais",
-        "história e cultura afro-brasileira",
-        "história e cultura indígena",
-        "diversidade",
-        "educação política",
-        "direitos da cidadania",
-        "realidade social e política",
-        "democracia",
-        "participação política"
-      ]
-    },
-    {
-      "id": "sintese_transversal_revisao",
-      "titulo": "Síntese transversal e riscos para a revisão",
-      "grupo": "Síntese da revisão",
-      "descricao": "Agrupa fichas que cruzam múltiplos temas para apoiar a síntese do relatório, achados recorrentes e recomendação final.",
+      "id": "cruzamentos",
+      "titulo": "Cruzamentos entre seções",
+      "grupo": "Cruzamentos",
+      "descricao": "Agrupa critérios transversais que cruzam duas ou mais seções distintas do PPC para verificar consistência de dados (carga horária, estágio, vagas) e coerência pedagógica e institucional.",
       "secoes": [],
       "aliases_titulo": [
-        "síntese transversal",
-        "conclusão da revisão",
-        "conclusão da análise",
-        "recomendação final",
-        "riscos do PPC"
+        "cruzamentos entre seções",
+        "coerência transversal",
+        "consistência entre seções",
+        "coerência do conjunto"
       ],
       "termos_busca": [
         "coerência transversal",
-        "risco",
-        "recomendação",
-        "achados",
-        "síntese",
-        "pendências"
+        "consistência",
+        "cruzamento",
+        "pendências",
+        "carga horária",
+        "estágio",
+        "vagas"
       ]
     }
   ]

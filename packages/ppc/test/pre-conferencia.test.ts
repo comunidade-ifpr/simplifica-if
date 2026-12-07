@@ -27,9 +27,10 @@ const SECOES_DOCX: Array<[string, string]> = [
   ["4 ORGANIZAÇÃO CURRICULAR", "O curso se organiza em três anos."],
   ["4.1 MATRIZ CURRICULAR", "A matriz está no quadro a seguir."],
   ["4.2 EMENTÁRIO", "Ementas dos componentes."],
-  ["4.3 AVALIAÇÃO DA APRENDIZAGEM", "A avaliação é contínua."],
-  ["4.4 APROVEITAMENTO DE ESTUDOS ANTERIORES", "O aproveitamento segue a resolução."],
-  ["4.5 CERTIFICADOS E DIPLOMAS", "O diploma é expedido ao concluinte."],
+  ["4.3 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS", "Metodologias ativas e prática profissional."],
+  ["4.4 AVALIAÇÃO DA APRENDIZAGEM", "A avaliação é contínua."],
+  ["4.5 APROVEITAMENTO DE ESTUDOS ANTERIORES", "O aproveitamento segue a resolução."],
+  ["4.6 CERTIFICADOS E DIPLOMAS", "O diploma é expedido ao concluinte."],
   ["5 CORPO DOCENTE", "Docentes do campus."],
   ["6 INFRAESTRUTURA", "Laboratórios e biblioteca."],
   ["7 ACOMPANHAMENTO DE EGRESSOS", "Pesquisa anual com os egressos."],
@@ -53,7 +54,14 @@ describe("ponta a ponta: DOCX → PPC.md → seções do kb → pré-conferênci
 
   test("o kb reconhece todas as seções do modelo, e nenhuma sai ausente", () => {
     const tipos = new Set(segmentarPpc(conversao.markdown, "tecnico").map((s) => s.tipo));
-    for (const tipo of ["justificativa", "matriz_curricular", "ementas", "acompanhamento_egresso", "referencias"])
+    for (const tipo of [
+      "justificativa",
+      "matriz_curricular",
+      "ementas",
+      "metodologias",
+      "acompanhamento_egresso",
+      "referencias",
+    ])
       expect(tipos).toContain(tipo);
     const { triagem, fichas } = preConferir(conversao.markdown, {
       cnct: CNCT,
@@ -62,5 +70,14 @@ describe("ponta a ponta: DOCX → PPC.md → seções do kb → pré-conferênci
     });
     expect(triagem.filter((a) => a.regra === "secoes-do-modelo")).toEqual([]);
     expect(fichas).toHaveLength(12);
+  });
+
+  test("título misto de concepção e metodologias satisfaz a seção esperada de metodologias", () => {
+    const misto = conversao.markdown.replace(
+      "### 4.3 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS",
+      "### 4.3 PRESSUPOSTOS PEDAGÓGICOS E ORIENTAÇÕES METODOLÓGICAS",
+    );
+    const { triagem } = preConferir(misto, { cnct: CNCT, forma: "subsequente", ...comum });
+    expect(triagem.filter((a) => a.regra === "secoes-do-modelo")).toEqual([]);
   });
 });

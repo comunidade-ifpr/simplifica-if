@@ -4,12 +4,19 @@
   "dominio": "curriculo",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: cada componente da matriz tem ementa (pareamento de nomes); suficiência, clareza e operacionalidade dos objetivos de componente quando presentes."
   },
-  "topicos_tematicos": [
-    "ementario_bibliografias"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "ementas"
+    ],
+    "estruturas": [
+      "indice_ementario"
+    ],
+    "tema_ui": "ementario"
+  },
   "ancoras_semanticas": [
     "Ementas completas e auditáveis",
     "Ementário, bibliografias e conteúdos",

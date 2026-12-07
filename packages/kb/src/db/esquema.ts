@@ -15,7 +15,7 @@
  *   `rowid` do FTS é o da tabela de origem.
  */
 
-export const VERSAO_ESQUEMA = 14;
+export const VERSAO_ESQUEMA = 15;
 
 const TOKENIZADOR = `tokenize="unicode61 remove_diacritics 2"`;
 

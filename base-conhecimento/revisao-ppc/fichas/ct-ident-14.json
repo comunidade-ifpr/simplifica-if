@@ -4,12 +4,17 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: códigos e ocupações CBO do CNCT no PPC."
   },
-  "topicos_tematicos": [
-    "perfil_egresso_mundo_trabalho"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso",
+      "mundo_trabalho"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
   "ancoras_semanticas": [
     "Ocupações CBO compatíveis com a identidade profissional",
     "Perfil do egresso, competências e mundo do trabalho",

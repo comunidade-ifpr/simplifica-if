@@ -10,7 +10,7 @@
  * literais do PPC com linha e seção e as fontes `ifpr://`. Para os comentários do Word,
  * `achadosParaComentarios` converte os trechos para o texto como está no DOCX.
  */
-import type { SecaoPpc } from "@simplifica-if/kb/ppcs/secoes";
+import { ehSecaoMistaConcepcaoMetodologia, type SecaoPpc } from "@simplifica-if/kb/ppcs/secoes";
 import {
   type BaseVerificacao,
   type Fonte,
@@ -54,6 +54,7 @@ const SECOES_ESPERADAS: Record<string, string> = {
   perfil_egresso: "Perfil do egresso",
   matriz_curricular: "Matriz curricular",
   ementas: "Ementário",
+  metodologias: "Metodologias e estratégias pedagógicas",
   avaliacao: "Avaliação da aprendizagem",
   aproveitamento_estudos: "Aproveitamento de estudos",
   certificados_diplomas: "Certificados e diplomas",
@@ -125,6 +126,9 @@ export function triar(ppc: PpcPreparado): AchadoTriagem[] {
       });
   });
   const tipos = new Set(ppc.secoes.map((s) => s.tipo));
+  if (ppc.secoes.some((s) => s.tipo === "concepcao_pedagogica" && ehSecaoMistaConcepcaoMetodologia(s.titulo))) {
+    tipos.add("metodologias");
+  }
   const ausentes = Object.entries(SECOES_ESPERADAS)
     .filter(([tipo]) => !tipos.has(tipo))
     .map(([, nome]) => nome);
@@ -145,7 +149,7 @@ export function preConferir(markdown: string, base: BaseVerificacao): PreConfere
 }
 
 /**
- * Item para `comentarDocx`. As fichas se sobrepõem (CT-IDENT-08, CT-SUP-09 e CT-SUP-12 registram os
+ * Apontamento agrupado da pré-conferência. As fichas se sobrepõem (CT-IDENT-08, CT-SUP-09 e CT-SUP-12 registram os
  * mesmos fatos de vigência; CT-SUP-12 e CT-SUP-24 a Res. CONSUP/IFPR nº 11/2009 e nº 53/2011;
  * CT-SUP-12 e CT-SUP-14 a mesma citação), por isso os apontamentos sobre o mesmo trecho (ou, sem
  * trecho, sobre a mesma norma ausente) viram um item só: `ficha` é a que define a gravidade (a que
@@ -171,6 +175,8 @@ export type ApontamentoAgrupado = {
   mensagem: string;
   /** Trechos como aparecem no documento (sem a marcação do Markdown), do mais específico ao mais geral. */
   trechos: string[];
+  /** Evidências estruturadas (cada trecho com sua seção localizada). */
+  evidencias: { secao: string | null; trecho: string }[];
   /** Seção do primeiro trecho, quando há. */
   secao: string | null;
   fontes: Fonte[];
@@ -186,14 +192,15 @@ export function agruparApontamentos(fichas: readonly ResultadoFicha[]): Apontame
   for (const ficha of fichas)
     for (const apontamento of ficha.apontamentos) {
       const pares = apontamento.trechos
-        .map((t) => ({ texto: comoNoDocumento(t.texto), secao: t.secao }))
-        .filter((t) => Boolean(t.texto));
+        .map((t) => ({ trecho: comoNoDocumento(t.texto), secao: t.secao }))
+        .filter((t) => Boolean(t.trecho));
       const item: ApontamentoAgrupado = {
         ficha: ficha.ficha,
         fichas: [ficha.ficha],
         estado: apontamento.estado,
         mensagem: apontamento.mensagem,
-        trechos: pares.map((t) => t.texto),
+        trechos: pares.map((t) => t.trecho),
+        evidencias: pares,
         secao: pares[0]?.secao ?? null,
         fontes: apontamento.fontes,
       };

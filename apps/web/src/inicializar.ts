@@ -1,8 +1,7 @@
 /**
  * Monta o que o app precisa antes da primeira tela: a conexão com o servidor (pela origem da página), a
  * `Api`, as conversas, as atividades (com o aviso e o selo do sistema, no desktop), o painel do app, a
- * continuidade (voltar onde se estava ao reabrir, com o que cada módulo diz do que é dele), o modo
- * compacto da janela (no desktop) e o estado de longa duração de cada módulo (o `ControleRevisao` da
+ * continuidade (voltar onde se estava ao reabrir, com o que cada módulo diz do que é dele) e o estado de longa duração de cada módulo (o `ControleRevisao` da
  * revisão de PPC, com o painel seguindo a lista refeita ou apagada fora; os links `ifpr://revisao-ppc/…`
  * no Ler, o pedido de conversa deles, a preparação da conversa ao lado dela e as revisões na lista "Seus
  * trabalhos", que se recarrega quando uma revisão nasce, é refeita ou é apagada).
@@ -18,7 +17,6 @@ import type { OrigemConexao } from "./conexao/origem.ts";
 import type { ContextoApp } from "./contexto.tsx";
 import { GerenteConversas } from "./conversa/GerenteConversas.ts";
 import { layerTracer } from "./diagnostico.ts";
-import { ControleJanelaCompacta } from "./janela-compacta.ts";
 import { memoriaDa } from "./leitor/carga.ts";
 import { registrarLinkDeModulo } from "./leitor/linksDeModulo.ts";
 import { ControlePainel } from "./painel/ControlePainel.ts";
@@ -26,7 +24,7 @@ import { ponteDesktop } from "./ponte-desktop.ts";
 import { RecargaConversas } from "./trabalhos/RecargaConversas.ts";
 import { avisosDoSistemaLigados } from "./tarefas/perfil.ts";
 // Composição: o módulo `revisao-ppc`.
-import { depoisDeApagarRevisao, depoisDeTrocarCurso } from "./modulos/revisao-ppc/apagarRevisao.ts";
+import { depoisDeTrocarCurso } from "./modulos/revisao-ppc/apagarRevisao.ts";
 import { ControleRevisao } from "./modulos/revisao-ppc/ControleRevisao.ts";
 import { continuidadeDaRevisao } from "./modulos/revisao-ppc/continuidade.ts";
 import { origensDaRevisao, pedidoDoLinkDaRevisao } from "./modulos/revisao-ppc/conversa.ts";
@@ -63,16 +61,11 @@ export async function inicializar(
   });
   const conversas = new GerenteConversas(api, { aoApagar: painel.conversaApagada });
   const recargaConversas = new RecargaConversas();
-  // A lista refeita com outro curso leva o painel junto; a apagada em outra janela sai dele. A revisão nova
-  // e a que passou ao arquivo novo se atualizam em "Seus trabalhos".
+  // A lista refeita com outro curso leva o painel junto. A revisão nova e a que passou ao arquivo novo se
+  // atualizam em "Seus trabalhos".
   const revisao = new ControleRevisao(api, {
     aoMudarListas: recargaConversas.pedir,
     aoTrocarLista: (antiga, nova) => depoisDeTrocarCurso({ painel, recargaConversas }, memoriaDa(api), antiga, nova),
-    aoApagarFora: (lista) =>
-      void depoisDeApagarRevisao({ api, conversas, painel, recargaConversas }, memoriaDa(api), lista, {
-        ponte: undefined,
-        pasta: false,
-      }),
   });
   // O aviso e o selo do sistema só existem no desktop; a falha deles (a janela fechando) não é da tela.
   const atividades = new ControleAtividades(api, {
@@ -97,7 +90,6 @@ export async function inicializar(
       atividades,
       painel,
       continuidade,
-      janela: new ControleJanelaCompacta(ponteDesktop()?.janela),
       pedidoDoLink: (link) => pedidoDoLinkDaRevisao({ api, revisao, conversas, painel }, link),
       origens: origensDaRevisao({ api, revisao, conversas, painel }),
       trabalhosDosModulos: () =>

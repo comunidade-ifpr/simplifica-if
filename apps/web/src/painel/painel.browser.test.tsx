@@ -38,7 +38,7 @@ afterEach(() => {
 
 const linhaDaNorma = (nome: string) => page.getByRole("main").getByRole("link", { name: nome, exact: true });
 const larguraDaTela = () => page.getByRole("main").element().getBoundingClientRect().width;
-/** O botão ◨ do cabeçalho do app, o único jeito de fechar o painel fora da janela compacta. */
+/** O botão ◨ do cabeçalho do app, que abre e fecha o painel ao lado. */
 const botaoDoPainel = () => page.getByRole("banner").getByRole("button", { name: "Painel ao lado" });
 
 /** As abas do painel e as ferramentas do Ler na mesma fileira, sem o ✕ (o painel fecha pelo cabeçalho). */
@@ -179,7 +179,7 @@ it("tela estreita, pelo teclado e pelo mouse: a paleta, a busca no texto, a alç
   await expect.element(painel).not.toBeInTheDocument();
   await expect.element(linha).toHaveFocus();
 
-  // Fora da janela compacta, o painel não repete a busca do cabeçalho do app; ⇧↵ manda o resultado ao Ler.
+  // O painel não repete a busca do cabeçalho do app; ⇧↵ manda o resultado ao Ler.
   await userEvent.keyboard("{Control>}\\{/Control}");
   await expect.element(painel).toBeVisible();
   expect(painel.getByRole("button", { name: "Buscar ou ir para…" }).query()).toBeNull();

@@ -4,24 +4,28 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
-    "justificativa": "Julgamento da IA: metodologias."
+    "modo": "ia",
+    "justificativa": "Julgamento pedagógico sobre a seção de metodologias e estratégias pedagógicas."
   },
-  "topicos_tematicos": [
-    "concepcao_metodologias"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "metodologias"
+    ],
+    "tema_ui": "metodologias_avaliacao"
+  },
   "ancoras_semanticas": [
     "Metodologias e integração curricular compatíveis com a proposta",
-    "Concepção pedagógica e metodologias",
-    "concepção do curso",
-    "concepção pedagógica",
     "metodologia",
-    "metodologias de ensino",
-    "práticas profissionais",
-    "trabalho como princípio educativo",
-    "pesquisa como princípio pedagógico",
-    "integração teoria prática",
     "metodologias",
+    "metodologias de ensino",
+    "estratégias pedagógicas",
+    "orientações metodológicas",
+    "procedimentos metodológicos",
+    "metodologias ativas",
+    "tecnologias digitais",
+    "práticas profissionais",
+    "integração teoria prática",
     "prática profissional",
     "projeto integrador",
     "projetos integradores",

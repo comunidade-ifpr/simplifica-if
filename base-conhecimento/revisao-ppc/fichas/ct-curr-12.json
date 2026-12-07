@@ -4,12 +4,21 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: progressão explicitada."
   },
-  "topicos_tematicos": [
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "organizacao_curricular",
+      "matriz_curricular",
+      "itinerario_formativo"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Progressão formativa explicitada na organização curricular",
     "Matriz curricular, integralização e componentes",

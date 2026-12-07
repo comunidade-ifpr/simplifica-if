@@ -7,6 +7,7 @@
  * recorte por termos não as pegava; a matriz chegava cortada; o ementário, só com três componentes.
  * Tudo aqui é "derivado pelo código": o pedido diz isso, e a IA confere no texto.
  */
+import type { EscopoFicha, EstruturaPpc as NomeEstruturaPpc } from "@simplifica-if/kb/revisao-ppc/constantes";
 import type { RecorteFicha } from "./pedido.ts";
 import { dobrar, type SecaoTexto } from "./plano.ts";
 
@@ -995,8 +996,6 @@ export function fracaoPresente(nomes: readonly string[], texto: string): number 
   return nomes.filter((n) => alvo.includes(dobrar(n))).length / nomes.length;
 }
 
-const LIMITE_REFERENCIAS = 3000;
-
 /** O que o código extrai de um PPC uma vez, para todos os blocos. */
 export type EstruturaPpc = {
   quadro: string;
@@ -1020,7 +1019,6 @@ export type EstruturaPpc = {
   bibliografiaAgrupada: string;
   /** As linhas do Markdown que ela traz (os recortes não as repetem). */
   bibliografiaAgrupadaLinhas: number[];
-  referencias: string;
 };
 
 export function estruturaDoPpc(
@@ -1028,8 +1026,6 @@ export function estruturaDoPpc(
   secoes: readonly (SecaoTexto & { tipo: string })[],
   fatos: readonly { fato: string; valor: string }[] = [],
 ): EstruturaPpc {
-  // A seção de referências mais longa (a do fim do PPC, não a de um componente).
-  const referencias = secoes.filter((s) => s.tipo === "referencias").sort((a, b) => b.texto.length - a.texto.length)[0];
   const quadro = quadroDeIdentificacao(secoes, fatos);
   const componentes = componentesDoEmentario(markdown);
   const cobertura = coberturaDoEmentario(markdown, componentes);
@@ -1049,43 +1045,37 @@ export function estruturaDoPpc(
     temSecaoDoEmentario: secaoDoEmentario(markdown, secoes) !== null,
     bibliografiaAgrupada: agrupada?.texto ?? "",
     bibliografiaAgrupadaLinhas: agrupada?.linhas ?? [],
-    referencias: referencias
-      ? `${referencias.texto.slice(0, LIMITE_REFERENCIAS)}${referencias.texto.length > LIMITE_REFERENCIAS ? "\n[… seção encurtada …]" : ""}`
-      : "",
   };
 }
 
 /** Tipos de seção da matriz, cuja tabela vai à parte em TSV. */
 export const TIPOS_MATRIZ = new Set(["matriz_curricular", "organizacao_curricular"]);
 
-/** O tópico das fichas do ementário: o comum do bloco delas leva o ementário inteiro. */
-export const TOPICO_EMENTARIO = "ementario_bibliografias";
-
-/** A ficha só do tópico do ementário: a seção dela é a do ementário. */
-export const soDoEmentario = (topicos: readonly string[]) =>
-  topicos.length > 0 && topicos.every((t) => t === TOPICO_EMENTARIO);
+/** A ficha local cujo escopo de seções é exclusivamente `["ementas"]`: julga o ementário inteiro. */
+export const soDoEmentario = (escopo: EscopoFicha): boolean =>
+  escopo.tipo === "local" && escopo.secoes.length > 0 && escopo.secoes.every((s) => s === "ementas");
 
 /**
- * As fichas que podem julgar a seção inteira sem trecho (a pendência fica na seção, `na-secao`): as só do
- * ementário, quando o PPC tem a seção do ementário (`secaoDoEmentario`).
+ * As fichas que podem julgar a seção inteira sem trecho (`secaoAlvo`): as locais cujo `escopo.secoes`
+ * é só `["ementas"]`, quando o PPC tem a seção do ementário (`secaoDoEmentario`).
  */
 export const fichasNaSecaoInteira = (
-  fichas: readonly { readonly id: string; readonly topicos: readonly string[] }[],
+  fichas: readonly { readonly id: string; readonly escopo: EscopoFicha }[],
   temSecaoDoEmentario: boolean,
 ): ReadonlySet<string> =>
-  new Set(temSecaoDoEmentario ? fichas.filter((f) => soDoEmentario(f.topicos)).map((f) => f.id) : []);
+  new Set(temSecaoDoEmentario ? fichas.filter((f) => soDoEmentario(f.escopo)).map((f) => f.id) : []);
 
-/** O comum de um bloco e o que os recortes por ficha deixam de repetir. */
+/** As partes estruturais extraídas pelo código para uma ficha ou um bloco e o que os recortes deixam de repetir. */
 export type ComumDoBloco = {
   texto: string;
-  /** Seções (pela linha do título) que o comum traz inteiras: o quadro. */
+  /** Seções (pela linha do título) que o quadro traz inteiras. */
   excluirLinhas: ReadonlySet<number>;
-  /** Tipos de seção cujas tabelas vão no comum (a matriz, em TSV). */
+  /** Tipos de seção cujas tabelas vão em TSV (`matriz_tsv`). */
   semTabelaEm: ReadonlySet<string>;
-  /** Linhas do Markdown que o comum traz (as do ementário inteiro). */
+  /** Linhas do Markdown que o ementário inteiro / bibliografia agrupada já trazem. */
   semLinhas: ReadonlySet<number>;
   /**
-   * O texto do PPC do ementário inteiro, quando ele vai no comum (sem o aviso, as notas e os rótulos do
+   * O texto do PPC do ementário inteiro, quando incluído (sem o aviso, as notas e os rótulos do
    * código): a seção das fichas do ementário (`naSecaoDoComum`).
    */
   ementario: string;
@@ -1096,38 +1086,29 @@ const AVISO_EMENTARIO = [
   '"Disponível em", "Acesso em", "ISBN" e da paginação final. Esse corte é do código: não é falta do PPC.',
 ].join(" ");
 
-/**
- * O comum de um bloco: as partes estruturais que as fichas dele pedem, uma vez por pedido. O quadro
- * vai sempre (curso, forma, formato, carga horária, vagas: a falta dele deixou 5 critérios
- * inconclusivos no teste real); a matriz, quando alguma ficha é de matriz; o índice e o ementário
- * inteiro, quando alguma é do ementário (no teste real, a ficha que julgava ementas e bibliografias viu
- * 2 de 20 componentes e respondeu sobre a amostra, não sobre o PPC); o começo das referências, quando
- * alguma confere o padrão ABNT. Devolve também o que os recortes por ficha deixam de repetir.
- */
-export function comumDoBloco(
-  fichas: readonly { topicos: readonly string[]; termos: readonly string[] }[],
+function montarEstruturas(
+  pedidas: ReadonlySet<NomeEstruturaPpc>,
+  comEmentarioInteiro: boolean,
   e: EstruturaPpc,
 ): ComumDoBloco {
-  const termos = new Set(fichas.flatMap((f) => f.termos.map(dobrar)));
-  const topicos = new Set(fichas.flatMap((f) => f.topicos));
   const partes: string[] = [];
-  if (e.quadro) partes.push(`### Quadro de identificação\n${e.quadro}`);
-  const comMatriz = Boolean(e.matriz) && (topicos.has("matriz_curricular") || termos.has("matriz curricular"));
+  const comQuadro = Boolean(e.quadro) && pedidas.has("quadro_identificacao");
+  if (comQuadro) partes.push(`### Quadro de identificação\n${e.quadro}`);
+  const comMatriz = Boolean(e.matriz) && pedidas.has("matriz_tsv");
   if (comMatriz) partes.push(`### Matriz curricular (tabela em TSV, colunas separadas por tabulação)\n${e.matriz}`);
-  const comEmentario = topicos.has(TOPICO_EMENTARIO);
-  if (e.ementario && comEmentario)
+  const comIndice = Boolean(e.ementario) && pedidas.has("indice_ementario");
+  if (comIndice)
     partes.push(`### Índice do ementário (contagens feitas pelo código; confira no texto)\n${e.ementario}`);
-  const comInteiro = Boolean(e.ementarioInteiro) && comEmentario;
+  const comInteiro = Boolean(e.ementarioInteiro) && comEmentarioInteiro;
   if (comInteiro) partes.push(`### Ementário, componente a componente\n${AVISO_EMENTARIO}\n\n${e.ementarioInteiro}`);
-  const comAgrupada = Boolean(e.bibliografiaAgrupada) && comEmentario;
+  const comAgrupada = Boolean(e.bibliografiaAgrupada) && comEmentarioInteiro;
   if (comAgrupada)
     partes.push(
       `### Bibliografia fora dos componentes (o PPC a agrupa por área ou eixo, não por componente)\n${e.bibliografiaAgrupada}`,
     );
-  if (e.referencias && termos.has("abnt")) partes.push(`### Referências do PPC (começo da seção)\n${e.referencias}`);
   return {
     texto: partes.length ? `## Partes do PPC extraídas pelo código\n\n${partes.join("\n\n")}` : "",
-    excluirLinhas: new Set(e.quadro ? e.quadroInteiras : []),
+    excluirLinhas: new Set(comQuadro ? e.quadroInteiras : []),
     semTabelaEm: comMatriz ? TIPOS_MATRIZ : new Set(),
     semLinhas: new Set([
       ...(comInteiro ? e.ementarioLinhas : []),
@@ -1141,9 +1122,33 @@ export function comumDoBloco(
 }
 
 /**
- * As opções do recorte de uma ficha com o comum do bloco. Quem confere a forma das referências (ABNT)
- * recebe as linhas do ementário como estão no PPC, com o endereço e a data de acesso que o ementário do
- * comum corta; as outras fichas não as recebem de novo.
+ * As estruturas declaradas por **uma única ficha** (`ficha.escopo.estruturas`, mais o ementário
+ * inteiro quando `soDoEmentario(ficha.escopo)`). Usado tanto nas opções do recorte da ficha quanto
+ * em `alvosPorFicha`, para impedir que uma ficha cite estruturas entregues apenas a outra do lote.
+ */
+export function estruturasDaFicha(ficha: { readonly escopo: EscopoFicha }, e: EstruturaPpc): ComumDoBloco {
+  return montarEstruturas(new Set(ficha.escopo.estruturas ?? []), soDoEmentario(ficha.escopo), e);
+}
+
+/**
+ * O comum de um bloco: a união das estruturas declaradas em `ficha.escopo.estruturas` pelas fichas
+ * do bloco (e o ementário inteiro quando alguma ficha é `soDoEmentario`), impresso uma vez no pedido.
+ * Cada ficha continua confinada em código ao seu próprio `estruturasDaFicha` (`alvosPorFicha`).
+ */
+export function comumDoBloco(fichas: readonly { readonly escopo: EscopoFicha }[], e: EstruturaPpc): ComumDoBloco {
+  const pedidas = new Set<NomeEstruturaPpc>();
+  let comEmentarioInteiro = false;
+  for (const f of fichas) {
+    for (const est of f.escopo.estruturas ?? []) pedidas.add(est);
+    if (soDoEmentario(f.escopo)) comEmentarioInteiro = true;
+  }
+  return montarEstruturas(pedidas, comEmentarioInteiro, e);
+}
+
+/**
+ * As opções do recorte de uma ficha com as estruturas dela. Quem confere a forma das referências (ABNT)
+ * no ementário recebe as linhas como estão no PPC, com o endereço e a data de acesso que o ementário
+ * enxuto corta; as outras fichas não as recebem de novo.
  */
 export const opcoesDoRecorte = (ficha: { readonly termos: readonly string[] }, comum: ComumDoBloco): ComumDoBloco =>
   ficha.termos.some((t) => dobrar(t).includes("abnt")) ? { ...comum, semLinhas: new Set() } : comum;
@@ -1153,8 +1158,8 @@ export const opcoesDoRecorte = (ficha: { readonly termos: readonly string[] }, c
  * o repete, mas a prova de leitura (a conferência da ausência, a contestação) o encontra.
  */
 export const naSecaoDoComum = (
-  ficha: { readonly topicos: readonly string[] },
+  ficha: { readonly escopo: EscopoFicha },
   recorte: RecorteFicha,
   comum: Pick<ComumDoBloco, "ementario">,
 ): RecorteFicha =>
-  comum.ementario && soDoEmentario(ficha.topicos) ? { ...recorte, secaoNoComum: comum.ementario } : recorte;
+  comum.ementario && soDoEmentario(ficha.escopo) ? { ...recorte, secaoNoComum: comum.ementario } : recorte;

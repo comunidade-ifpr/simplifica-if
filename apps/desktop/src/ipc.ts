@@ -3,14 +3,13 @@
  * O IPC entre o preload (`window.simplifica`) e o processo principal. Cada canal passa por `tratar`,
  * que só atende o quadro principal de uma janela do app (`janelas.ts`), na origem da interface: é dele que
  * sai o token, e só ele abre diálogos e arquivos. A janela que pediu (`BrowserWindow.fromWebContents`) vai
- * a quem atende: os diálogos ficam presos a ela, e o modo compacto e a tela cheia são dela. O resto do pedido (o caminho, a URL, as extensões) chega como
+ * a quem atende: os diálogos ficam presos a ela, e a tela cheia é dela. O resto do pedido (o caminho, a URL, as extensões) chega como
  * `unknown` e é conferido pelas regras de `seguranca.ts`. Os canais de um módulo ficam com ele
  * (`modulos/revisao-ppc/ipc.ts`), registrados daqui, com o mesmo `tratar` (arquivo de composição).
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import {
-  CAMINHO_ARQUIVOS_LIBERADOS,
   CAMINHO_LIBERAR_ARQUIVO,
   CANAIS,
   type CredenciaisServidor,
@@ -58,10 +57,6 @@ export interface ContextoIpc {
   avisar(pedido: unknown): void;
   /** O selo com a contagem (`avisos.ts`, `contagemValida`). */
   selo(pedido: unknown): void;
-  /** O modo compacto da janela que pediu (`compacta.ts`). */
-  compactar(janela: BrowserWindow, ligada: boolean): Promise<boolean>;
-  /** O alfinete do modo compacto da janela que pediu (`compacta.ts`). */
-  naFrente(janela: BrowserWindow, sempre: boolean): Promise<void>;
   /** Abre uma janela nova na rota, já conferida, a partir da que pediu (`janelas.ts`). */
   abrirJanela(rota: string, referencia: BrowserWindow): void;
   /** A janela gravou o que pedia antes de fechar (`antesDeSair.ts`); só vale a resposta da que recebeu o pedido. */
@@ -113,18 +108,8 @@ export function registrarIpc(contexto: ContextoIpc): void {
     contexto.selo(pedido);
   });
 
-  tratar(CANAIS.janelaCompacta, async (janela, ligar) => {
-    if (typeof ligar !== "boolean") throw new Error("pedido recusado");
-    return await contexto.compactar(janela, ligar);
-  });
-
   tratar(CANAIS.prontoParaSair, (janela, pedido) => {
     contexto.prontoParaSair(janela, pedido);
-  });
-
-  tratar(CANAIS.janelaNaFrente, async (janela, sempre) => {
-    if (typeof sempre !== "boolean") throw new Error("pedido recusado");
-    await contexto.naFrente(janela, sempre);
   });
 
   // A janela nova sai só por aqui (o `window.open` é negado), numa rota do app.
@@ -162,37 +147,10 @@ export function registrarIpc(contexto: ContextoIpc): void {
     if (resposta.status !== 204) throw new Error(`o servidor não liberou o arquivo (${resposta.status})`);
   };
 
-  /** Prazo de resposta para consultar os caminhos das revisões ativas no servidor local. */
-  const PRAZO_LIBERADOS_MS = 5_000;
-  /** Cache por conexão do servidor: no máximo um GET por ciclo de vida do servidor. */
-  let cacheLiberados: { readonly conexao: Promise<CredenciaisServidor>; readonly dados: unknown } | undefined;
-
-  /** Consulta no servidor os caminhos das revisões ativas (inclusive de execuções anteriores, no banco). */
-  const listarLiberadosNoServidor = async (): Promise<unknown> => {
-    const conexao = contexto.conexaoAtual();
-    const tokenDesktop = contexto.tokenDesktop();
-    if (conexao === undefined || tokenDesktop === undefined) return null;
-    if (cacheLiberados?.conexao === conexao) return cacheLiberados.dados;
-    try {
-      const { urlServidor } = await conexao;
-      const resposta = await fetch(`${urlServidor}${CAMINHO_ARQUIVOS_LIBERADOS}`, {
-        method: "GET",
-        headers: { authorization: `Bearer ${tokenDesktop}` },
-        signal: AbortSignal.timeout(PRAZO_LIBERADOS_MS),
-      });
-      if (!resposta.ok) return null;
-      const dados: unknown = await resposta.json();
-      cacheLiberados = { conexao, dados };
-      return dados;
-    } catch {
-      return null;
-    }
-  };
-
   /* ---------------------------------------------------------- módulos */
 
-  // Composição: a ponte do módulo `revisao-ppc` (escolher e soltar o `.docx`, abrir e mostrar a cópia comentada).
-  registrarIpcRevisaoPpc({ tratar, liberarNoServidor, listarLiberadosNoServidor });
+  // Composição: a ponte do módulo `revisao-ppc` (escolher e soltar o `.docx`).
+  registrarIpcRevisaoPpc({ tratar, liberarNoServidor });
 
   /* ---------------------------------------------------------- pasta das tarefas (M1.9) */
 

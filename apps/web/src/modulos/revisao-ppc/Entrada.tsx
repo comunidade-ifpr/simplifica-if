@@ -131,7 +131,7 @@ export function Entrada({
       ) : (
         <AreaSoltar
           titulo="Solte aqui o PPC em Word (.docx)"
-          descricao="Seu arquivo não é alterado: os comentários vão para uma cópia, na mesma pasta."
+          descricao="Seu arquivo não é alterado: o app lê o texto e mostra cada ponto aqui para você revisar."
           rotuloEscolher="Escolher o PPC"
           aoEscolher={() => void usarArquivo(() => ponte.escolherDocx())}
           aoSoltar={(arquivos) => {

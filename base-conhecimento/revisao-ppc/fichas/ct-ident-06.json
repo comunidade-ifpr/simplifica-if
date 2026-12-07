@@ -4,26 +4,25 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
-    "justificativa": "Julgamento da IA: formação integral."
+    "modo": "ia",
+    "justificativa": "Julgamento conceitual sobre formação integral e princípios norteadores na seção de concepção do curso."
   },
-  "topicos_tematicos": [
-    "concepcao_metodologias"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "concepcao_pedagogica"
+    ],
+    "tema_ui": "concepcao_curso"
+  },
   "ancoras_semanticas": [
     "Formação integral e princípios norteadores",
-    "Concepção pedagógica e metodologias",
     "concepção do curso",
     "concepção pedagógica",
-    "metodologia",
-    "metodologias de ensino",
-    "práticas profissionais",
+    "princípios e fundamentos pedagógicos",
+    "pressupostos pedagógicos",
+    "princípios norteadores",
     "trabalho como princípio educativo",
     "pesquisa como princípio pedagógico",
-    "integração teoria prática",
-    "metodologias",
-    "prática profissional",
-    "projeto integrador",
     "formação integral",
     "interdisciplinaridade",
     "indissociabilidade",

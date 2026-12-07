@@ -2,7 +2,7 @@
 /**
  * As regras de segurança da janela, sem o Electron (os testes as conferem com o Node): a CSP da
  * interface, a navegação permitida, os links externos e os arquivos servidos pelo protocolo próprio. As
- * do módulo da revisão de PPC (o `.docx` escolhido e a cópia comentada) ficam com ele, em
+ * do módulo da revisão de PPC (o `.docx` escolhido) ficam com ele, em
  * `modulos/revisao-ppc/seguranca.ts`.
  * Os trechos marcados `// T3:` vêm de `apps/desktop/src/window/DesktopWindow.ts`,
  * `electron/ElectronShell.ts` e `electron/ElectronProtocol.ts` do T3 Code (MIT, ver

@@ -4,12 +4,17 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: inclusão no currículo."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "acessibilidade_inclusao",
+      "organizacao_curricular"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "Inclusão, AEE e flexibilização curricular articulados ao currículo",
     "AEE, acessibilidade e inclusão",

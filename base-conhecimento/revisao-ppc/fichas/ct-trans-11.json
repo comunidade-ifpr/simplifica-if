@@ -4,15 +4,23 @@
   "dominio": "transversal",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "transversal",
+    "modo": "ia",
     "justificativa": "Julgamento transversal: procura contradições sobre o estágio (obrigatoriedade, carga horária, efeito na certificação) entre a apresentação do curso, a matriz e a seção de estágio. A decisão sobre o estágio, os convênios, a orientação e os campos ficam com CT-CURR-20, CT-CURR-21, CT-CURR-24 e CT-CURR-25."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta",
-    "matriz_curricular",
-    "estagio",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "consistencia",
+    "pontas": [
+      "identificacao",
+      "estagio_praticas",
+      "matriz_curricular",
+      "certificados_diplomas"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ]
+  },
   "ancoras_semanticas": [
     "Estágio tratado de forma consistente em todo o PPC",
     "estágio",

@@ -31,6 +31,7 @@ import Migracao0007 from "./migracoes/0007_ConversasDaRevisao.ts";
 import Migracao0008 from "./migracoes/0008_ContinuacoesDasConversasDaRevisao.ts";
 import Migracao0009 from "./migracoes/0009_ArquivarTrabalhos.ts";
 import Migracao0010 from "./migracoes/0010_ModeloPorBloco.ts";
+import Migracao0011 from "./migracoes/0011_SemWordEEvidenciasMultiplas.ts";
 
 /** O nome do arquivo do banco na pasta de estado do app. */
 export const ARQUIVO_BANCO = "conversas.sqlite";
@@ -53,6 +54,7 @@ export const MIGRACOES: ReadonlyArray<EntradaMigracao> = [
   [8, "ContinuacoesDasConversasDaRevisao", Migracao0008],
   [9, "ArquivarTrabalhos", Migracao0009],
   [10, "ModeloPorBloco", Migracao0010],
+  [11, "SemWordEEvidenciasMultiplas", Migracao0011],
 ];
 
 const loader = Migrator.fromRecord(

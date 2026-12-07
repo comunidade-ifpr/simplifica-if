@@ -2,16 +2,13 @@
  * "Conversas desta revisão" (`docs/plans/multitarefa.md`, "Conversa ao lado", decisão 12): as conversas ao
  * lado da revisão aberta, na ordem em que se abriram, cada uma pelo título (e pela pendência de que nasceu,
  * quando ela ainda está na lista), que abre no painel, na aba Conversar; e "Nova conversa sobre esta
- * revisão", o rascunho de uma conversa geral nova com a ficha do PPC. Na tela inteira, fica no cabeçalho do
- * documento, ao lado de "Ver PPC": sem conversas ainda, é um botão direto ("Conversar") que abre uma nova;
- * com uma ou mais, abre um popover com a lista e "+ Nova conversa sobre esta revisão". Na coluna ao lado do
- * Word (`compacta`), fica recolhida acima da caixa curta, onde a conversa aberta cobre a coluna (o painel) e
- * a nova fica na caixa curta.
+ * revisão", o rascunho de uma conversa geral nova com a ficha do PPC. Fica no cabeçalho do documento, ao lado
+ * de "Abrir PPC ao lado": sem conversas ainda, é um botão direto ("Conversar") que abre uma nova; com uma ou
+ * mais, abre um popover com a lista e "+ Nova conversa sobre esta revisão".
  *
  * A conversa sem título ainda (a primeira mensagem dá o título, e a tela relê a lista depois do envio) aparece
  * pela pendência, ou como "Conversa sobre a revisão". A apagada nesta execução (também em outra janela, quando
- * esta janela fica sabendo) sai daqui na hora; a lista do servidor já não a traz depois. `aoEscolher`: a
- * pessoa escolheu uma conversa (ou a nova), que a coluna compacta não troca pela da pendência aberta.
+ * esta janela fica sabendo) sai daqui na hora; a lista do servidor já não a traz depois.
  */
 import { ChevronDownIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
@@ -21,13 +18,7 @@ import { useApp } from "../../contexto.tsx";
 import { useRevisao } from "./contexto.ts";
 import { conversasVivas, pedidoDaConversa, pedidoDeConversaNova } from "./conversa.ts";
 
-export function ConversasDaRevisao({
-  compacta = false,
-  aoEscolher,
-}: {
-  readonly compacta?: boolean;
-  readonly aoEscolher?: () => void;
-}) {
+export function ConversasDaRevisao() {
   const [estado] = useRevisao();
   const app = useApp();
   const [aberto, setAberto] = useState(false);
@@ -42,14 +33,12 @@ export function ConversasDaRevisao({
     if (pedido === undefined) return;
     app.painel.conversar(pedido);
     setAberto(false);
-    aoEscolher?.();
   };
   const nova = () => {
     const pedido = pedidoDeConversaNova(app);
     if (pedido === undefined) return;
-    app.painel.conversar(pedido, { mostrar: !compacta });
+    app.painel.conversar(pedido);
     setAberto(false);
-    aoEscolher?.();
   };
 
   const itens = conversas.map((c) => {
@@ -74,21 +63,6 @@ export function ConversasDaRevisao({
       </li>
     );
   });
-
-  if (compacta)
-    return (
-      <details className="group px-1 pb-2 text-small">
-        <summary className="cursor-pointer text-muted-foreground">
-          Conversas desta revisão{conversas.length === 0 ? "" : ` (${conversas.length})`}
-        </summary>
-        <div className="flex flex-col gap-1 pt-1">
-          {itens.length === 0 ? null : <ul className="flex max-h-40 flex-col overflow-y-auto">{itens}</ul>}
-          <Button size="sm" variant="ghost" className="self-start" onClick={nova}>
-            <PlusIcon /> Nova conversa sobre esta revisão
-          </Button>
-        </div>
-      </details>
-    );
 
   if (conversas.length === 0)
     return (

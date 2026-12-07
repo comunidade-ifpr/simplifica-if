@@ -71,6 +71,9 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       assert.strictEqual(aee.titulo, "AEE não incorporado como componente curricular da matriz ou do histórico");
       assert.strictEqual(aee.criticidade, "bloqueante");
       assert.strictEqual(aee.modo, "hibrido");
+      assert.strictEqual(aee.escopo, "local");
+      assert.isNull(aee.subtipoTransversal);
+      assert.isAbove(aee.secoes.length, 0);
       assert.isNotNull(aee.pergunta);
       assert.isNotNull(aee.atendido);
       assert.isNotNull(aee.aConferir);
@@ -83,8 +86,8 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
         chave: viva.chave,
         situacao: "aberta",
         titulo: viva.pendencia.titulo,
-        secao: viva.pendencia.secao,
-        trecho: viva.pendencia.trecho,
+        evidencias: viva.pendencia.evidencias,
+        secaoAlvo: viva.pendencia.secaoAlvo,
       });
       assert.strictEqual(aee.nestePpc.estado, resultado.criterios.find((c) => c.ficha === "CT-CURR-22")!.estado);
 
@@ -109,12 +112,21 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       const externo = estagio.normas.find((n) => n.norma.startsWith("externo:"))!;
       assert.deepInclude(externo, { tipo: "externo", link: null, vigencia: null });
 
-      // A ficha S com dispositivos: um por norma, na ordem da ficha, com a vigência do banco.
+      // A ficha local com dispositivos: um por norma, na ordem da ficha, com a vigência do banco.
       const s = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-IDENT-02" });
-      assert.strictEqual(s.modo, "focal");
+      assert.strictEqual(s.modo, "ia");
+      assert.strictEqual(s.escopo, "local");
+      assert.isNull(s.subtipoTransversal);
+      assert.isAbove(s.secoes.length, 0);
       assert.isAbove(s.normas.length, 0);
       assert.strictEqual(new Set(s.normas.map((n) => n.norma)).size, s.normas.length);
       assert.isTrue(s.normas.every((n) => n.dispositivos.every((d) => !d.startsWith("#"))));
+
+      // A ficha transversal: expõe escopo transversal, subtipo e rótulos das pontas.
+      const trans = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-TRANS-04" });
+      assert.strictEqual(trans.escopo, "transversal");
+      assert.isNotNull(trans.subtipoTransversal);
+      assert.isAtLeast(trans.secoes.length, 2);
 
       // Um critério sem pendência (a IA ainda não leu): o estado da régua, sem pendência.
       const semPendencia = FICHAS_SEM_PENDENCIA.find((f) => !lista.pendencias.some((v) => v.pendencia.ficha === f))!;

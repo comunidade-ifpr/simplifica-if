@@ -4,13 +4,22 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: CH semanal da matriz × turno; a IA confirma o contraturno no trecho."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta",
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "carga_horaria",
+      "matriz_curricular",
+      "identificacao"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Distribuição semanal das aulas e contraturnos explicitada",
     "Identificação e características da oferta",

@@ -1,4 +1,3 @@
-import { describe, expect, test } from "vite-plus/test";
 import type {
   CriterioRevisao,
   ListaPendencias,
@@ -6,34 +5,35 @@ import type {
   PendenciaViva,
   ResultadoRevisaoPpc,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import { describe, expect, test } from "vite-plus/test";
 import {
   agruparPorSecao,
-  comoFoiConferida,
-  correspondeBusca,
   buscarCnct,
   chavesNovas,
+  comoFoiConferida,
   contagens,
+  correspondeBusca,
+  criterioDoCaminho,
   descreverCurso,
   doBloqueio,
   fraseResultado,
-  criterioDoCaminho,
   gruposDaRegua,
+  idAncoraEvidencia,
   linkDoCriterio,
   linkDoPpc,
   localizacao,
   naoLidos,
+  ORDEM_CRUZAMENTOS,
   ordenar,
   passouPelaIa,
-  versaoDoPpc,
   principais,
   resumoGrupo,
   resumoRegua,
   temasDaNavegacao,
   textoArquivoNovo,
-  textoConferencia,
   textoFeitas,
-  linhasConferencia,
-  doFiltro,
+  TITULO_CRUZAMENTOS,
+  versaoDoPpc,
 } from "./lista.ts";
 
 const pendencia = (
@@ -44,7 +44,8 @@ const pendencia = (
 ): PendenciaRevisao => ({
   ficha,
   tituloFicha: `Título de ${ficha}`,
-  tema: `Tema ${ordemTema}`,
+  escopo: ordemTema === ORDEM_CRUZAMENTOS ? "transversal" : "local",
+  tema: ordemTema === ORDEM_CRUZAMENTOS ? TITULO_CRUZAMENTOS : `Tema ${ordemTema}`,
   ordemTema,
   estado,
   titulo: `título ${ficha}`,
@@ -52,11 +53,10 @@ const pendencia = (
   faltas: [],
   naoVisto: [],
   oQueFazer: "fazer",
-  trecho: null,
-  secao: null,
+  evidencias: [],
+  secaoAlvo: null,
   fontes: [],
   tambemEm: [],
-  noDocumento: "no-trecho",
   origem: "codigo",
   dependeDoCurso: false,
   ...extra,
@@ -74,10 +74,16 @@ const viva = (p: PendenciaRevisao, situacao: PendenciaViva["situacao"] = "aberta
   julgadaModelo: null,
 });
 
-const criterio = (ficha: string, ordemTema: number, estado: CriterioRevisao["estado"]): CriterioRevisao => ({
+const criterio = (
+  ficha: string,
+  ordemTema: number,
+  estado: CriterioRevisao["estado"],
+  escopo: CriterioRevisao["escopo"] = ordemTema === ORDEM_CRUZAMENTOS ? "transversal" : "local",
+): CriterioRevisao => ({
   ficha,
   titulo: ficha,
-  tema: `Tema ${ordemTema}`,
+  escopo,
+  tema: ordemTema === ORDEM_CRUZAMENTOS ? TITULO_CRUZAMENTOS : `Tema ${ordemTema}`,
   ordemTema,
   estado,
   mensagem: "",
@@ -86,7 +92,6 @@ const criterio = (ficha: string, ordemTema: number, estado: CriterioRevisao["est
 
 const resultado = (extra: Partial<ResultadoRevisaoPpc> = {}): ResultadoRevisaoPpc => ({
   arquivoOriginal: "/a/PPC.docx",
-  arquivoComentado: "/a/PPC - revisão prévia (Simplifica IF).docx",
   curso: { cnct: null, forma: "subsequente", origem: "documento" },
   criterios: [
     criterio("A1", 1, "nao_atende"),
@@ -114,7 +119,6 @@ const lista = (
   arquivoOriginal: "/a/PPC.docx",
   sha256: "hash-1",
   revisao: null,
-  arquivoAcompanhado: null,
   conversas: [],
   provider: null,
   resultado: resultado(extra),
@@ -137,7 +141,6 @@ describe("as contagens e a frase-resultado", () => {
   test("o bloqueio do curso sai da lista principal", () => {
     expect(principais(l)).not.toContain(doCurso);
     expect(doBloqueio(l)).toEqual([doCurso]);
-    // Com o curso identificado, não há bloqueio.
     const comCurso = lista([doCurso], {
       curso: { cnct: { slug: "x", denominacao: "Técnico em X" }, forma: null, origem: "pessoa" },
     });
@@ -170,7 +173,6 @@ describe("as contagens e a frase-resultado", () => {
   test("a leitura com IA parcial conta como passada pela IA; os não lidos são o que a faixa oferece ler", () => {
     expect(passouPelaIa(resultado())).toBe(false);
     expect(passouPelaIa(resultado({ leituraIa: "parcial" }))).toBe(true);
-    // Mesmo sem decisão da IA (a leitura deixou tudo para conferir), a leitura conta.
     expect(passouPelaIa(resultado({ leituraIa: "completa", conferidosIa: 0 }))).toBe(true);
     expect(naoLidos(resultado())).toBe(3);
   });
@@ -201,12 +203,14 @@ test("a ordem: corrigir antes de conferir; feitas e retiradas no fim", () => {
 describe("a régua", () => {
   const criterios = resultado().criterios;
 
-  test("um grupo por tema, na ordem do parecer", () => {
-    const grupos = gruposDaRegua([...criterios].reverse());
-    expect(grupos.map((g) => [g.ordem, g.criterios.length])).toEqual([
-      [1, 2],
-      [2, 2],
-      [3, 2],
+  test("um grupo por tema, na ordem do parecer, distinguindo cruzamentos", () => {
+    const comTransversal = [...criterios, criterio("CT-TRANS-12", ORDEM_CRUZAMENTOS, "nao_atende", "transversal")];
+    const grupos = gruposDaRegua([...comTransversal].reverse());
+    expect(grupos.map((g) => [g.ordem, g.criterios.length, g.transversal])).toEqual([
+      [1, 2, false],
+      [2, 2, false],
+      [3, 2, false],
+      [ORDEM_CRUZAMENTOS, 1, true],
     ]);
   });
 
@@ -222,25 +226,58 @@ describe("a régua", () => {
   });
 });
 
-test("os temas da coluna: gravidade mais alta, contagem, ✓ e não lido", () => {
-  const l = lista([corrigir1, conferir2, feita, doCurso]);
+test("os temas da coluna: gravidade mais alta, contagem, ✓, não lido e flag transversal", () => {
+  const trans = viva(pendencia("CT-TRANS-12", ORDEM_CRUZAMENTOS, "nao_atende", { escopo: "transversal" }));
+  const l = lista([corrigir1, conferir2, feita, doCurso, trans], {
+    criterios: [...resultado().criterios, criterio("CT-TRANS-12", ORDEM_CRUZAMENTOS, "nao_atende", "transversal")],
+  });
   expect(temasDaNavegacao(l)).toEqual([
-    { ordem: 1, tema: "Tema 1", abertas: 1, gravidade: "corrigir", naoLido: false },
-    { ordem: 2, tema: "Tema 2", abertas: 1, gravidade: "conferir", naoLido: false },
-    { ordem: 3, tema: "Tema 3", abertas: 0, gravidade: null, naoLido: true },
+    { ordem: 1, tema: "Tema 1", transversal: false, abertas: 1, gravidade: "corrigir", naoLido: false },
+    { ordem: 2, tema: "Tema 2", transversal: false, abertas: 1, gravidade: "conferir", naoLido: false },
+    { ordem: 3, tema: "Tema 3", transversal: false, abertas: 0, gravidade: null, naoLido: true },
+    {
+      ordem: ORDEM_CRUZAMENTOS,
+      tema: TITULO_CRUZAMENTOS,
+      transversal: true,
+      abertas: 1,
+      gravidade: "corrigir",
+      naoLido: false,
+    },
   ]);
 });
 
-test("as frases curtas: localização, curso e arquivo novo", () => {
-  expect(localizacao(pendencia("x", 1, "nao_atende", { secao: "4.1" }))).toBe("seção 4.1");
-  expect(localizacao(pendencia("x", 1, "nao_atende", { noDocumento: "no-inicio" }))).toBe("falta no documento");
-  // A da IA sem trecho e sem falta (o que ela não recebeu, o julgamento sobre o conjunto) não é falta.
-  const daIa = { noDocumento: "no-inicio", origem: "ia" } as const;
-  expect(localizacao(pendencia("x", 1, "a_conferir", { ...daIa, naoVisto: ["o 3º semestre"] }))).toBeNull();
-  expect(localizacao(pendencia("x", 1, "a_conferir", { ...daIa, faltas: ["a reserva de vagas"] }))).toBe(
-    "falta no documento",
+test("as frases curtas: localização local e transversal, curso e arquivo novo", () => {
+  expect(localizacao(pendencia("x", 1, "nao_atende", { evidencias: [{ secao: "4.1", trecho: "Texto" }] }))).toBe(
+    "seção 4.1",
   );
-  expect(localizacao(pendencia("x", 1, "nao_atende", { noDocumento: "so-na-lista" }))).toBeNull();
+  expect(localizacao(pendencia("x", 1, "nao_atende", { secaoAlvo: "7 Ementário" }))).toBe("seção 7 Ementário");
+  expect(localizacao(pendencia("x", 1, "nao_atende"))).toBeNull();
+  // Transversal: deduplica seções e limita a 2 nomes + contador
+  expect(
+    localizacao(
+      pendencia("t", ORDEM_CRUZAMENTOS, "nao_atende", {
+        escopo: "transversal",
+        evidencias: [
+          { secao: "1.1 Dados gerais", trecho: "1200h" },
+          { secao: "5.4 Matriz curricular", trecho: "1600h" },
+          { secao: "1.1 Dados gerais", trecho: "4 semestres" },
+        ],
+      }),
+    ),
+  ).toBe("1.1 Dados gerais ↔ 5.4 Matriz curricular");
+  expect(
+    localizacao(
+      pendencia("t", ORDEM_CRUZAMENTOS, "nao_atende", {
+        escopo: "transversal",
+        evidencias: [
+          { secao: "1.1 Dados gerais", trecho: "1200h" },
+          { secao: "5.4 Matriz curricular", trecho: "1600h" },
+          { secao: "5.8 Atividades complementares", trecho: "100h" },
+          { secao: "5.9 Estágio", trecho: "200h" },
+        ],
+      }),
+    ),
+  ).toBe("1.1 Dados gerais ↔ 5.4 Matriz curricular +2 seções");
   expect(
     descreverCurso({
       cnct: { slug: "a", denominacao: "Técnico em Agropecuária" },
@@ -269,10 +306,16 @@ test("a busca no CNCT, sem acento e com todas as palavras", () => {
   expect(buscarCnct(cnct, "  ")).toEqual([]);
 });
 
-describe("linkDoPpc e versaoDoPpc", () => {
-  const pendencia = (chave: string) => ({ chave }) as PendenciaViva;
-  test("o PPC revisado, com a versão no caminho", () => {
+describe("linkDoPpc, idAncoraEvidencia e versaoDoPpc", () => {
+  const item = (chave: string) => ({ chave }) as PendenciaViva;
+  test("o PPC revisado, com a versão no caminho e âncora opcional", () => {
     expect(linkDoPpc("abc", "v1")).toBe("ifpr://revisao-ppc/abc/v1");
+    expect(linkDoPpc("abc", "v1", "p-k1")).toBe("ifpr://revisao-ppc/abc/v1#p-k1");
+    expect(linkDoPpc("abc", "v1", "p-k1~1")).toBe("ifpr://revisao-ppc/abc/v1#p-k1~1");
+    expect(idAncoraEvidencia("k1", 0, 1, "local")).toBe("p-k1");
+    expect(idAncoraEvidencia("k1", 1, 2, "local")).toBe("p-k1~1");
+    expect(idAncoraEvidencia("k1", 0, 1, "transversal")).toBe("p-k1~0");
+    expect(idAncoraEvidencia("k1", 1, 3, "transversal")).toBe("p-k1~1");
   });
 
   test("o critério da revisão: o link e o caminho de volta; o PPC não é critério", () => {
@@ -283,119 +326,99 @@ describe("linkDoPpc e versaoDoPpc", () => {
   });
 
   test("a versão muda com o arquivo e com o conjunto das pendências, não com a ordem", () => {
-    const base = { sha256: "f".repeat(64), pendencias: [pendencia("A:1"), pendencia("B:2")] };
+    const base = { sha256: "f".repeat(64), pendencias: [item("A:1"), item("B:2")] };
     const versao = versaoDoPpc(base);
     expect(versao).toMatch(/^f{12}-[0-9a-f]{8}$/);
-    expect(versaoDoPpc({ ...base, pendencias: [pendencia("B:2"), pendencia("A:1")] })).toBe(versao);
-    expect(versaoDoPpc({ ...base, pendencias: [pendencia("A:1")] })).not.toBe(versao);
+    expect(versaoDoPpc({ ...base, pendencias: [item("B:2"), item("A:1")] })).toBe(versao);
+    expect(versaoDoPpc({ ...base, pendencias: [item("A:1")] })).not.toBe(versao);
     expect(versaoDoPpc({ ...base, sha256: "e".repeat(64) })).not.toBe(versao);
   });
 });
 
-describe("a conferência ao salvar", () => {
-  test("a linha do que mudou, só com o que houve, e a que falhou espera o próximo salvamento", () => {
-    const em = "2026-11-27T14:32:00Z";
-    expect(textoConferencia({ tipo: "conferido", em, resolvidas: 2, novas: 1 }, "14:32")).toBe(
-      "Salvo às 14:32 · 2 pontos resolvidos, 1 novo",
-    );
-    expect(textoConferencia({ tipo: "conferido", em, resolvidas: 1, novas: 0 }, "14:32")).toBe(
-      "Salvo às 14:32 · 1 ponto resolvido",
-    );
-    expect(textoConferencia({ tipo: "conferido", em, resolvidas: 0, novas: 0 }, "14:32")).toBe(
-      "Salvo às 14:32 · nada mudou na lista",
-    );
-    expect(textoConferencia({ tipo: "falhou", em, motivo: "O arquivo não pode ser lido" }, "14:32")).toBe(
-      "Salvo às 14:32 · não deu para conferir: O arquivo não pode ser lido. O app confere de novo no próximo salvamento.",
-    );
-    expect(
-      textoConferencia(
-        {
-          tipo: "falhou",
-          em,
-          motivo: "Este arquivo não parece o mesmo PPC. O app confere de novo no próximo salvamento.",
-        },
-        "14:32",
-      ),
-    ).toBe(
-      "Salvo às 14:32 · não deu para conferir: Este arquivo não parece o mesmo PPC. O app confere de novo no próximo salvamento.",
-    );
-  });
-
-  test("na janela compacta, em duas linhas: conferido sem IA, e o que mudou", () => {
-    const em = "2026-11-27T14:32:00Z";
-    expect(linhasConferencia({ tipo: "conferido", em, resolvidas: 1, novas: 1 }, "14:32")).toEqual({
-      linha: "Salvo às 14:32 · conferido sem IA",
-      detalhe: "1 ponto resolvido, 1 novo; as da IA ficam como estão.",
-    });
-    expect(linhasConferencia({ tipo: "conferido", em, resolvidas: 0, novas: 0 }, "14:32").detalhe).toBe(
-      "Nada mudou na lista; as da IA ficam como estão.",
-    );
-    expect(linhasConferencia({ tipo: "falhou", em, motivo: "O arquivo não pode ser lido" }, "14:32")).toEqual({
-      linha: "Salvo às 14:32 · não deu para conferir",
-      detalhe: "O arquivo não pode ser lido. O app confere de novo no próximo salvamento.",
-    });
-  });
-});
-
-describe("o filtro por gravidade", () => {
-  test("tudo, só o que corrigir ou só o que conferir", () => {
-    const a = viva(pendencia("A:1", 1, "nao_atende"));
-    const b = viva(pendencia("B:1", 1, "a_conferir"));
-    expect(doFiltro([a, b], "tudo")).toEqual([a, b]);
-    expect(doFiltro([a, b], "corrigir")).toEqual([a]);
-    expect(doFiltro([a, b], "conferir")).toEqual([b]);
-  });
-});
-
 describe("ordem do PPC, agrupamento por seção e busca rápida", () => {
-  test("ordena por numeração hierárquica da seção e usa linhas exatas quando disponíveis", () => {
-    const s9 = viva({ ...pendencia("S9", 1, "nao_atende"), secao: "9 INFRAESTRUTURA" });
-    const s222 = viva({ ...pendencia("S222", 2, "a_conferir"), secao: "2.2.2 Objetivos específicos" });
-    const s221 = viva({ ...pendencia("S221", 3, "a_conferir"), secao: "2.2.1 Objetivo geral" });
-    const s111 = viva({ ...pendencia("S111", 4, "a_conferir"), secao: "1.1.1 Dados Gerais" });
-    const semSecao = viva({ ...pendencia("SEM", 1, "nao_atende"), secao: null });
+  test("ordena por numeração hierárquica da seção, mantém transversais no fim e usa linhas exatas quando disponíveis", () => {
+    const s9 = viva(pendencia("S9", 1, "nao_atende", { evidencias: [{ secao: "9 INFRAESTRUTURA", trecho: "x" }] }));
+    const s222 = viva(
+      pendencia("S222", 2, "a_conferir", { evidencias: [{ secao: "2.2.2 Objetivos específicos", trecho: "x" }] }),
+    );
+    const s221 = viva(
+      pendencia("S221", 3, "a_conferir", { evidencias: [{ secao: "2.2.1 Objetivo geral", trecho: "x" }] }),
+    );
+    const s111 = viva(
+      pendencia("S111", 4, "a_conferir", { evidencias: [{ secao: "1.1.1 Dados Gerais", trecho: "x" }] }),
+    );
+    const semSecao = viva(pendencia("SEM", 1, "nao_atende"));
+    const trans = viva(
+      pendencia("TR1", ORDEM_CRUZAMENTOS, "nao_atende", {
+        escopo: "transversal",
+        evidencias: [
+          { secao: "1.1.1 Dados Gerais", trecho: "1200h" },
+          { secao: "5.4 Matriz", trecho: "1600h" },
+        ],
+      }),
+    );
 
-    expect(ordenar([s9, s222, semSecao, s221, s111], "documento").map((v) => v.pendencia.ficha)).toEqual([
+    expect(ordenar([trans, s9, s222, semSecao, s221, s111], "documento").map((v) => v.pendencia.ficha)).toEqual([
       "S111",
       "S221",
       "S222",
       "S9",
       "SEM",
+      "TR1",
     ]);
 
-    // Com mapa de posições reais no Markdown, a linha manda.
     const posicoes = new Map([
       [s9.chave, 10],
       [s221.chave, 50],
       [s222.chave, 60],
+      [trans.chave, 5],
     ]);
-    expect(ordenar([s222, s221, s9, semSecao], "documento", posicoes).map((v) => v.pendencia.ficha)).toEqual([
+    expect(ordenar([s222, trans, s221, s9, semSecao], "documento", posicoes).map((v) => v.pendencia.ficha)).toEqual([
       "S9",
       "S221",
       "S222",
       "SEM",
+      "TR1",
     ]);
   });
 
-  test("agrupa por seção mantendo a ordem e nomeia pendências sem seção", () => {
-    const a = viva({ ...pendencia("A", 1, "nao_atende"), secao: "2.2.1 Objetivo geral" });
-    const b = viva({ ...pendencia("B", 2, "a_conferir"), secao: "2.2.1 Objetivo geral" });
-    const c = viva({ ...pendencia("C", 3, "a_conferir"), secao: null });
-    const grupos = agruparPorSecao([a, b, c]);
-    expect(grupos.map((g) => [g.secao, g.itens.length])).toEqual([
-      ["2.2.1 Objetivo geral", 2],
-      ["Documento todo / ausências", 1],
+  test("agrupa por seção mantendo a ordem e coloca transversais em bloco próprio", () => {
+    const a = viva(pendencia("A", 1, "nao_atende", { evidencias: [{ secao: "2.2.1 Objetivo geral", trecho: "x" }] }));
+    const b = viva(pendencia("B", 2, "a_conferir", { evidencias: [{ secao: "2.2.1 Objetivo geral", trecho: "y" }] }));
+    const c = viva(pendencia("C", 3, "a_conferir"));
+    const tr = viva(
+      pendencia("TR", ORDEM_CRUZAMENTOS, "nao_atende", {
+        escopo: "transversal",
+        evidencias: [
+          { secao: "1.1 Dados gerais", trecho: "1200h" },
+          { secao: "5.4 Matriz", trecho: "1600h" },
+        ],
+      }),
+    );
+    const grupos = agruparPorSecao([a, b, c, tr]);
+    expect(grupos.map((g) => [g.secao, g.transversal, g.itens.length])).toEqual([
+      ["2.2.1 Objetivo geral", false, 2],
+      ["Documento todo / ausências", false, 1],
+      [TITULO_CRUZAMENTOS, true, 1],
     ]);
   });
 
-  test("correspondeBusca ignora acentos e encontra por seção, título ou trecho", () => {
-    const p = viva({
-      ...pendencia("OBJ", 1, "a_conferir"),
-      secao: "2.2.2 Objetivos específicos",
-      titulo: "Alinhamento pedagógico a conferir",
-    });
-    expect(correspondeBusca(p, "2.2.2")).toBe(true);
-    expect(correspondeBusca(p, "especificos pedagogico")).toBe(true);
+  test("correspondeBusca ignora acentos e encontra em todas as evidências, papéis e secaoAlvo", () => {
+    const p = viva(
+      pendencia("OBJ", ORDEM_CRUZAMENTOS, "a_conferir", {
+        escopo: "transversal",
+        titulo: "Divergência entre identificação e matriz",
+        evidencias: [
+          { secao: "1.1 Dados gerais", trecho: "Carga horária: 1200h", papel: "Na identificação" },
+          { secao: "5.4 Matriz curricular", trecho: "Somatório: 1600h", papel: "Na matriz" },
+        ],
+      }),
+    );
+    expect(correspondeBusca(p, "5.4")).toBe(true);
+    expect(correspondeBusca(p, "identificacao somatorio")).toBe(true);
     expect(correspondeBusca(p, "infraestrutura")).toBe(false);
+
+    const porSecaoAlvo = viva(pendencia("EM", 6, "a_conferir", { secaoAlvo: "7.1 Ementário das disciplinas" }));
+    expect(correspondeBusca(porSecaoAlvo, "ementario")).toBe(true);
   });
 });

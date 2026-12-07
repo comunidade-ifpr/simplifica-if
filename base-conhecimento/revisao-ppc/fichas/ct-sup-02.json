@@ -4,12 +4,17 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: percentual de frequência + termos de recuperação/recomposição."
   },
-  "topicos_tematicos": [
-    "avaliacao_aprendizagem"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "avaliacao",
+      "carga_horaria"
+    ],
+    "tema_ui": "metodologias_avaliacao"
+  },
   "ancoras_semanticas": [
     "Frequência mínima e recuperação da aprendizagem",
     "Avaliação do processo de ensino-aprendizagem",

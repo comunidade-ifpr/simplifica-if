@@ -2,7 +2,7 @@
  * O que volta ao reabrir o app (`docs/plans/multitarefa.md`, "Continuidade"), conferido contra o que ainda
  * existe. Só voltam o Início, o Explorar, a conversa (`/conversa?id`) que ainda existe e a rota de um
  * módulo que ele diz que ainda existe (a revisão de PPC, `/revisao-ppc?id`); o resto vai ao Início. O
- * `compacto=1` nunca volta (a janela abre inteira), nem o formulário de uma tarefa (`/tarefa/$nome`).
+ * formulário de uma tarefa (`/tarefa/$nome`) não volta.
  *
  * O documento do Explorar (`/explorar/ver?link=…`) volta se o link fica, como os do painel.
  *
@@ -33,11 +33,11 @@ export interface Existentes {
 }
 
 /**
- * A rota como se guarda: sem o `compacto=1` (a janela reaberta não está no modo compacto) nem o pedido de
- * abrir uma conversa na origem (`conversa`, que a tela tira depois de abri-la).
+ * A rota como se guarda: sem o pedido de abrir uma conversa na origem (`conversa`, que a tela tira depois de
+ * abri-la).
  */
 export function rotaParaGuardar(pathname: string, busca: Readonly<Record<string, unknown>>): string {
-  const { compacto: _compacto, [BUSCA_CONVERSA]: _conversa, ...resto } = busca;
+  const { [BUSCA_CONVERSA]: _conversa, ...resto } = busca;
   return `${pathname}${defaultStringifySearch(resto)}`;
 }
 
@@ -80,18 +80,17 @@ export function conferirContinuidade(guardada: Continuidade, existentes: Existen
   };
 
   const { pathname, busca } = separar(guardada.rota);
-  const { compacto: _compacto, ...semCompacto } = busca;
   let volta: boolean;
   // O documento aberto em tela cheia pode ser de um módulo (o PPC da revisão, `ifpr://revisao-ppc/…`).
-  if (pathname === "/explorar/ver" && typeof semCompacto.link === "string") volta = fica(semCompacto.link);
+  if (pathname === "/explorar/ver" && typeof busca.link === "string") volta = fica(busca.link);
   else if (pathname === "/" || pathname === "/explorar" || pathname.startsWith("/explorar/")) volta = true;
   else if (pathname === "/conversa") volta = typeof busca.id === "string" && existentes.conversas.has(busca.id);
   else {
-    const doMod = doModulo(existentes.modulos, (modulo) => modulo.rota(pathname, semCompacto));
+    const doMod = doModulo(existentes.modulos, (modulo) => modulo.rota(pathname, busca));
     if (doMod !== undefined && !doMod.existe) sumiu(doMod.modulo);
     volta = doMod?.existe === true;
   }
-  const rota = volta ? rotaParaGuardar(pathname, semCompacto) : "/";
+  const rota = volta ? rotaParaGuardar(pathname, busca) : "/";
 
   const { links, posicao } = guardada.painel.trilha;
   const trilha: Array<string> = [];

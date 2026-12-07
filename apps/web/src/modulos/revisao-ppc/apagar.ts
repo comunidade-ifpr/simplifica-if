@@ -29,7 +29,6 @@ export function textosApagarRevisao(lista: ListaPendencias, lendo: boolean, pode
     ],
     ficaNoComputador: [
       { texto: "Seu arquivo", caminho: lista.arquivoOriginal },
-      { texto: "A cópia comentada", caminho: r.arquivoComentado },
       ...(uma !== undefined
         ? [
             {
@@ -72,7 +71,7 @@ export function textosApagarRevisoes(
       ...(comIa ? ["As conferências com IA, com o que elas guardaram dos PPCs"] : []),
     ],
     ficaNoComputador: [
-      { texto: `Seus ${n} arquivos e as cópias comentadas, nas pastas deles` },
+      { texto: `Seus ${n} arquivos, nas pastas deles` },
       ...(conversas === 0
         ? []
         : [

@@ -1,8 +1,7 @@
 /**
  * "Em andamento", no cabeçalho (`docs/plans/multitarefa.md`, "Em andamento"): o botão que diz o mais
  * urgente ("1 pede permissão", "+2" com outros; `resumoDaBandeja`), ao lado do estado da conexão, abre a
- * bandeja do que está rodando ou espera a pessoa. Na barra da janela compacta (`compacto`), que mal cabe o
- * título, o botão é só o ícone e a contagem, com o resumo inteiro no nome e na dica. Cada item leva à rota
+ * bandeja do que está rodando ou espera a pessoa. Cada item leva à rota
  * dele (a conversa da aba Conversar abre no painel, `useAbrirRota`); as setas passam de um item a outro. O pedido de aprovação de uma conversa em segundo plano vem com
  * o mesmo texto da conversa e com Permitir e Negar, sem trocar de tela.
  *
@@ -20,7 +19,6 @@ import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useAtividades } from "../contexto.tsx";
 import { useAbrirRota } from "../painel/abrirLink.ts";
 import { rotuloAprovacao } from "../conversa/estado.ts";
-import { cn } from "../lib/utils.ts";
 import { DESCRICOES } from "../providers.ts";
 
 /** "há 40 s", "há 3 min", "há 2 h", de `desde` até `agora`. */
@@ -189,7 +187,7 @@ export function AnunciosAtividades() {
   );
 }
 
-export function EmAndamento({ compacto = false }: { readonly compacto?: boolean }) {
+export function EmAndamento() {
   const { atividades } = useAtividades();
   const abrirRota = useAbrirRota();
   const [aberta, setAberta] = useState(false);
@@ -208,36 +206,23 @@ export function EmAndamento({ compacto = false }: { readonly compacto?: boolean 
           <button
             type="button"
             aria-label={`Em andamento: ${falado}`}
-            title={compacto ? `Em andamento: ${falado}` : "Em andamento: o que a IA faz ou espera você"}
+            title="Em andamento: o que a IA faz ou espera você"
             data-em-andamento
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-full border border-border py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground",
-              compacto ? "px-2" : "px-2.5",
-            )}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground"
           />
         }
       >
         <span className="flex size-3.5 shrink-0 items-center justify-center">
           {resumo.situacao === "andamento" ? <Spinner size="xs" /> : <IconeDaSituacao situacao={resumo.situacao} />}
         </span>
-        {compacto ? (
-          <span
-            aria-hidden
-            className={cn("tabular-nums", resumo.situacao === "andamento" ? undefined : "font-medium text-foreground")}
-          >
-            {total}
+        <span aria-hidden className="whitespace-nowrap tabular-nums">
+          {/* O que espera a pessoa se destaca do que só roda. */}
+          <span className={resumo.situacao === "andamento" ? undefined : "font-medium text-foreground"}>
+            {resumo.texto}
           </span>
-        ) : (
-          <span aria-hidden className="whitespace-nowrap tabular-nums">
-            {/* O que espera a pessoa se destaca do que só roda. */}
-            <span className={resumo.situacao === "andamento" ? undefined : "font-medium text-foreground"}>
-              {resumo.texto}
-            </span>
-            {resumo.mais === 0 ? null : <span className="ml-1.5 text-muted-foreground">+{resumo.mais}</span>}
-          </span>
-        )}
+          {resumo.mais === 0 ? null : <span className="ml-1.5 text-muted-foreground">+{resumo.mais}</span>}
+        </span>
       </PopoverTrigger>
-      {/* Na coluna do modo compacto (320 px), a bandeja cabe na janela. */}
       <PopoverContent className="w-[min(24rem,calc(100vw-1rem))] p-2">
         <PopoverTitle className="px-2 pt-1 pb-2 font-semibold text-small">Em andamento</PopoverTitle>
         <ul className="flex flex-col gap-1" aria-label="Em andamento" onKeyDown={aoTeclarNaLista}>

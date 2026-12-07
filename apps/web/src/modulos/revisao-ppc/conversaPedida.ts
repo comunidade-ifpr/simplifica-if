@@ -17,7 +17,7 @@ import { conversasVivas, pedidoDaConversa } from "./conversa.ts";
  * Atende o pedido da URL. Chamado depois do efeito que abre a lista pela URL: lê o estado vivo, que a abertura
  * já passou a "carregando", e não decide pela fase de antes dela.
  */
-export function useConversaPedida(id: string | undefined, conversa: string | undefined, compacto: 1 | undefined): void {
+export function useConversaPedida(id: string | undefined, conversa: string | undefined): void {
   const [estado, revisao] = useRevisao();
   const app = useApp();
   const navegar = useNavigate({ from: "/revisao-ppc" });
@@ -43,8 +43,7 @@ export function useConversaPedida(id: string | undefined, conversa: string | und
       const busca = search as Record<string, unknown>;
       return pathname === "/revisao-ppc" && busca.id === id && busca.conversa === conversa;
     };
-    const tirar = () =>
-      void navegar({ search: { id, ...(compacto === undefined ? {} : { compacto }) }, replace: true });
+    const tirar = () => void navegar({ search: { id }, replace: true });
     const naTelaCheia = () => void navegar({ to: "/conversa", search: { id: conversa }, replace: true });
     const abrirNoPainel = (): boolean => {
       const lista = revisao.obter().lista;
@@ -74,5 +73,5 @@ export function useConversaPedida(id: string | undefined, conversa: string | und
     // `estado.fase` e `estado.lista` são só gatilhos (a lista terminou de abrir, ou falhou): o corpo lê o
     // estado vivo, pelo motivo acima.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [conversa, id, compacto, estado.fase, estado.lista, revisao, app, navegar, roteador]);
+  }, [conversa, id, estado.fase, estado.lista, revisao, app, navegar, roteador]);
 }

@@ -7,9 +7,14 @@
     "modo": "hibrido",
     "justificativa": "Marcos centrais vigentes (DCN da EPT; no integrado, DCNEM, LDB e Lei nº 14.945/2024) entre as citações resolvidas da seção de referências, normas revogadas nela sem a sucessora e as normas da base citadas no texto que faltam nela (a conferir)."
   },
-  "topicos_tematicos": [
-    "referencias_normativas"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "referencias",
+      "legislacao"
+    ],
+    "tema_ui": "base_legal"
+  },
   "ancoras_semanticas": [
     "Referências com vigência normativa observável",
     "Referências, base legal e normas institucionais",

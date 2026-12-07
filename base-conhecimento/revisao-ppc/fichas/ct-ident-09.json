@@ -4,12 +4,20 @@
   "dominio": "identidade",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: modalidade declarada × menções a EaD/AVA."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "identificacao",
+      "formato_oferta"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Modalidade coerente com a narrativa do PPC",
     "Identificação e características da oferta",

@@ -4,12 +4,19 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: organização pedagógica do estágio."
   },
-  "topicos_tematicos": [
-    "estagio"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "estagio_praticas"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Organização pedagógica e orientação do estágio obrigatório",
     "Estágio curricular",

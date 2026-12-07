@@ -54,9 +54,9 @@ export interface ColunasDaMoldura {
 
 /**
  * Mede a `linha` (a lista, a tela e o painel) antes de pintar e a cada mudança de tamanho, e decide as
- * colunas. No modo compacto, não há lista.
+ * colunas.
  */
-export function useColunasDaMoldura(linha: RefObject<HTMLDivElement | null>, compacta: boolean): ColunasDaMoldura {
+export function useColunasDaMoldura(linha: RefObject<HTMLDivElement | null>): ColunasDaMoldura {
   const [painel, controlePainel] = usePainel();
   const { restaurando } = useContinuidade();
   const [medida, setMedida] = useState({ area: 0, janela: 0 });
@@ -78,7 +78,7 @@ export function useColunasDaMoldura(linha: RefObject<HTMLDivElement | null>, com
     },
     { preso: painel.preso, listaRecolhida: painel.listaRecolhida },
   );
-  const decidida = !compacta && colunas.listaAoLado;
+  const decidida = colunas.listaAoLado;
 
   // A forma da lista de antes do ajuste vale até ele terminar; ao terminar, a lista que estava ao lado e não
   // cabe mais passa para por cima, em vez de sumir.
@@ -86,17 +86,17 @@ export function useColunasDaMoldura(linha: RefObject<HTMLDivElement | null>, com
   const [congeladaAntes, setCongeladaAntes] = useState(congelada);
   if (congeladaAntes !== congelada) {
     setCongeladaAntes(congelada);
-    if (!congelada && antes && !decidida && !compacta) {
+    if (!congelada && antes && !decidida) {
       setAbertaPorCima(true);
       setPeloAjuste(true);
     }
   }
   if (!congelada && antes !== decidida) setAntes(decidida);
   const aoLado = (congelada ? antes : decidida) && !restaurando;
-  const porCima = !compacta && !aoLado && abertaPorCima;
+  const porCima = !aoLado && abertaPorCima;
   // A lista que passou a caber ao lado (o painel fechou, a janela cresceu) deixa de estar por cima, para não
   // voltar por cima sozinha quando recolher de novo.
-  if (abertaPorCima && (aoLado || compacta)) setAbertaPorCima(false);
+  if (abertaPorCima && aoLado) setAbertaPorCima(false);
 
   useLayoutEffect(() => {
     const elemento = linha.current;
@@ -114,13 +114,12 @@ export function useColunasDaMoldura(linha: RefObject<HTMLDivElement | null>, com
   const recolhida = painel.listaRecolhida;
   const cabe = colunas.listaCabe;
   const alternar = useCallback(() => {
-    if (compacta) return;
     setPeloAjuste(false);
     if (porCima) setAbertaPorCima(false);
     else if (aoLado) controlePainel.recolherLista(true);
     else if (recolhida && cabe && !restaurando) controlePainel.recolherLista(false);
     else setAbertaPorCima(true);
-  }, [compacta, porCima, aoLado, recolhida, cabe, restaurando, controlePainel]);
+  }, [porCima, aoLado, recolhida, cabe, restaurando, controlePainel]);
   const fecharPorCima = useCallback(() => {
     setAbertaPorCima(false);
     setPeloAjuste(false);

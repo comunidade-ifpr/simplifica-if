@@ -1,7 +1,7 @@
 /**
  * A continuidade no Chromium, com o app inteiro conectado ao `apps/server` de verdade: reabrir o app (desmontar,
  * o que grava como o app fechando, e montar de novo no Início) volta à última rota e ao painel; a rota que não
- * existe mais vai ao Início; o `compacto=1` não volta; a revisão apagada sai da rota e do painel com "Esta
+ * existe mais vai ao Início; a revisão apagada sai da rota e do painel com "Esta
  * revisão foi apagada"; a revisão refeita com outro curso, que o painel segue (sem o falso "foi apagada"); o
  * painel reaberto que não toma o foco; e a rolagem lembrada ao voltar de outra tela.
  */
@@ -102,7 +102,7 @@ it("a rota que não existe mais vai ao Início", async () => {
   await expect.element(page.getByRole("heading", { name: "O que você precisa hoje?" })).toBeVisible();
 });
 
-it("a revisão volta sem o compacto=1; apagada, sai da rota e do painel com “Esta revisão foi apagada”", async () => {
+it("a revisão volta ao reabrir; apagada, sai da rota e do painel com “Esta revisão foi apagada”", async () => {
   ponteDoServidor(servidor, { escolherDocx: async () => servidor.ppc });
   await page.viewport(1280, 900);
   let lista: string;
@@ -114,11 +114,9 @@ it("a revisão volta sem o compacto=1; apagada, sai da rota e do painel com “E
     await revisaoNoResultado(app.contexto.revisao);
     await expect.poll(() => app.roteador.state.location.search.id).toBeTypeOf("string");
     lista = String(app.roteador.state.location.search.id);
-    // O PPC no painel (a trilha guarda o link `ifpr://revisao-ppc/<lista>/…`), e a coluna ao lado do Word.
-    await page.getByRole("button", { name: "Ver PPC" }).click();
+    // O PPC no painel (a trilha guarda o link `ifpr://revisao-ppc/<lista>/…`).
+    await page.getByRole("button", { name: "Abrir PPC ao lado" }).click();
     await expect.element(page.getByRole("article", { name: "PPC em revisão" })).toBeVisible();
-    await page.getByRole("button", { name: "Corrigir no Word" }).click();
-    await expect.poll(() => app.roteador.state.location.search).toMatchObject({ compacto: 1 });
   }
 
   {
@@ -129,7 +127,7 @@ it("a revisão volta sem o compacto=1; apagada, sai da rota e do painel com “E
     expect(
       app.contexto.painel.obter().historico.links.some((link) => link.startsWith(`ifpr://revisao-ppc/${lista}/`)),
     ).toBe(true);
-    await expect.element(page.getByText("PPC de teste.docx", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("main").getByText("PPC de teste.docx", { exact: true })).toBeVisible();
     // A revisão é apagada por fora desta tela (outra janela, um teste): a continuidade só vê ao reabrir.
     await app.contexto.api.chamar((cliente) => cliente["revisaoPpc.apagarLista"]({ lista }));
   }
@@ -156,9 +154,9 @@ it("'Qual é o curso?' com a conversa ao lado e o PPC no Ler: o painel segue a l
     await revisaoNoResultado(app.contexto.revisao);
     await expect.poll(() => app.roteador.state.location.search.id).toBeTypeOf("string");
     const antiga = String(app.roteador.state.location.search.id);
-    await page.getByRole("button", { name: "Ver PPC" }).click();
+    await page.getByRole("button", { name: "Abrir PPC ao lado" }).click();
     await expect.element(page.getByRole("article", { name: "PPC em revisão" })).toBeVisible();
-    await page.getByRole("button", { name: /O AEE aparece como componente/ }).click();
+    await page.getByRole("button", { name: /^Corrigir O AEE aparece como componente/ }).click();
     await page.getByRole("button", { name: "Conversar sobre esta pendência" }).click();
     const aoLado = painelAoLado();
     const caixa = aoLado.getByRole("textbox", { name: "Pergunta à IA" });

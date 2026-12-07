@@ -25,6 +25,8 @@ interface NoHast {
 /** Anotação clicável numa linha do documento (ex.: pendência da revisão no PPC em Markdown). */
 export interface AnotacaoLinha {
   readonly id: string;
+  /** Identificador lógico da pendência quando várias marcações apontam a mesma (ex.: pontas transversais). */
+  readonly chave?: string;
   readonly linhaInicio: number;
   readonly linhaFim: number;
   /** Texto curto exibido junto ao trecho destacado (ex.: código da ficha "CT-IDENT-05"). */
@@ -314,12 +316,14 @@ export function aplicar(arvore: NoHast, opcoes: OpcoesDispositivos): void {
         : [];
       classesAtuais.push("anotacao-bloco", `anotacao-${tomMaisForte}`);
       if (algumaAtiva) classesAtuais.push("anotacao-ativa");
+      const chaveDe = (a: AnotacaoLinha) => a.chave ?? a.id;
+      const chavesUnicas = [...new Set(lista.map(chaveDe))];
       if (lista.length === 1) {
         const unica = lista[0]!;
         destino.properties = {
           ...destino.properties,
           className: classesAtuais,
-          "data-anotacao-unica": unica.id,
+          "data-anotacao-unica": chaveDe(unica),
           title: unica.rotulo,
         };
         if (unica.etiqueta !== undefined) {
@@ -331,12 +335,16 @@ export function aplicar(arvore: NoHast, opcoes: OpcoesDispositivos): void {
           ];
         }
       } else {
-        const ativaAtual = lista.find((a) => a.ativa)?.id ?? "";
+        const ativaAtual = (() => {
+          const a = lista.find((item) => item.ativa);
+          return a === undefined ? "" : chaveDe(a);
+        })();
         destino.properties = {
           ...destino.properties,
           className: classesAtuais,
-          "data-anotacoes": lista.map((a) => a.id).join("\n"),
-          "data-anotacao-ativa": ativaAtual,
+          ...(chavesUnicas.length === 1
+            ? { "data-anotacao-unica": chavesUnicas[0]! }
+            : { "data-anotacoes": chavesUnicas.join("\n"), "data-anotacao-ativa": ativaAtual }),
           title: lista.map((a, i) => `${i + 1}. ${a.rotulo}`).join("\n"),
         };
         const marcadores = lista.map((a, i) => criarMarcador(a, i));

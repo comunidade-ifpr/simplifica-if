@@ -1,7 +1,7 @@
 /**
  * O que as telas recebem do app: a `Api` (a conexão com o servidor), as conversas (`GerenteConversas`, um
  * controle por conversa, e `RecargaConversas`, o pedido de recarregar a lista delas), o que está rodando ou espera a pessoa (`ControleAtividades`), o painel do app
- * (`ControlePainel`), a continuidade (`ControleContinuidade`), o modo compacto da janela (`ControleJanelaCompacta`), o estado de longa duração de cada módulo (a
+ * (`ControlePainel`), a continuidade (`ControleContinuidade`), o estado de longa duração de cada módulo (a
  * revisão de PPC corrente, `ControleRevisao`, lida pelo `useRevisao` do módulo), o que um módulo diz de um
  * link que não é da base (`pedidoDoLink`: o `ifpr://revisao-ppc/…` vira a ficha do PPC em revisão) e o que ele
  * faz com a conversa ao lado que abriu (`origens`: a revisão prepara cada mensagem) e os trabalhos dos
@@ -16,7 +16,6 @@ import type { EstadoConexao } from "./conexao/Conexao.ts";
 import type { ControleConversa } from "./conversa/ControleConversa.ts";
 import type { EstadoConversa } from "./conversa/estado.ts";
 import type { GerenteConversas } from "./conversa/GerenteConversas.ts";
-import type { ControleJanelaCompacta, EstadoJanelaCompacta } from "./janela-compacta.ts";
 import type { ControlePainel, EstadoPainel, OrigensConversa, PedidoConversa } from "./painel/ControlePainel.ts";
 import type { ControleRevisao } from "./modulos/revisao-ppc/ControleRevisao.ts";
 import type { TrabalhosDosModulos } from "./trabalhos/itens.ts";
@@ -31,8 +30,6 @@ export interface ContextoApp {
   readonly painel: ControlePainel;
   /** Voltar onde se estava ao reabrir o app. */
   readonly continuidade: ControleContinuidade;
-  /** O modo compacto da janela (só no desktop). */
-  readonly janela: ControleJanelaCompacta;
   /** O pedido de conversa de um link que um módulo conhece (o PPC em revisão), ou nada (o da base). */
   readonly pedidoDoLink: (link: string) => PedidoConversa | undefined;
   /** A preparação das mensagens da conversa ao lado que um módulo abriu, e o aviso da caixa. */
@@ -97,12 +94,6 @@ export function useEstadoConversa(controle: ControleConversa): EstadoConversa {
 export function useAtividades(): EstadoAtividades {
   const { atividades } = useApp();
   return useSyncExternalStore(atividades.observar, atividades.obter);
-}
-
-/** O modo compacto da janela, que redesenha ao ligar, desligar e mexer no alfinete. */
-export function useJanelaCompacta(): readonly [EstadoJanelaCompacta, ControleJanelaCompacta] {
-  const { janela } = useApp();
-  return [useSyncExternalStore(janela.observar, janela.obter), janela] as const;
 }
 
 /** A continuidade (se ainda decide para onde voltar, e os avisos do que não voltou). */

@@ -4,13 +4,21 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: formato declarado e CH não presencial da matriz × limites das DCN."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta",
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "formato_oferta",
+      "carga_horaria"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Formato de oferta e carga horária não presencial",
     "formato de oferta",

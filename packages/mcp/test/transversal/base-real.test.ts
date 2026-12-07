@@ -62,7 +62,7 @@ describe.skipIf(!SMOKE)("as ferramentas na base real", () => {
 
     it.effect("pacote_revisao_ppc: dentro do teto, e o mesmo PPC pela base e pelo arquivo dá o mesmo contexto", () =>
       Effect.gen(function* () {
-        for (const tarefa of ["CT-CURR-12", "estagio", "todas"]) {
+        for (const tarefa of ["CT-CURR-12", "estagio_tfc", "todas"]) {
           const { texto } = yield* chamar(pacoteRevisaoPpc, { tarefa, ppc: PPC });
           expect(texto.length, tarefa).toBeLessThanOrEqual(TETO_PACOTE_REVISAO_PPC);
         }

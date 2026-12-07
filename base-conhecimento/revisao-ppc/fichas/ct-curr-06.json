@@ -4,12 +4,19 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: contagem de básica/complementar por componente no ementário."
   },
-  "topicos_tematicos": [
-    "ementario_bibliografias"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "ementas"
+    ],
+    "estruturas": [
+      "indice_ementario"
+    ],
+    "tema_ui": "ementario"
+  },
   "ancoras_semanticas": [
     "Bibliografia básica e complementar minimamente suficiente",
     "Ementário, bibliografias e conteúdos",

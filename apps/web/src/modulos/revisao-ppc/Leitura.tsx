@@ -1,11 +1,12 @@
 /**
  * O resultado da revisão: o que corrigir primeiro e quanto do PPC já foi lido. De cima para baixo, a volta
- * ao Catálogo de tarefas, o cabeçalho do documento (com "Corrigir no Word", a única ação principal da tela,
- * "Ver PPC" e "Conversas desta revisão"), o acompanhamento no Word (com a revisão acompanhando um arquivo),
- * a frase-resultado (que conta pendências) com a régua (que conta critérios), a faixa da IA numa linha
- * (enquanto ela não leu tudo) e a lista em duas colunas: os temas à esquerda e, à direita, o bloqueio do
- * curso (quando o CNCT não reconheceu o curso) e as pendências, uma aberta por vez. As ressalvas ficam
- * juntas em "Sobre esta revisão", no pé da coluna de temas. A 1366 × 768, a lista começa na primeira tela.
+ * ao Catálogo de tarefas, o cabeçalho do documento (com "Abrir PPC ao lado", a ação principal da tela, e
+ * "Conversas desta revisão"), a frase-resultado (que conta pendências) com a régua (que conta critérios), a
+ * faixa da IA numa linha (enquanto ela não leu tudo), o convite discreto para reconferir com a IA os pontos
+ * marcados como feitos sobre o texto importado e a lista em duas colunas: os temas à esquerda (separando
+ * "Por seção do PPC" e "Cruzamentos") e, à direita, o bloqueio do curso (quando o CNCT não reconheceu o
+ * curso) e as pendências, uma aberta por vez. As ressalvas ficam juntas em "Sobre esta revisão", no pé da
+ * coluna de temas. A 1366 × 768, a lista começa na primeira tela.
  *
  * O estado da revisão e da leitura com IA fica em `ControleRevisao` (`useRevisao`); aqui ficam só
  * controles locais efêmeros (diálogo de apagar e campo de caminho no modo navegador). Os links (a norma de
@@ -18,7 +19,7 @@
  */
 import type { ModeloProvider, Provider } from "@simplifica-if/contratos-app";
 import { DIAS_LISTA, type ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import { CheckCircle2Icon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
+import { CheckCircle2Icon, GitCompareArrowsIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
 import { use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DialogoApagar } from "../../apagar/DialogoApagar.tsx";
 import type { NotaApagar } from "../../apagar/textos.ts";
@@ -31,31 +32,31 @@ import { Segmented } from "../../components/ui/segmented.tsx";
 import { Spinner } from "../../components/ui/spinner.tsx";
 import { TooltipProvider } from "../../components/ui/tooltip.tsx";
 import { useApi, useApp } from "../../contexto.tsx";
-import { useModelos } from "../../tarefas/modelos.ts";
-import { useAbrirLink } from "../../painel/abrirLink.ts";
 import { ContextoMemoria, useCarga } from "../../leitor/carga.ts";
-import { useFocoNaPendencia, useRevisao, useRevisaoNaTela } from "./contexto.ts";
 import { dataCurta } from "../../lib/formato.ts";
+import { nomeDoArquivo, plural } from "../../lib/texto.ts";
+import { useAbrirLink } from "../../painel/abrirLink.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
+import { useModelos } from "../../tarefas/modelos.ts";
 import { cn } from "~/lib/utils";
-import { obterArquivo } from "./arquivo.ts";
+import { textosApagarRevisao } from "./apagar.ts";
 import { chaveDaRolagem, depoisDeApagarRevisao } from "./apagarRevisao.ts";
-import { Acompanhamento } from "./Acompanhamento.tsx";
 import { BloqueioCurso } from "./BloqueioCurso.tsx";
 import { CabecalhoDocumento } from "./CabecalhoDocumento.tsx";
+import { useFocoNaPendencia, useRevisao, useRevisaoNaTela } from "./contexto.ts";
 import { lendoComIa } from "./ControleRevisao.ts";
 import { ConversasDaRevisao } from "./ConversasDaRevisao.tsx";
-import { ConclusaoIa, FaixaIa } from "./FaixaIa.tsx";
 import { VoltaAoCatalogo } from "./Entrada.tsx";
+import { ConclusaoIa, FaixaIa } from "./FaixaIa.tsx";
+import { textoEstimativaAcao } from "./ia.ts";
 import { LinhaPendencia } from "./LinhaPendencia.tsx";
-import type { ResultadoLigar } from "../../janela-compacta.ts";
-import { DICA_TECLADO, teclasDaLista } from "./teclado.ts";
 import {
   agruparPorSecao,
   contagens,
   correspondeBusca,
   descreverCurso,
   doBloqueio,
+  feitasDaIa,
   fraseResultado,
   gravidadeDe,
   idDaLinha,
@@ -72,11 +73,11 @@ import {
   type TipoOrdenacao,
   versaoDoPpc,
 } from "./lista.ts";
-import { nomeDoArquivo, plural } from "../../lib/texto.ts";
-import { textosApagarRevisao } from "./apagar.ts";
 import { NavTemas, ProgressoFeitas, SeletorTema } from "./NavTemas.tsx";
 import { ReguaCriterios } from "./ReguaCriterios.tsx";
 import { nomeArquivoRelatorio, relatorioRevisaoMarkdown } from "./relatorio.ts";
+import { DICA_TECLADO, teclasDaLista } from "./teclado.ts";
+import { obterArquivo } from "./arquivo.ts";
 
 type FiltroLista = "todas" | "corrigir" | "conferir" | "feitas";
 
@@ -103,14 +104,88 @@ function baixarRelatorioMarkdown(
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Faixa discreta oferecida quando há pendências da IA marcadas como "Feito" (em especial após importar nova
+ * versão do PPC): permite reconferir todas em lote sobre o Markdown já importado na lista.
+ */
+function FaixaReconferirIa({ chaves }: { readonly chaves: ReadonlyArray<string> }) {
+  const [estado, revisao] = useRevisao();
+  const [estimativa, setEstimativa] = useState<string | undefined>(undefined);
+  const vez = useRef(0);
+
+  const fechar = () => {
+    vez.current += 1;
+    setEstimativa(undefined);
+  };
+
+  const pedirEstimativa = () => {
+    const minha = (vez.current += 1);
+    const naVez = (texto: string) => {
+      if (vez.current === minha) setEstimativa(texto);
+    };
+    setEstimativa("");
+    void Promise.all(chaves.map((chave) => revisao.estimarAcao(chave, "revisarDeNovo")))
+      .then((todas) =>
+        naVez(
+          textoEstimativaAcao({
+            provider: todas[0]!.provider,
+            tokensEntrada: todas.reduce((t, e) => t + e.tokensEntrada, 0),
+            tokensSaida: todas.reduce((t, e) => t + e.tokensSaida, 0),
+            segundos: todas.reduce((t, e) => t + e.segundos, 0),
+            custoUsd: todas.some((e) => e.custoUsd === null) ? null : todas.reduce((t, e) => t + (e.custoUsd ?? 0), 0),
+          }),
+        ),
+      )
+      .catch(() => naVez(""));
+  };
+
+  return (
+    <section
+      aria-label="Reconferir pontos com a IA"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5"
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className="text-small">
+          {plural(chaves.length, "ponto da conferência com IA marcado", "pontos da conferência com IA marcados")} como
+          feito. A IA pode reconferir {chaves.length === 1 ? "este ponto" : "estes pontos"} no texto atual do PPC.
+        </p>
+        {estimativa === undefined ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            disabled={estado.reconferindoIa}
+            onClick={pedirEstimativa}
+          >
+            <SparklesIcon /> Reconferir com a IA
+          </Button>
+        ) : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <span className="text-muted-foreground text-small">Um por vez, sobre o texto atual. {estimativa}</span>
+            <Button
+              size="sm"
+              disabled={estado.reconferindoIa}
+              onClick={() => void revisao.reconferirComIa(chaves).then(fechar)}
+            >
+              {estado.reconferindoIa ? <Spinner /> : null}{" "}
+              {chaves.length === 1 ? "Reconferir" : `Reconferir os ${chaves.length}`}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={estado.reconferindoIa} onClick={fechar}>
+              Cancelar
+            </Button>
+          </div>
+        )}
+      </div>
+      {estado.erroReconferirIa === undefined ? null : <AvisoErro erro={estado.erroReconferirIa} />}
+    </section>
+  );
+}
+
 export function Leitura({
   aoSair,
-  aoCompactar,
 }: {
   /** Volta à entrada ("Revisar outro arquivo", depois de apagar). */
   readonly aoSair: () => void;
-  /** Liga a janela compacta, com o arquivo já aberto no Word; só no desktop. */
-  readonly aoCompactar: (() => Promise<ResultadoLigar>) | undefined;
 }) {
   const [estado, revisao] = useRevisao();
   const ponte = ponteDesktop();
@@ -119,8 +194,6 @@ export function Leitura({
   const abrirLink = useAbrirLink();
   const memoria = use(ContextoMemoria);
   const apagou = useRef(false);
-  const [compactando, setCompactando] = useState(false);
-  const [naoCompactou, setNaoCompactou] = useState(false);
   const [filtro, setFiltro] = useState<FiltroLista>("todas");
   const [ordenacao, setOrdenacao] = useState<TipoOrdenacao>("prioridade");
   const [busca, setBusca] = useState("");
@@ -141,7 +214,7 @@ export function Leitura({
   const app = useApp();
   const api = useApi();
   useRevisaoNaTela();
-  useFocoNaPendencia("pendencia");
+  useFocoNaPendencia();
 
   // Carrega os modelos uma vez no nível da tela para tooltips e relatório exportado.
   const modelosClaude = useModelos("claude");
@@ -165,11 +238,13 @@ export function Leitura({
   );
   const posicoesNoDocumento = useMemo(() => {
     if (chaveDoc === null || docCarga.fase !== "lido" || docCarga.valor === null) return undefined;
+    const linhaPorAncora = new Map(docCarga.valor.ancoras.map((a) => [a.id, a.linha_inicio] as const));
     const mapa = new Map<string, number>();
-    for (const a of docCarga.valor.ancoras) {
-      if (a.tipo === "pendencia" && a.id.startsWith("p-")) {
-        mapa.set(a.id.slice(2), a.linha_inicio);
-      }
+    for (const m of docCarga.valor.marcacoes) {
+      const linha = linhaPorAncora.get(m.id);
+      if (linha === undefined) continue;
+      const anterior = mapa.get(m.chave);
+      if (anterior === undefined || linha < anterior) mapa.set(m.chave, linha);
     }
     return mapa;
   }, [chaveDoc, docCarga]);
@@ -262,26 +337,6 @@ export function Leitura({
     if (obtido !== undefined && "arquivo" in obtido) void revisao.enviarCorrigida(obtido.arquivo);
   };
 
-  // "Acompanhar no Word" no desktop: o arquivo acompanhado abre no Word (a cópia comentada, na primeira vez),
-  // e a revisão vira a coluna ao lado dele.
-  // O botão espera tudo (o Word e a janela, que pode estar saindo da tela cheia), sem aceitar outro clique.
-  const acompanharAoLado = async (compactar: () => Promise<ResultadoLigar>) => {
-    setCompactando(true);
-    setNaoCompactou(false);
-    try {
-      const aberto = lista.arquivoAcompanhado === null ? await revisao.acompanharNoWord() : await revisao.abrirNoWord();
-      if (aberto && (await compactar()) === "recusada") setNaoCompactou(true);
-    } finally {
-      setCompactando(false);
-    }
-  };
-
-  const acompanharOutro = async () => {
-    if (ponte === undefined) return;
-    const obtido = await obterArquivo(ponte.escolherDocx);
-    if (obtido !== undefined && "arquivo" in obtido) void revisao.acompanharNoWord(obtido.arquivo);
-  };
-
   const exportar = async () => {
     const csv = await revisao.exportarDiscordancias();
     if (csv === undefined) return;
@@ -332,8 +387,10 @@ export function Leitura({
   const linhas = ordenar(filtradas, ordenacao, posicoesNoDocumento);
   const gruposSecao = ordenacao === "documento" ? agruparPorSecao(linhas) : null;
   const versaoPpc = versaoDoPpc(lista);
+  const linkPpcBase = linkDoPpc(lista.id, versaoPpc);
   const temaAtual = temas.find((t) => t.ordem === estado.tema);
   const bloqueio = doBloqueio(lista);
+  const feitasIa = feitasDaIa(lista);
   const discordancias = lista.pendencias.some(
     (v) => v.pendencia.origem === "codigo" && v.historico.some((e) => e.acao === "contestar"),
   );
@@ -349,8 +406,8 @@ export function Leitura({
           : `A régua tem os ${r.totalCriterios} critérios da revisão: ${r.conferidos} conferidos pelo app e ${r.conferidosIa} pela IA, com cada trecho e cada norma citados conferidos pelo app.${r.paraConferirIa ? ` ${plural(r.paraConferirIa, "ficou", "ficaram")} para você conferir.` : ""}${r.leituraIa === "parcial" ? ` A conferência com IA ainda não passou por ${plural(naoLidos(r), "critério", "critérios")}.` : ""}`}
       </p>
       <p>
-        Seu arquivo não é alterado: os comentários vão para uma cópia, “{nomeDoArquivo(r.arquivoComentado)}”, na mesma
-        pasta.
+        Seu arquivo não é alterado: edite o PPC no editor que preferir e importe a nova versão nesta mesma revisão para
+        reconferir os pontos.
       </p>
       <p>
         O app guarda neste computador o texto do PPC e o que você escrever ao discordar, até você apagar esta revisão ou
@@ -380,38 +437,16 @@ export function Leitura({
           curso={descreverCurso(r.curso)}
           conversas={<ConversasDaRevisao />}
           acoes={{
-            aoAbrirAoLado: () => abrirLink(linkDoPpc(lista.id, versaoPpc), "painel"),
-            aoAbrirNoWord: () => void revisao.abrirNoWord(),
+            aoAbrirAoLado: () => abrirLink(linkPpcBase, "painel"),
             aoExportarRelatorio: exportarRelatorio,
-            abrindo: estado.abrindoWord,
-            aoAcompanhar:
-              aoCompactar !== undefined
-                ? () => void acompanharAoLado(aoCompactar)
-                : lista.arquivoAcompanhado === null
-                  ? () => void revisao.acompanharNoWord()
-                  : undefined,
-            acompanharAoLado: aoCompactar !== undefined,
-            acompanhando: estado.acompanhamento.abrindo || compactando,
-            aoAcompanharOutro: ponte === undefined ? undefined : () => void acompanharOutro(),
-            aoMostrarNaPasta: ponte === undefined ? undefined : () => void revisao.mostrarNaPasta(ponte.mostrarNaPasta),
-            // Com a leitura com IA em andamento, a versão corrigida espera a pausa (o servidor recusa).
+            // Com a leitura com IA em andamento, a importação de nova versão espera a pausa (o servidor recusa).
             aoEnviarCorrigida: lendoAgora ? undefined : () => void escolherCorrigida(),
             aoExportar: discordancias ? () => void exportar() : undefined,
             aoRevisarOutro: aoSair,
             aoApagar: () => setConfirmarApagar(true),
           }}
         />
-        {naoCompactou ? (
-          <p role="alert" className="text-small">
-            A janela não virou a coluna ao lado do Word: saia da tela cheia e clique em “Corrigir no Word” de novo.
-          </p>
-        ) : null}
-        {estado.caminhoCopia === null ? null : (
-          <p className="break-all text-muted-foreground text-small">Cópia comentada gravada em {estado.caminhoCopia}</p>
-        )}
       </header>
-
-      <Acompanhamento key={lista.id} />
 
       <DialogoApagar
         aberto={confirmarApagar}
@@ -428,7 +463,7 @@ export function Leitura({
 
       {pedirCaminho ? (
         <form
-          aria-label="Conferir a versão corrigida nesta revisão"
+          aria-label="Importar nova versão do PPC"
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
@@ -442,12 +477,12 @@ export function Leitura({
           <Input
             nativeInput
             name="caminho"
-            aria-label="Caminho da versão corrigida (.docx)"
+            aria-label="Caminho da nova versão do PPC (.docx)"
             placeholder="/Users/voce/Documents/PPC corrigido.docx"
             className="max-w-md"
           />
           <Button type="submit" variant="outline">
-            Conferir
+            Importar
           </Button>
           <Button type="button" variant="ghost" onClick={() => setPedirCaminho(false)}>
             Cancelar
@@ -470,16 +505,19 @@ export function Leitura({
 
       {estado.enviandoCorrigida ? (
         <p role="status" className="flex items-center gap-2 text-body">
-          <Spinner /> Conferindo a versão corrigida…
+          <Spinner /> Importando e conferindo a nova versão do PPC…
         </p>
       ) : null}
       {estado.aviso === null ? null : (
-        <ConclusaoIa texto={`Versão corrigida: ${estado.aviso}`} aoFechar={() => revisao.fecharAviso()} />
+        <ConclusaoIa texto={`Nova versão importada: ${estado.aviso}`} aoFechar={() => revisao.fecharAviso()} />
       )}
       {estado.conclusao === null ? null : (
         <ConclusaoIa texto={estado.conclusao} aoFechar={() => revisao.fecharConclusao()} />
       )}
       {r.leituraIa !== "completa" ? <FaixaIa key={lista.id} faltam={naoLidos(r)} /> : null}
+      {feitasIa.length > 0 && !lendoAgora ? (
+        <FaixaReconferirIa key={`${lista.id}:${feitasIa.length}`} chaves={feitasIa.map((v) => v.chave)} />
+      ) : null}
       {estado.erro === undefined ? null : <AvisoErro erro={estado.erro} />}
       {estado.erro === undefined || estado.origemArquivoDeNovo !== "lista" || ponte === undefined ? null : (
         <Button variant="outline" className="self-start" onClick={() => void revisao.escolherArquivoDeNovo()}>
@@ -551,7 +589,7 @@ export function Leitura({
                     Todas as pendências desta lista foram resolvidas!
                   </p>
                   <p className="text-muted-foreground text-small">
-                    Ótimo trabalho. Lembre-se de que esta é uma revisão prévia: confira a cópia no Word antes de enviar
+                    Ótimo trabalho. Lembre-se de que esta é uma revisão prévia: revise o documento final antes de enviar
                     à PROENS.
                   </p>
                 </div>
@@ -636,7 +674,12 @@ export function Leitura({
                   {gruposSecao.map((grupo) => (
                     <section key={grupo.secao} aria-label={grupo.secao} className="flex flex-col">
                       <h3 className="flex items-baseline justify-between gap-2 pb-1.5 font-semibold text-muted-foreground text-small">
-                        <span className="min-w-0 truncate">{grupo.secao}</span>
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          {grupo.transversal ? (
+                            <GitCompareArrowsIcon aria-hidden className="size-3.5 shrink-0" />
+                          ) : null}
+                          <span className="truncate">{grupo.secao}</span>
+                        </span>
                         <span className="shrink-0 text-micro tabular-nums">{grupo.itens.length}</span>
                       </h3>
                       <ul
@@ -656,7 +699,7 @@ export function Leitura({
                               viva={v}
                               modelosPorProvider={modelosPorProvider}
                               aoAbrirLink={abrirLink}
-                              linkNoPpc={`${linkDoPpc(lista.id, versaoPpc)}#p-${v.chave}`}
+                              linkPpc={linkPpcBase}
                             />
                           </li>
                         ))}
@@ -682,7 +725,7 @@ export function Leitura({
                         viva={v}
                         modelosPorProvider={modelosPorProvider}
                         aoAbrirLink={abrirLink}
-                        linkNoPpc={`${linkDoPpc(lista.id, versaoPpc)}#p-${v.chave}`}
+                        linkPpc={linkPpcBase}
                       />
                     </li>
                   ))}

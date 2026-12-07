@@ -4,12 +4,17 @@
   "dominio": "curriculo",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: aplicabilidade e trecho de certificação de conhecimentos."
   },
-  "topicos_tematicos": [
-    "aproveitamento_certificacao_tfc"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "aproveitamento_estudos",
+      "certificados_diplomas"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Certificação de conhecimentos anteriores tratada, quando aplicável",
     "Aproveitamento, certificação intermediária e trabalho final",

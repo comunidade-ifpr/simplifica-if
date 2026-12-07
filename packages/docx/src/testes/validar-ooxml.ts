@@ -11,14 +11,12 @@
  *     hiperlink com `r:id` sem relação impede o Word de abrir o documento;
  *   - XML bem formado, todo prefixo usado declarado, `mc:Ignorable` e `mc:Choice/@Requires` só com
  *     prefixos declarados, `mc:AlternateContent` com `mc:Choice` antes do `mc:Fallback`;
- *   - o corpo, cada célula (`w:tc`), cada caixa de texto, comentário, cabeçalho e rodapé terminam num
+ *   - o corpo, cada célula (`w:tc`), cada caixa de texto, cabeçalho e rodapé terminam num
  *     parágrafo (nunca numa tabela), e o `w:sectPr` do corpo é o último filho;
  *   - toda tabela tem `w:tblPr` e `w:tblGrid` com colunas que bastam para as linhas, e toda linha tem
- *     célula; caixa de texto não contém caixa de texto. A falta de `w:tblGrid` o Word tolera (as
- *     amostras 1 a 3 da revisão prévia abriram sem ela), mas o esquema a exige e o Word sempre a grava:
- *     fica como regra para que os sintéticos se pareçam com o que circula;
- *   - comentários: ids únicos, cada comentário com uma referência (`w:commentReference`) e, se tiver
- *     intervalo, início antes do fim; nenhuma marca sem comentário;
+ *     célula; caixa de texto não contém caixa de texto. A falta de `w:tblGrid` o Word tolera, mas o
+ *     esquema a exige e o Word sempre a grava: fica como regra para que os sintéticos se pareçam com
+ *     o que circula;
  *   - `wp:docPr/@id` único no documento (fora do conteúdo de reserva, `mc:Fallback`).
  *
  * Fica em `src/testes/` para que os testes de outros pacotes o importem; não é usado em produção.
@@ -31,7 +29,6 @@ import { analisarXml, atributo, descendentes, filho, filhos, filhosElementos } f
 const NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const NS_MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 const TIPO_DOCUMENTO = `${NS_R}/officeDocument`;
-const TIPO_COMENTARIOS = `${NS_R}/comments`;
 
 type Relacao = { id: string; tipo: string; alvo: string; externa: boolean };
 
@@ -181,8 +178,8 @@ function problemasDeConteudo(parte: string, raiz: Element): string[] {
     if (secao >= 0 && secao !== filhos.length - 1) problemas.push(`${parte}: w:sectPr do corpo não é o último filho`);
   }
   if (raiz.name === "w:hdr" || raiz.name === "w:ftr") terminaEmParagrafo(raiz, raiz.name);
-  // Só nas partes de comentários e notas: em `settings.xml`, `w:footnote` é uma referência vazia.
-  const notas = { "w:comments": "w:comment", "w:footnotes": "w:footnote", "w:endnotes": "w:endnote" }[raiz.name];
+  // Só nas partes de notas: em `settings.xml`, `w:footnote` é uma referência vazia.
+  const notas = { "w:footnotes": "w:footnote", "w:endnotes": "w:endnote" }[raiz.name];
   if (notas) for (const item of filhos(raiz, notas)) terminaEmParagrafo(item, `${notas} ${atributo(item, "w:id")}`);
   descendentes(raiz, "w:tbl").forEach((tabela, indice) => {
     const onde = `a tabela ${indice + 1}`;
@@ -306,63 +303,6 @@ export function problemasOoxml(bytes: Uint8Array): string[] {
       if (vistos.has(id)) problemas.push(`${partePrincipal}: wp:docPr id="${id}" repetido`);
       vistos.add(id);
     }
-    problemas.push(
-      ...problemasDeComentarios(partePrincipal, documento, relacoes, (alvo) => (partes[alvo] ? texto(alvo) : null)),
-    );
   }
-  return problemas;
-}
-
-function problemasDeComentarios(
-  partePrincipal: string,
-  documento: Element,
-  relacoes: Map<string, Map<string, Relacao>>,
-  ler: (parte: string) => string | null,
-): string[] {
-  const problemas: string[] = [];
-  // Marcas na ordem do documento: início, fim e referência de cada id.
-  const marcas = new Map<string, { inicio: number[]; fim: number[]; referencia: number[] }>();
-  let posicao = 0;
-  const visitar = (elemento: Element) => {
-    posicao += 1;
-    const tipo =
-      elemento.name === "w:commentRangeStart"
-        ? "inicio"
-        : elemento.name === "w:commentRangeEnd"
-          ? "fim"
-          : elemento.name === "w:commentReference"
-            ? "referencia"
-            : null;
-    if (tipo) {
-      const id = atributo(elemento, "w:id") ?? "";
-      if (!marcas.has(id)) marcas.set(id, { inicio: [], fim: [], referencia: [] });
-      marcas.get(id)![tipo].push(posicao);
-    }
-    for (const item of filhosElementos(elemento)) visitar(item);
-  };
-  visitar(documento);
-  const relacao = [...(relacoes.get(partePrincipal)?.values() ?? [])].find((item) => item.tipo === TIPO_COMENTARIOS);
-  const parte = relacao ? resolverAlvo(partePrincipal, relacao.alvo) : null;
-  const xml = parte ? ler(parte) : null;
-  const ids: string[] = [];
-  if (xml) {
-    const raiz = analisarXml(xml, parte!);
-    for (const comentario of raiz ? filhos(raiz, "w:comment") : []) ids.push(atributo(comentario, "w:id") ?? "");
-  }
-  const unicos = new Set(ids);
-  if (unicos.size !== ids.length) problemas.push(`${parte}: ids de comentário repetidos`);
-  for (const [id, marca] of marcas) {
-    if (!unicos.has(id)) problemas.push(`${partePrincipal}: marca do comentário ${id}, que não existe`);
-    if (marca.referencia.length !== 1)
-      problemas.push(
-        `${partePrincipal}: comentário ${id} com ${marca.referencia.length} referências (w:commentReference)`,
-      );
-    if (marca.inicio.length > 1 || marca.fim.length > 1 || marca.inicio.length !== marca.fim.length)
-      problemas.push(`${partePrincipal}: comentário ${id} com intervalo incompleto ou repetido`);
-    else if (marca.inicio.length && marca.inicio[0]! > marca.fim[0]!)
-      problemas.push(`${partePrincipal}: comentário ${id} com o fim do intervalo antes do início`);
-  }
-  for (const id of unicos)
-    if (!marcas.has(id)) problemas.push(`${parte}: comentário ${id} sem referência no documento`);
   return problemas;
 }

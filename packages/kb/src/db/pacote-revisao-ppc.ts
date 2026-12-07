@@ -17,8 +17,9 @@
  * - as regras de transição (tabela `transicoes`) das normas das fichas e das citadas como
  *   fundamento pelo PPC, com a situação no dia da vigência e o texto do dispositivo que as
  *   estabelece;
- * - as seções do PPC dos tópicos das fichas (`dados/topicos-secoes.yaml`), mais as que a busca
- *   pelas `consultas` das fichas achar, com o texto integral e as linhas;
+ * - as seções do PPC declaradas no `escopo` das fichas (`escopo.secoes` nas locais e `escopo.pontas`
+ *   nas transversais, incluindo seções mistas concepção+metodologia), com fallback controlado pelas
+ *   `consultas` quando o tipo de seção não existir no PPC, com o texto integral e as linhas;
  * - os fatos do PPC e o cruzamento com o SUAP.
  *
  * O léxico, os tópicos e a data de referência vêm de `FontesNormativas` (do banco ou dos arquivos,
@@ -34,7 +35,7 @@ import type { Sinonimos } from "../busca/sinonimos.ts";
 import * as FontesNormativas from "../FontesNormativas.ts";
 import { PpcNaoEncontrado, TarefaNaoReconhecida } from "../pacote-revisao-ppc-erros.ts";
 import { extrairFatosPpc, type FatoPpc } from "../fatos/ppc.ts";
-import { palavrasDeCampi, type SecaoPpc, segmentarPpc } from "../ppcs/secoes.ts";
+import { ehSecaoMistaConcepcaoMetodologia, palavrasDeCampi, type SecaoPpc, segmentarPpc } from "../ppcs/secoes.ts";
 import type { TopicosSecoes } from "../ppcs/topicos.ts";
 import { compararTexto } from "../texto.ts";
 import { idCnct, idPpc, parametrosPpc, SQL_PPC } from "./chaves.ts";
@@ -262,7 +263,7 @@ export interface MarcoDoPacote {
   citacoes_no_ppc: CitacaoPpc[];
 }
 
-/** Seção do PPC no pacote, com o texto integral e por que entrou (`topico:<id>`, `busca:<ficha>:<consulta>`). */
+/** Seção do PPC no pacote, com o texto integral e por que entrou (`escopo:<tipo>`, `busca:<ficha>:<consulta>`). */
 export interface SecaoDoPacote {
   id: string;
   tipo: string;
@@ -472,29 +473,79 @@ interface OpcoesSecoes {
   buscasPorFicha?: number;
 }
 
+/** Escopo de seções declarado numa ficha (`escopo.secoes` local ou `escopo.pontas` transversal). */
+function escopoDaFicha(
+  ficha: FichaPacote,
+):
+  | { readonly tipo: "local"; readonly tipos: string[] }
+  | { readonly tipo: "transversal"; readonly tipos: string[] }
+  | null {
+  const escopo = ficha.escopo;
+  if (typeof escopo !== "object" || escopo === null || Array.isArray(escopo)) return null;
+  const obj = escopo as Record<string, unknown>;
+  if (obj.tipo === "local") return { tipo: "local", tipos: textos(obj.secoes) };
+  if (obj.tipo === "transversal") return { tipo: "transversal", tipos: textos(obj.pontas) };
+  return null;
+}
+
 /**
- * Seções do PPC para as fichas: as dos tipos mapeados para os tópicos das fichas
- * (`dados/topicos-secoes.yaml`), mais, por consulta de cada ficha, a melhor seção com todos os
- * termos (AND); em ordem do documento. O `SqlClient` do ambiente é o `kb.sqlite` (PPC da base) ou
- * o banco em memória de `abrirPpcAvulso` (PPC fora da base): as consultas são as mesmas.
+ * Seções do PPC para as fichas: busca diretamente os tipos declarados em `ficha.escopo.secoes`
+ * (local) ou `ficha.escopo.pontas` (transversal). Quando o escopo pede `metodologias`, também inclui
+ * seções classificadas como `concepcao_pedagogica` cujo título é misto (concepção + metodologia).
+ *
+ * O fallback por `consultas` da ficha só entra quando o PPC não tem seção do escopo:
+ * - em fichas locais, quando nenhum tipo de `escopo.secoes` encontrou seção no PPC;
+ * - em fichas transversais, quando alguma ponta de `escopo.pontas` não encontrou seção no PPC;
+ * - em fichas sem `escopo` (fixtures mínimas), usa `consultas` como antes.
  */
 export const secoesDoPacote = Effect.fn("pacoteRevisaoPpc.secoesDoPacote")(function* (
   ppcId: string,
   fichas: readonly FichaPacote[],
   opcoes: OpcoesSecoes = {},
 ) {
-  const mapa = opcoes.topicosSecoes ?? (yield* FontesNormativas.FontesNormativas).topicosSecoes;
+  type SecaoBanco = Effect.Success<ReturnType<typeof secoesDoPpc>>[number];
   const secoes = new Map<string, SecaoDoPacote>();
-  const topicos = [...new Set(fichas.flatMap((f) => textos(f.topicos_tematicos)))].sort(compararTexto);
-  for (const topico of topicos) {
-    for (const s of yield* secoesDoPpc(ppcId, mapa[topico] ?? [])) {
-      const atual = secoes.get(s.id) ?? { ...s, motivo: [] };
-      atual.motivo.push(`topico:${topico}`);
-      secoes.set(s.id, atual);
-    }
-  }
+  const cacheTipo = new Map<string, ReadonlyArray<SecaoBanco>>();
+  const porTipo = Effect.fn("pacoteRevisaoPpc.secoesPorTipo")(function* (tipo: string) {
+    const emCache = cacheTipo.get(tipo);
+    if (emCache !== undefined) return emCache;
+    const encontradas = yield* secoesDoPpc(ppcId, [tipo]);
+    cacheTipo.set(tipo, encontradas);
+    return encontradas;
+  });
+
+  const adicionarSecao = (s: SecaoBanco, motivo: string) => {
+    const atual = secoes.get(s.id) ?? { ...s, motivo: [] };
+    if (!atual.motivo.includes(motivo)) atual.motivo.push(motivo);
+    secoes.set(s.id, atual);
+  };
+
   const buscas = opcoes.buscasPorFicha ?? 1;
   for (const ficha of [...fichas].sort((a, b) => compararTexto(a.id, b.id))) {
+    const escopo = escopoDaFicha(ficha);
+    let usarFallback = escopo === null;
+
+    if (escopo !== null) {
+      let encontrouAlguma = false;
+      let faltouPonta = false;
+      for (const tipo of escopo.tipos) {
+        const diretas = yield* porTipo(tipo);
+        const mistas =
+          tipo === "metodologias"
+            ? (yield* porTipo("concepcao_pedagogica")).filter((s) => ehSecaoMistaConcepcaoMetodologia(s.titulo))
+            : [];
+        const doTipo = [...diretas, ...mistas];
+        if (doTipo.length > 0) {
+          encontrouAlguma = true;
+          for (const s of doTipo) adicionarSecao(s, `escopo:${tipo}`);
+        } else {
+          faltouPonta = true;
+        }
+      }
+      usarFallback = escopo.tipo === "local" ? !encontrouAlguma : faltouPonta;
+    }
+
+    if (!usarFallback) continue;
     for (const consulta of consultasDeTexto(ficha)) {
       const achados = yield* buscarSecoes(
         consulta,

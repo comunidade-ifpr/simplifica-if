@@ -44,28 +44,32 @@ describe("contrato da revisão de PPC", () => {
 });
 
 describe("a pendência gravada", () => {
-  it("a gravada antes de `naoVisto` decodifica com a lista vazia, e a nova o guarda", () => {
-    const antiga = {
-      ficha: "CT-CURR-05",
-      tituloFicha: "Ementas completas e auditáveis",
-      tema: "Ementário e referências",
-      ordemTema: 4,
-      estado: "a_conferir",
-      titulo: "Confira as ementas do 2º semestre.",
+  it("decodifica pendência local e pendência transversal com múltiplas evidências", () => {
+    const base = {
+      ficha: "CT-TRANS-12",
+      tituloFicha: "Fechamento aritmético entre horário, dias letivos e carga horária",
+      escopo: "transversal",
+      tema: "Cruzamentos entre seções",
+      ordemTema: 12,
+      estado: "nao_atende",
+      titulo: "Divergência de carga horária entre identificação e matriz.",
       explicacao: null,
       faltas: [],
-      oQueFazer: "Confira.",
-      trecho: null,
-      secao: null,
+      naoVisto: [],
+      oQueFazer: "Alinhe a carga horária nas duas seções.",
+      evidencias: [
+        { secao: "1.1 Dados gerais", trecho: "Carga-Horária Total: 1200h", papel: "Na identificação" },
+        { secao: "5.4 Matriz curricular", trecho: "CARGA HORÁRIA TOTAL 1600", papel: "Na matriz" },
+      ],
+      secaoAlvo: null,
       fontes: [],
       tambemEm: [],
-      noDocumento: "no-inicio",
       origem: "ia",
       dependeDoCurso: false,
     };
     const decodificar = Schema.decodeUnknownSync(Schema.fromJsonString(PendenciaRevisao));
-    assert.deepStrictEqual(decodificar(JSON.stringify(antiga)).naoVisto, []);
-    const nova = { ...antiga, naoVisto: ["as ementas do 2º semestre"] };
-    assert.deepStrictEqual(decodificar(JSON.stringify(nova)).naoVisto, ["as ementas do 2º semestre"]);
+    const lida = decodificar(JSON.stringify(base));
+    assert.strictEqual(lida.escopo, "transversal");
+    assert.strictEqual(lida.evidencias.length, 2);
   });
 });

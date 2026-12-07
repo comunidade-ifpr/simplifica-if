@@ -467,7 +467,7 @@ it("apagar a revisão atualiza “Seus trabalhos” sem navegar: mantendo as con
     const lista = (await revisao.revisar(servidor.ppc))!;
     revisao.sair();
     const { conversa } = await api.chamar((c) =>
-      c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false, docx: false }),
+      c["revisaoPpc.conversarSobre"]({ lista, provider: "claude", ppc: false }),
     );
     await api.chamar((c) => c["conversa.enviar"]({ sessao: conversa, texto }));
     return conversa;

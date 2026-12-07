@@ -116,37 +116,56 @@ export function ReguaCriterios({
   }, [recemLidos]);
 
   const grupos = gruposDaRegua(criterios);
+  const locais = grupos.filter((g) => !g.transversal);
+  const transversais = grupos.filter((g) => g.transversal);
+  const renderGrupo = (g: (typeof grupos)[number]) => {
+    const resumo = resumoGrupo(g);
+    const lendoGrupo = temasEmLeitura?.has(g.ordem) === true;
+    return (
+      <div
+        key={g.ordem}
+        role="group"
+        title={resumo}
+        aria-label={resumo}
+        className={cn(
+          "-mx-[1px] flex rounded-sm px-1 py-1 transition-colors duration-300 motion-reduce:transition-none",
+          tema === g.ordem && "bg-muted ring-1 ring-border",
+          lendoGrupo && tema !== g.ordem && "bg-primary/5",
+        )}
+      >
+        {g.criterios.map((c, idx) => (
+          <Traco
+            key={c.ficha}
+            criterio={c}
+            lendo={lendoGrupo}
+            atrasoOndaMs={(idx % 12) * 75}
+            atrasoAcenderMs={recemLidos.get(c.ficha)}
+            aoAbrir={aoAbrirCriterio}
+          />
+        ))}
+      </div>
+    );
+  };
   return (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label={`Régua de critérios. ${resumoRegua(criterios)}`} className="flex flex-wrap gap-y-2">
-        {grupos.map((g) => {
-          const resumo = resumoGrupo(g);
-          const lendoGrupo = temasEmLeitura?.has(g.ordem) === true;
-          return (
-            <div
-              key={g.ordem}
-              role="group"
-              title={resumo}
-              aria-label={resumo}
-              className={cn(
-                "-mx-[1px] flex rounded-sm px-1 py-1 transition-colors duration-300 motion-reduce:transition-none",
-                tema === g.ordem && "bg-muted ring-1 ring-border",
-                lendoGrupo && tema !== g.ordem && "bg-primary/5",
-              )}
-            >
-              {g.criterios.map((c, idx) => (
-                <Traco
-                  key={c.ficha}
-                  criterio={c}
-                  lendo={lendoGrupo}
-                  atrasoOndaMs={(idx % 12) * 75}
-                  atrasoAcenderMs={recemLidos.get(c.ficha)}
-                  aoAbrir={aoAbrirCriterio}
-                />
-              ))}
-            </div>
-          );
-        })}
+      <div
+        role="group"
+        aria-label={`Régua de critérios. ${resumoRegua(criterios)}`}
+        className="flex flex-wrap items-center gap-y-2"
+      >
+        {locais.map(renderGrupo)}
+        {transversais.length > 0 ? (
+          <div
+            data-regua-cruzamentos=""
+            className={cn(
+              "flex flex-wrap items-center gap-1.5",
+              locais.length > 0 && "ml-1.5 border-border border-l pl-2.5",
+            )}
+          >
+            <span className="text-micro text-muted-foreground">Cruzamentos</span>
+            {transversais.map(renderGrupo)}
+          </div>
+        ) : null}
       </div>
       {/* A legenda diz que a régua conta critérios: a frase-resultado, acima, conta pendências. */}
       <div aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-1 text-micro text-muted-foreground">

@@ -31,6 +31,7 @@
       "justificativa": "institucional/ifpr/ppcs/secoes/justificativa.jsonl",
       "legislacao": "institucional/ifpr/ppcs/secoes/legislacao.jsonl",
       "matriz_curricular": "institucional/ifpr/ppcs/secoes/matriz_curricular.jsonl",
+      "metodologias": "institucional/ifpr/ppcs/secoes/metodologias.jsonl",
       "mundo_trabalho": "institucional/ifpr/ppcs/secoes/mundo_trabalho.jsonl",
       "objetivos": "institucional/ifpr/ppcs/secoes/objetivos.jsonl",
       "organizacao_curricular": "institucional/ifpr/ppcs/secoes/organizacao_curricular.jsonl",
@@ -146,7 +147,12 @@
           },
           {
             "tipo": "concepcao_pedagogica",
-            "rotulo": "Concepção e orientações metodológicas",
+            "rotulo": "Concepção do curso e princípios pedagógicos",
+            "indexado": true
+          },
+          {
+            "tipo": "metodologias",
+            "rotulo": "Metodologias e estratégias pedagógicas",
             "indexado": true,
             "art28": [
               "§1º-II"
@@ -340,7 +346,12 @@
           },
           {
             "tipo": "concepcao_pedagogica",
-            "rotulo": "Concepção e metodologia",
+            "rotulo": "Concepção pedagógica",
+            "indexado": true
+          },
+          {
+            "tipo": "metodologias",
+            "rotulo": "Metodologias e estratégias pedagógicas",
             "indexado": true
           },
           {

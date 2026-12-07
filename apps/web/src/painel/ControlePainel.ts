@@ -418,7 +418,7 @@ export class ControlePainel {
    * que a origem já abriu (`conversa`) ou o rascunho de uma nova. Sem origem, à conversa do painel; sem
    * conversa no painel, ao rascunho de uma livre. O texto escrito e não enviado vai junto à outra conversa
    * (a pergunta não se perde ao trocar de pendência). Com `mostrar: false`, só prepara a caixa, sem abrir o
-   * painel nem levar o foco a ela (a caixa curta da janela compacta, fora do painel); com `focar: false`,
+   * painel nem levar o foco a ela; com `focar: false`,
    * abre o painel sem tirar o foco de onde ele está (a aba escolhida pelo teclado).
    */
   readonly conversar = (

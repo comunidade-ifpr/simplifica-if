@@ -1,30 +1,26 @@
 /**
  * Uma pendência da lista, numa linha que abre e fecha (uma aberta por vez). Recolhida: a gravidade
- * (glifo e palavra), o título da pendência em até duas linhas e onde ela está no documento, com "Novo"
- * ou "Retirado" quando couber. Aberta: o código do critério, que abre a ficha dele no painel ("CT-SUP-17 ·
- * O que este critério confere"; o cabeçalho é o botão da linha e não leva outro controle), a explicação em texto comum, o que falta como lista (o servidor
- * manda as três partes separadas), o que fazer, o trecho do PPC (na serifada, com
- * o filete da cor da gravidade, o rótulo "Trecho no PPC" e "Copiar trecho"), o que a IA disse não ter
- * recebido ("A revisão não viu: …", discreto: é o limite da leitura, não falta do PPC), as fontes pelo nome (o link `ifpr://` abre o painel de leitura) e as ações: "Feito"
- * (ou "Desfazer"), "Sugerir texto", "Conversar sobre esta pendência" (a conversa da pendência, no painel:
- * a que já nasceu dela ou o rascunho de uma nova, com o PPC, a pendência e o documento aberto no Ler como
- * fichas) e, no ⋯, "Discordar", "Reconferir
- * com o arquivo novo" e "Detalhes". Com a
- * revisão acompanhando um arquivo no Word, a pendência da IA marcada "Feito" ganha "Reconferir com a IA"
- * (no arquivo acompanhado), e a que um salvamento resolveu fica realçada por um instante.
+ * (glifo e palavra), o título da pendência em até duas linhas e onde ela está no documento (uma seção nas
+ * locais, ou as seções relacionadas `A ↔ B` nos cruzamentos transversais), com "Novo" ou "Retirado" quando
+ * couber. Aberta: o código do critério, que abre a ficha dele no painel ("CT-SUP-17 · O que este critério
+ * confere"), a explicação, o que falta, o que fazer, o(s) trecho(s) do PPC (um trecho nas locais ou os
+ * "Pontos comparados no PPC" nos cruzamentos, com "Ver no PPC" e "Copiar trecho" em cada ponta), o que a IA
+ * não viu, as fontes pelo nome e as ações: "Feito" (ou "Desfazer"), "Reconferir com a IA" (quando marcada
+ * como feita, para pendências da IA), "Sugerir texto" (nas locais ou transversais de uma seção), "Conversar
+ * sobre esta pendência" e, no ⋯, "Discordar", "Reconferir com a IA", "Reconferir com arquivo novo…" e
+ * "Detalhes".
  *
- * Cada ação com IA pede confirmação, sem estimativa de tempo e custo (era carga sem uso para quem
- * revisa); a sugestão nunca é aplicada ao documento.
- * As ações (`sugerir`, `contestar`, `revisarDeNovo`, `marcar`) passam pelo `ControleRevisao`, que
- * também unifica a recuperação quando o servidor pede o arquivo de novo.
+ * Cada ação com IA pede confirmação; a sugestão nunca é aplicada ao documento.
+ * As ações (`sugerir`, `contestar`, `revisarDeNovo`, `marcar`) passam pelo `ControleRevisao`.
  */
 import type { ModeloProvider, Provider } from "@simplifica-if/contratos-app";
-import type { PendenciaViva, SugestaoTexto } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import type { EvidenciaRevisao, PendenciaViva, SugestaoTexto } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import {
   CheckIcon,
   ClipboardCopyIcon,
   EllipsisIcon,
   FileSearchIcon,
+  GitCompareArrowsIcon,
   MessageSquareIcon,
   SparklesIcon,
   Undo2Icon,
@@ -41,17 +37,17 @@ import { Spinner } from "../../components/ui/spinner.tsx";
 import { Textarea } from "../../components/ui/textarea.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip.tsx";
 import { useApp } from "../../contexto.tsx";
-import { juntarPedidos, pedidoDoLer } from "../../painel/conversar.ts";
-import { useRevisao } from "./contexto.ts";
-import { ehLinkDaRevisao, pedidoDaRevisao } from "./conversa.ts";
 import { dataCurta } from "../../lib/formato.ts";
 import { type AoAbrirLink, ondeDoClique } from "../../painel/abrirLink.ts";
+import { juntarPedidos, pedidoDoLer } from "../../painel/conversar.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
 import { cn } from "~/lib/utils";
+import { useRevisao } from "./contexto.ts";
 import { providerDaRevisao } from "./ControleRevisao.ts";
+import { ehLinkDaRevisao, pedidoDaRevisao } from "./conversa.ts";
 import { nomeIa } from "./FaixaIa.tsx";
 import { IndicadorGravidade } from "./IndicadorGravidade.tsx";
-import { gravidadeDe, linkDoCriterio, localizacao, temFichaDeCriterio } from "./lista.ts";
+import { gravidadeDe, idAncoraEvidencia, linkDoCriterio, localizacao, temFichaDeCriterio } from "./lista.ts";
 import { textoJulgadaPor } from "./relatorio.ts";
 
 type Painel = "nenhum" | "sugerir" | "discordar" | "reconferir" | "reconferirIa" | "detalhes";
@@ -63,20 +59,21 @@ export function LinhaPendencia({
   viva,
   modelosPorProvider,
   aoAbrirLink,
-  linkNoPpc,
+  linkPpc,
 }: {
   readonly id: string;
   readonly viva: PendenciaViva;
   /** Modelos já carregados por provider (no nível da lista), para resolver IDs técnicos sem repetir hooks por linha. */
   readonly modelosPorProvider?: Partial<Readonly<Record<Provider, ReadonlyArray<ModeloProvider>>>>;
   readonly aoAbrirLink: AoAbrirLink;
-  /** O trecho no PPC revisado (`ifpr://revisao-ppc/…#p-<chave>`), para "Ver no PPC". */
-  readonly linkNoPpc: string;
+  /** O link base do PPC revisado (`ifpr://revisao-ppc/<lista>/<versão>`, sem `#`), para montar as âncoras. */
+  readonly linkPpc: string;
 }) {
   const [estado, revisao] = useRevisao();
   const app = useApp();
   const p = viva.pendencia;
   const gravidade = gravidadeDe(p);
+  const transversal = p.escopo === "transversal";
   const feita = viva.situacao === "resolvida";
   const retirada = viva.situacao === "contestada_aceita";
   const onde = localizacao(p);
@@ -86,10 +83,10 @@ export function LinhaPendencia({
 
   const aberta = estado.aberta === viva.chave;
   const nova = estado.novas.has(viva.chave);
-  const realcada = estado.acompanhamento.realce.has(viva.chave);
-  const acompanhado = estado.lista?.arquivoAcompanhado ?? null;
-  const reconferirComIa =
-    acompanhado !== null && feita && p.origem === "ia" && viva.aceitaIa && viva.resolvidaPor === "pessoa";
+  const podeReconferirComIa = p.origem === "ia" && viva.aceitaIa;
+  const reconferirFeitaComIa = podeReconferirComIa && feita && viva.resolvidaPor === "pessoa";
+  const secoesDistintas = new Set(p.evidencias.map((e) => e.secao?.trim()).filter(Boolean));
+  const bloquearSugestaoUnica = transversal && p.evidencias.length >= 2 && secoesDistintas.size >= 2;
   const marcando = estado.marcando === viva.chave;
   const ocupada = estado.acaoPendencia === viva.chave;
   const erro = estado.erroPendencia?.chave === viva.chave ? estado.erroPendencia.erro : undefined;
@@ -106,6 +103,9 @@ export function LinhaPendencia({
   const painel = aberta ? painelEscolhido : "nenhum";
   const linkCriterio =
     estado.lista === undefined || !temFichaDeCriterio(p.ficha) ? null : linkDoCriterio(estado.lista.id, p.ficha);
+  const linkDaAncora = (ancoraId: string) => `${linkPpc}#${ancoraId}`;
+  const ancoraPrincipal =
+    p.evidencias.length > 0 ? idAncoraEvidencia(viva.chave, 0, p.evidencias.length, p.escopo) : `p-${viva.chave}`;
 
   const fecharPainel = () => {
     setPainel("nenhum");
@@ -130,6 +130,12 @@ export function LinhaPendencia({
           {p.titulo}
         </span>
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground text-small">
+          {transversal ? (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-px text-micro text-muted-foreground">
+              <GitCompareArrowsIcon aria-hidden className="size-3 shrink-0" />
+              Cruzamento
+            </span>
+          ) : null}
           {onde === null ? null : <span>{onde}</span>}
           {viva.julgadaPor === null || rotuloJulgadaPor === null ? null : (
             <Tooltip>
@@ -147,11 +153,7 @@ export function LinhaPendencia({
               <TooltipContent>{rotuloJulgadaPor}</TooltipContent>
             </Tooltip>
           )}
-          {realcada ? (
-            <span className="text-grav-ok-texto">Resolvido ao salvar</span>
-          ) : feita ? (
-            <span className="text-grav-ok-texto">Feito</span>
-          ) : null}
+          {feita ? <span className="text-grav-ok-texto">Feito</span> : null}
           {viva.situacao === "contestada_mantida" ? <span>Mantido</span> : null}
           {retirada ? <Badge variant="retirado">Retirado</Badge> : null}
           {nova ? <Badge variant="novo">Novo</Badge> : null}
@@ -160,7 +162,7 @@ export function LinhaPendencia({
     </div>
   );
 
-  const temLocalNoPpc = p.trecho !== null || p.secao !== null;
+  const temLocalNoPpc = p.evidencias.length > 0 || p.secaoAlvo !== null;
   const acaoRapida =
     !temLocalNoPpc && retirada ? undefined : (
       <div className="flex items-center gap-0.5">
@@ -171,7 +173,7 @@ export function LinhaPendencia({
                 <button
                   type="button"
                   aria-label={`Ver no PPC: ${p.titulo}`}
-                  onClick={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))}
+                  onClick={(evento) => aoAbrirLink(linkDaAncora(ancoraPrincipal), ondeDoClique(evento))}
                   className={cn(
                     "flex size-7 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted-foreground transition-all duration-150 hover:border-border hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                     aberta
@@ -220,10 +222,6 @@ export function LinhaPendencia({
     <LinhaExpansivel
       id={id}
       atalhos="F"
-      className={cn(
-        "transition-colors duration-1000 motion-reduce:transition-none",
-        realcada && "bg-grav-ok/15 duration-150",
-      )}
       aberta={aberta}
       acaoRapida={acaoRapida}
       aoAlternar={() => {
@@ -232,7 +230,7 @@ export function LinhaPendencia({
       }}
       cabecalho={cabecalho}
     >
-      <div className="flex flex-col gap-4 pt-0.5 pl-[calc(5.5rem+0.75rem)]">
+      <div className="flex flex-col gap-4 pt-0.5 pl-[calc(5.5rem+0.75rem)] @max-[760px]/tela:pl-0">
         {linkCriterio !== null ||
         retirada ||
         viva.situacao === "contestada_mantida" ||
@@ -249,7 +247,9 @@ export function LinhaPendencia({
             )}
             {retirada ? <span>Retirado: a IA conferiu o trecho que você indicou.</span> : null}
             {viva.situacao === "contestada_mantida" ? <span>Mantido: sua observação foi registrada.</span> : null}
-            {feita && viva.resolvidaPor === "revisarDeNovo" ? <span>Feito: conferido no arquivo novo.</span> : null}
+            {feita && viva.resolvidaPor === "revisarDeNovo" ? (
+              <span>Feito: conferido na nova versão do PPC.</span>
+            ) : null}
           </div>
         ) : null}
         {p.explicacao === null ? null : (
@@ -273,15 +273,38 @@ export function LinhaPendencia({
           <Rotulo>{gravidade === "corrigir" ? "O que fazer" : "O que conferir"}</Rotulo>
           <p className="whitespace-pre-line text-body">{p.oQueFazer}</p>
         </div>
-        {p.trecho !== null ? (
+
+        {transversal ? (
+          p.evidencias.length > 0 ? (
+            <PontosComparados
+              evidencias={p.evidencias}
+              filete={FILETE[gravidade]}
+              aoVerPonta={(indice, evento) =>
+                aoAbrirLink(
+                  linkDaAncora(idAncoraEvidencia(viva.chave, indice, p.evidencias.length, p.escopo)),
+                  ondeDoClique(evento),
+                )
+              }
+            />
+          ) : p.secaoAlvo !== null ? (
+            <SecaoNoPpc
+              secao={p.secaoAlvo}
+              aoVerNoPpc={(evento) => aoAbrirLink(linkDaAncora(`p-${viva.chave}`), ondeDoClique(evento))}
+            />
+          ) : null
+        ) : p.evidencias.length > 0 ? (
           <Trecho
-            trecho={p.trecho}
+            trecho={p.evidencias[0]!.trecho}
             filete={FILETE[gravidade]}
-            aoVerNoPpc={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))}
+            aoVerNoPpc={(evento) => aoAbrirLink(linkDaAncora(`p-${viva.chave}`), ondeDoClique(evento))}
           />
-        ) : p.secao !== null ? (
-          <SecaoNoPpc secao={p.secao} aoVerNoPpc={(evento) => aoAbrirLink(linkNoPpc, ondeDoClique(evento))} />
+        ) : p.secaoAlvo !== null ? (
+          <SecaoNoPpc
+            secao={p.secaoAlvo}
+            aoVerNoPpc={(evento) => aoAbrirLink(linkDaAncora(`p-${viva.chave}`), ondeDoClique(evento))}
+          />
         ) : null}
+
         {naoVisto.length ? (
           // O limite da leitura, não um problema do PPC: discreto, longe de "O que falta".
           <p className="max-w-[68ch] text-muted-foreground text-small" data-nao-visto>
@@ -328,17 +351,12 @@ export function LinhaPendencia({
               {marcando ? <Spinner /> : <CheckIcon />} Feito
             </Button>
           )}
-          {reconferirComIa ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={ocupada || estado.acompanhamento.pedeArquivo}
-              onClick={() => setPainel("reconferirIa")}
-            >
+          {reconferirFeitaComIa ? (
+            <Button size="sm" variant="ghost" disabled={ocupada} onClick={() => setPainel("reconferirIa")}>
               <SparklesIcon /> Reconferir com a IA
             </Button>
           ) : null}
-          {viva.aceitaIa && !retirada && !feita ? (
+          {viva.aceitaIa && !retirada && !feita && !bloquearSugestaoUnica ? (
             <Button size="sm" variant="ghost" disabled={ocupada} onClick={() => setPainel("sugerir")}>
               <SparklesIcon /> {viva.sugestao === null ? "Sugerir texto" : "Sugerir outro texto"}
             </Button>
@@ -366,8 +384,11 @@ export function LinhaPendencia({
               {viva.aceitaIa && !retirada ? (
                 <MenuItem onClick={() => setPainel("discordar")}>Discordar</MenuItem>
               ) : null}
-              {p.origem === "ia" && viva.aceitaIa ? (
-                <MenuItem onClick={() => setPainel("reconferir")}>Reconferir com o arquivo novo</MenuItem>
+              {podeReconferirComIa ? (
+                <MenuItem onClick={() => setPainel("reconferirIa")}>Reconferir com a IA</MenuItem>
+              ) : null}
+              {podeReconferirComIa ? (
+                <MenuItem onClick={() => setPainel("reconferir")}>Reconferir com arquivo novo…</MenuItem>
               ) : null}
               <MenuItem onClick={() => setPainel("detalhes")}>Detalhes</MenuItem>
             </MenuPopup>
@@ -400,12 +421,12 @@ export function LinhaPendencia({
             ocupada={ocupada}
           />
         ) : null}
-        {painel === "reconferirIa" && acompanhado !== null ? (
+        {painel === "reconferirIa" && podeReconferirComIa ? (
           <Confirmar
             titulo={`Pedir ao ${nomeIa(provider)} que confira de novo este ponto`}
-            descricao="A IA lê só este critério no arquivo que você salvou no Word, e a situação passa a ser a do resultado: se o ponto ainda aparece, ele volta a ficar em aberto."
+            descricao="A IA lê só este critério sobre o texto atual do PPC nesta revisão, e a situação passa a ser a do resultado: se o ponto ainda aparece, ele volta a ficar em aberto."
             botao="Reconferir"
-            aoConfirmar={() => rodar(revisao.revisarDeNovo(viva.chave, acompanhado))}
+            aoConfirmar={() => rodar(revisao.revisarDeNovo(viva.chave))}
             aoFechar={fecharPainel}
             ocupada={ocupada}
           />
@@ -438,7 +459,7 @@ export function Rotulo({ children }: { readonly children: ReactNode }) {
 
 /**
  * O trecho do PPC, com o rótulo discreto, "Ver no PPC" (o documento inteiro no painel de leitura, rolado
- * e destacado no trecho, para ler o contexto) e "Copiar trecho" (para achar no Word com Ctrl+F). A seção
+ * e destacado no trecho, para ler o contexto) e "Copiar trecho" (para achar no editor com Ctrl+F). A seção
  * já está no cabeçalho da linha. A citação não é botão: a pessoa seleciona o texto.
  */
 export function Trecho({
@@ -475,6 +496,83 @@ export function Trecho({
       </div>
       <blockquote className={cn("border-l-[3px] pl-4 font-serif text-quote", filete)}>{trecho}</blockquote>
     </div>
+  );
+}
+
+/**
+ * As pontas de um cruzamento transversal: um bloco compacto por evidência, com seção, papel (quando há),
+ * citação literal, "Ver no PPC" para aquela ponta e "Copiar trecho".
+ */
+function PontosComparados({
+  evidencias,
+  filete,
+  aoVerPonta,
+}: {
+  readonly evidencias: ReadonlyArray<EvidenciaRevisao>;
+  readonly filete: string;
+  readonly aoVerPonta: (indice: number, evento: MouseEvent) => void;
+}) {
+  return (
+    <div className="flex max-w-[68ch] flex-col gap-2" data-pontos-comparados>
+      <Rotulo>Pontos comparados no PPC</Rotulo>
+      <ul className="flex flex-col gap-2">
+        {evidencias.map((ev, i) => (
+          // A ordem das evidências é fixa para a pendência.
+          // oxlint-disable-next-line react/no-array-index-key
+          <CartaoPonta key={i} evidencia={ev} indice={i} filete={filete} aoVer={(e) => aoVerPonta(i, e)} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CartaoPonta({
+  evidencia,
+  indice,
+  filete,
+  aoVer,
+}: {
+  readonly evidencia: EvidenciaRevisao;
+  readonly indice: number;
+  readonly filete: string;
+  readonly aoVer: (evento: MouseEvent) => void;
+}) {
+  const [copiado, setCopiado] = useState(false);
+  const tituloSecao = evidencia.secao?.trim() || null;
+  const papel = evidencia.papel?.trim() || null;
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/35 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-small">
+          {papel !== null ? <span className="font-semibold text-foreground">{papel}</span> : null}
+          {tituloSecao !== null ? (
+            <span className={papel === null ? "font-semibold text-foreground" : "text-muted-foreground"}>
+              {tituloSecao}
+            </span>
+          ) : papel === null ? (
+            <span className="font-semibold text-foreground">Ponto {indice + 1}</span>
+          ) : null}
+        </div>
+        <span className="flex shrink-0 items-center gap-1">
+          <Button size="xs" variant="ghost" onClick={aoVer}>
+            <FileSearchIcon /> Ver no PPC
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(evidencia.trecho)
+                .then(() => setCopiado(true))
+                .catch(() => undefined)
+            }
+          >
+            <ClipboardCopyIcon /> {copiado ? "Trecho copiado" : "Copiar trecho"}
+          </Button>
+        </span>
+      </div>
+      <blockquote className={cn("border-l-[3px] pl-3 font-serif text-quote", filete)}>{evidencia.trecho}</blockquote>
+    </li>
   );
 }
 
@@ -601,7 +699,7 @@ function Reconferir({
   const escolherDocx = ponteDesktop()?.escolherDocx;
   const [caminho, setCaminho] = useState("");
   return (
-    <Painel titulo="Reconferir com o arquivo novo">
+    <Painel titulo="Reconferir com arquivo novo">
       <p className="text-muted-foreground text-small">
         O app lê só este critério no arquivo corrigido, e a situação passa a ser a do resultado.
       </p>
@@ -667,6 +765,8 @@ function Detalhes({
           )}{" "}
           <span className="text-muted-foreground">({p.ficha})</span>
         </dd>
+        <dt className="text-muted-foreground">Escopo</dt>
+        <dd>{p.escopo === "transversal" ? "Cruzamento entre seções" : "Local"}</dd>
         <dt className="text-muted-foreground">Quem apontou</dt>
         <dd>
           {p.origem === "ia"

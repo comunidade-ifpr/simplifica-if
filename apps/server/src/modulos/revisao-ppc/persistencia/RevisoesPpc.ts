@@ -10,17 +10,12 @@
  *
  * A serialização de escritas que leem e regravam uma lista (`comTravaDaLista`) é por lista: listas
  * diferentes nunca bloqueiam umas às outras durante chamadas longas ao Worker.
- *
- * Toda escrita numa lista avisa o id dela em `assinarMudancas` (o fluxo `revisaoPpc.acompanharLista`),
- * depois de gravada: a leitura com IA, as ações e a conferência ao salvar escrevem por aqui.
  */
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import { type Provider } from "@simplifica-if/contratos-app";
@@ -67,24 +62,6 @@ export interface RegistroLista {
   readonly resultadosIa: EntradaIa | null;
   /** Sobe a cada mudança nas pendências. */
   readonly versao: number;
-  /** A versão que a cópia comentada reflete; nula se nenhuma (a lista herdou situações de outra). */
-  readonly versaoCopia: number | null;
-  /** O `.docx` que a revisão acompanha no Word (a conferência ao salvar), ou nulo. */
-  readonly arquivoAcompanhado: string | null;
-  /** O sha256 do acompanhado na última conferência; nulo se ele ainda não foi conferido. */
-  readonly sha256Conferido: string | null;
-  /**
-   * As pendências e os critérios do código vêm de uma conferência ao salvar, e não do texto revisado
-   * (`markdown`): a mesclagem da IA e a cópia comentada, que montam sobre o texto revisado, não os refazem.
-   * Não volta atrás ao trocar o acompanhado; volta a falso só quando o texto da lista muda ("Enviar a versão
-   * corrigida") ou a lista é refeita ("Qual é o curso?").
-   */
-  readonly codigoConferido: boolean;
-  /**
-   * O texto (sem as linhas de texto dirigido a IA) do último arquivo conferido ao salvar, que a pasta da
-   * conversa ao lado recebe; nulo sem conferência ou depois de "Enviar a versão corrigida".
-   */
-  readonly markdownConferido: string | null;
   readonly criadaEm: string;
   readonly atualizadaEm: string;
 }
@@ -117,17 +94,7 @@ export interface RegistroPendencia {
   readonly modelo: string | null;
 }
 
-export type NovaLista = Omit<
-  RegistroLista,
-  | "criadaEm"
-  | "atualizadaEm"
-  | "versao"
-  | "versaoCopia"
-  | "arquivoAcompanhado"
-  | "sha256Conferido"
-  | "codigoConferido"
-  | "markdownConferido"
->;
+export type NovaLista = Omit<RegistroLista, "criadaEm" | "atualizadaEm" | "versao">;
 
 /** Uma conversa ao lado da lista: a pasta dela e a pendência de que nasceu (nula: a conversa geral). */
 export interface RegistroConversaLista {
@@ -146,7 +113,7 @@ export interface MesclagemIa {
   readonly modelo: string | null;
 }
 
-/** O arquivo de uma lista, trocado por "Enviar a versão corrigida", com o resultado da cópia gravada dele. */
+/** O arquivo de uma lista, trocado por "Importar nova versão do PPC". */
 export type ArquivoLista = Pick<
   RegistroLista,
   "arquivo" | "sha256" | "markdown" | "linhasTextoParaIa" | "cnct" | "forma" | "resultado"
@@ -230,12 +197,6 @@ export interface AlteracaoRevisaoIa {
   readonly resultado?: ResultadoRevisaoPpc;
 }
 
-/** Caminhos de `.docx` das revisões ainda gravadas no banco, separados por papel (originais vs acompanhados/cópias). */
-export interface CaminhosEmRevisao {
-  readonly originais: ReadonlyArray<string>;
-  readonly acompanhados: ReadonlyArray<string>;
-}
-
 export class RevisoesPpc extends Context.Service<
   RevisoesPpc,
   {
@@ -244,16 +205,13 @@ export class RevisoesPpc extends Context.Service<
      * diferentes correm em paralelo.
      */
     readonly comTravaDaLista: <A, E, R>(id: string, efeito: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
-    /** O id de cada lista escrita (ou apagada) daqui em diante, até o escopo fechar. */
-    readonly assinarMudancas: Effect.Effect<PubSub.Subscription<string>, never, Scope.Scope>;
 
     /* ------------------------------------------------------------ listas */
 
     /**
      * Cria a lista. Cada revisão é independente: a lista nova não herda nada de outra do mesmo arquivo.
      * Só com `substitui` (a mesma revisão refeita, como em "Qual é o curso?") a situação, o histórico e a
-     * sugestão das pendências de mesma chave, a leitura com IA, o uso das ações e o arquivo acompanhado
-     * (sem a última conferência: o vigia o confere de novo com o curso novo) passam daquela lista, que
+     * sugestão das pendências de mesma chave, a leitura com IA e o uso das ações passam daquela lista, que
      * sai. Recusa com `RevisaoEmAndamento` se a lista a substituir tiver leitura com IA em andamento.
      */
     readonly criarLista: (
@@ -272,7 +230,7 @@ export class RevisoesPpc extends Context.Service<
     /**
      * Os resultados da IA mesclados na mesma lista, numa transação: o resultado e os resultados da IA
      * novos, e as pendências que ainda não estavam nela, abertas (as que estavam ficam como a pessoa as
-     * deixou). A cópia comentada deixa de estar em dia.
+     * deixou).
      */
     readonly mesclarIa: (
       id: string,
@@ -290,8 +248,6 @@ export class RevisoesPpc extends Context.Service<
     readonly todasListas: Effect.Effect<ReadonlyArray<string>>;
     /** O resumo de cada lista (sem o texto nem as pendências), da mais recente para a mais antiga. */
     readonly resumosListas: Effect.Effect<ReadonlyArray<ResumoLista>>;
-    /** Os caminhos de `.docx` das revisões ativas no banco (para autorizar sem pedir de novo após reiniciar). */
-    readonly caminhosEmRevisao: () => Effect.Effect<CaminhosEmRevisao>;
     readonly pendencias: (id: string) => Effect.Effect<ReadonlyArray<RegistroPendencia>>;
     readonly eventos: (id: string) => Effect.Effect<ReadonlyArray<EventoPendencia & { chave: string }>>;
     readonly mudarPendencia: (
@@ -305,9 +261,8 @@ export class RevisoesPpc extends Context.Service<
       evento: Evento,
     ) => Effect.Effect<void>;
     /**
-     * "Enviar a versão corrigida", numa transação: as mudanças nas pendências, as novas (abertas, com o
-     * evento `textoNovas`), onde cada pendência ficou na nova cópia comentada (`noDocumento`) e a lista
-     * passando ao arquivo novo, com a cópia comentada dele em dia.
+     * "Importar nova versão do PPC", numa transação: as mudanças nas pendências, as novas (abertas, com o
+     * evento `textoNovas`) e a lista passando ao arquivo e ao Markdown novos.
      */
     readonly aplicarArquivoNovo: (
       id: string,
@@ -315,24 +270,6 @@ export class RevisoesPpc extends Context.Service<
       novas: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao }>,
       textoNovas: string,
       arquivo: ArquivoLista,
-      noDocumento?: ReadonlyMap<string, PendenciaRevisao["noDocumento"]>,
-    ) => Effect.Effect<void>;
-    /** Passa a acompanhar `arquivo` no Word, com o sha256 da última conferência (nulo: conferir na próxima vez). */
-    readonly acompanhar: (id: string, arquivo: string, sha256Conferido: string | null) => Effect.Effect<void>;
-    /**
-     * A conferência ao salvar, numa transação: as mudanças nas pendências e as novas (abertas, com o evento
-     * `textoNovas`), como em `aplicarArquivoNovo`, o resultado com a régua do código do arquivo salvo e o
-     * sha256 conferido (e `codigoConferido`), sem trocar o arquivo da lista nem a versão da cópia comentada.
-     */
-    readonly aplicarConferencia: (
-      id: string,
-      mudancas: ReadonlyArray<MudancaPendencia>,
-      novas: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao }>,
-      textoNovas: string,
-      resultado: ResultadoRevisaoPpc,
-      sha256Conferido: string,
-      /** O texto do arquivo conferido, sem as linhas de texto dirigido a IA (`markdownConferido`). */
-      markdownConferido: string,
     ) => Effect.Effect<void>;
     /** As conversas ao lado da lista `id`, na ordem em que se abriram. */
     readonly conversasDaLista: (id: string) => Effect.Effect<ReadonlyArray<RegistroConversaLista>>;
@@ -352,16 +289,6 @@ export class RevisoesPpc extends Context.Service<
     readonly conversasLigadas: Effect.Effect<ReadonlyArray<string>>;
     /** Desliga da lista a conversa ao lado `conversa` (apagada): a próxima mensagem dela abre outra. */
     readonly desligarConversa: (conversa: string) => Effect.Effect<void>;
-    /**
-     * O resultado da cópia comentada regravada, que reflete a `versaoCopia` da lista, e onde cada
-     * pendência ficou no documento (`noDocumento`, pela chave), numa transação.
-     */
-    readonly trocarResultado: (
-      id: string,
-      resultado: ResultadoRevisaoPpc,
-      versaoCopia: number,
-      noDocumento: ReadonlyMap<string, PendenciaRevisao["noDocumento"]>,
-    ) => Effect.Effect<void>;
     /** Grava o uso de uma ação com IA; sem efeito se a lista foi apagada enquanto a ação rodava. */
     readonly gravarAcao: (id: string, chave: string, acao: AcaoIaGravada) => Effect.Effect<void>;
     readonly usoLista: (id: string) => Effect.Effect<UsoRevisaoIa>;
@@ -463,11 +390,6 @@ const LinhaLista = Schema.Struct({
   resultado: ResultadoJson,
   resultados_ia: Schema.NullOr(DesconhecidoJson),
   versao: Schema.Number,
-  versao_copia: Schema.NullOr(Schema.Number),
-  arquivo_acompanhado: Schema.NullOr(Schema.String),
-  sha256_conferido: Schema.NullOr(Schema.String),
-  codigo_conferido: Schema.Number,
-  markdown_conferido: Schema.NullOr(Schema.String),
   criada_em: Schema.String,
   atualizada_em: Schema.String,
 });
@@ -578,9 +500,6 @@ const agora = Effect.map(DateTime.now, DateTime.formatIso);
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const travas = new Map<string, { readonly semaforo: Semaphore.Semaphore; ativos: number }>();
-  const mudancas = yield* PubSub.unbounded<string>();
-  /** Avisa quem acompanha a lista, depois da escrita. */
-  const avisar = (id: string) => PubSub.publish(mudancas, id).pipe(Effect.asVoid);
 
   const comTravaDaLista = <A, E, R>(id: string, efeito: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.suspend(() => {
@@ -644,10 +563,10 @@ const make = Effect.gen(function* () {
 
           yield* sql`
             INSERT INTO revisao_ppc_listas_pendencias (id, arquivo, sha256, revisao_id, provider, modelo, cnct, forma, markdown,
-              linhas_texto_ia, resultado, resultados_ia, versao, versao_copia, criada_em, atualizada_em)
+              linhas_texto_ia, resultado, resultados_ia, versao, criada_em, atualizada_em)
             VALUES (${l.id}, ${l.arquivo}, ${l.sha256}, ${l.revisao}, ${l.provider}, ${l.modelo}, ${l.cnct}, ${l.forma},
               ${l.markdown}, ${linhasTextoIa}, ${resultadoJson}, ${resultadosIaJson},
-              0, ${ant ? null : 0}, ${data}, ${data})
+              0, ${data}, ${data})
           `;
           let ordem = 0;
           for (const p of pendenciasCodificadas) {
@@ -676,12 +595,6 @@ const make = Effect.gen(function* () {
             // O uso das ações continua contado; a lista substituída sai (o texto do PPC e os motivos não
             // ficam guardados em dobro).
             yield* sql`UPDATE revisao_ppc_acoes_ia SET lista_id = ${l.id} WHERE lista_id = ${ant.id}`;
-            yield* sql`
-              UPDATE revisao_ppc_listas_pendencias AS nova SET
-                arquivo_acompanhado = velha.arquivo_acompanhado
-              FROM revisao_ppc_listas_pendencias AS velha
-              WHERE nova.id = ${l.id} AND velha.id = ${ant.id}
-            `;
             // As conversas ao lado seguem com a lista nova (a anterior, ao sair, levaria as linhas).
             yield* sql`UPDATE revisao_ppc_conversas SET lista_id = ${l.id} WHERE lista_id = ${ant.id}`;
             yield* sql`DELETE FROM revisao_ppc_listas_pendencias WHERE id = ${ant.id}`;
@@ -692,8 +605,6 @@ const make = Effect.gen(function* () {
       .pipe(Effect.catchIf((e) => !ehRevisaoEmAndamento(e), Effect.die));
     // A lista substituída levava o texto do PPC.
     if (anterior) yield* descarregar(sql).pipe(Effect.orDie);
-    yield* avisar(l.id);
-    if (anterior) yield* avisar(anterior.id);
   });
 
   const buscarLista = Effect.fn("RevisoesPpc.buscarLista")(function* (id: string) {
@@ -713,11 +624,6 @@ const make = Effect.gen(function* () {
       resultado: l.resultado,
       resultadosIa: l.resultados_ia as EntradaIa | null,
       versao: l.versao,
-      versaoCopia: l.versao_copia,
-      arquivoAcompanhado: l.arquivo_acompanhado,
-      sha256Conferido: l.sha256_conferido,
-      codigoConferido: l.codigo_conferido !== 0,
-      markdownConferido: l.markdown_conferido,
       criadaEm: l.criada_em,
       atualizadaEm: l.atualizada_em,
     } satisfies RegistroLista;
@@ -733,7 +639,6 @@ const make = Effect.gen(function* () {
       UPDATE revisao_ppc_listas_pendencias SET revisao_id = ${revisao}, provider = ${provider}, modelo = ${modelo}
       WHERE id = ${id}
     `;
-    yield* avisar(id);
   }, Effect.orDie);
 
   const todasListas = sql<{
@@ -828,7 +733,6 @@ const make = Effect.gen(function* () {
         yield* tocar(id, data);
       }),
     );
-    yield* avisar(id);
   }, Effect.orDie);
 
   /** Insere as pendências novas, abertas, depois da última, cada uma com o evento. */
@@ -855,25 +759,9 @@ const make = Effect.gen(function* () {
     }
   });
 
-  /** Atualiza `noDocumento` de cada pendência conforme a cópia comentada gravada. */
-  const atualizarLocais = Effect.fn("RevisoesPpc.atualizarLocais")(function* (
-    id: string,
-    noDocumento: ReadonlyMap<string, PendenciaRevisao["noDocumento"]>,
-  ) {
-    for (const p of yield* pendencias(id)) {
-      const local = noDocumento.get(p.chave);
-      if (local === undefined || local === p.pendencia.noDocumento) continue;
-      yield* sql`
-        UPDATE revisao_ppc_pendencias_vivas SET pendencia = ${yield* codificarPendencia({ ...p.pendencia, noDocumento: local })}
-        WHERE lista_id = ${id} AND chave = ${p.chave}
-      `;
-    }
-  });
-
   /**
-   * As mudanças de "Enviar a versão corrigida" e da conferência ao salvar nas pendências: a situação, o
-   * evento e, quando o arquivo novo aponta o mesmo ponto com outro texto, a chave nova. Dentro da transação
-   * de quem chama.
+   * As mudanças de "Importar nova versão do PPC" nas pendências: a situação, o evento e, quando o arquivo
+   * novo aponta o mesmo ponto com outro texto, a chave nova. Dentro da transação de quem chama.
    */
   const aplicarMudancas = Effect.fn("RevisoesPpc.aplicarMudancas")(function* (
     id: string,
@@ -913,68 +801,21 @@ const make = Effect.gen(function* () {
     novas: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao }>,
     textoNovas: string,
     a: ArquivoLista,
-    noDocumento?: ReadonlyMap<string, PendenciaRevisao["noDocumento"]>,
   ) {
     const data = yield* agora;
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* aplicarMudancas(id, mudancas, data);
         yield* inserirNovas(id, novas, textoNovas, data);
-        if (noDocumento !== undefined) yield* atualizarLocais(id, noDocumento);
-        // A cópia comentada já foi gravada com o estado final: fica em dia. O texto da lista passa a ser o
-        // do arquivo novo, com as pendências do código dele. O acompanhado continua só se é o arquivo
-        // enviado (já conferido); outro acompanhado conferiria uma versão anterior contra o texto novo.
         yield* sql`
           UPDATE revisao_ppc_listas_pendencias SET arquivo = ${a.arquivo}, sha256 = ${a.sha256}, markdown = ${a.markdown},
             linhas_texto_ia = ${yield* codificarNumeros(a.linhasTextoParaIa)}, cnct = ${a.cnct}, forma = ${a.forma},
-            resultado = ${yield* codificarResultado(a.resultado)}, versao = versao + 1, versao_copia = versao + 1,
-            sha256_conferido = CASE WHEN arquivo_acompanhado = ${a.arquivo} THEN ${a.sha256} ELSE NULL END,
-            arquivo_acompanhado = CASE WHEN arquivo_acompanhado = ${a.arquivo} THEN arquivo_acompanhado ELSE NULL END,
-            codigo_conferido = 0, markdown_conferido = NULL, atualizada_em = ${data}, arquivada_em = NULL
+            resultado = ${yield* codificarResultado(a.resultado)}, versao = versao + 1,
+            atualizada_em = ${data}, arquivada_em = NULL
           WHERE id = ${id}
         `;
       }),
     );
-    yield* avisar(id);
-  }, Effect.orDie);
-
-  const acompanhar = Effect.fn("RevisoesPpc.acompanhar")(function* (
-    id: string,
-    arquivo: string,
-    sha256Conferido: string | null,
-  ) {
-    yield* sql`
-      UPDATE revisao_ppc_listas_pendencias SET arquivo_acompanhado = ${arquivo}, sha256_conferido = ${sha256Conferido}
-      WHERE id = ${id}
-    `;
-    yield* avisar(id);
-  }, Effect.orDie);
-
-  const aplicarConferencia = Effect.fn("RevisoesPpc.aplicarConferencia")(function* (
-    id: string,
-    mudancasPendencias: ReadonlyArray<MudancaPendencia>,
-    novas: ReadonlyArray<{ chave: string; pendencia: PendenciaRevisao }>,
-    textoNovas: string,
-    resultado: ResultadoRevisaoPpc,
-    sha256Conferido: string,
-    markdownConferido: string,
-  ) {
-    const data = yield* agora;
-    const resultadoJson = yield* codificarResultado(resultado);
-    yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* aplicarMudancas(id, mudancasPendencias, data);
-        yield* inserirNovas(id, novas, textoNovas, data);
-        yield* sql`
-          UPDATE revisao_ppc_listas_pendencias SET resultado = ${resultadoJson}, sha256_conferido = ${sha256Conferido},
-            codigo_conferido = 1, markdown_conferido = ${markdownConferido}
-          WHERE id = ${id}
-        `;
-        // A versão sobe só com mudança nas pendências; a da cópia comentada fica (a cópia não é regravada).
-        if (mudancasPendencias.length > 0 || novas.length > 0) yield* tocar(id, data);
-      }),
-    );
-    yield* avisar(id);
   }, Effect.orDie);
 
   const conversasDaLista = Effect.fn("RevisoesPpc.conversasDaLista")(function* (id: string) {
@@ -1001,7 +842,6 @@ const make = Effect.gen(function* () {
       INSERT INTO revisao_ppc_conversas (conversa_id, lista_id, pasta, pendencia, criada_em)
       VALUES (${conversa}, ${id}, ${pasta}, ${pendencia}, ${data})
     `;
-    yield* avisar(id);
   }, Effect.orDie);
 
   const trocarConversa = Effect.fn("RevisoesPpc.trocarConversa")(function* (
@@ -1009,15 +849,11 @@ const make = Effect.gen(function* () {
     nova: string,
     pasta: string,
   ) {
-    const listas = yield* sql<{ lista_id: string }>`
-      SELECT lista_id FROM revisao_ppc_conversas WHERE conversa_id = ${antiga}
-    `;
     // A nova já ligada (não acontece pelo app) fica como está, e a antiga sai.
     yield* sql`
       UPDATE OR IGNORE revisao_ppc_conversas SET conversa_id = ${nova}, pasta = ${pasta} WHERE conversa_id = ${antiga}
     `;
     yield* sql`DELETE FROM revisao_ppc_conversas WHERE conversa_id = ${antiga}`;
-    for (const lista of listas) yield* avisar(lista.lista_id);
   }, Effect.orDie);
 
   const conversasLigadas = sql<{
@@ -1028,11 +864,7 @@ const make = Effect.gen(function* () {
   );
 
   const desligarConversa = Effect.fn("RevisoesPpc.desligarConversa")(function* (conversa: string) {
-    const listas = yield* sql<{ lista_id: string }>`
-      SELECT lista_id FROM revisao_ppc_conversas WHERE conversa_id = ${conversa}
-    `;
     yield* sql`DELETE FROM revisao_ppc_conversas WHERE conversa_id = ${conversa}`;
-    for (const lista of listas) yield* avisar(lista.lista_id);
   }, Effect.orDie);
 
   const mesclarIa = Effect.fn("RevisoesPpc.mesclarIa")(function* (
@@ -1071,27 +903,6 @@ const make = Effect.gen(function* () {
         `;
       }),
     );
-    yield* avisar(id);
-  }, Effect.orDie);
-
-  const trocarResultado = Effect.fn("RevisoesPpc.trocarResultado")(function* (
-    id: string,
-    r: ResultadoRevisaoPpc,
-    versaoCopia: number,
-    noDocumento: ReadonlyMap<string, PendenciaRevisao["noDocumento"]>,
-  ) {
-    const data = yield* agora;
-    const resultado = yield* codificarResultado(r);
-    yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* atualizarLocais(id, noDocumento);
-        yield* sql`
-          UPDATE revisao_ppc_listas_pendencias SET resultado = ${resultado}, versao_copia = ${versaoCopia}, atualizada_em = ${data}
-          WHERE id = ${id}
-        `;
-      }),
-    );
-    yield* avisar(id);
   }, Effect.orDie);
 
   const gravarAcao = Effect.fn("RevisoesPpc.gravarAcao")(function* (id: string, chave: string, a: AcaoIaGravada) {
@@ -1102,7 +913,6 @@ const make = Effect.gen(function* () {
         ${yield* codificarFerramentas(a.ferramentas)}, ${data}
       WHERE EXISTS (SELECT 1 FROM revisao_ppc_listas_pendencias WHERE id = ${id})
     `;
-    yield* avisar(id);
   }, Effect.orDie);
 
   const usoLista = Effect.fn("RevisoesPpc.usoLista")(function* (id: string) {
@@ -1112,13 +922,11 @@ const make = Effect.gen(function* () {
   const arquivarLista = Effect.fn("RevisoesPpc.arquivarLista")(function* (id: string, sim: boolean) {
     const data = sim ? yield* agora : null;
     yield* sql`UPDATE revisao_ppc_listas_pendencias SET arquivada_em = ${data} WHERE id = ${id}`;
-    yield* avisar(id);
   }, Effect.orDie);
 
   const apagarLista = Effect.fn("RevisoesPpc.apagarLista")(function* (id: string) {
     yield* sql`DELETE FROM revisao_ppc_listas_pendencias WHERE id = ${id}`;
     yield* descarregar(sql);
-    yield* avisar(id);
   }, Effect.orDie);
 
   const acrescentarPendencias = Effect.fn("RevisoesPpc.acrescentarPendencias")(function* (
@@ -1138,7 +946,6 @@ const make = Effect.gen(function* () {
         yield* tocar(id, data);
       }),
     );
-    yield* avisar(id);
   }, Effect.orDie);
 
   const expirarListas = Effect.fn("RevisoesPpc.expirarListas")(function* (
@@ -1158,7 +965,6 @@ const make = Effect.gen(function* () {
       expiradas.push({ id: l.id, conversas: ligadas.map((c) => c.conversa_id) });
     }
     if (linhas.length > 0) yield* descarregar(sql);
-    for (const l of linhas) yield* avisar(l.id);
     return expiradas;
   }, Effect.orDie);
 
@@ -1349,56 +1155,23 @@ const make = Effect.gen(function* () {
     return linhas.length;
   }, Effect.orDie);
 
-  const caminhosEmRevisao = Effect.fn("RevisoesPpc.caminhosEmRevisao")(function* () {
-    const originais = new Set<string>();
-    const acompanhados = new Set<string>();
-    const listas = yield* sql<{
-      arquivo: string;
-      arquivo_acompanhado: string | null;
-      arquivo_comentado: string | null;
-    }>`
-      SELECT arquivo, arquivo_acompanhado,
-        CASE
-          WHEN json_valid(resultado) AND json_type(resultado, '$.arquivoComentado') = 'text'
-          THEN json_extract(resultado, '$.arquivoComentado')
-          ELSE NULL
-        END AS arquivo_comentado
-      FROM revisao_ppc_listas_pendencias
-    `;
-    for (const l of listas) {
-      if (l.arquivo !== "") originais.add(l.arquivo);
-      if (l.arquivo_acompanhado !== null && l.arquivo_acompanhado !== "") acompanhados.add(l.arquivo_acompanhado);
-      if (l.arquivo_comentado !== null && l.arquivo_comentado !== "") acompanhados.add(l.arquivo_comentado);
-    }
-    const revisoes = yield* sql<{ arquivo: string }>`SELECT arquivo FROM revisao_ppc_revisoes_ia`;
-    for (const r of revisoes) {
-      if (r.arquivo !== "") originais.add(r.arquivo);
-    }
-    return { originais: [...originais], acompanhados: [...acompanhados] } satisfies CaminhosEmRevisao;
-  }, Effect.orDie);
-
   return RevisoesPpc.of({
     comTravaDaLista,
-    assinarMudancas: PubSub.subscribe(mudancas),
     criarLista,
     buscarLista,
     ligarRevisao,
     mesclarIa,
     todasListas,
     resumosListas,
-    caminhosEmRevisao,
     pendencias,
     eventos,
     mudarPendencia,
     aplicarArquivoNovo,
-    acompanhar,
-    aplicarConferencia,
     conversasDaLista,
     ligarConversa,
     trocarConversa,
     conversasLigadas,
     desligarConversa,
-    trocarResultado,
     gravarAcao,
     usoLista,
     arquivarLista,

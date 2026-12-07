@@ -9,7 +9,7 @@
  * Pronto o servidor, imprime uma linha JSON com `porta`, `urlServidor`, `token` (o de
  * `SIMPLIFICA_SERVIDOR_TOKEN` ou um aleatório), `pasta`, uma pasta de trabalho temporária, `ppc`, um
  * PPC sintético em DOCX dentro dela (para a revisão prévia), e `ppcSalvo`, o mesmo PPC corrigido (para a
- * conferência ao salvar). Encerra com SIGTERM, SIGINT ou, se o stdin não for um
+ * importação de nova versão do PPC). Encerra com SIGTERM, SIGINT ou, se o stdin não for um
  * terminal, quando ele fecha (o processo que o iniciou morreu). Os logs vão para o stderr: o stdout é
  * só da linha JSON.
  */
@@ -88,25 +88,32 @@ inserirExplorar(banco);
     "../../../base-conhecimento/revisao-ppc/fichas/ct-curr-22.json",
   );
   const texto = NodeFS.readFileSync(arquivo, "utf8");
-  const ficha = JSON.parse(texto) as { id: string; titulo: string; topicos_tematicos?: string[] };
+  const ficha = JSON.parse(texto) as {
+    id: string;
+    titulo: string;
+    escopo: { tipo: "local"; tema_ui: string } | { tipo: "transversal" };
+  };
   const db = new NodeSqlite.DatabaseSync(banco);
-  db.prepare("INSERT INTO revisao_ppc_fichas (id, titulo, path, dados_json, arquivo_json) VALUES (?, ?, ?, ?, ?)").run(
+  db.prepare(
+    "INSERT INTO revisao_ppc_fichas (id, titulo, tipo_escopo, path, dados_json, arquivo_json) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(
     ficha.id,
     ficha.titulo,
+    ficha.escopo.tipo,
     "base-conhecimento/revisao-ppc/fichas/ct-curr-22.json",
     JSON.stringify(ficha),
     texto,
   );
-  const inserirTopico = db.prepare("INSERT INTO revisao_ppc_fichas_topicos (ficha_id, topico_id) VALUES (?, ?)");
-  for (const topico of ficha.topicos_tematicos ?? []) inserirTopico.run(ficha.id, topico);
+  const topico = ficha.escopo.tipo === "local" ? ficha.escopo.tema_ui : "cruzamentos";
+  db.prepare("INSERT INTO revisao_ppc_fichas_topicos (ficha_id, topico_id) VALUES (?, ?)").run(ficha.id, topico);
   db.close();
 }
 /** Um PPC sintético (fictício) na pasta, para a revisão prévia. */
 const ppc = NodePath.join(pasta, "PPC de teste.docx");
 NodeFS.writeFileSync(ppc, ppcSintetico());
 /**
- * O mesmo PPC como a pessoa o salva no Word depois de corrigir o AEE e citar uma norma revogada, numa
- * pasta à parte: a conferência ao salvar (`salvarNoWord`) o copia por cima do arquivo acompanhado.
+ * O mesmo PPC corrigido (sem AEE na matriz e citando uma norma revogada), numa pasta à parte, para testar a
+ * importação de nova versão do PPC.
  */
 const ppcSalvo = NodePath.join(pasta, "salvo", "PPC de teste.docx");
 NodeFS.mkdirSync(NodePath.dirname(ppcSalvo));

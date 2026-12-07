@@ -14,11 +14,6 @@
  * A moldura liga a continuidade ao roteador (`continuidade/ControleContinuidade.ts`): ao reabrir, volta à
  * última rota e ao painel; ao navegar e ao fechar o app (no desktop, pela ponte), grava onde a pessoa está.
  *
- * No modo compacto da janela (`janela-compacta.ts`, só no desktop), a moldura reage ao estado, e não à rota:
- * o cabeçalho vira uma barra estreita com o título, o alfinete ("sempre por cima") e ⤢ (voltar ao app
- * inteiro), sem o trilho nem a lista, e o painel cobre a coluna inteira (a tela embaixo fica inerte). Navegar para
- * fora da vista compacta desliga o modo antes.
- *
  * No primeiro uso por fazer, qualquer rota leva às boas-vindas, que abrem em tela cheia, só com o logo
  * (`MolduraDasBoasVindas`), sem a paleta nem o atalho dela; revistas de Configurações, ganham "Fechar". Ao
  * abrir o app, a mesma moldura, só com o logo, espera as preferências: a moldura completa só aparece com o
@@ -38,17 +33,14 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import {
-  Maximize2Icon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
-  PinIcon,
-  PinOffIcon,
   SearchIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AnunciosAtividades, EmAndamento } from "../atividades/EmAndamento.tsx";
 import { type BarraTitulo, useBarraTitulo } from "../barra-titulo.ts";
 import { AvisoConexao } from "../components/AvisoConexao.tsx";
@@ -59,7 +51,7 @@ import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx"
 import { Button } from "../components/ui/button.tsx";
 import { DetalhesTecnicos } from "../components/AvisoErro.tsx";
 import { explicarErro } from "../conexao/erros.ts";
-import { useApi, useApp, useEstadoConexao, useJanelaCompacta, usePainel } from "../contexto.tsx";
+import { useApi, useApp, useEstadoConexao, usePainel } from "../contexto.tsx";
 import { registrarErro, textoDoErro } from "../diagnostico.ts";
 import { ProvedorPaleta, usePaleta } from "../explorar/Paleta.tsx";
 import { ContextoMemoria, memoriaDa } from "../leitor/carga.ts";
@@ -183,7 +175,7 @@ function Moldura() {
  * Ctrl/Cmd+\ mostra e esconde o painel; Ctrl/Cmd+B, a lista "Seus trabalhos" (`alternarLista`); Ctrl/Cmd+J
  * leva o contexto da tela à aba Conversar (com `preventDefault`: no Chromium, Ctrl+J abre os downloads). No
  * desktop, o menu Ver manda os quatro atalhos, e ⇧⌘N (Ctrl+Shift+N, também do menu Arquivo) abre a tela
- * atual numa janela nova, sem o modo compacto.
+ * atual numa janela nova.
  */
 function useAtalhosDaMoldura(alternarLista: () => void) {
   const app = useApp();
@@ -234,22 +226,6 @@ function useAtalhosDaMoldura(alternarLista: () => void) {
       pararMenu?.();
     };
   }, [app, painel, abrir, roteador, alternarLista]);
-}
-
-/**
- * No modo compacto, navegar para fora da vista compacta (um link na tela, a paleta, o aviso do sistema,
- * Voltar no histórico) desliga o modo antes: a página feita para a janela inteira não abre na coluna.
- */
-function useSaidaDoCompacto() {
-  const roteador = useRouter();
-  const { janela } = useApp();
-  useEffect(
-    () =>
-      roteador.subscribe("onBeforeNavigate", ({ toLocation }) =>
-        janela.navegando({ pathname: toLocation.pathname, search: toLocation.search as Record<string, unknown> }),
-      ),
-    [roteador, janela],
-  );
 }
 
 /** Voltar onde se estava ao reabrir, e gravar onde se está (também antes de o desktop fechar). */
@@ -355,47 +331,6 @@ function CabecalhoCompleto({
 }
 
 /**
- * A barra da janela compacta: o título, "Em andamento" (o pedido de permissão e a resposta pronta não ficam
- * sem sinal na coluna, que com o alfinete preso não dá aviso do sistema), o alfinete e ⤢, entre os botões
- * do sistema (`data-botoes`).
- */
-function CabecalhoCompacto({ barra }: { readonly barra: BarraTitulo | undefined }) {
-  const [compacta, janela] = useJanelaCompacta();
-  return (
-    <header
-      {...propsBarraTitulo(barra)}
-      className="drag-region barra-titulo flex h-12 shrink-0 select-none items-center gap-1 border-border border-b bg-background px-3"
-    >
-      <p className="min-w-0 flex-1 truncate font-semibold text-sm">{compacta.titulo}</p>
-      <EmAndamento compacto />
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Sempre por cima"
-        aria-pressed={compacta.naFrente}
-        title={
-          compacta.naFrente
-            ? "Sempre por cima das outras janelas: clique para soltar"
-            : "Clique para ficar sempre por cima das outras janelas"
-        }
-        onClick={() => void janela.fixarNaFrente(!compacta.naFrente)}
-      >
-        {compacta.naFrente ? <PinIcon /> : <PinOffIcon />}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Voltar ao app inteiro"
-        title="Voltar ao app inteiro, com o tamanho de antes"
-        onClick={() => void janela.desligar()}
-      >
-        <Maximize2Icon />
-      </Button>
-    </header>
-  );
-}
-
-/**
  * O primeiro uso por fazer (aviso não aceito ou boas-vindas por ver) leva às boas-vindas de qualquer rota,
  * não só do Início: até o "Entendi" e o fim das boas-vindas, as outras telas não abrem. `pendente` fica
  * `undefined` enquanto as preferências não chegam. `semComoSaber`: sem servidor, a conexão ou a leitura
@@ -430,7 +365,6 @@ function usePrimeiroUso() {
 
 function MolduraDaRota() {
   useRotaDoAviso();
-  useSaidaDoCompacto();
   useContinuidadeDaMoldura();
   // Aqui, e não em cada moldura: a escuta da tela cheia não se refaz ao trocar de uma para a outra.
   const barra = useBarraTitulo();
@@ -497,43 +431,35 @@ function MolduraDasBoasVindas({
 }
 
 function MolduraCompleta({ barra }: { readonly barra: BarraTitulo | undefined }) {
-  const [{ ligada: compacta }] = useJanelaCompacta();
-  const { painel } = useApp();
-  const painelAberto = useSyncExternalStore(painel.observar, () => painel.obter().aberto);
   const linha = useRef<HTMLDivElement>(null);
   const idLista = useId();
-  const colunas = useColunasDaMoldura(linha, compacta);
+  const colunas = useColunasDaMoldura(linha);
   useAtalhosDaMoldura(colunas.alternar);
   // A janela nunca rola: cada coluna rola sozinha. `relative` contém o que tem posição absoluta (o
   // `sr-only` do trecho citado no leitor), e `overflow-clip`, ao contrário de `overflow-hidden`, não se
   // deixa rolar por código (o `scrollIntoView` até o trecho levava a moldura junto, com o cabeçalho).
   return (
     <div className="relative flex h-dvh flex-col overflow-clip bg-background text-foreground">
-      {compacta ? (
-        <CabecalhoCompacto barra={barra} />
-      ) : (
-        <CabecalhoCompleto
-          barra={barra}
-          botaoDaLista={{
-            lista: idLista,
-            expandida: colunas.aoLado || colunas.porCima,
-            aoAlternar: colunas.alternar,
-          }}
-        />
-      )}
+      <CabecalhoCompleto
+        barra={barra}
+        botaoDaLista={{
+          lista: idLista,
+          expandida: colunas.aoLado || colunas.porCima,
+          aoAlternar: colunas.alternar,
+        }}
+      />
       <AnunciosAtividades />
       <div className="flex flex-col gap-2 px-4 pt-3 empty:hidden">
         <AvisoConexao />
         <AvisoContinuidade />
       </div>
       <div className="flex min-h-0 flex-1">
-        {compacta ? null : <Trilho />}
+        <Trilho />
         {/* A linha que a regra de largura mede: a lista, a tela e o painel (`trabalhos/largura.ts`). */}
         <div ref={linha} className="relative flex min-w-0 flex-1">
           {colunas.aoLado ? <ListaAoLado id={idLista} /> : null}
           {/* A tela é um contêiner (`@container/tela`): as telas se ajustam ao espaço que a lista e o painel deixam. */}
-          {/* No modo compacto, o painel aberto cobre a tela: ela sai do teclado e do leitor de tela. */}
-          <main className="@container/tela h-full min-w-0 flex-1" inert={compacta && painelAberto}>
+          <main className="@container/tela h-full min-w-0 flex-1">
             <AreaDaTela />
           </main>
           <PainelDoApp estreito={colunas.painelEstreito} largura={colunas.larguraPainel} />

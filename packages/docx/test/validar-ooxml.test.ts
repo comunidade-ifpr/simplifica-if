@@ -4,7 +4,6 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, test } from "vite-plus/test";
-import { comentarDocx } from "../src/comentarios.ts";
 import {
   caixaDeTexto,
   celula,
@@ -110,45 +109,5 @@ describe("problemasOoxml", () => {
       "word/_rels/document.xml.rels: a relação rIdA aponta media/a.png, que não está no pacote",
       'word/document.xml: wp:docPr id="1" repetido',
     ]);
-  });
-
-  test("comentários: marca sem comentário, referência repetida e intervalo invertido", () => {
-    const comentado = comentarDocx(BASE, [{ trechos: ["Texto"], texto: "nota" }], {
-      data: "2026-11-16T12:00:00Z",
-      autor: "Equipe de revisão",
-      iniciais: "ER",
-    }).docx;
-    expect(problemasOoxml(comentado)).toEqual([]);
-    const marcas =
-      '<w:p><w:commentRangeEnd w:id="0"/><w:r><w:t>Texto.</w:t></w:r><w:commentRangeStart w:id="0"/>' +
-      '<w:r><w:commentReference w:id="0"/></w:r><w:r><w:commentReference w:id="0"/></w:r>' +
-      '<w:r><w:commentReference w:id="7"/></w:r></w:p>';
-    expect(problemasOoxml(comDocumento(comentado, (xml) => xml.replace(/<w:p>.*<\/w:p>/, marcas)))).toEqual([
-      "word/document.xml: comentário 0 com 2 referências (w:commentReference)",
-      "word/document.xml: comentário 0 com o fim do intervalo antes do início",
-      "word/document.xml: marca do comentário 7, que não existe",
-    ]);
-  });
-
-  test("comentário na última célula de um documento que termina em tabela: continua válido", () => {
-    const docx = montarDocx({
-      corpo:
-        par("Início.") +
-        tabelaDeTextos([
-          ["Componente", "Carga"],
-          ["AEE", "40"],
-        ]),
-    });
-    const { docx: comentado, ancoradas } = comentarDocx(
-      docx,
-      [
-        { trechos: ["40"], texto: "conferir" },
-        { trechos: ["ausente"], texto: "seção", noInicioSeAusente: true },
-      ],
-      { data: "2026-11-16T12:00:00Z", autor: "Equipe de revisão", iniciais: "ER" },
-    );
-    expect(ancoradas).toHaveLength(2);
-    expect(problemasOoxml(comentado)).toEqual([]);
-    expect(strFromU8(unzipSync(comentado)["word/document.xml"]!)).toContain("</w:tbl><w:p/><w:sectPr>");
   });
 });

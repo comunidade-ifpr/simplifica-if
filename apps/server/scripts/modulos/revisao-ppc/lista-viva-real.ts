@@ -28,7 +28,8 @@ import type { AvisoNaoAceito } from "@simplifica-if/contratos-app";
 import type { FalhaRevisaoPpc } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { executarPrincipal } from "@simplifica-if/kb/principal";
 import { fixPath } from "@simplifica-if/motor/t3/os-jank";
-import { alvosPorRecorte, pedidoS } from "@simplifica-if/ppc/revisao-ia/pedido";
+import { alvosPorRecorte, pedidoLocal, pedidoTransversal } from "@simplifica-if/ppc/revisao-ia/pedido";
+import type { Bloco } from "@simplifica-if/ppc/revisao-ia/plano";
 import type { ResultadoFichaIa } from "@simplifica-if/ppc/revisao-previa";
 import { julgarBloco } from "../../../src/modulos/revisao-ppc/julgamento.ts";
 import * as ListaViva from "../../../src/modulos/revisao-ppc/ListaViva.ts";
@@ -69,7 +70,7 @@ const programa = Effect.gen(function* () {
     // Sem IA: os títulos e o tamanho da seção do critério (onde a prova de leitura tem de estar).
     const revisor = yield* RevisorPpc.RevisorPpc;
     yield* gravarDocx;
-    const base = yield* revisor.revisarArquivo({ arquivo, gravar: false });
+    const base = yield* revisor.revisarArquivo({ arquivo });
     const ctx = yield* contextoDaFicha({
       markdown: base.revisao.markdown,
       linhasTextoParaIa: base.revisao.linhasTextoParaIa,
@@ -96,7 +97,7 @@ const programa = Effect.gen(function* () {
     // na nova revisão), e a lista montada com esses resultados.
     yield* gravarDocx;
     const revisor = yield* RevisorPpc.RevisorPpc;
-    const base = yield* revisor.revisarArquivo({ arquivo, gravar: false });
+    const base = yield* revisor.revisarArquivo({ arquivo });
     const curso = base.revisao.curso.cnct
       ? `${base.revisao.curso.cnct.denominacao}, forma de oferta ${base.revisao.curso.forma ?? "não identificada"}`
       : null;
@@ -110,7 +111,17 @@ const programa = Effect.gen(function* () {
         ficha,
       });
       if (ctx === null) return yield* Effect.die(`a ficha ${ficha} não tem recorte`);
-      const bloco = { id: `s-${ficha.toLowerCase()}`, tipo: "focal" as const, tema: "", ordemTema: 0, fichas: [ficha] };
+      const bloco: Bloco =
+        ctx.ficha.escopo.tipo === "transversal"
+          ? {
+              id: `transversal-${ctx.ficha.escopo.subtipo}`,
+              tipo: "transversal",
+              subtipo: ctx.ficha.escopo.subtipo,
+              tema: "",
+              ordemTema: 0,
+              fichas: [ficha],
+            }
+          : { id: `local-${ficha.toLowerCase()}`, tipo: "local", tema: "", ordemTema: 0, fichas: [ficha] };
       const nonce = "a1b2c3d4e5f60718";
       const recortes = new Map([[ficha, ctx.proprio]]);
       const julgado = yield* julgarBloco({
@@ -119,7 +130,10 @@ const programa = Effect.gen(function* () {
         nonce,
         bloco,
         fichas: [ctx.ficha],
-        pedido: pedidoS(bloco, [ctx.ficha], recortes, ctx.contexto, nonce, ctx.comum),
+        pedido:
+          bloco.tipo === "transversal"
+            ? pedidoTransversal(bloco, [ctx.ficha], recortes, ctx.contexto, nonce, { comum: ctx.comum })
+            : pedidoLocal(bloco, [ctx.ficha], recortes, ctx.contexto, nonce, { comum: ctx.comum }),
         alvos: alvosPorRecorte([ctx.ficha], recortes, ctx.comum),
         fontes: new Set(ctx.fontes),
         tempoTurno: ListaViva.TEMPO_ACAO,
@@ -133,7 +147,7 @@ const programa = Effect.gen(function* () {
       resultados.push(...julgado.resultado.resultados);
     }
     const ia = { resultados, fora: [] };
-    const revisado = yield* revisor.revisarArquivo({ arquivo, gravar: true, ia });
+    const revisado = yield* revisor.revisarArquivo({ arquivo, ia });
     const aleatorio = yield* SecureRandom.SecureRandom;
     const { lista: nova, pendencias } = ListaViva.novaLista({
       id: `lista-${yield* aleatorio.uuidV4()}`,

@@ -13,8 +13,11 @@ import type * as Sql from "@simplifica-if/kb/db/sql";
 import { linhaDaChave } from "@simplifica-if/kb/institucional/dados";
 import * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
 import { REGRAS_BAIXA_CONFIANCA } from "@simplifica-if/kb/ppcs/citacoes";
+import { esquemaEscopoFicha } from "@simplifica-if/kb/revisao-ppc/constantes";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { type Aviso, type Base, EntradaInvalida } from "../contratos.ts";
 import { responder } from "../envelope.ts";
 import * as CriteriosF from "../ferramentas/criterios-revisao-ppc.ts";
@@ -22,6 +25,8 @@ import * as PacoteRevisaoPpcF from "../ferramentas/pacote-revisao-ppc.ts";
 import { linkNorma } from "../links.ts";
 import { AVISO_FATO_EXTRAIDO, avisoBaixaConfianca, chavePpc } from "./comum.ts";
 import * as PastaTrabalho from "./PastaTrabalho.ts";
+
+const decodificarEscopo = Schema.decodeUnknownResult(esquemaEscopoFicha);
 
 function textoOuNulo(valor: unknown): string | null {
   return typeof valor === "string" && valor.trim() !== "" ? valor : null;
@@ -106,7 +111,7 @@ export const makePacote = Effect.fn("Leitura.makePacote")(function* (base: Base)
     if (pedidos.length !== 1) {
       return yield* new EntradaInvalida({
         mensagem:
-          'informe exatamente um destes: id (um critério, como "CT-CURR-12"), topico (como "estagio") ou norma (um ID canônico, como "br/cne-cp/res/2021/1")',
+          'informe exatamente um destes: id (um critério, como "CT-CURR-12"), topico (como "estagio_tfc") ou norma (um ID canônico, como "br/cne-cp/res/2021/1")',
       });
     }
     const resultado = yield* pacotes
@@ -128,6 +133,7 @@ export const makePacote = Effect.fn("Leitura.makePacote")(function* (base: Base)
           typeof ficha.execucao === "object" && ficha.execucao !== null ? ficha.execucao : {}
         ) as Record<string, unknown>;
         const indentado = JSON.stringify(ficha, null, 2);
+        const escopo = decodificarEscopo(ficha.escopo);
         return {
           id: c.id,
           titulo: c.titulo,
@@ -135,6 +141,7 @@ export const makePacote = Effect.fn("Leitura.makePacote")(function* (base: Base)
           criticidade: textoOuNulo(ficha.criticidade),
           path: c.path,
           topicos: c.topicos,
+          ...(Result.isSuccess(escopo) ? { escopo: escopo.success } : {}),
           execucao: { modo: textoOuNulo(execucao.modo), justificativa: textoOuNulo(execucao.justificativa) },
           campos: CriteriosF.CAMPOS_CRITERIO.flatMap(([campo, rotulo]) => {
             const texto = textoOuNulo(ficha[campo]);

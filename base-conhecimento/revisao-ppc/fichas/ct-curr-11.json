@@ -4,12 +4,20 @@
   "dominio": "curriculo",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: termos dos temas transversais legais nas ementas."
   },
-  "topicos_tematicos": [
-    "temas_transversais_cidadania"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "matriz_tsv",
+      "indice_ementario"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Temas transversais e formação cidadã no currículo",
     "Temas transversais, cidadania e direitos humanos",

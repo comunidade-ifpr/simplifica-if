@@ -4,12 +4,19 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: termos de processo seletivo, reserva de vagas, Res. 190/2024."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "requisitos_acesso"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Forma de ingresso e política institucional de acesso explicitadas",
     "Identificação e características da oferta",

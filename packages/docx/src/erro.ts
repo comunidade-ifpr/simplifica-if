@@ -28,15 +28,6 @@ const MOTIVOS = [
   "nao-e-odt",
   "celulas-por-linha",
   "tabela-grande-demais",
-  // comentários
-  "comentarios-sem-documento-principal",
-  "comentarios-documento-ausente",
-  "comentarios-utf16",
-  "comentarios-prefixo-w",
-  "comentarios-sem-corpo",
-  "comentarios-corrompidos",
-  "relacoes-corrompidas",
-  "sem-tipos-de-conteudo",
   // conversão em Markdown (a do PPC e `docxParaMarkdown`)
   "sem-texto",
   "texto-demais",
@@ -120,22 +111,6 @@ export function mensagemErroDocx(dados: DadosErroDocx): string {
       return `O arquivo ${formato} não pôde ser lido: há uma tabela com mais de ${limite} células numa linha.`;
     case "tabela-grande-demais":
       return `O arquivo ${formato} não pôde ser lido: há uma tabela grande demais.`;
-    case "comentarios-sem-documento-principal":
-      return "O arquivo não tem documento principal do Word.";
-    case "comentarios-documento-ausente":
-      return "O documento principal do Word não está no arquivo.";
-    case "comentarios-utf16":
-      return "Documento em UTF-16: os comentários ainda não são gravados nesse caso.";
-    case "comentarios-prefixo-w":
-      return "Documento sem o prefixo w: convencional: os comentários ainda não são gravados nesse caso.";
-    case "comentarios-sem-corpo":
-      return "O DOCX não tem corpo de documento (w:body).";
-    case "comentarios-corrompidos":
-      return "A parte de comentários do arquivo está corrompida.";
-    case "relacoes-corrompidas":
-      return "As relações do documento estão corrompidas.";
-    case "sem-tipos-de-conteudo":
-      return "O arquivo não declara os tipos de conteúdo.";
     case "sem-texto":
       return (
         "O documento não tem texto: o arquivo está vazio ou traz o conteúdo só como imagem (digitalizado). " +

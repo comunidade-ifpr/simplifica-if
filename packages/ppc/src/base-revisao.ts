@@ -15,6 +15,7 @@ import * as Sql from "@simplifica-if/kb/db/sql";
 import * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
 import * as Normas from "@simplifica-if/kb/Normas";
 import * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
+import { type EscopoFicha, esquemaEscopoFicha } from "@simplifica-if/kb/revisao-ppc/constantes";
 import type { BaseRevisaoPrevia } from "./revisao-previa.ts";
 import type { CursoCnct } from "./verificadores/comum.ts";
 import type { Marco } from "./verificadores/vigencia.ts";
@@ -31,6 +32,7 @@ const EsquemaArquivoMarcos = Schema.fromJsonString(
   }),
 );
 const decodificarArquivoMarcos = Schema.decodeUnknownEffect(EsquemaArquivoMarcos);
+const decodificarEscopoFicha = Schema.decodeUnknownEffect(esquemaEscopoFicha);
 
 /** A base da revisão prévia, só com dados planos (vai ao Worker do servidor pelo `postMessage`). */
 export const montarBaseRevisao = Effect.gen(function* () {
@@ -42,7 +44,14 @@ export const montarBaseRevisao = Effect.gen(function* () {
     (curso): CursoCnct => ({ ...curso.dados, slug: curso.slug }) as CursoCnct,
   );
   const fichas: Record<string, string> = {};
-  for (const ficha of yield* pacotes.fichas()) fichas[ficha.id] = String(ficha.titulo);
+  const escopos: Record<string, EscopoFicha> = {};
+  for (const ficha of yield* pacotes.fichas()) {
+    fichas[ficha.id] = String(ficha.titulo);
+    const escopo = yield* decodificarEscopoFicha(ficha.escopo).pipe(
+      Effect.mapError((cause) => new Sql.FalhaNaConsulta({ consulta: `ficha:${ficha.id}:escopo`, cause })),
+    );
+    escopos[ficha.id] = structuredClone(escopo);
+  }
   const { arquivos } = yield* fontes.conteudoRevisaoPpc();
   const arquivoMarcos = arquivos.find((a) => a.arquivo.endsWith("/marcos-normativos.json"));
   const marcos: Marco[] = arquivoMarcos
@@ -66,6 +75,7 @@ export const montarBaseRevisao = Effect.gen(function* () {
     cncts,
     urls: yield* normas.enderecosOficiais,
     fichas,
+    escopos,
     topicos: fontes.topicosFichas.map((topico) => ({ id: topico.id, fichas: [...(topico.fichas ?? [])] })),
     dataBase: fontes.dataReferencia,
   };

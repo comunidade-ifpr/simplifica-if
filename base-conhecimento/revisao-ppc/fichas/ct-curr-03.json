@@ -4,12 +4,21 @@
   "dominio": "curriculo",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: somas por núcleo na matriz; a IA confirma o rótulo dos núcleos."
   },
-  "topicos_tematicos": [
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "matriz_curricular",
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Distribuição entre formação geral e formação técnica",
     "Matriz curricular, integralização e componentes",

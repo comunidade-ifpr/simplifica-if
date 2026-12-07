@@ -1,56 +1,58 @@
 /**
- * O preparo da revisão com IA (M1.11, etapa 4), em código e sem IA: do PPC convertido ao plano com o
- * texto de cada pedido.
+ * O preparo da revisão com IA, em código e sem IA: do PPC convertido ao plano com o texto de cada pedido.
  *
  * O contexto vem do `kb.sqlite` do servidor, como na pré-conferência, pelo `PacoteRevisaoPpc` do kb: as
  * fichas e, por bloco, o pacote de contexto do PPC aberto como PPC fora da base (`abrirAvulso`): as
- * seções do PPC dos tópicos das fichas, as normas e os dispositivos citados pelas fichas, os marcos e
+ * seções do PPC do escopo das fichas, as normas e os dispositivos citados pelas fichas, os marcos e
  * as regras de transição, o curso do CNCT. As linhas que a triagem apontou como texto dirigido a IA
  * saem do Markdown antes de segmentar.
  *
- * - S: o recorte de cada ficha (`recorteDaFicha`) sai das seções dos tópicos dela mais a melhor seção
- *   por consulta;
- * - J: só as seções dos tópicos (`buscasPorFicha: 0`), até 30 mil caracteres;
- * - T: o contexto e trechos curtos das seções; o pedido se completa na hora, com os resumos dos temas.
+ * - Locais: agrupadas por `tema_ui` em lotes particionados pelo tamanho real dos recortes
+ *   (`planejarBlocos` + `particionarBlocosLocais`); cada ficha recebe estritamente seu recorte
+ *   (`LIMITE_RECORTE_LOCAL`) e tem `alvos[fichaId]` restrito às suas próprias seções e estruturas
+ *   (`alvosPorFicha`), garantindo determinismo contra vazamento entre critérios.
+ * - Transversais (`transversal-consistencia` e `transversal-coerencia`): cada ficha recebe o recorte
+ *   das suas pontas (`LIMITE_RECORTE_TRANSVERSAL`) e as suas estruturas; o pedido se completa na hora
+ *   da execução (`pedidoTransversal`), com os resultados já conferidos.
  */
 import * as Effect from "effect/Effect";
 import * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
 import {
   comumDoBloco,
   estruturaDoPpc,
+  estruturasDaFicha,
   fichasNaSecaoInteira,
   naSecaoDoComum,
   opcoesDoRecorte,
 } from "@simplifica-if/ppc/revisao-ia/estrutura";
 import {
   type AlvosDoBloco,
-  alvosDoTema,
-  alvosPorRecorte,
+  alvosPorFicha,
   type ContextoNormativo,
   CRITERIO_PADRAO,
   type CriterioInconclusivo,
   fontesPermitidas,
-  formatarContexto,
-  pedidoJ,
-  pedidoS,
+  pedidoLocal,
+  pedidoTransversal,
   type RecorteFicha,
-  trechosPorRecorte,
 } from "@simplifica-if/ppc/revisao-ia/pedido";
 import {
   type Bloco,
   type FichaIa,
   fichaIa,
   fichasForaDoModo,
+  LIMITE_RECORTE_LOCAL,
+  LIMITE_RECORTE_TRANSVERSAL,
   type ModoRevisaoIa,
+  particionarBlocosLocais,
   planejarBlocos,
   recorteDaFicha,
   retirarTextoParaIa,
   type SecaoTexto,
-  secoesDoTema,
 } from "@simplifica-if/ppc/revisao-ia/plano";
 import { NOME_DA_FORMA } from "@simplifica-if/ppc/revisao-previa";
 
-/** O curso em texto, para todo pedido: "Técnico em Agropecuária, forma de oferta integrada"; nulo sem curso. */
+/** O curso em texto, para todo pedido: "Técnico em Agropecuária, forma de oferta Integrado"; nulo sem curso. */
 export const cursoEmTexto = (curso: {
   readonly cnct: { readonly denominacao: string } | null;
   readonly forma: string | null;
@@ -59,8 +61,15 @@ export const cursoEmTexto = (curso: {
     ? `${curso.cnct.denominacao}${curso.forma ? `, forma de oferta ${NOME_DA_FORMA[curso.forma] ?? curso.forma}` : ", forma de oferta não identificada"}`
     : null;
 
-/** Um bloco do plano, com o pedido pronto (vazio no T, montado na hora), as fontes permitidas e os alvos por ficha. */
+/** Um bloco do plano, com o pedido pronto (vazio nos transversais, montado na hora), as fontes permitidas e os alvos por ficha. */
 export type BlocoPlano = Bloco & { pedido: string; caracteres: number; fontes: string[]; alvos: AlvosDoBloco };
+
+/** Dados gravados de um bloco transversal para montar `pedidoTransversal` na execução com os resultados já conferidos. */
+export type DadosBlocoTransversal = {
+  contexto: ContextoNormativo;
+  comum: string;
+  recortes: Record<string, RecorteFicha>;
+};
 
 /** O plano gravado com a revisão (`revisao_ppc_revisoes_ia.plano`). */
 export type PlanoRevisaoIa = {
@@ -72,11 +81,11 @@ export type PlanoRevisaoIa = {
   nonce: string;
   cnct: string | null;
   fichas: FichaIa[];
-  /** Fichas S e J fora do modo (para o aviso). */
+  /** Fichas fora do modo (para o aviso no modo rápido). */
   fora: string[];
   blocos: BlocoPlano[];
-  /** As transversais: o contexto normativo e os trechos das seções delas. */
-  transversais: { contexto: ContextoNormativo; trechos: string } | null;
+  /** Dados de cada bloco transversal (indexados por `bloco.id`), para montar `pedidoTransversal` na execução. */
+  transversais: Record<string, DadosBlocoTransversal>;
   /** O critério do INCONCLUSIVO dos pedidos. */
   criterio: CriterioInconclusivo;
 };
@@ -130,19 +139,19 @@ function contextoDoPacote(pacote: PacoteRevisaoPpc.PacoteAvulso, curso: string |
   };
 }
 
-const secoesTexto = (pacote: PacoteRevisaoPpc.PacoteAvulso, soTopicos: boolean): SecaoTexto[] =>
+const secoesTexto = (pacote: PacoteRevisaoPpc.PacoteAvulso, soEscopo = false): SecaoTexto[] =>
   pacote.secoes
-    .filter((s) => !soTopicos || s.motivo.some((m) => m.startsWith("topico:")))
+    .filter((s) => !soEscopo || s.motivo.some((m) => m.startsWith("escopo:")))
     .map((s) => ({
       titulo: s.titulo,
       linhaInicio: s.linha_inicio,
       linhaFim: s.linha_fim,
       texto: s.texto,
       tipo: s.tipo,
-      doTopico: s.motivo.some((m) => m.startsWith("topico:")),
+      doEscopo: s.motivo.some((m) => m.startsWith("escopo:")),
     }));
 
-/** A estrutura do PPC para os pedidos: o quadro de identificação com os fatos do `kb`, a matriz em TSV, o índice do ementário e o começo das referências. */
+/** A estrutura do PPC para os pedidos: o quadro de identificação com os fatos do `kb`, a matriz em TSV e o ementário. */
 function estruturaDe(markdown: string, avulso: PacoteRevisaoPpc.PpcAvulso) {
   const { secoes, fatos } = avulso.estrutura();
   return estruturaDoPpc(
@@ -158,8 +167,8 @@ function estruturaDe(markdown: string, avulso: PacoteRevisaoPpc.PpcAvulso) {
   );
 }
 
-/** Teto do recorte de cada transversal (as seções dos tópicos dela, guiadas pela estrutura). */
-const LIMITE_RECORTE_T = 6000;
+/** Folga aproximada (em caracteres) da lista de resultados já conferidos acrescentada na hora aos transversais. */
+const FOLGA_RESULTADOS_TRANSVERSAL = 2_500;
 
 export interface EntradaPreparo {
   readonly markdown: string;
@@ -197,72 +206,72 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
       { cnctId: entrada.cnct, buscasPorFicha },
     );
 
+  const blocosIniciais = planejarBlocos(fichas, entrada.modo, undefined, escaladasIds);
+
+  // Calcula antes o recorte de cada ficha local (usando estritamente as estruturas que ela declara)
+  // para particionar os lotes locais pelo tamanho real dos recortes.
+  const recortesLocais = new Map<string, RecorteFicha>();
+  for (const bloco of blocosIniciais) {
+    if (bloco.tipo !== "local") continue;
+    for (const id of bloco.fichas) {
+      const ficha = porId.get(id)!;
+      const proprio = yield* pacote([ficha.id], 1);
+      const est = estruturasDaFicha(ficha, estrutura);
+      const recorte = recorteDaFicha(ficha, secoesTexto(proprio, false), {
+        ...opcoesDoRecorte(ficha, est),
+        limite: LIMITE_RECORTE_LOCAL,
+      });
+      recortesLocais.set(ficha.id, naSecaoDoComum(ficha, recorte, est));
+    }
+  }
+
+  const blocosPlanejados = particionarBlocosLocais(blocosIniciais, (id) => recortesLocais.get(id)?.texto.length ?? 0);
+
   const blocos: BlocoPlano[] = [];
-  let transversais: PlanoRevisaoIa["transversais"] = null;
-  for (const bloco of planejarBlocos(fichas, entrada.modo, undefined, escaladasIds)) {
+  const transversais: Record<string, DadosBlocoTransversal> = {};
+  for (const bloco of blocosPlanejados) {
     const doBloco = bloco.fichas.map((id) => porId.get(id)!);
-    if (bloco.tipo === "focal") {
-      const geral = yield* pacote(bloco.fichas, 0);
-      const contexto = contextoDoPacote(geral, entrada.curso);
-      const comum = comumDoBloco(doBloco, estrutura);
+    const geral = yield* pacote(bloco.fichas, 0);
+    const contexto = contextoDoPacote(geral, entrada.curso);
+    const comum = comumDoBloco(doBloco, estrutura);
+    if (bloco.tipo === "local") {
+      const recortes = new Map<string, RecorteFicha>(doBloco.map((f) => [f.id, recortesLocais.get(f.id)!]));
+      const pedido = pedidoLocal(bloco, doBloco, recortes, contexto, entrada.nonce, {
+        comum: comum.texto,
+        criterio,
+        notasPreConferencia: entrada.escaladas,
+        secaoInteira,
+      });
+      const alvos = alvosPorFicha(doBloco, recortes, estrutura);
+      blocos.push({ ...bloco, pedido, caracteres: pedido.length, fontes: [...fontesPermitidas(contexto)], alvos });
+    } else {
       const recortes = new Map<string, RecorteFicha>();
       for (const ficha of doBloco) {
         const proprio = yield* pacote([ficha.id], 1);
-        const recorte = recorteDaFicha(ficha, secoesTexto(proprio, false), opcoesDoRecorte(ficha, comum));
-        recortes.set(ficha.id, naSecaoDoComum(ficha, recorte, comum));
-      }
-      const pedido = pedidoS(
-        bloco,
-        doBloco,
-        recortes,
-        contexto,
-        entrada.nonce,
-        comum.texto,
-        criterio,
-        entrada.escaladas,
-        secaoInteira,
-      );
-      const alvos = alvosPorRecorte(doBloco, recortes, comum.texto);
-      blocos.push({ ...bloco, pedido, caracteres: pedido.length, fontes: [...fontesPermitidas(contexto)], alvos });
-    } else if (bloco.tipo === "tematico") {
-      const p = yield* pacote(bloco.fichas, 0);
-      const contexto = contextoDoPacote(p, entrada.curso);
-      const comum = comumDoBloco(doBloco, estrutura);
-      const secoes = secoesTexto(p, true).filter((x) => !comum.excluirLinhas.has(x.linhaInicio));
-      const secoesFormatadas = secoesDoTema(secoes, undefined, comum.semTabelaEm, comum.semLinhas);
-      const pedido = pedidoJ(
-        bloco,
-        doBloco,
-        secoesFormatadas,
-        contexto,
-        entrada.nonce,
-        comum.texto,
-        criterio,
-        secaoInteira,
-      );
-      const alvos = alvosDoTema(doBloco, secoesFormatadas, comum.texto, comum.ementario);
-      blocos.push({ ...bloco, pedido, caracteres: pedido.length, fontes: [...fontesPermitidas(contexto)], alvos });
-    } else {
-      const p = yield* pacote(bloco.fichas, 0);
-      const contexto = contextoDoPacote(p, entrada.curso);
-      // Cada transversal com o recorte das seções dos tópicos dela, e o comum do bloco (quadro,
-      // matriz, ementário): no modo rápido há poucos temas J, e os resumos sozinhos não bastavam.
-      const comum = comumDoBloco(doBloco, estrutura);
-      const recortes = new Map<string, RecorteFicha>();
-      for (const ficha of doBloco) {
-        const proprio = yield* pacote([ficha.id], 0);
-        const recorte = recorteDaFicha(ficha, secoesTexto(proprio, true), {
-          ...opcoesDoRecorte(ficha, comum),
-          limite: LIMITE_RECORTE_T,
+        const est = estruturasDaFicha(ficha, estrutura);
+        const recorte = recorteDaFicha(ficha, secoesTexto(proprio, false), {
+          ...opcoesDoRecorte(ficha, est),
+          limite: LIMITE_RECORTE_TRANSVERSAL,
         });
-        recortes.set(ficha.id, naSecaoDoComum(ficha, recorte, comum));
+        recortes.set(ficha.id, naSecaoDoComum(ficha, recorte, est));
       }
-      const trechos = trechosPorRecorte(doBloco, recortes, comum.texto);
-      const alvos = alvosPorRecorte(doBloco, recortes, comum.texto);
-      transversais = { contexto, trechos };
-      // Os resumos (até 600 caracteres por tema) e os resultados entram na hora.
-      const caracteres = trechos.length + 6_000 + formatarContexto(contexto).length;
-      blocos.push({ ...bloco, pedido: "", caracteres, fontes: [...fontesPermitidas(contexto)], alvos });
+      const alvos = alvosPorFicha(doBloco, recortes, estrutura);
+      transversais[bloco.id] = {
+        contexto,
+        comum: comum.texto,
+        recortes: Object.fromEntries(recortes),
+      };
+      const baseTransversal = pedidoTransversal(bloco, doBloco, recortes, contexto, entrada.nonce, {
+        comum: comum.texto,
+        criterio,
+      });
+      blocos.push({
+        ...bloco,
+        pedido: "",
+        caracteres: baseTransversal.length + FOLGA_RESULTADOS_TRANSVERSAL,
+        fontes: [...fontesPermitidas(contexto)],
+        alvos,
+      });
     }
   }
   const plano: PlanoRevisaoIa = {
@@ -278,12 +287,12 @@ export const preparar = Effect.fn("RevisaoIa.preparar")(function* (entrada: Entr
   return plano;
 }, Effect.scoped);
 
-/** O contexto de uma ficha para a conversa por pendência e a nova revisão (etapa 5b). */
+/** O contexto de uma ficha para a conversa por pendência e a nova revisão. */
 export type ContextoDaFicha = {
   ficha: FichaIa;
-  /** O PPC entregue à ficha: o comum (quadro, matriz, ementário, quando a ficha pede) e o recorte dela. */
+  /** O PPC entregue à ficha: as estruturas que ela declara e o recorte próprio dela. */
   recorte: string;
-  /** As duas partes, para o `pedidoS` da nova revisão. */
+  /** As duas partes, para montar `pedidoLocal` ou `pedidoTransversal` na nova revisão. */
   comum: string;
   proprio: RecorteFicha;
   /** A ficha pode julgar a seção inteira sem trecho (`fichasNaSecaoInteira`). */
@@ -301,8 +310,8 @@ export interface EntradaContextoFicha {
 }
 
 /**
- * O recorte e o contexto normativo de uma ficha só, pelo mesmo caminho do lote S (`recorteDaFicha` com o
- * comum do bloco): vale para as fichas D, S e J. `null` se a ficha não está na base (a triagem).
+ * O recorte e o contexto normativo de uma ficha só (local ou transversal), usando `estruturasDaFicha` e o
+ * limite correspondente ao escopo. `null` se a ficha não está na base (a triagem).
  */
 export const contextoDaFicha = Effect.fn("RevisaoIa.contextoDaFicha")(function* (entrada: EntradaContextoFicha) {
   const kb = yield* PacoteRevisaoPpc.PacoteRevisaoPpc;
@@ -314,17 +323,18 @@ export const contextoDaFicha = Effect.fn("RevisaoIa.contextoDaFicha")(function* 
   const estrutura = estruturaDe(limpo, avulso);
   const pacote = yield* avulso.pacote([json], { cnctId: entrada.cnct, buscasPorFicha: 1 });
   const contexto = contextoDoPacote(pacote, entrada.curso);
-  const comum = comumDoBloco([ficha], estrutura);
+  const est = estruturasDaFicha(ficha, estrutura);
+  const limite = ficha.escopo.tipo === "transversal" ? LIMITE_RECORTE_TRANSVERSAL : LIMITE_RECORTE_LOCAL;
   const r = naSecaoDoComum(
     ficha,
-    recorteDaFicha(ficha, secoesTexto(pacote, false), opcoesDoRecorte(ficha, comum)),
-    comum,
+    recorteDaFicha(ficha, secoesTexto(pacote, false), { ...opcoesDoRecorte(ficha, est), limite }),
+    est,
   );
-  const recorte = [comum.texto, r.texto].filter(Boolean).join("\n\n");
+  const recorte = [est.texto, r.texto].filter(Boolean).join("\n\n");
   return {
     ficha,
     recorte,
-    comum: comum.texto,
+    comum: est.texto,
     proprio: r,
     secaoInteira: fichasNaSecaoInteira([ficha], estrutura.temSecaoDoEmentario).has(ficha.id),
     contexto,

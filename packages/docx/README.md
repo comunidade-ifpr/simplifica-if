@@ -22,7 +22,7 @@ const doOdt = odtParaMarkdown(bytes); // o mesmo para um .odt; lança ErroDocx c
 | `zip.ts` | `PacoteZip`, o ZIP do DOCX e do ODT: diretório central, partes descompactadas sob demanda e sob limites (`LIMITES_PADRAO`), XML de uma parte. |
 | `pacote.ts` | `PacoteOoxml`, o pacote do DOCX: o `PacoteZip` com as relações entre as partes. |
 | `xml.ts` | XML em árvore, com nomes canônicos pela URI do namespace (OOXML e OpenDocument); recusa XML malformado e aninhamento de mais de 256 níveis. |
-| `leitor.ts`, `modelo.ts` | Modelo intermediário do documento e a leitura do texto que o Word mostra; `textosDeCaixas`, o texto das caixas de texto e formas, onde o comentário do Word não ancora. Com `notas: true`, as notas de rodapé e de fim (sem as de separador) e a referência marcada no texto com dois não caracteres do Unicode (`marcaDeNota`), que valem também dentro da célula de tabela. |
+| `leitor.ts`, `modelo.ts` | Modelo intermediário do documento e a leitura do texto que o Word mostra; `textosDeCaixas`, o texto das caixas de texto e formas. Com `notas: true`, as notas de rodapé e de fim (sem as de separador) e a referência marcada no texto com dois não caracteres do Unicode (`marcaDeNota`), que valem também dentro da célula de tabela. |
 | `elementos.ts` | Do modelo aos elementos do texto: título (pelo estilo do Word ou pela formatação, como num documento digitado sem estilos), parágrafo com trechos formatados, item de lista, tabela em grade (com as mesclas) e figura. |
 | `tabelas.ts` | Tabela em grade regular (mesclas expandidas, com teto de células e de texto) e a tabela pipe do Markdown. |
 | `orcamento.ts` | Orçamento de texto do documento (`LIMITES_DE_TEXTO`): caracteres no documento, por bloco e sequência sem letra nem dígito. |
@@ -31,7 +31,7 @@ const doOdt = odtParaMarkdown(bytes); // o mesmo para um .odt; lança ErroDocx c
 | `erro.ts` | `ErroDocx`: todo arquivo recusado sai com ele, com um `motivo` tipado e os atributos (`dados`: parte, limite, tamanho); a mensagem em português é montada deles (`mensagemErroDocx`), e o Worker da revisão transporta os `dados`, não a frase. |
 | `testes/sintetico.ts` | Construtor de DOCX sintéticos para testes (não é usado em produção): tabelas com `w:tblGrid` e parágrafo final, caixa de texto como o Word grava (`caixaDeTexto`), relações de hiperlink (`linkExterno`). `montarDocx` confere cada pacote com o validador abaixo e lança se o Word o recusaria (`validar: false` para o documento quebrado de propósito). |
 | `testes/sintetico-odt.ts` | Construtor de ODT sintéticos para testes (`montarOdt`), com `mimetype` sem compressão na frente, manifesto e estilos de texto e de lista prontos. |
-| `testes/validar-ooxml.ts` | Validador estrutural para testes (`problemasOoxml`): as regras que, violadas, fazem o Word recusar o arquivo e que os leitores tolerantes deixam passar (referência a relação inexistente, corpo ou célula que termina em tabela, grade da tabela, namespaces e `mc:Ignorable`, tipos de conteúdo, ids de comentário e de desenho). Roda em todo sintético e em toda saída de `comentarDocx` e `revisarDocx` nos testes. |
+| `testes/validar-ooxml.ts` | Validador estrutural para testes (`problemasOoxml`): as regras que, violadas, fazem o Word recusar o arquivo e que os leitores tolerantes deixam passar (referência a relação inexistente, corpo ou célula que termina em tabela, grade da tabela, namespaces e `mc:Ignorable`, tipos de conteúdo e ids de desenho). Roda em todo sintético nos testes. |
 
 ## Limites
 

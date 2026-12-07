@@ -340,6 +340,46 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
     });
     expect(saida).toMatch(/<td>800 h <button[^>]*data-anotacao-id="k3"[^>]*>● CT-CURR-02<\/button><\/td><\/tr>/);
   });
+
+  it("deduplica por chave no bloco quando duas pontas da mesma transversal caem na mesma linha", () => {
+    const saida = html("Carga horária total de 1200 horas em 4 semestres.", {
+      ancoras: new Map(),
+      destaque: null,
+      deslocamento: 0,
+      anotacoes: new Map([
+        [
+          1,
+          [
+            {
+              id: "p-CT-TRANS-12:a~0",
+              chave: "CT-TRANS-12:a",
+              linhaInicio: 1,
+              linhaFim: 1,
+              etiqueta: "CT-TRANS-12 (1/2)",
+              rotulo: "CT-TRANS-12 (1/2) · Corrigir",
+              tom: "corrigir",
+              ativa: true,
+            },
+            {
+              id: "p-CT-TRANS-12:a~1",
+              chave: "CT-TRANS-12:a",
+              linhaInicio: 1,
+              linhaFim: 1,
+              etiqueta: "CT-TRANS-12 (2/2)",
+              rotulo: "CT-TRANS-12 (2/2) · Corrigir",
+              tom: "corrigir",
+              ativa: true,
+            },
+          ],
+        ],
+      ]),
+    });
+    // Como as duas pontas têm a mesma chave, o bloco vira anotação única por chave, mas mantém ambos os marcadores.
+    expect(saida).toContain('data-anotacao-unica="CT-TRANS-12:a"');
+    expect(saida).not.toContain("data-anotacoes=");
+    expect(saida).toContain(">● CT-TRANS-12 (1/2)</button>");
+    expect(saida).toContain(">● CT-TRANS-12 (2/2)</button>");
+  });
 });
 
 describe("linhasDoTrecho", () => {

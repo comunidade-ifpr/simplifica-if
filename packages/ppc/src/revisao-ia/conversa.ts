@@ -25,6 +25,13 @@ import { type ContextoNormativo, formatarContexto } from "./pedido.ts";
 import { dobrar, type FichaIa } from "./plano.ts";
 import { ate, ESTADOS_IA, EstadoIa, extrairJson } from "./resposta.ts";
 
+/** Uma evidência da pendência (seção localizada, trecho e papel opcional em cruzamentos). */
+export type EvidenciaConversa = {
+  readonly secao: string | null;
+  readonly trecho: string;
+  readonly papel?: string | undefined;
+};
+
 /** A pendência como ela entra na conversa (o que a pessoa vê na lista). */
 export type PendenciaConversa = {
   ficha: string;
@@ -32,7 +39,7 @@ export type PendenciaConversa = {
   explicacao: string | null;
   faltas: readonly string[];
   oQueFazer: string;
-  trecho: string | null;
+  evidencias: readonly EvidenciaConversa[];
   origem: "codigo" | "ia";
 };
 
@@ -70,6 +77,19 @@ const marcas = (nome: string, texto: string, nonce: string) =>
     `</${nome}-${nonce}>`,
   ].join("\n");
 
+/** Formata a lista de evidências da pendência dentro das marcas do PPC (seções e trechos vêm do PPC). */
+function formatarEvidenciasApontadas(evidencias: readonly EvidenciaConversa[], nonce: string): string {
+  if (!evidencias.length) return "Trechos apontados: nenhum (algo que falta).";
+  const corpo = evidencias
+    .map((e, i) => {
+      const rotulo = [e.papel, e.secao].filter(Boolean).join(" — ");
+      const cabeca = evidencias.length > 1 || rotulo ? `[${i + 1}${rotulo ? ` · ${rotulo}` : ""}]\n` : "";
+      return `${cabeca}${e.trecho}`;
+    })
+    .join("\n\n");
+  return `${evidencias.length === 1 ? "Trecho apontado" : "Trechos apontados"}:\n${marcas("ppc", corpo, nonce)}`;
+}
+
 /**
  * O prefixo comum das ações sobre uma pendência: a ficha, o contexto, o recorte e a pendência. É o mesmo
  * para contestar e sugerir (e para turnos seguintes), para o provider reaproveitar o cache.
@@ -102,10 +122,8 @@ export function prefixoConversa(entrada: {
     `Origem: ${pendencia.origem === "codigo" ? "conferência automática do app, com a base de normas" : "avaliação da IA, conferida pelo app"}.`,
     `Apontamento: ${textoDaPendencia(pendencia)}`,
     `O que fazer: ${pendencia.oQueFazer}`,
-    // O trecho já foi conferido no documento (é PPC): fica entre as marcas também.
-    pendencia.trecho
-      ? `Trecho apontado:\n${marcas("ppc", pendencia.trecho, entrada.nonce)}`
-      : "Trecho apontado: nenhum (algo que falta).",
+    // As evidências já foram conferidas no documento (são PPC): ficam entre as marcas também.
+    formatarEvidenciasApontadas(pendencia.evidencias, entrada.nonce),
   ].join("\n");
 }
 
@@ -277,8 +295,8 @@ export interface EntradaContestacao {
   secao: string;
   /** As fontes entregues: `cnct` e os IDs exatos de norma e de dispositivo do contexto. */
   fontes: ReadonlySet<string>;
-  /** O trecho que a própria pendência apontou: repeti-lo não prova nada. */
-  trechoApontado: string | null;
+  /** Os trechos já apontados pela própria pendência: repetir qualquer um deles não prova nada. */
+  trechosApontados: readonly string[];
 }
 
 /**
@@ -309,7 +327,7 @@ export function conferirContestacao(texto: string, entrada: EntradaContestacao):
   const resposta = r.success;
   const alvo = alvoDosTrechos(entrada.recorte);
   const secao = secaoParaProva(entrada.secao);
-  const apontado = entrada.trechoApontado ? dobrar(entrada.trechoApontado) : "";
+  const apontados = entrada.trechosApontados.map(dobrar).filter((a) => a.length >= 15);
   const provas: string[] = [];
   const problemas: string[] = [];
   for (const e of resposta.evidencias) {
@@ -319,7 +337,7 @@ export function conferirContestacao(texto: string, entrada: EntradaContestacao):
       continue;
     }
     const t = dobrar(e.trecho);
-    const repeteApontado = apontado.length >= 15 && (apontado.includes(t) || t.includes(apontado));
+    const repeteApontado = apontados.some((a) => a.includes(t) || t.includes(a));
     // A prova é um pedaço contínuo de ao menos `PROVA_MINIMA` (reticências podem cortar um "não"), na
     // seção, que não pede nada à revisão nem repete o apontado.
     if (

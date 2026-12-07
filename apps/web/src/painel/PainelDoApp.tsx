@@ -8,29 +8,23 @@
  *   intocado, traz o contexto da tela, salvo em `/conversa`, que já tem a caixa dela) e Pasta (a pasta da
  *   conversa da aba Conversar; sem ela, a da conversa da tela). Uma fileira só: as abas à esquerda e, à
  *   direita, as ferramentas do Ler. O painel se fecha pelo botão do cabeçalho do app (⌘\).
- *   Na janela compacta, sem o cabeçalho do app, "Buscar ou ir para…" abre a paleta (⌘K), com os resultados indo para o Ler.
  * - Coluna ou sobreposição: quando a tela principal ficaria com menos de `MINIMO_TELA` px, a lista "Seus
  *   trabalhos" recolhe primeiro; depois, o painel na largura padrão encolhe até 26rem para continuar coluna
  *   (`largura`); só então ele vem por cima, da borda direita, com sombra (`estreito`). "Prender ao lado" o
  *   fixa como coluna, e o app lembra. Quem decide é a moldura (`trabalhos/ListaNaMoldura.tsx`).
- * - No modo compacto da janela (`janela-compacta.ts`), o painel cobre a coluna inteira, e fechá-lo é
- *   "Voltar" (←, à esquerda) à tela que estava embaixo (a lista da revisão); as abas vão sem ícone e a busca
- *   só com a lupa, e as ferramentas do Ler descem para uma segunda linha quando não cabem em 320 px.
  * - Teclado: ao abrir, o foco vem ao painel; ao fechar, volta para onde estava. Por cima, Esc (depois de
  *   fechar a busca no texto) e um clique fora recolhem. Sem `aria-modal`: a tela continua usável, e o ⌘F
  *   dela também (`BuscaPainel.tsx` cede o atalho a um modal).
  */
 import { useRouterState } from "@tanstack/react-router";
-import { ArrowLeftIcon, BookOpenIcon, FolderIcon, MessageSquareIcon, PanelRightIcon, SearchIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { BookOpenIcon, FolderIcon, MessageSquareIcon, PanelRightIcon } from "lucide-react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CHAVE_LARGURA_LEITURA, ColunaLateral } from "../components/ColunaLateral.tsx";
 import { PainelLeitura } from "../components/PainelLeitura.tsx";
 import { PainelPasta } from "../components/PainelPasta.tsx";
 import { Button } from "../components/ui/button.tsx";
-import { useApp, useControleConversa, useEstadoConversa, useJanelaCompacta, usePainel } from "../contexto.tsx";
+import { useApp, useControleConversa, useEstadoConversa, usePainel } from "../contexto.tsx";
 import type { ControleConversa } from "../conversa/ControleConversa.ts";
-import { usePaleta } from "../explorar/Paleta.tsx";
-import { ariaAtalho, ATALHO_PAINEL, ATALHO_PALETA } from "../lib/teclado.ts";
 import { emCamada, haDialogoAberto } from "../lib/camadas.ts";
 import { cn } from "../lib/utils.ts";
 import { AbaConversar } from "./AbaConversar.tsx";
@@ -73,9 +67,7 @@ function Painel({
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const raiz = useRef<HTMLElement>(null);
-  const [{ ligada: compacta }] = useJanelaCompacta();
-  const sobreposto = compacta || (estreito && !estado.preso);
-  const { abrir: abrirPaleta } = usePaleta();
+  const sobreposto = estreito && !estado.preso;
   const abrirLink = useAbrirLink();
   const app = useApp();
   const id = useId();
@@ -107,9 +99,8 @@ function Painel({
   // Por cima, um clique fora recolhe, salvo quando o próprio clique pediu o painel (um link que abre nele,
   // mesmo o que ele já mostra; o botão da pasta), começou dentro dele (a seleção arrastada para fora) ou
   // foi num diálogo ou menu por cima (`lib/camadas.ts`), no trilho ou na lista "Seus trabalhos".
-  // No modo compacto, o painel cobre a tela inteira: fora dele, só a moldura (o alfinete, ⤢).
   useEffect(() => {
-    if (!sobreposto || compacta) return;
+    if (!sobreposto) return;
     let antes: { readonly estado: EstadoPainel; readonly pedidos: number } | undefined;
     const aoApertar = (evento: PointerEvent) => {
       const dentro = evento.target instanceof Node && (caixa.current?.contains(evento.target) ?? false);
@@ -133,7 +124,7 @@ function Painel({
       document.removeEventListener("pointerdown", aoApertar, true);
       document.removeEventListener("click", aoClicar);
     };
-  }, [sobreposto, compacta, painel]);
+  }, [sobreposto, painel]);
 
   // Esc recolhe o painel por cima, depois de a busca no texto (que o consome) fechar.
   const aoTeclar = (evento: KeyboardEvent<HTMLDivElement>) => {
@@ -164,12 +155,14 @@ function Painel({
       data-painel-app=""
       data-sobreposto={sobreposto ? "" : undefined}
       onKeyDown={aoTeclar}
-      className={cn(
-        "h-full",
-        compacta ? "absolute inset-0 z-30" : sobreposto ? "absolute inset-y-0 right-0 z-30 shadow-2xl" : "shrink-0",
-      )}
+      className={cn("h-full", sobreposto ? "absolute inset-y-0 right-0 z-30 shadow-2xl" : "shrink-0")}
     >
-      <Coluna compacta={compacta} largura={largura}>
+      <ColunaLateral
+        chave={CHAVE_LARGURA_LEITURA}
+        classePadrao="w-[min(40rem,38vw)]"
+        rotulo="Largura do painel ao lado"
+        larguraPadrao={largura}
+      >
         <aside
           ref={raiz}
           tabIndex={-1}
@@ -180,22 +173,8 @@ function Painel({
           className="@container/painel flex h-full w-full flex-col border-border border-l bg-card text-card-foreground outline-none"
         >
           {/* Uma fileira só: as abas à esquerda; à direita, as ferramentas da aba Ler (`PainelLeitura` as põe em
-              `ferramentas`) e as do painel. Fechar é pelo botão do cabeçalho do app (⌘\); na janela compacta, sem
-              ele, pelo "Voltar". Sem espaço (a coluna compacta), as ferramentas descem para uma segunda linha. */}
+              `ferramentas`) e as do painel. Fechar é pelo botão do cabeçalho do app (⌘\). */}
           <header className="flex flex-wrap items-center gap-1 border-border border-b px-2 py-1.5">
-            {compacta ? (
-              // Na coluna de 320 a 380 px, só o ícone: o nome fica para o leitor de tela e na dica.
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Voltar"
-                title={`Fechar o painel e voltar à tela (${ATALHO_PAINEL})`}
-                aria-keyshortcuts={ariaAtalho("\\")}
-                onClick={painel.fechar}
-              >
-                <ArrowLeftIcon />
-              </Button>
-            ) : null}
             <div role="tablist" aria-label="Abas do painel" className="flex min-w-0 gap-0.5" onKeyDown={aoTeclarAbas}>
               {ABAS.map(({ aba, nome, Icone }) => (
                 <button
@@ -210,27 +189,14 @@ function Painel({
                   className="flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-muted-foreground text-sm hover:bg-muted hover:text-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"
                 >
                   {/* No painel estreito, só o nome: a fileira guarda o lugar das ferramentas do Ler. */}
-                  {compacta ? null : <Icone aria-hidden className="hidden size-3.5 @[30rem]/painel:block" />}
+                  <Icone aria-hidden className="hidden size-3.5 @[30rem]/painel:block" />
                   {nome}
                 </button>
               ))}
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
               <div ref={setFerramentas} className="contents" />
-              {/* Só na janela compacta, que não tem o cabeçalho do app com a busca (⌘K). */}
-              {compacta ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Buscar ou ir para…"
-                  title={`Buscar ou ir para… (${ATALHO_PALETA})`}
-                  aria-keyshortcuts={ariaAtalho("K")}
-                  onClick={() => abrirPaleta("", { aoLado: true })}
-                >
-                  <SearchIcon />
-                </Button>
-              ) : null}
-              {estreito && !compacta ? (
+              {estreito ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -259,9 +225,8 @@ function Painel({
                 historico={estado.historico}
                 abertos={estado.abertos}
                 marcados={estado.marcados}
-                // O "outro" lugar do Ler é a tela; no modo compacto, só o painel cabe na coluna.
                 aoAbrirLink={(link, onde) =>
-                  onde === "tela" || onde === "janela" || (onde === "outro" && !compacta)
+                  onde === "tela" || onde === "janela" || onde === "outro"
                     ? abrirLink(link, onde === "janela" ? "janela" : "tela")
                     : painel.abrirLink(link)
                 }
@@ -284,31 +249,8 @@ function Painel({
             )}
           </div>
         </aside>
-      </Coluna>
+      </ColunaLateral>
     </div>
-  );
-}
-
-/** A coluna de largura ajustável (encolhida pela moldura, `largura`); no modo compacto, a da janela inteira. */
-function Coluna({
-  compacta,
-  largura,
-  children,
-}: {
-  readonly compacta: boolean;
-  readonly largura: number | undefined;
-  readonly children: ReactNode;
-}) {
-  if (compacta) return <div className="h-full w-full">{children}</div>;
-  return (
-    <ColunaLateral
-      chave={CHAVE_LARGURA_LEITURA}
-      classePadrao="w-[min(40rem,38vw)]"
-      rotulo="Largura do painel ao lado"
-      larguraPadrao={largura}
-    >
-      {children}
-    </ColunaLateral>
   );
 }
 

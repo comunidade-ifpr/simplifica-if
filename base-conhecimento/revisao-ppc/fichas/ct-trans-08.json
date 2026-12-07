@@ -4,14 +4,23 @@
   "dominio": "transversal",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "transversal",
-    "justificativa": "Julgamento transversal sobre os resumos dos temas: coerência teórico-prática entre concepção, perfil e matriz."
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara concepção do curso e perfil do egresso com organização curricular, matriz e índice do ementário."
   },
-  "topicos_tematicos": [
-    "concepcao_metodologias",
-    "perfil_egresso_mundo_trabalho",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "concepcao_pedagogica",
+      "perfil_egresso",
+      "organizacao_curricular",
+      "matriz_curricular"
+    ],
+    "estruturas": [
+      "matriz_tsv",
+      "indice_ementario"
+    ]
+  },
   "ancoras_semanticas": [
     "Coerência teórico-prática entre concepção, perfil e matriz",
     "Concepção pedagógica e metodologias",
@@ -98,9 +107,9 @@
     }
   ],
   "pergunta": "O PPC demonstra de forma suficiente que a matriz curricular, o ementário, os projetos integradores e as práticas formativas concretizam a concepção do curso e o perfil do egresso declarados?",
-  "rubrica": "Avaliar a articulação material entre concepção do curso, perfil do egresso, CNCT e organização curricular. Não basta haver discurso sobre formação integral, trabalho como princípio educativo, pesquisa como princípio pedagógico, autonomia, responsabilidade, sustentabilidade, tecnologias digitais, relações sociais de produção e mundo do trabalho; é necessário que a matriz, as ementas, os projetos integradores, práticas laboratoriais, práticas profissionais e estratégias avaliativas mostrem como essas dimensões serão desenvolvidas no percurso formativo. A análise deve produzir, além do estado e da justificativa, um texto de feedback aos autores quando houver fragilidade, desconexão ou necessidade de explicitação. Considerar os elementos da Resolução CNE/CP nº 2/2026, art. 22, inclusive a base tecnológica obrigatória com métodos, técnicas, ferramentas e tecnologias aplicáveis ao curso, com atenção às inovadoras e emergentes, como a IA (inciso V), e as competências socioemocionais integrantes do perfil profissional (inciso IV). Comparar as seções de concepção do curso, perfil do egresso e organização curricular, verificando se o PPC demonstra, com evidências textuais, como componentes, ementas, projetos integradores, práticas laboratoriais, práticas profissionais e avaliação materializam o perfil profissional do CNCT e os princípios da EPT. Diferenciar matriz tecnicamente pertinente de matriz pedagogicamente explicitada: componentes compatíveis são condição necessária, mas não bastam quando o PPC não explica a mediação entre o discurso formativo e o percurso curricular. Não refazer aqui a cobertura item a item entre objetivos, competências do perfil e componentes (CT-TRANS-01) nem a integração entre formação geral e técnica e a prática profissional na organização curricular (CT-CURR-19): avaliar se o PPC explica como a concepção e os princípios da EPT se materializam no percurso.",
+  "rubrica": "Cruzar diretamente a concepção do curso e o perfil do egresso (e o CNCT) com a organização curricular, a matriz e o ementário. Considerar os elementos da Resolução CNE/CP nº 2/2026, art. 22, inclusive a base tecnológica obrigatória com métodos, técnicas, ferramentas e tecnologias aplicáveis ao curso (inciso V) e as competências socioemocionais integrantes do perfil profissional (inciso IV). Procurar desconexões concretas e nomeadas: por exemplo, princípios ou competências centrais declarados na concepção ou no perfil/CNCT que desaparecem por completo da organização curricular, das práticas formativas, dos projetos integradores e das ementas, ou matriz apresentada como mera listagem desconectada do discurso formativo. Não refazer aqui a cobertura item a item entre objetivos, perfil e componentes (CT-TRANS-01) nem a integração entre formação geral e técnica (CT-CURR-19). Quando os componentes, práticas e ementas demonstrarem a concretização da concepção e do perfil sem desconexão concreta nomeável, marcar atende — não usar a_conferir genérico apenas por falta de uma matriz formal de rastreabilidade. Produzir feedback aos autores quando houver fragilidade ou desconexão nomeada.",
   "atende": "O PPC apresenta relação rastreável entre competências do perfil, referências do CNCT, componentes curriculares, ementas, práticas/projetos e avaliação; explicita como os componentes desenvolvem saberes técnicos, éticos, socioambientais, tecnológicos e relativos ao mundo do trabalho; e mostra como projetos integradores, práticas laboratoriais ou atividades profissionais articulam teoria, prática e perfil profissional.",
-  "a_conferir": "Quando a aderência básica da matriz ao curso parecer existir, mas o PPC não explicitar a mediação entre concepção formativa, perfil do egresso, competências do CNCT, componentes, ementas, projetos integradores, práticas e avaliação.",
+  "a_conferir": "Apenas quando uma dimensão concreta e nomeada da concepção ou do perfil/CNCT aparecer apenas no discurso inicial e não for possível confirmar sua concretização na organização curricular ou no índice do ementário sem leitura de documentos externos.",
   "nao_atende": "A concepção e o perfil apresentam formulações amplas ou corretas, mas a matriz aparece apenas como lista de componentes, sem demonstrar como conteúdos, práticas e projetos concretizam as competências prometidas; há competências relevantes do CNCT ou do perfil do egresso sem correspondência curricular clara; ou o PPC usa linguagem de formação integral sem evidência na organização curricular.",
   "feedback_autores": {
     "obrigatorio_quando_estado": [

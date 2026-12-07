@@ -4,12 +4,20 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: estagio_obrigatorio/estagio_carga_h + CNCT e legislação profissional; a IA confirma o requisito de aprovação."
   },
-  "topicos_tematicos": [
-    "estagio"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "estagio_praticas"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Decisão sobre estágio e carga horária compatíveis com o CNCT",
     "Estágio curricular",

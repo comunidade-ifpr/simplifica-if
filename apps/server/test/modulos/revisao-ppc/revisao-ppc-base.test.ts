@@ -38,7 +38,6 @@ import { revisarDocx, textoDaPendencia, type BaseRevisaoPrevia } from "@simplifi
 import { ppcSintetico } from "@simplifica-if/ppc/testes/revisao-previa";
 
 const raiz = NodePath.resolve(import.meta.dirname, "../../../../..");
-const AGORA = new Date("2026-11-16T12:00:00Z");
 
 /** A base real compilada num diretório temporário, e a base da revisão prévia montada do banco. */
 class Bases extends Context.Service<
@@ -71,16 +70,15 @@ const jsonsDe = (pasta: string) =>
     .filter((nome) => nome.endsWith(".json"))
     .map((nome) => ({ nome, json: lerJson(NodePath.join(raiz, pasta, nome)) }));
 
-/** `topicos.json` lido aqui: os tópicos na ordem do arquivo, com `fichas` derivado de `topicos_tematicos` das fichas. */
+/** `topicos.json` lido aqui: os tópicos na ordem do arquivo, com `fichas` derivado de `escopo` das fichas. */
 const topicosDoArquivo = () => {
   const porTopico = new Map<string, string[]>();
   for (const { json } of jsonsDe("base-conhecimento/revisao-ppc/fichas")) {
-    const f = json as { id: string; topicos_tematicos?: string[] };
-    for (const t of f.topicos_tematicos ?? []) {
-      const lista = porTopico.get(t) ?? [];
-      lista.push(f.id);
-      porTopico.set(t, lista);
-    }
+    const f = json as { id: string; escopo: { tipo: "local"; tema_ui: string } | { tipo: "transversal" } };
+    const t = f.escopo.tipo === "local" ? f.escopo.tema_ui : "cruzamentos";
+    const lista = porTopico.get(t) ?? [];
+    lista.push(f.id);
+    porTopico.set(t, lista);
   }
   return (
     lerJson(NodePath.join(raiz, "base-conhecimento/revisao-ppc/topicos.json")) as {
@@ -105,6 +103,7 @@ const referenciaDosArquivos = (doBanco: BaseRevisaoPrevia): BaseRevisaoPrevia =>
   cncts: doBanco.cncts,
   urls: doBanco.urls,
   fichas: doBanco.fichas,
+  escopos: doBanco.escopos,
   marcos: doBanco.marcos,
 });
 
@@ -161,11 +160,10 @@ layer(layerBases, { timeout: "300 seconds", excludeTestServices: true })("base d
         const { doBanco } = yield* Bases;
         const dosArquivos = referenciaDosArquivos(doBanco);
         for (const docx of [ppcSintetico(), ppcSintetico({ controleDeAlteracoes: true })]) {
-          const a = revisarDocx(docx, "ppc.docx", doBanco, { agora: AGORA });
-          const b = revisarDocx(docx, "ppc.docx", dosArquivos, { agora: AGORA });
+          const a = revisarDocx(docx, "ppc.docx", doBanco);
+          const b = revisarDocx(docx, "ppc.docx", dosArquivos);
           expect(a.pendencias).toEqual(b.pendencias);
           expect(a.criterios).toEqual(b.criterios);
-          expect(a.aviso).toEqual(b.aviso);
         }
       }),
     );
@@ -188,7 +186,7 @@ layer(layerBases, { timeout: "300 seconds", excludeTestServices: true })("base d
       };
       expect(resultado.leiturasDaRevisao).toBe(0);
       expect(resultado.controle).toBe("bloqueado");
-      const esperado = revisarDocx(ppcSintetico(), "ppc.docx", doBanco, { agora: AGORA }).pendencias.map((p) => ({
+      const esperado = revisarDocx(ppcSintetico(), "ppc.docx", doBanco).pendencias.map((p) => ({
         ficha: p.ficha,
         estado: p.estado,
         mensagem: textoDaPendencia(p),

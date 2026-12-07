@@ -27,8 +27,6 @@ declare module "vite-plus/test/browser" {
     editarArquivoDeTarefa: (caminho: string, texto: string) => Promise<void>;
     /** Faz o Claude Code do servidor de teste "aparecer" (instalado e com login). */
     simularInstalacaoClaude: (sinal: string) => Promise<void>;
-    /** Copia o PPC corrigido (`ppcSalvo`) por cima da cópia comentada, como o Word salvando o acompanhado. */
-    salvarNoWord: (de: string, para: string) => Promise<void>;
   }
 }
 
@@ -39,7 +37,6 @@ declare module "vite-plus/test/browser" {
 export const iniciarServidorTeste = (opcoes: OpcoesServidorTeste = {}) => commands.iniciarServidorTeste(opcoes);
 export const simularInstalacaoClaude = (sinal: string) => commands.simularInstalacaoClaude(sinal);
 export const editarArquivoDeTarefa = (caminho: string, texto: string) => commands.editarArquivoDeTarefa(caminho, texto);
-export const salvarNoWord = (de: string, para: string) => commands.salvarNoWord(de, para);
 
 /**
  * `vi.waitFor` com o prazo da suíte (`test/prazo.ts`), o mesmo de `expect.element`: o padrão do Vitest, 1 s,

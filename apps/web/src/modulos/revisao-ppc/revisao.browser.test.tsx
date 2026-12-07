@@ -1,10 +1,11 @@
 /**
- * Peças da tela "Revisar um PPC" no Chromium, sem servidor: a linha da pendência (a mensagem inteira
- * só aberta, o trecho do PPC com o rótulo, "Ver no PPC" e "Copiar trecho"), a faixa da IA pausada ("Ver andamento",
- * bloco a bloco, e "Encerrar conferência por aqui") e "Conversas desta revisão".
+ * Peças da tela "Revisar um PPC" no Chromium, sem servidor: a linha da pendência (local e transversal com
+ * múltiplas evidências), `NavTemas` + `SeletorTema` com separação de Cruzamentos, `LeitorRevisao` com âncoras
+ * sob demanda e barra de pontas, a faixa da IA pausada e "Conversas desta revisão".
  */
 import type {
   BlocoRevisaoIa,
+  DocumentoRevisado,
   EstadoRevisaoIa,
   ListaPendencias,
   PendenciaViva,
@@ -13,19 +14,22 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "../../index.css";
+import { ControleAtividades } from "../../atividades/ControleAtividades.ts";
 import type { Api } from "../../conexao/api.ts";
 import { type ContextoApp, ProvedorApp } from "../../contexto.tsx";
-import { ControleAtividades } from "../../atividades/ControleAtividades.ts";
-import { GerenteConversas } from "../../conversa/GerenteConversas.ts";
 import { ControleContinuidade } from "../../continuidade/ControleContinuidade.ts";
+import { GerenteConversas } from "../../conversa/GerenteConversas.ts";
+import { ContextoMemoria, MemoriaLeitor } from "../../leitor/carga.ts";
 import { ControlePainel, SEM_ORIGENS } from "../../painel/ControlePainel.ts";
-import { ControleJanelaCompacta } from "../../janela-compacta.ts";
+import { RecargaConversas } from "../../trabalhos/RecargaConversas.ts";
 import { ControleRevisao, estadoIaInicial, estadoInicialRevisao, type EstadoRevisao } from "./ControleRevisao.ts";
-import { FaixaIa } from "./FaixaIa.tsx";
 import { ConversasDaRevisao } from "./ConversasDaRevisao.tsx";
 import { FICHA_PPC } from "./conversa.ts";
-import { RecargaConversas } from "../../trabalhos/RecargaConversas.ts";
+import { FaixaIa } from "./FaixaIa.tsx";
+import { linksDaRevisao } from "./LeitorRevisao.tsx";
 import { LinhaPendencia } from "./LinhaPendencia.tsx";
+import { ORDEM_CRUZAMENTOS, TITULO_CRUZAMENTOS, type TemaNavegacao } from "./lista.ts";
+import { NavTemas, SeletorTema } from "./NavTemas.tsx";
 
 const montados: Array<() => void> = [];
 afterEach(() => {
@@ -37,7 +41,6 @@ const listaMinima: ListaPendencias = {
   arquivoOriginal: "/a/PPC.docx",
   sha256: "abc123456789",
   revisao: null,
-  arquivoAcompanhado: null,
   conversas: [],
   criadaEm: "2026-11-22T10:00:00Z",
   atualizadaEm: "2026-11-22T10:00:00Z",
@@ -45,7 +48,6 @@ const listaMinima: ListaPendencias = {
   uso: { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0, custoUsd: 0 },
   resultado: {
     arquivoOriginal: "/a/PPC.docx",
-    arquivoComentado: "/a/PPC - revisão prévia (Simplifica IF).docx",
     dataBase: "2026-11-22",
     curso: { cnct: null, forma: null, origem: "documento" },
     totalCriterios: 3,
@@ -76,11 +78,9 @@ function montar(
     api,
     conversas,
     recargaConversas: new RecargaConversas(),
-    // As atividades sem servidor: a faixa e a lista não as leem.
     atividades: new ControleAtividades(semServidor),
     painel,
     continuidade: new ControleContinuidade(api, painel, [], { ligada: false }),
-    janela: new ControleJanelaCompacta(undefined),
     pedidoDoLink: () => undefined,
     origens: SEM_ORIGENS,
     trabalhosDosModulos: async () => [],
@@ -90,7 +90,11 @@ function montar(
   conteiner.style.cssText = "width:900px";
   document.body.append(conteiner);
   const raiz = createRoot(conteiner);
-  raiz.render(<ProvedorApp valor={contexto}>{elemento}</ProvedorApp>);
+  raiz.render(
+    <ContextoMemoria value={new MemoriaLeitor()}>
+      <ProvedorApp valor={contexto}>{elemento}</ProvedorApp>
+    </ContextoMemoria>,
+  );
   montados.push(() => {
     raiz.unmount();
     conteiner.remove();
@@ -108,19 +112,19 @@ const viva: PendenciaViva = {
   pendencia: {
     ficha: "CT-SUP-12",
     tituloFicha: "Referências com vigência normativa atualizada",
-    tema: "Referências",
-    ordemTema: 9,
+    escopo: "local",
+    tema: "Base legal e referências",
+    ordemTema: 11,
     estado: "a_conferir",
     titulo: TITULO,
     explicacao: EXPLICACAO,
     faltas: ["a norma que a substituiu", "a data da vigência"],
     naoVisto: [],
     oQueFazer: "Substitua a norma revogada pela vigente.",
-    trecho: "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
-    secao: "7 REFERÊNCIAS",
+    evidencias: [{ secao: "7 REFERÊNCIAS", trecho: "Resolução CNE/CP nº 1, de 5 de janeiro de 2021" }],
+    secaoAlvo: null,
     fontes: [],
     tambemEm: [],
-    noDocumento: "no-trecho",
     origem: "codigo",
     dependeDoCurso: false,
   },
@@ -130,6 +134,39 @@ const viva: PendenciaViva = {
   sugestao: null,
   aceitaIa: true,
   julgadaPor: null,
+  julgadaModelo: null,
+};
+
+const vivaTransversal: PendenciaViva = {
+  chave: "CT-TRANS-12:xyz",
+  pendencia: {
+    ficha: "CT-TRANS-12",
+    tituloFicha: "Fechamento aritmético entre carga horária e matriz",
+    escopo: "transversal",
+    tema: TITULO_CRUZAMENTOS,
+    ordemTema: ORDEM_CRUZAMENTOS,
+    estado: "nao_atende",
+    titulo: "Carga horária total diverge entre identificação e matriz curricular.",
+    explicacao: "A identificação declara 1200h, mas a matriz soma 1600h.",
+    faltas: [],
+    naoVisto: [],
+    oQueFazer: "Alinhe a carga horária nas duas seções do PPC.",
+    evidencias: [
+      { secao: "1.1 Dados gerais", trecho: "Carga horária total do curso: 1200 horas.", papel: "Na identificação" },
+      { secao: "5.4 Matriz curricular", trecho: "Total geral da matriz: 1600 horas.", papel: "Na matriz" },
+    ],
+    secaoAlvo: null,
+    fontes: [],
+    tambemEm: [],
+    origem: "ia",
+    dependeDoCurso: false,
+  },
+  situacao: "aberta",
+  resolvidaPor: null,
+  historico: [],
+  sugestao: null,
+  aceitaIa: true,
+  julgadaPor: "claude",
   julgadaModelo: null,
 };
 
@@ -145,7 +182,7 @@ it("a linha recolhida mostra só o título, em até duas linhas; aberta, a expli
           id="pendencia-teste"
           viva={viva}
           aoAbrirLink={(link) => abertos.push(link)}
-          linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"
+          linkPpc="ifpr://revisao-ppc/lista-1/20261122"
         />
       </li>
     </ul>,
@@ -156,13 +193,11 @@ it("a linha recolhida mostra só o título, em até duas linhas; aberta, a expli
   await expect.poll(() => titulo()?.className).toContain("line-clamp-2");
   await expect.element(page.getByText("Trecho no PPC")).not.toBeVisible();
 
-  await page.getByRole("button", { name: /Cita a Resolução/ }).click();
+  await page.getByRole("button", { name: /^Conferir Cita a Resolução/ }).click();
   await expect.poll(() => titulo().className).not.toContain("line-clamp-2");
   expect(explicacao().textContent).toBe(EXPLICACAO);
   expect(explicacao().className).toContain("whitespace-pre-line");
-  // A explicação cabe na tela: nada cortado com reticências.
   expect(explicacao().scrollHeight).toBeLessThanOrEqual(explicacao().clientHeight + 1);
-  // O que falta, um item por linha.
   await expect.element(page.getByText("O que falta")).toBeVisible();
   expect([...conteiner.querySelectorAll("li li")].map((li) => li.textContent)).toEqual([
     "a norma que a substituiu",
@@ -178,15 +213,237 @@ it("a linha recolhida mostra só o título, em até duas linhas; aberta, a expli
   });
   await page.getByRole("button", { name: "Copiar trecho" }).click();
   await expect.element(page.getByRole("button", { name: "Trecho copiado" })).toBeVisible();
-  expect(copiado).toBe(viva.pendencia.trecho);
+  expect(copiado).toBe(viva.pendencia.evidencias[0]!.trecho);
 
-  // "Ver no PPC" abre o documento inteiro no painel, no trecho da pendência.
-  await page.getByRole("button", { name: "Ver no PPC" }).click();
+  await page.getByRole("button", { name: "Ver no PPC", exact: true }).click();
   expect(abertos).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"]);
 });
 
+it("pendência transversal com múltiplas evidências mostra seções cruzadas, Pontos comparados com âncoras ~0/~1 e sem Sugerir texto único", async () => {
+  const abertos: string[] = [];
+  const revisao = new ControleRevisao({} as Api, {
+    inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
+  });
+  montar(
+    <ul>
+      <li data-chave={vivaTransversal.chave}>
+        <LinhaPendencia
+          id="pendencia-transversal"
+          viva={vivaTransversal}
+          aoAbrirLink={(link) => abertos.push(link)}
+          linkPpc="ifpr://revisao-ppc/lista-1/20261122"
+        />
+      </li>
+    </ul>,
+    revisao,
+  );
+  await expect.element(page.getByText("1.1 Dados gerais ↔ 5.4 Matriz curricular")).toBeVisible();
+  await expect.element(page.getByText("Cruzamento", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Corrigir Carga horária total diverge/ }).click();
+  await expect.element(page.getByText("Pontos comparados no PPC")).toBeVisible();
+  await expect.element(page.getByText("Na identificação")).toBeVisible();
+  await expect.element(page.getByText("Carga horária total do curso: 1200 horas.")).toBeVisible();
+  await expect.element(page.getByText("Na matriz")).toBeVisible();
+  await expect.element(page.getByText("Total geral da matriz: 1600 horas.")).toBeVisible();
+  // Com 2+ seções distintas, não oferece "Sugerir texto" único; mantém "Conversar sobre esta pendência".
+  await expect.element(page.getByRole("button", { name: /Sugerir texto/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Conversar sobre esta pendência" })).toBeVisible();
+
+  const botoesVer = page.getByRole("button", { name: "Ver no PPC", exact: true });
+  await botoesVer.nth(0).click();
+  await botoesVer.nth(1).click();
+  expect(abertos).toEqual([
+    "ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-12:xyz~0",
+    "ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-12:xyz~1",
+  ]);
+});
+
+it("NavTemas e SeletorTema separam visualmente Por seção do PPC de Cruzamentos", async () => {
+  const temas: ReadonlyArray<TemaNavegacao> = [
+    { ordem: 1, tema: "Identificação e oferta", transversal: false, abertas: 2, gravidade: "corrigir", naoLido: false },
+    {
+      ordem: 5,
+      tema: "Organização curricular e matriz",
+      transversal: false,
+      abertas: 0,
+      gravidade: null,
+      naoLido: false,
+    },
+    {
+      ordem: ORDEM_CRUZAMENTOS,
+      tema: TITULO_CRUZAMENTOS,
+      transversal: true,
+      abertas: 1,
+      gravidade: "corrigir",
+      naoLido: false,
+    },
+  ];
+  const escolhidos: Array<number | null> = [];
+  const revisao = new ControleRevisao({} as Api, { inicial: estadoInicialRevisao() });
+  montar(
+    <div>
+      <NavTemas
+        temas={temas}
+        tema={null}
+        aoEscolher={(t) => escolhidos.push(t)}
+        feitas="1 de 3 feitas"
+        contagemFeitas={1}
+        contagemTotal={3}
+        sobre={null}
+      />
+      <SeletorTema temas={temas} tema={null} aoEscolher={(t) => escolhidos.push(t)} />
+    </div>,
+    revisao,
+  );
+  const nav = page.getByRole("navigation", { name: "Temas" });
+  await expect.element(nav.getByText("Por seção do PPC")).toBeVisible();
+  await expect.element(nav.getByText("Cruzamentos", { exact: true })).toBeVisible();
+  await nav.getByRole("button", { name: /Cruzamentos entre seções/ }).click();
+  expect(escolhidos).toEqual([ORDEM_CRUZAMENTOS]);
+
+  // SeletorTema (< 960 px) também separa os dois grupos.
+  await page.getByRole("combobox", { name: "Tema" }).click();
+  await expect.element(page.getByText("Por seção do PPC").nth(1)).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /Cruzamentos entre seções \(1\)/ })).toBeVisible();
+  await page.getByRole("option", { name: /Cruzamentos entre seções \(1\)/ }).click();
+  expect(escolhidos).toEqual([ORDEM_CRUZAMENTOS, ORDEM_CRUZAMENTOS]);
+});
+
+it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e barra de pontas no topo", async () => {
+  const doc: DocumentoRevisado = {
+    titulo: "PPC Radiologia.docx",
+    markdown: [
+      "## 1.1 Dados gerais",
+      "",
+      "Carga horária total do curso: 1200 horas.",
+      "",
+      "## 5.4 Matriz curricular",
+      "",
+      "Total geral da matriz: 1600 horas.",
+      "",
+      "## 7 REFERÊNCIAS",
+      "",
+      "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
+    ].join("\n"),
+    ancoras: [
+      {
+        id: "secao-1",
+        rotulo: "1.1 Dados gerais",
+        tipo: "identificacao",
+        pai: null,
+        linha_inicio: 1,
+        linha_fim: 4,
+        revogado: false,
+      },
+      {
+        id: "p-CT-TRANS-12:xyz~0",
+        rotulo: "Fechamento aritmético",
+        tipo: "pendencia",
+        pai: null,
+        linha_inicio: 3,
+        linha_fim: 3,
+        revogado: false,
+      },
+      {
+        id: "secao-2",
+        rotulo: "5.4 Matriz curricular",
+        tipo: "matriz_curricular",
+        pai: null,
+        linha_inicio: 5,
+        linha_fim: 8,
+        revogado: false,
+      },
+      {
+        id: "p-CT-TRANS-12:xyz~1",
+        rotulo: "Fechamento aritmético",
+        tipo: "pendencia",
+        pai: null,
+        linha_inicio: 7,
+        linha_fim: 7,
+        revogado: false,
+      },
+      {
+        id: "secao-3",
+        rotulo: "7 REFERÊNCIAS",
+        tipo: "referencias",
+        pai: null,
+        linha_inicio: 9,
+        linha_fim: 11,
+        revogado: false,
+      },
+      {
+        id: "p-CT-SUP-12:abc",
+        rotulo: "Referências",
+        tipo: "pendencia",
+        pai: null,
+        linha_inicio: 11,
+        linha_fim: 11,
+        revogado: false,
+      },
+    ],
+    marcacoes: [
+      {
+        id: "p-CT-TRANS-12:xyz~0",
+        chave: vivaTransversal.chave,
+        texto: "Carga horária total do curso: 1200 horas.",
+        escopo: "transversal",
+        secao: "1.1 Dados gerais",
+        indice: 0,
+        total: 2,
+      },
+      {
+        id: "p-CT-TRANS-12:xyz~1",
+        chave: vivaTransversal.chave,
+        texto: "Total geral da matriz: 1600 horas.",
+        escopo: "transversal",
+        secao: "5.4 Matriz curricular",
+        indice: 1,
+        total: 2,
+      },
+      {
+        id: "p-CT-SUP-12:abc",
+        chave: viva.chave,
+        texto: "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
+        escopo: "local",
+        secao: "7 REFERÊNCIAS",
+        indice: 0,
+        total: 1,
+      },
+    ],
+  };
+
+  const api = {
+    chamar: (fn: (cliente: { "revisaoPpc.documento": () => Promise<DocumentoRevisado> }) => Promise<unknown>) =>
+      fn({ "revisaoPpc.documento": () => Promise.resolve(doc) }),
+    estado: { obter: () => ({ fase: "conectada" }), observar: () => () => {} },
+  } as unknown as Api;
+
+  const listaComAmbas: ListaPendencias = { ...listaMinima, pendencias: [viva, vivaTransversal] };
+  const revisao = new ControleRevisao(api, {
+    inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaComAmbas.id, lista: listaComAmbas },
+  });
+  const saltos: string[] = [];
+  const Leitor = linksDaRevisao.Leitor;
+  montar(<Leitor caminho="lista-1/v1" fragmento={null} aoAbrirLink={(link) => saltos.push(link)} />, revisao, api);
+
+  // Sem transversal aberta nem no fragmento: só a local aparece marcada; barra transversal não aparece.
+  await expect.element(page.getByRole("button", { name: /CT-SUP-12 · Conferir/ })).toBeVisible();
+  expect(page.getByRole("region", { name: "Pontos comparados no PPC" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: /CT-TRANS-12 \(1\/2\)/ }).query()).toBeNull();
+
+  // Ao abrir a transversal na lista: acendem as duas pontas com (1/2) e (2/2) e surge a barra de salto.
+  revisao.alternarPendencia(vivaTransversal.chave);
+  const barra = page.getByRole("region", { name: "Pontos comparados no PPC" });
+  await expect.element(barra).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /CT-TRANS-12 \(1\/2\)/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /CT-TRANS-12 \(2\/2\)/ })).toBeVisible();
+
+  await barra.getByRole("button", { name: /Ir para ponto 2 de 2/ }).click();
+  expect(saltos).toEqual(["ifpr://revisao-ppc/lista-1/v1#p-CT-TRANS-12:xyz~1"]);
+});
+
 it("o painel de uma ação por pendência explica a ação, sem estimativa de tempo nem de custo", async () => {
-  // A Api vazia: o painel não pede estimativa ao servidor.
   const revisao = new ControleRevisao({} as Api, {
     inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
   });
@@ -195,11 +452,11 @@ it("o painel de uma ação por pendência explica a ação, sem estimativa de te
       id="pendencia-sugerir"
       viva={{ ...viva, pendencia: { ...viva.pendencia, origem: "ia" } }}
       aoAbrirLink={() => undefined}
-      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"
+      linkPpc="ifpr://revisao-ppc/lista-1/20261122"
     />,
     revisao,
   );
-  await page.getByRole("button", { name: /Cita a Resolução/ }).click();
+  await page.getByRole("button", { name: /^Conferir Cita a Resolução/ }).click();
   await page.getByRole("button", { name: "Sugerir texto" }).click();
   const painel = page.getByRole("group", { name: /uma redação para este ponto/ });
   await expect.element(painel).toBeVisible();
@@ -229,11 +486,11 @@ it("o que a IA não recebeu fica numa nota discreta, fora de 'O que falta'", asy
       id="pendencia-nao-viu"
       viva={naoViu}
       aoAbrirLink={() => undefined}
-      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:def"
+      linkPpc="ifpr://revisao-ppc/lista-1/20261122"
     />,
     revisao,
   );
-  await page.getByRole("button", { name: /Ementas do 2º semestre/ }).click();
+  await page.getByRole("button", { name: /^Conferir Ementas do 2º semestre/ }).click();
   const nota = page.getByText("A revisão não viu: as ementas dos componentes do 2º semestre; a matriz.");
   await expect.element(nota).toBeVisible();
   expect(nota.element().className).toContain("text-muted-foreground");
@@ -254,9 +511,8 @@ it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e se
       titulo: "As ementas de vários componentes repetem o mesmo texto genérico",
       explicacao: null,
       faltas: [],
-      trecho: null,
-      secao: "5.7 EMENTÁRIO",
-      noDocumento: "na-secao",
+      evidencias: [],
+      secaoAlvo: "5.7 EMENTÁRIO",
       origem: "ia",
     },
   };
@@ -265,16 +521,18 @@ it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e se
       id="pendencia-na-secao"
       viva={naSecao}
       aoAbrirLink={(link) => links.push(link)}
-      linkNoPpc="ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:ghi"
+      linkPpc="ifpr://revisao-ppc/lista-1/20261122"
     />,
     revisao,
   );
-  await page.getByRole("button", { name: /repetem o mesmo texto genérico/ }).click();
+  await page
+    .getByRole("button", { name: /^Conferir As ementas de vários componentes repetem o mesmo texto genérico/ })
+    .click();
   await expect.element(page.getByText("Seção no PPC:")).toBeVisible();
   await expect.element(page.getByText("Trecho no PPC")).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Copiar trecho" })).not.toBeInTheDocument();
   expect(document.querySelector("[data-secao-no-ppc]")!.textContent).toContain("5.7 EMENTÁRIO");
-  await page.getByRole("button", { name: "Ver no PPC" }).click();
+  await page.getByRole("button", { name: "Ver no PPC", exact: true }).click();
   expect(links).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:ghi"]);
 });
 
@@ -286,7 +544,7 @@ const bloco = (
   extra: Partial<BlocoRevisaoIa> = {},
 ): BlocoRevisaoIa => ({
   id,
-  tipo: "focal",
+  tipo: "local",
   tema,
   ordemTema,
   fichas: 1,
@@ -366,7 +624,6 @@ it("a faixa pausada: 'Ver andamento' abre o painel por tema, e 'Encerrar confer�
   montar(<FaixaIa faltam={2} />, revisao, apiFake);
 
   await expect.element(page.getByText("Conferência pausada — 1 de 3 temas")).toBeVisible();
-  // Quieta: o painel só abre a pedido.
   expect(page.getByRole("list", { name: "Andamento por tema" }).query()).toBeNull();
   await page.getByRole("button", { name: "Ver andamento" }).click();
   const painel = page.getByRole("list", { name: "Andamento por tema" });
@@ -375,7 +632,6 @@ it("a faixa pausada: 'Ver andamento' abre o painel por tema, e 'Encerrar confer�
   await expect.element(painel.getByText("30 s", { exact: false })).toBeVisible();
   await expect.element(painel.getByText("A conferência parou neste tema", { exact: false })).toBeVisible();
   await expect.element(painel.getByText(pausada.motivo)).toBeVisible();
-  // Sem o nome do modelo (a detecção falhou), o rodapé não mostra o identificador técnico.
   await expect.element(page.getByText(/^Uso: .+ tokens de entrada/)).toBeVisible();
   expect(document.body.textContent).not.toMatch(/claude-sonnet/);
 
@@ -440,7 +696,6 @@ it("'Conversas desta revisão': com conversas, popover com cada uma pelo título
   expect(painel.obter().conversa.id).toBeUndefined();
   expect(painel.obter().conversa.fichas.map((f) => f.chave)).toEqual([FICHA_PPC]);
 
-  // A conversa apagada (aqui ou em outra janela, quando esta fica sabendo) sai da lista na hora.
   conversas.apagada("c1");
   await page.getByRole("button", { name: "Conversas desta revisão (1)" }).click();
   await expect.element(popover.getByRole("button", { name: /^Norma revogada/ })).not.toBeInTheDocument();

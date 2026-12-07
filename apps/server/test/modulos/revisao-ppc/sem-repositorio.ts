@@ -49,9 +49,7 @@ const { carregarRegistro } = await import("@simplifica-if/kb/normas/registro");
 const base = await Effect.runPromise(
   montarBaseRevisao.pipe(Effect.provide(Layers.layerSomenteLeitura({ caminho: banco }))),
 );
-const revisao = revisarDocx(new Uint8Array(NodeFS.readFileSync(docx)), "ppc.docx", base, {
-  agora: new Date("2026-11-16T12:00:00Z"),
-});
+const revisao = revisarDocx(new Uint8Array(NodeFS.readFileSync(docx)), "ppc.docx", base);
 const leiturasDaRevisao = leituras.length;
 
 // Controle: a leitura do registro do checkout prova que o bloqueio pega o que a revisão não leu.

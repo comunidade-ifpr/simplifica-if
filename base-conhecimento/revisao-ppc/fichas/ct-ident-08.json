@@ -7,9 +7,18 @@
     "modo": "hibrido",
     "justificativa": "Normas citadas nas seções de identidade com status revogada no registro, e se a sucessora vigente também é citada."
   },
-  "topicos_tematicos": [
-    "referencias_normativas"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "identificacao",
+      "legislacao",
+      "referencias"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "base_legal"
+  },
   "ancoras_semanticas": [
     "Base legal atualizada nas seções de identidade",
     "Referências, base legal e normas institucionais",

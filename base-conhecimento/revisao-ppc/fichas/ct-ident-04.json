@@ -4,12 +4,16 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: clareza e formulação operacional dos objetivos como resultados de aprendizagem."
   },
-  "topicos_tematicos": [
-    "justificativa_objetivos"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "objetivos"
+    ],
+    "tema_ui": "justificativa_objetivos"
+  },
   "ancoras_semanticas": [
     "Objetivos formativos claros e operacionais",
     "Justificativa, objetivos e demanda social",

@@ -4,12 +4,16 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: seção avaliacao_curso + Res. CONSUP 64/2022; a IA confirma periodicidade e responsáveis."
   },
-  "topicos_tematicos": [
-    "avaliacao_ppc_egressos"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "avaliacao_curso"
+    ],
+    "tema_ui": "metodologias_avaliacao"
+  },
   "ancoras_semanticas": [
     "Avaliação periódica do PPC e acompanhamento de egressos",
     "Avaliação do PPC e acompanhamento de egressos",

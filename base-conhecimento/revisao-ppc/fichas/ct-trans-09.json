@@ -4,15 +4,19 @@
   "dominio": "transversal",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "transversal",
-    "justificativa": "Julgamento transversal: compara o que a seção de atendimento ao estudante promete (AEE, adaptação, flexibilização, avaliação diferenciada) com a organização curricular e a avaliação da aprendizagem. A incorporação literal do AEE à matriz é conferida em código pela CT-CURR-22."
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara inclusão e AEE entre atendimento ao estudante, organização curricular e avaliação da aprendizagem."
   },
-  "topicos_tematicos": [
-    "matriz_curricular",
-    "avaliacao_aprendizagem",
-    "aee_acessibilidade_inclusao",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante",
+      "organizacao_curricular",
+      "avaliacao"
+    ]
+  },
   "ancoras_semanticas": [
     "Inclusão e AEE coerentes entre atendimento, currículo e avaliação",
     "atendimento educacional especializado",
@@ -37,9 +41,9 @@
   ],
   "referencias_normativas": [],
   "pergunta": "Quando o PPC trata de AEE, adaptação, flexibilização curricular ou estudantes com necessidades educacionais específicas, o que a seção de atendimento ao estudante promete é coerente com a organização curricular e com a avaliação da aprendizagem?",
-  "rubrica": "Comparar a seção de atendimento ao estudante (política de inclusão, NAPNE, AEE, plano de ensino individualizado, adaptação e flexibilização) com a organização curricular e com a seção de avaliação da aprendizagem. Verificar: (1) se todas as seções tratam o AEE como serviço ou modalidade transversal, compatível com a Avaliação Individualizada no Contexto Escolar (AICE), a adaptação e a flexibilização, e nenhuma o converte em componente curricular, disciplina, carga horária de integralização, requisito de certificação ou lançamento no histórico escolar (a incorporação literal à matriz é conferida em código pela CT-CURR-22; aqui interessa a coerência entre o que as seções dizem); (2) se a adaptação e a flexibilização prometidas na seção de atendimento têm lugar reconhecível na organização curricular, isto é, se se entende como o currículo acomoda essas medidas; (3) se os critérios diferenciados de avaliação para estudantes com necessidades específicas, quando previstos na seção de atendimento, aparecem ou são compatíveis com a seção de avaliação da aprendizagem, sem contradição (por exemplo, avaliação diferenciada prometida numa seção e regra única e rígida na outra). Não reavaliar aqui a suficiência isolada de cada seção (CT-CURR-09, CT-SUP-04, CT-SUP-19, CT-SUP-20). Usar nao_se_aplica apenas quando o PPC não tratar de AEE, inclusão nem necessidades específicas.",
+  "rubrica": "Comparar diretamente a seção de atendimento ao estudante e acessibilidade/inclusão (NAPNE, AEE, AICE, adaptação e flexibilização curricular) com a organização curricular e a avaliação da aprendizagem. Procurar conflitos ou omissões concretas e nomeadas entre seções: (1) AEE tratado como serviço transversal numa seção e convertido em componente curricular, carga horária de integralização ou item de histórico em outra (a incorporação literal à matriz é da CT-CURR-22); (2) adaptação ou flexibilização curricular prometida no atendimento sem lugar reconhecível ou contradita na organização curricular; (3) avaliação diferenciada para estudantes com necessidades específicas prometida no atendimento, mas contradita por regra única e rígida na seção de avaliação. Não reavaliar a suficiência isolada de cada seção (CT-CURR-09, CT-SUP-04, CT-SUP-19, CT-SUP-20). Quando as seções convergirem ou remeterem consistentemente às mesmas normas do IFPR sem contradição concreta, marcar atende — não usar a_conferir genérico. Usar nao_se_aplica apenas quando o PPC não tratar de AEE, inclusão nem necessidades específicas.",
   "atende": "As seções convergem: o AEE é descrito como serviço transversal em todas elas, a adaptação e a flexibilização têm lugar reconhecível na organização curricular e a avaliação da aprendizagem prevê ou remete a critérios diferenciados para quem precisa.",
-  "a_conferir": "Quando a coerência depender de regulamento do campus ou de documento institucional não transcrito no PPC.",
+  "a_conferir": "Apenas quando houver promessa concreta numa seção (ex.: adaptação curricular ou avaliação diferenciada) cuja operacionalização na outra seção remeta exclusivamente a regulamento do campus não transcrito no PPC, impedindo confirmar a compatibilidade daquele ponto.",
   "nao_atende": "A seção de atendimento promete adaptação, flexibilização ou avaliação diferenciada que a organização curricular ou a seção de avaliação contradizem ou ignoram; ou o AEE aparece como serviço numa seção e como disciplina, componente, carga horária ou item de histórico em outra.",
   "evidencia_minima": 2,
   "estados_permitidos": [

@@ -4,12 +4,16 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: seção aproveitamento_estudos; a IA confirma critérios e procedimento no trecho."
   },
-  "topicos_tematicos": [
-    "aproveitamento_certificacao_tfc"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "aproveitamento_estudos"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Aproveitamento de estudos com critérios e procedimento definidos",
     "Aproveitamento, certificação intermediária e trabalho final",

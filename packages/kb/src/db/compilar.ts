@@ -52,6 +52,7 @@ import {
   linhasVigencias,
 } from "../normas/fontes-db.ts";
 import { lerTopicosSecoes, type TopicosSecoes } from "../ppcs/topicos.ts";
+import { esquemaEscopoFicha } from "../revisao-ppc/constantes.ts";
 import { emTransacao } from "./transacao.ts";
 
 const PAGE_SIZE = 4096;
@@ -125,7 +126,7 @@ const esquemaFicha = solto({
   tipo_escopo: texto,
   pergunta: texto,
   rubrica: texto,
-  topicos_tematicos: Schema.optionalKey(Schema.Array(Schema.String)),
+  escopo: Schema.optionalKey(esquemaEscopoFicha),
   referencias_normativas: Schema.optionalKey(
     Schema.Array(
       solto({
@@ -874,7 +875,7 @@ export function preencherBanco(db: NodeSqlite.DatabaseSync, c: ContextoPreenchim
         titulo: ficha.titulo,
         dominio: ficha.dominio,
         criticidade: ficha.criticidade,
-        tipo_escopo: ficha.tipo_escopo,
+        tipo_escopo: ficha.escopo?.tipo ?? ficha.tipo_escopo,
         pergunta: ficha.pergunta,
         rubrica: ficha.rubrica,
         path: `${CAMINHOS.fichas}/${nome}`,
@@ -891,7 +892,10 @@ export function preencherBanco(db: NodeSqlite.DatabaseSync, c: ContextoPreenchim
           nota: ref.nota,
         });
       });
-      for (const topico of ficha.topicos_tematicos ?? []) fichaTopico.add(`${ficha.id}\0${topico}`);
+      if (ficha.escopo) {
+        const topico = ficha.escopo.tipo === "local" ? ficha.escopo.tema_ui : "cruzamentos";
+        fichaTopico.add(`${ficha.id}\0${topico}`);
+      }
     }
     const arquivoTopicos = noCheckout(raiz, CAMINHOS.topicosFichas);
     if (NodeFS.existsSync(arquivoTopicos)) {

@@ -13,7 +13,6 @@ export const ETAPAS: ReadonlyArray<{ readonly etapa: EtapaLeituraPpc; readonly t
   { etapa: "lendo", texto: "Lendo o documento" },
   { etapa: "identificando", texto: "Identificando o curso no CNCT" },
   { etapa: "conferindo", texto: "Conferindo os critérios automáticos" },
-  { etapa: "gravando", texto: "Gravando a cópia comentada" },
 ];
 
 export function Lendo({ arquivo, etapa }: { readonly arquivo: string; readonly etapa: EtapaLeituraPpc | null }) {

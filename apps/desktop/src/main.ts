@@ -36,7 +36,6 @@ import { ATUALIZACAO_FABRICA } from "@simplifica-if/motor/politica-atualizacao";
 import { resolverConfiguracao, VARIAVEIS, type Configuracao } from "./configuracao.ts";
 import { criarGravacaoAoSair, fecharDepoisDeGravar } from "./antesDeSair.ts";
 import { contagemValida, criarAvisos, ID_DO_APP, textoDoSelo } from "./avisos.ts";
-import { criarJanelaCompacta, MINIMO_NORMAL, type Retangulo } from "./compacta.ts";
 import { registrarIpc } from "./ipc.ts";
 import {
   argumentosDaContinuidade,
@@ -44,10 +43,11 @@ import {
   criarConjuntoJanelas,
   MAXIMO_ROTA_JANELA,
   medidasDaJanelaNova,
-  porJanela,
+  MINIMO_JANELA,
   rotaDaPagina,
   rotaValida,
   TAMANHO_JANELA,
+  type Retangulo,
   urlDaRota,
 } from "./janelas.ts";
 import { proxyParaServidor } from "./proxy.ts";
@@ -254,7 +254,7 @@ function abrirNoNavegador(url: string): void {
 /**
  * As defesas de todo `WebContents`, como no T3: sem `<webview>`, sem `window.open`, sem navegar para fora. A
  * janela nova que o Chromium pede para um link do app (⇧-clique, ⌘-clique) abre como "Abrir em nova janela"
- * (`abrirJanela`), na rota sem o `compacto=1`; a de outro endereço vai ao navegador.
+ * (`abrirJanela`); a de outro endereço vai ao navegador.
  */
 function protegerConteudo(conteudo: WebContents): void {
   conteudo.on("will-attach-webview", (evento) => evento.preventDefault());
@@ -303,8 +303,8 @@ function criarJanela(rota?: string, medidas?: Retangulo): BrowserWindow {
     width: TAMANHO_JANELA.largura,
     height: TAMANHO_JANELA.altura,
     ...medidas,
-    minWidth: MINIMO_NORMAL.largura,
-    minHeight: MINIMO_NORMAL.altura,
+    minWidth: MINIMO_JANELA.largura,
+    minHeight: MINIMO_JANELA.altura,
     show: false,
     // Sem a barra de título do sistema: o cabeçalho da interface é a barra (`janela.ts`).
     ...opcoesBarraTitulo(process.platform, nativeTheme.shouldUseDarkColors),
@@ -337,13 +337,6 @@ function criarJanela(rota?: string, medidas?: Retangulo): BrowserWindow {
     );
   nova.on("closed", () => {
     janelas.remover(nova);
-    compactas.esquecer(nova);
-  });
-  // A página nova (recarregada com o servidor reiniciado, ou a primeira) começa fora do modo compacto: a
-  // janela volta ao normal com ela. A navegação dentro da página (`did-navigate-in-page`) não conta.
-  // Sem conferir se está ligado: um pedido de ligar ainda na fila desliga-se logo depois dele.
-  nova.webContents.on("did-navigate", () => {
-    void compactas.existente(nova)?.compactar(false);
   });
   // No macOS, em tela cheia os semáforos somem: a interface tira o recuo deles.
   const avisarTelaCheia = (telaCheia: boolean) => {
@@ -381,7 +374,7 @@ function criarJanela(rota?: string, medidas?: Retangulo): BrowserWindow {
 
 /**
  * "Abrir em nova janela": a rota já conferida (`rotaValida`), a partir da janela que pediu, em cascata ou, se
- * ela está no modo compacto, maximizada ou em tela cheia, no centro da tela dela (`medidasDaJanelaNova`). Com
+ * ela está maximizada ou em tela cheia, no centro da tela dela (`medidasDaJanelaNova`). Com
  * `MAXIMO_JANELAS` abertas, não abre.
  */
 function abrirJanela(rota: string, referencia: BrowserWindow): void {
@@ -390,8 +383,7 @@ function abrirJanela(rota: string, referencia: BrowserWindow): void {
     return;
   }
   const medidas = referencia.getBounds();
-  const centro =
-    referencia.isFullScreen() || referencia.isMaximized() || (compactas.existente(referencia)?.ligada() ?? false);
+  const centro = referencia.isFullScreen() || referencia.isMaximized();
   criarJanela(rota, medidasDaJanelaNova(medidas, screen.getDisplayMatching(medidas).workArea, centro));
 }
 
@@ -428,25 +420,6 @@ const reinicio = serializar(trocarServidor, (erro) => registrar(`falha ao reinic
 /** Reinicia o servidor; a janela recarrega. */
 const reiniciarServidor = (): Promise<void> => reinicio.pedir();
 
-/* ============================================================ modo compacto (`compacta.ts`), um por janela */
-
-const compactas = porJanela(
-  (dona: BrowserWindow) =>
-    criarJanelaCompacta({
-      janela: () => dona,
-      tela: {
-        getDisplayMatching: (retangulo) => screen.getDisplayMatching(retangulo),
-        getAllDisplays: () => screen.getAllDisplays(),
-      },
-      adiar: (acao, ms) => {
-        const espera = setTimeout(acao, ms);
-        return () => clearTimeout(espera);
-      },
-    }),
-  // A janela fechou no meio da saída da tela cheia: o relógio e o ouvinte da espera saem.
-  (compacta) => compacta.esquecer(),
-);
-
 /* ============================================================ gravar antes de sair (`antesDeSair.ts`) */
 
 // Só a principal grava a continuidade (`janelas.ts`).
@@ -468,7 +441,6 @@ const avisos = criarAvisos({
   suportado: () => Notification.isSupported(),
   janelas: () => janelas.todas(),
   ultimaUsada: () => janelas.ultimaUsada(),
-  sempreAVista: (aberta) => compactas.existente(aberta)?.porCima() ?? false,
   urlJanela: configuracao.urlJanela,
   nome: NOME,
   agora: () => Date.now(),
@@ -497,8 +469,6 @@ registrarIpc({
   reiniciarServidor,
   avisar: (pedido) => void avisos.avisar(pedido),
   selo: definirSelo,
-  compactar: (dona, ligada) => compactas.de(dona).compactar(ligada),
-  naFrente: (dona, sempre) => compactas.de(dona).naFrente(sempre),
   abrirJanela,
   prontoParaSair: (janela, pedido) => gravacaoAoSair.pronto(janela, pedido),
   // Um teto defensivo: uma janela em laço não enche o log.

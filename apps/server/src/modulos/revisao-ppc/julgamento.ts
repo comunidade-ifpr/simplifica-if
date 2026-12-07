@@ -49,7 +49,6 @@ export class PausaRevisao extends Schema.TaggedError<PausaRevisao>()("PausaRevis
 /** O resultado gravado de um bloco (`revisao_ppc_blocos_ia.resultado`). */
 export type ResultadoBloco = {
   resultados: ResultadoFichaIa[];
-  resumo: string | null;
   tentativas: number;
   /** Os problemas da primeira resposta (por que houve nova tentativa), para o diagnóstico. */
   problemasPrimeira?: string[];
@@ -145,21 +144,30 @@ const usoVazio = (): { -readonly [K in keyof UsoRevisaoIa]: UsoRevisaoIa[K] } =>
   custoUsd: 0,
 });
 
-/** Converte o resultado conferido no do contrato da revisão prévia. */
-const paraResultado = (r: ResultadoIa, revisaoHumana: boolean): ResultadoFichaIa => ({
-  ficha: r.ficha_id,
-  estado: r.estado,
-  confianca: r.confianca,
-  ...(r.titulo?.trim() ? { titulo: r.titulo.trim() } : {}),
-  justificativa: r.justificativa,
-  lacunas: [...r.lacunas],
-  oQueFazer: r.o_que_fazer ?? "",
-  trechos: r.evidencias.map((e) => e.trecho).filter((t) => t.trim().length > 0),
-  fontes: [...(r.fontes ?? [])],
-  revisaoHumana,
-  ...(r.tipo_achado ? { tipoAchado: r.tipo_achado } : {}),
-  ...(r.nao_recebido?.some((n) => n.trim()) ? { naoVisto: r.nao_recebido.filter((n) => n.trim()) } : {}),
-});
+/** Converte o resultado conferido no do contrato da revisão prévia, preservando todas as evidências. */
+const paraResultado = (r: ResultadoIa, revisaoHumana: boolean): ResultadoFichaIa => {
+  const evidencias = r.evidencias
+    .filter((e) => e.trecho.trim().length > 0)
+    .map((e) => ({
+      trecho: e.trecho,
+      ...(e.papel?.trim() ? { papel: e.papel.trim() } : {}),
+    }));
+  return {
+    ficha: r.ficha_id,
+    estado: r.estado,
+    confianca: r.confianca,
+    ...(r.titulo?.trim() ? { titulo: r.titulo.trim() } : {}),
+    justificativa: r.justificativa,
+    lacunas: [...r.lacunas],
+    oQueFazer: r.o_que_fazer ?? "",
+    trechos: evidencias.map((e) => e.trecho),
+    evidencias,
+    fontes: [...(r.fontes ?? [])],
+    revisaoHumana,
+    ...(r.tipo_achado ? { tipoAchado: r.tipo_achado } : {}),
+    ...(r.nao_recebido?.some((n) => n.trim()) ? { naoVisto: r.nao_recebido.filter((n) => n.trim()) } : {}),
+  };
+};
 
 const falhou = (ficha: string, motivo: string): ResultadoFichaIa => ({
   ficha,
@@ -366,7 +374,11 @@ export const julgarBloco = Effect.fn("RevisaoIa.julgarBloco")(function* (entrada
   const etapa = (e: EtapaBlocoIa) => (entrada.aoEtapa ? entrada.aoEtapa(e) : Effect.void);
   const assunto =
     entrada.bloco.tipo === "transversal"
-      ? "os critérios transversais"
+      ? entrada.bloco.subtipo === "consistencia"
+        ? "os cruzamentos de consistência"
+        : entrada.bloco.subtipo === "coerencia"
+          ? "os cruzamentos de coerência"
+          : "os cruzamentos entre seções"
       : `o tema “${entrada.bloco.tema}” (${entrada.bloco.id})`;
   const tentativa = (texto: string) => {
     numero += 1;
@@ -397,7 +409,6 @@ export const julgarBloco = Effect.fn("RevisaoIa.julgarBloco")(function* (entrada
   const descartado = (ferramentas: string[], tentativas: number) =>
     fim({
       resultados: entrada.fichas.map((f) => falhou(f.id, MOTIVO_FERRAMENTA)),
-      resumo: null,
       tentativas,
       ferramentas,
     });
@@ -422,7 +433,7 @@ export const julgarBloco = Effect.fn("RevisaoIa.julgarBloco")(function* (entrada
 
 /**
  * A conferência de uma resposta deste bloco: o alvo dos trechos de cada ficha é o conteúdo do PPC que
- * ela recebeu (sem os recortes das outras nem os resumos da IA), e a prova de leitura de uma ausência,
+ * ela recebeu (estritamente as seções e estruturas dela), e a prova de leitura de uma ausência,
  * a seção dela. Puro: o script de avaliação reconfere com ele as respostas gravadas.
  */
 export function conferidorDoBloco(
@@ -444,7 +455,7 @@ export function conferidorDoBloco(
     });
 }
 
-/** Só o resumo do tema faltando não justifica pagar o pedido de novo: as transversais seguem sem ele. */
+/** Um aviso genérico (`*`) sem nenhuma ficha reprovada não justifica pagar o pedido de novo. */
 export const precisaNovaTentativa = (c: Conferencia) =>
   [...c.problemas.keys()].some((k) => k !== "*") || (c.problemas.has("*") && c.validos.size === 0);
 
@@ -467,7 +478,6 @@ export function resultadoDoBloco(
   });
   return {
     resultados,
-    resumo: segunda?.resumo ?? primeira.resumo,
     tentativas: segunda ? 2 : 1,
     problemasPrimeira: [...primeira.problemas].map(([ficha, erros]) => `${ficha}: ${erros.join("; ")}`),
   };

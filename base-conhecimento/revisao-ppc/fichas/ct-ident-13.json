@@ -7,9 +7,17 @@
     "modo": "hibrido",
     "justificativa": "Eixo tecnológico declarado contra o do CNCT; a divergência sai a conferir (abreviações e texto colado pela conversão)."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "pretextual",
+      "identificacao"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Eixo tecnológico compatível com o CNCT",
     "Identificação e características da oferta",

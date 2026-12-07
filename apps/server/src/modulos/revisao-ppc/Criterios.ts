@@ -1,21 +1,33 @@
 /**
  * A ficha de um critério da revisão para o painel de leitura (`revisaoPpc.criterio`): o texto vem das
  * fichas da revisão no `kb.sqlite` (`PacoteRevisaoPpc`), a vigência de cada norma citada vem das `Normas`
- * na data da base (o CNCT, com o curso da revisão), os temas das seções, dos tópicos (`FontesNormativas`), e o "Neste PPC", da lista viva.
+ * na data da base (o CNCT, com o curso da revisão), os rótulos das seções do escopo vêm da taxonomia
+ * `tecnico` (`TAXONOMIAS.tecnico.tipos`), e o "Neste PPC", da lista viva.
  */
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import {
   FalhaRevisaoPpc,
   type FichaCriterio,
   type ListaPendencias,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
 import * as Normas from "@simplifica-if/kb/Normas";
 import * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
-import { ehModoExecucao, type ModoExecucao } from "@simplifica-if/kb/revisao-ppc/constantes";
+import { TAXONOMIAS } from "@simplifica-if/kb/ppcs/secoes";
+import {
+  ehModoExecucao,
+  type EscopoCriterio,
+  esquemaEscopoFicha,
+  type ModoExecucao,
+  type SubtipoTransversal,
+} from "@simplifica-if/kb/revisao-ppc/constantes";
 import * as ListaViva from "./ListaViva.ts";
+
+const ROTULO_SECAO = new Map<string, string>(TAXONOMIAS.tecnico.tipos.map((t) => [t.tipo, t.rotulo]));
+const decodificarEscopo = Schema.decodeUnknownResult(esquemaEscopoFicha);
 
 const texto = (valor: unknown): string | null =>
   typeof valor === "string" && valor.trim() !== "" ? valor.trim() : null;
@@ -58,8 +70,8 @@ export function nestePpc(atual: ListaPendencias, id: string): FichaCriterio["nes
             chave: viva.chave,
             situacao: viva.situacao,
             titulo: viva.pendencia.titulo,
-            secao: viva.pendencia.secao,
-            trecho: viva.pendencia.trecho,
+            evidencias: viva.pendencia.evidencias,
+            secaoAlvo: viva.pendencia.secaoAlvo,
           },
   };
 }
@@ -106,7 +118,6 @@ const make = Effect.gen(function* () {
   const viva = yield* ListaViva.ListaViva;
   const pacotes = yield* PacoteRevisaoPpc.PacoteRevisaoPpc;
   const normas = yield* Normas.Normas;
-  const fontes = yield* FontesNormativas.FontesNormativas;
 
   const ficha = Effect.fn("Criterios.ficha")(function* (listaId: string, id: string) {
     const atual = yield* viva.lista(listaId);
@@ -116,12 +127,21 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(() => falha("Não foi possível ler os critérios da revisão na base.")));
     if (dados === undefined || dados.id !== id) return yield* falha(`O critério ${id} não está na base.`);
     const execucao = objeto(dados["execucao"]);
-    const modo: ModoExecucao = ehModoExecucao(execucao["modo"]) ? execucao["modo"] : "tematico";
-    const topicos = lista(dados["topicos_tematicos"]).filter((t): t is string => typeof t === "string");
-    const secoes = topicos.flatMap((t) => {
-      const titulo = fontes.topicosFichas.find((topico) => topico.id === t)?.titulo;
-      return titulo === undefined ? [] : [titulo];
-    });
+    const modo: ModoExecucao = ehModoExecucao(execucao["modo"]) ? execucao["modo"] : "ia";
+    const escopoDecodificado = decodificarEscopo(dados["escopo"]);
+    let escopo: EscopoCriterio = "local";
+    let subtipoTransversal: SubtipoTransversal | null = null;
+    let secoes: string[] = [];
+    if (Result.isSuccess(escopoDecodificado)) {
+      const e = escopoDecodificado.success;
+      escopo = e.tipo;
+      if (e.tipo === "transversal") {
+        subtipoTransversal = e.subtipo;
+        secoes = e.pontas.map((tipo) => ROTULO_SECAO.get(tipo) ?? tipo);
+      } else {
+        secoes = e.secoes.map((tipo) => ROTULO_SECAO.get(tipo) ?? tipo);
+      }
+    }
     const cnct = atual.resultado.curso.cnct;
     const referencias = yield* Effect.forEach(normasDaFicha(dados), (n) =>
       n.norma.startsWith("cnct:")
@@ -141,6 +161,8 @@ const make = Effect.gen(function* () {
       naoAtendido: texto(dados["nao_atende"]),
       aConferir: texto(dados["a_conferir"]),
       modo,
+      escopo,
+      subtipoTransversal,
       justificativa: texto(execucao["justificativa"]),
       secoes,
       nestePpc: nestePpc(atual, id),
@@ -150,5 +172,5 @@ const make = Effect.gen(function* () {
   return Criterios.of({ ficha });
 });
 
-/** Pede a `ListaViva` e, do `kb.sqlite`, o `PacoteRevisaoPpc`, as `Normas` e as `FontesNormativas`. */
+/** Pede a `ListaViva` e, do `kb.sqlite`, o `PacoteRevisaoPpc` e as `Normas`. */
 export const layer = Layer.effect(Criterios, make);

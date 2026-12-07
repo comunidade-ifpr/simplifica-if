@@ -1,6 +1,6 @@
 /**
  * O texto do critério na ficha da pendência (`conversa.ts`): lido uma vez por critério, completa a ficha na
- * caixa quando chega (⌘J, a coluna compacta) e, no envio, sai da lista da própria conversa, não da revisão
+ * caixa quando chega (⌘J) e, no envio, sai da lista da própria conversa, não da revisão
  * aberta na tela. E as várias conversas da revisão: uma origem por pendência e por conversa geral.
  */
 import type { FichaCriterio, ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
@@ -27,7 +27,6 @@ const lista = (id: string, titulo: string): ListaPendencias =>
   ({
     id,
     arquivoOriginal: `/docs/${id}.docx`,
-    arquivoAcompanhado: null,
     conversas: [],
     provider: null,
     resultado: { curso: { cnct: null, forma: null } },
@@ -37,13 +36,14 @@ const lista = (id: string, titulo: string): ListaPendencias =>
         pendencia: {
           ficha: "CT-SUP-17",
           tituloFicha: "Formação pedagógica",
+          escopo: "local",
           titulo,
           explicacao: null,
           faltas: [],
           naoVisto: [],
           oQueFazer: "",
-          secao: null,
-          trecho: null,
+          evidencias: [],
+          secaoAlvo: null,
         },
       },
     ],
@@ -76,7 +76,7 @@ function apiFalsa(listas: ReadonlyArray<ListaPendencias>) {
           return ficha(lista);
         },
         "revisaoPpc.lista": async ({ lista }: { readonly lista: string }) => listas.find((l) => l.id === lista),
-        "revisaoPpc.conversarSobre": async () => ({ nova: false, conversa: "c1", ppc: null, docx: null }),
+        "revisaoPpc.conversarSobre": async () => ({ nova: false, conversa: "c1", ppc: null }),
       }),
   } as unknown as Api;
   return { api, leituras, liberar: () => liberar() };
@@ -99,7 +99,7 @@ describe("o critério na ficha da pendência", () => {
     expect(await carregarCriterio(api, "A", "TRIAGEM")).toBeUndefined();
   });
 
-  it("⌘J ou a coluna compacta: a ficha na caixa ganha o texto do critério quando ele chega", async () => {
+  it("⌘J: a ficha na caixa ganha o texto do critério quando ele chega", async () => {
     const { api, liberar } = apiFalsa([]);
     const painel = new ControlePainel();
     const apoio = { api, revisao: revisaoCom(lista("A", "Sem formação")), conversas, painel };
@@ -224,7 +224,7 @@ describe("as conversas da revisão", () => {
         chamada({
           "revisaoPpc.conversarSobre": async (entrada: unknown) => {
             pedidos.push(entrada);
-            return { nova: false, conversa: "c1", ppc: null, docx: null };
+            return { nova: false, conversa: "c1", ppc: null };
           },
         }),
     } as unknown as Api;
@@ -233,8 +233,8 @@ describe("as conversas da revisão", () => {
     await origens.preparar({ chave: "revisao-ppc:A#p1" }, { ...mensagem, conversa: undefined });
     await origens.preparar({ chave: "revisao-ppc:A~nova-1" }, { ...mensagem, conversa: "g" });
     expect(pedidos).toEqual([
-      { lista: "A", pendencia: "p1", provider: "claude", ppc: false, docx: false },
-      { lista: "A", conversa: "g", provider: "claude", ppc: false, docx: false },
+      { lista: "A", pendencia: "p1", provider: "claude", ppc: false },
+      { lista: "A", conversa: "g", provider: "claude", ppc: false },
     ]);
     expect(origens.preparar({ chave: "outra" }, { ...mensagem, conversa: undefined })).toBeUndefined();
   });
@@ -246,7 +246,7 @@ describe("as conversas da revisão", () => {
         chamada({
           "revisaoPpc.conversarSobre": async (entrada: { readonly lista: string; readonly ppc: boolean }) => {
             pedidos.push(entrada);
-            return { nova: false, conversa: "c1", ppc: null, docx: null };
+            return { nova: false, conversa: "c1", ppc: null };
           },
           "revisaoPpc.criterio": async () => Promise.reject(new Error("sem critério")),
           "revisaoPpc.lista": async () => Promise.reject(new Error("sem lista")),
@@ -279,7 +279,7 @@ describe("as conversas da revisão", () => {
         chamada({
           "revisaoPpc.conversarSobre": async (entrada: unknown) => {
             pedidos.push(entrada);
-            return { nova: false, conversa: "c1", ppc: null, docx: null };
+            return { nova: false, conversa: "c1", ppc: null };
           },
         }),
     } as unknown as Api;
@@ -316,7 +316,7 @@ describe("as conversas da revisão", () => {
     const api = {
       chamar: (chamada: (cliente: unknown) => Promise<unknown>) =>
         chamada({
-          "revisaoPpc.conversarSobre": async () => ({ nova: true, conversa: "c1", ppc: null, docx: null }),
+          "revisaoPpc.conversarSobre": async () => ({ nova: true, conversa: "c1", ppc: null }),
           "revisaoPpc.lista": async ({ lista }: { readonly lista: string }) => {
             leituras.push(lista);
             if (falhar) throw new Error("sem conexão");

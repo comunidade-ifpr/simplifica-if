@@ -6,22 +6,35 @@
 import {
   CRITICIDADES,
   DESCRICAO_CRITICIDADE,
+  DESCRICAO_ESCOPO_CRITERIO,
   DESCRICAO_MODO_EXECUCAO,
   DESCRICAO_MOTIVO_ESCALONAMENTO,
+  DESCRICAO_SUBTIPO_TRANSVERSAL,
   ehCriticidadeCriterio,
+  ehEscopoCriterio,
+  ehSubtipoTransversal,
+  ESCOPOS_CRITERIO,
+  esquemaEscopoCriterio,
   esquemaModoExecucao,
   esquemaMotivoEscalonamento,
+  esquemaSubtipoTransversal,
   MODOS_EXECUCAO,
   MOTIVOS_ESCALONAMENTO,
+  SUBTIPOS_TRANSVERSAL,
+  TEMAS_UI,
+  TEMAS_UI_LOCAIS,
   type CriticidadeCriterio,
+  type EscopoCriterio,
   type ModoExecucao,
   type MotivoEscalonamento,
+  type SubtipoTransversal,
+  type TemaUi,
+  type TemaUiLocal,
 } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { Ancora } from "@simplifica-if/mcp/grupo-leitura";
 import { FalhaProvider } from "@simplifica-if/motor/erros";
 import { NivelEsforco } from "@simplifica-if/motor/estados-provider";
 import { Provider } from "@simplifica-if/motor/eventos";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { FalhaPasta } from "../pasta.ts";
@@ -30,14 +43,26 @@ import { AvisoNaoAceito } from "../preferencias.ts";
 export {
   CRITICIDADES,
   DESCRICAO_CRITICIDADE,
+  DESCRICAO_ESCOPO_CRITERIO,
   DESCRICAO_MODO_EXECUCAO,
   DESCRICAO_MOTIVO_ESCALONAMENTO,
+  DESCRICAO_SUBTIPO_TRANSVERSAL,
   ehCriticidadeCriterio,
+  ehEscopoCriterio,
+  ehSubtipoTransversal,
+  ESCOPOS_CRITERIO,
   MODOS_EXECUCAO,
   MOTIVOS_ESCALONAMENTO,
+  SUBTIPOS_TRANSVERSAL,
+  TEMAS_UI,
+  TEMAS_UI_LOCAIS,
   type CriticidadeCriterio,
+  type EscopoCriterio,
   type ModoExecucao,
   type MotivoEscalonamento,
+  type SubtipoTransversal,
+  type TemaUi,
+  type TemaUiLocal,
 };
 
 /** Uma fonte da pendência, legível para quem não conhece o `ifpr://`: nome e dispositivo, e o endereço oficial. */
@@ -50,19 +75,22 @@ export const FonteRevisao = Schema.Struct({
   link: Schema.String,
 });
 
-/**
- * Onde o comentário ficou na cópia comentada: no trecho, no título da seção (o julgamento sobre a seção
- * inteira, sem trecho), no título do documento (ausência) ou só na lista.
- */
-export const LocalNoDocumento = Schema.Literals(["no-trecho", "na-secao", "no-inicio", "so-na-lista"]);
-export type LocalNoDocumento = typeof LocalNoDocumento.Type;
+/** Uma evidência literal localizada no PPC: seção e trecho (e papel curto opcional em cruzamentos). */
+export const EvidenciaRevisao = Schema.Struct({
+  secao: Schema.NullOr(Schema.String),
+  trecho: Schema.String,
+  papel: Schema.optionalKey(Schema.String),
+});
+export type EvidenciaRevisao = typeof EvidenciaRevisao.Type;
 
 export const PendenciaRevisao = Schema.Struct({
   /** A ficha da revisão de PPC (`CT-SUP-12`) ou `TRIAGEM`. Código interno: a interface mostra `tituloFicha`. */
   ficha: Schema.String,
   /** O título humano da ficha (nunca o código). */
   tituloFicha: Schema.String,
-  /** O tema na ordem do parecer da PROENS, e a posição dele (0 = "Antes de começar"). */
+  /** `local`: critério de uma parte do PPC; `transversal`: cruzamento entre duas ou mais seções. */
+  escopo: esquemaEscopoCriterio,
+  /** O tema na navegação da interface, e a posição dele (0 = "Antes de começar", 12 = "Cruzamentos entre seções"). */
   tema: Schema.String,
   ordemTema: Schema.Number,
   /** `nao_atende`: pendência; `a_conferir`: a pessoa confere (nunca é erro afirmado). */
@@ -75,27 +103,26 @@ export const PendenciaRevisao = Schema.Struct({
   faltas: Schema.Array(Schema.String),
   /**
    * O que a IA disse não ter recebido e de que a decisão dependia (o limite da leitura, não do PPC):
-   * uma nota à parte na tela, nunca no comentário do Word. Ausente nas pendências gravadas antes dele.
+   * uma nota à parte na tela.
    */
-  naoVisto: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  naoVisto: Schema.Array(Schema.String),
   oQueFazer: Schema.String,
-  trecho: Schema.NullOr(Schema.String),
+  /** As evidências literais localizadas no PPC (1 nas locais; 2+ nos cruzamentos transversais). */
+  evidencias: Schema.Array(EvidenciaRevisao),
   /**
-   * A seção do trecho; sem trecho, a seção que a pendência julga inteira ("Seção no PPC", e o
-   * "Ver no PPC" abre no começo dela).
+   * A seção que a pendência julga inteira quando `evidencias` está vazia (ex.: ementário); nula nos outros
+   * casos. O "Ver no PPC" abre no título dela.
    */
-  secao: Schema.NullOr(Schema.String),
+  secaoAlvo: Schema.NullOr(Schema.String),
   fontes: Schema.Array(FonteRevisao),
   /** Outras fichas que apontam o mesmo trecho ou a mesma norma ausente ("Também em …"). */
   tambemEm: Schema.Array(Schema.Struct({ ficha: Schema.String, titulo: Schema.String })),
-  /** `no-inicio`: algo que falta, listado no comentário do título junto ao aviso. */
-  noDocumento: LocalNoDocumento,
   /** `codigo`: conferido pela base; `ia`: avaliação da IA, com trechos e normas conferidos pelo app. */
   origem: Schema.Literals(["codigo", "ia"]),
   /**
    * A pendência existe porque o curso não foi identificado no CNCT (denominação, eixo, carga horária,
    * ingresso, legislação profissional): a interface as junta em "Qual é o curso?", que chama
-   * `revisaoPpc.revisar` com o `cnct` escolhido.
+   * `revisaoPpc.trocarCurso` com o `cnct` escolhido.
    */
   dependeDoCurso: Schema.Boolean,
 });
@@ -113,6 +140,7 @@ export const CriterioRevisao = Schema.Struct({
   ficha: Schema.String,
   /** O título humano da ficha (nunca o código). */
   titulo: Schema.String,
+  escopo: esquemaEscopoCriterio,
   tema: Schema.String,
   ordemTema: Schema.Number,
   estado: EstadoCriterio,
@@ -134,19 +162,17 @@ export type LeituraIaRevisao = typeof LeituraIaRevisao.Type;
  */
 export const ResultadoRevisaoPpc = Schema.Struct({
   arquivoOriginal: Schema.String,
-  /** A cópia comentada, na mesma pasta do original; o original não é alterado. */
-  arquivoComentado: Schema.String,
   curso: Schema.Struct({
     cnct: Schema.NullOr(Schema.Struct({ slug: Schema.String, denominacao: Schema.String })),
     forma: Schema.NullOr(Schema.String),
     origem: Schema.Literals(["documento", "pessoa"]),
   }),
   /**
-   * A régua: todos os critérios da revisão (as fichas da base, hoje 84), na ordem dos temas, cada um
-   * com a decisão ou `nao_lido`. `criterios.length === totalCriterios`.
+   * A régua: todos os critérios da revisão (as fichas da base), na ordem dos temas, cada um com a decisão
+   * ou `nao_lido`. `criterios.length === totalCriterios`.
    */
   criterios: Schema.Array(CriterioRevisao),
-  /** Quantos critérios o código conferiu (as fichas D), de quantos a revisão tem. */
+  /** Quantos critérios o código conferiu (as fichas híbridas decididas em código), de quantos a revisão tem. */
   conferidos: Schema.Number,
   /** Quantos a IA decidiu (0 na pré-conferência), quantos foram à IA e ficaram para conferir, e os títulos dos que ficaram de fora (modo rápido). */
   conferidosIa: Schema.Number,
@@ -164,7 +190,7 @@ export const ResultadoRevisaoPpc = Schema.Struct({
 export type ResultadoRevisaoPpc = typeof ResultadoRevisaoPpc.Type;
 
 /** As etapas da leitura do PPC, na ordem em que começam. */
-export const EtapaLeituraPpc = Schema.Literals(["lendo", "identificando", "conferindo", "gravando"]);
+export const EtapaLeituraPpc = Schema.Literals(["lendo", "identificando", "conferindo"]);
 export type EtapaLeituraPpc = typeof EtapaLeituraPpc.Type;
 
 /**
@@ -236,10 +262,10 @@ export type UsoRevisaoIa = typeof UsoRevisaoIa.Type;
 export const EtapaBlocoIa = Schema.Literals(["aguardando", "recebendo", "conferindo", "nova_tentativa"]);
 export type EtapaBlocoIa = typeof EtapaBlocoIa.Type;
 
-/** Um bloco da revisão: um lote `focal`, um tema `tematico` ou os critérios `transversal`, numa sessão curta do provider. */
+/** Um bloco da revisão: um lote `local` (com alvos isolados por ficha) ou um bloco `transversal`, numa sessão curta do provider. */
 export const BlocoRevisaoIa = Schema.Struct({
   id: Schema.String,
-  tipo: Schema.Literals(["focal", "tematico", "transversal"]),
+  tipo: Schema.Literals(["local", "transversal"]),
   tema: Schema.String,
   ordemTema: Schema.Number,
   fichas: Schema.Number,
@@ -349,10 +375,9 @@ export const PendenciaViva = Schema.Struct({
    */
   julgadaPor: Schema.NullOr(Provider),
   /**
-   * O modelo usado no julgamento da pendência pela IA (nome legível ou id); nulo nas do código e nas de
-   * antes de a leitura gravar o modelo de cada bloco.
+   * O modelo usado no julgamento da pendência pela IA (nome legível ou id); nulo nas do código.
    */
-  julgadaModelo: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  julgadaModelo: Schema.NullOr(Schema.String),
 });
 export type PendenciaViva = typeof PendenciaViva.Type;
 
@@ -364,11 +389,6 @@ export const ListaPendencias = Schema.Struct({
   revisao: Schema.NullOr(Schema.String),
   provider: Schema.NullOr(Provider),
   resultado: ResultadoRevisaoPpc,
-  /**
-   * O `.docx` que a revisão acompanha no Word ("Acompanhar no Word"): a cópia comentada ou outro que a
-   * pessoa escolheu. Cada salvamento dele é conferido (`acompanharLista`), sem trocar `arquivoOriginal`.
-   */
-  arquivoAcompanhado: Schema.NullOr(Schema.String),
   /**
    * As conversas ao lado desta revisão, na ordem em que se abriram ("Conversas desta revisão"). Cada uma tem
    * a sua pasta, com o Markdown do PPC, que fica no computador quando a revisão é apagada; `pendencia` é a
@@ -405,21 +425,38 @@ export type EstimativaAcao = typeof EstimativaAcao.Type;
 const EntradaLista = Schema.Struct({ lista: Schema.String });
 
 /**
+ * Uma marcação de pendência localizada no Markdown do PPC (`DocumentoRevisado`): evita que a interface
+ * faça parsing de IDs para ligar a âncora (`p-<chave>` ou `p-<chave>~<i>`) à pendência viva.
+ */
+export const MarcacaoPendenciaDocumento = Schema.Struct({
+  /** O `id` da âncora correspondente em `ancoras` (`p-<chave>` nas locais, `p-<chave>~<i>` nas transversais). */
+  id: Schema.String,
+  /** A chave da pendência viva (`viva.chave`). */
+  chave: Schema.String,
+  /** O trecho literal para realce; nulo quando a marcação aponta o título da seção inteira. */
+  texto: Schema.NullOr(Schema.String),
+  escopo: esquemaEscopoCriterio,
+  /** A seção do PPC onde a evidência está, quando conhecida. */
+  secao: Schema.NullOr(Schema.String),
+  /** Índice 0-based da ponta dentro das evidências localizadas desta pendência (0 em locais). */
+  indice: Schema.Number,
+  /** Total de pontas localizadas desta pendência no documento (1 em locais). */
+  total: Schema.Number,
+});
+export type MarcacaoPendenciaDocumento = typeof MarcacaoPendenciaDocumento.Type;
+
+/**
  * O PPC revisado, para o leitor (`ifpr://revisao-ppc/<lista>/<versão>#p-<chave>`): o Markdown convertido do `.docx`
- * que a lista guarda, com as seções e, para cada pendência com trecho, a âncora `p-<chave>` nas linhas
- * onde o trecho está, localizado na hora sobre o texto atual da lista.
+ * que a lista guarda, com as seções e, para cada evidência localizada, uma âncora nas linhas onde ela está.
  */
 export const DocumentoRevisado = Schema.Struct({
-  /** O nome do arquivo `.docx`. */
+  /** O nome do arquivo `.docx` importado. */
   titulo: Schema.String,
   markdown: Schema.String,
-  /** As seções (`secao-<n>`) e os trechos das pendências (`p-<chave>`), na ordem do documento. */
+  /** As seções (`secao-<n>`) e as âncoras das pendências (`p-<chave>` / `p-<chave>~<i>`), na ordem do documento. */
   ancoras: Schema.Array(Ancora),
-  /**
-   * O texto de cada trecho com âncora (`id` = `p-<chave>`), como a pendência o mostra: o leitor destaca
-   * a frase exata dentro das linhas da âncora.
-   */
-  trechos: Schema.Array(Schema.Struct({ id: Schema.String, texto: Schema.String })),
+  /** Metadados de cada marcação de pendência no documento, ligando `id` da âncora à `chave` da pendência. */
+  marcacoes: Schema.Array(MarcacaoPendenciaDocumento),
 });
 export type DocumentoRevisado = typeof DocumentoRevisado.Type;
 
@@ -463,11 +500,15 @@ export const FichaCriterio = Schema.Struct({
   atendido: Schema.NullOr(Schema.String),
   naoAtendido: Schema.NullOr(Schema.String),
   aConferir: Schema.NullOr(Schema.String),
-  /** Como o app confere: `hibrido`, `focal`, `tematico` ou `transversal`. */
+  /** Como o app confere: `hibrido` ou `ia`. */
   modo: esquemaModoExecucao,
+  /** Escopo do critério: `local` ou `transversal`. */
+  escopo: esquemaEscopoCriterio,
+  /** Nos critérios transversais: `consistencia` ou `coerencia`; nulo nos locais. */
+  subtipoTransversal: Schema.NullOr(esquemaSubtipoTransversal),
   /** O porquê do modo, como a ficha o escreve. */
   justificativa: Schema.NullOr(Schema.String),
-  /** Os temas das seções do PPC em que o critério procura (os tópicos da ficha), pelo título. */
+  /** Os rótulos das seções do PPC em que o critério atua (escopo local ou pontas cruzadas). */
   secoes: Schema.Array(Schema.String),
   /** O critério nesta revisão: o estado na régua e, se há, a pendência dele (a primeira, na ordem da lista). */
   nestePpc: Schema.Struct({
@@ -480,17 +521,17 @@ export const FichaCriterio = Schema.Struct({
         /** Aberta, feita ou retirada (a lista viva): o "Neste PPC" acompanha a marcação. */
         situacao: SituacaoPendencia,
         titulo: Schema.String,
-        secao: Schema.NullOr(Schema.String),
-        trecho: Schema.NullOr(Schema.String),
+        evidencias: Schema.Array(EvidenciaRevisao),
+        secaoAlvo: Schema.NullOr(Schema.String),
       }),
     ),
   }),
 });
 export type FichaCriterio = typeof FichaCriterio.Type;
 
-/** "Enviar a versão corrigida": a lista reconferida contra o arquivo novo e o que mudou. */
+/** "Importar nova versão do PPC": a lista reconferida contra o arquivo novo e o que mudou. */
 export const ResultadoArquivoNovo = Schema.Struct({
-  /** A lista, agora sobre o arquivo novo (`arquivoOriginal` e `resultado` dele, a cópia comentada regravada). */
+  /** A lista, agora sobre o arquivo novo (`arquivoOriginal` e `resultado` dele). */
   lista: ListaPendencias,
   /** Pendências do código que o arquivo novo resolveu (`resolvida`, `resolvidaPor: "revisarDeNovo"`). */
   resolvidas: Schema.Number,
@@ -502,40 +543,8 @@ export const ResultadoArquivoNovo = Schema.Struct({
 export type ResultadoArquivoNovo = typeof ResultadoArquivoNovo.Type;
 
 /**
- * O fluxo `revisaoPpc.acompanharLista`: a lista agora e a cada mudança, e o resultado de cada conferência
- * ao salvar do arquivo acompanhado.
- *
- * - `conferido`: as chaves das pendências do código que o arquivo salvo resolveu e das que só ele aponta
- *   (as que entram na lista), e quantas continuam, sem o bloqueio do curso nem as retiradas.
- * - `falhou`: o arquivo salvo não pôde ser conferido (incompleto no meio do salvamento, corrompido, ou não
- *   parece o mesmo PPC); a lista não mudou e espera o próximo salvamento. Com `escolherDeNovo`, a
- *   liberação do arquivo se perdeu (o app foi fechado): a pessoa o escolhe de novo.
- */
-export const EventoAcompanhamento = Schema.Union([
-  Schema.Struct({ tipo: Schema.Literal("lista"), lista: ListaPendencias }),
-  Schema.Struct({
-    tipo: Schema.Literal("conferido"),
-    em: Schema.String,
-    resolvidas: Schema.Array(Schema.String),
-    novas: Schema.Array(Schema.String),
-    continuam: Schema.Number,
-  }),
-  Schema.Struct({
-    tipo: Schema.Literal("falhou"),
-    em: Schema.String,
-    motivo: Schema.String,
-    escolherDeNovo: Schema.Boolean,
-  }),
-]);
-export type EventoAcompanhamento = typeof EventoAcompanhamento.Type;
-
-/**
  * O que `revisaoPpc.conversarSobre` preparou: a conversa ao lado (`nova` se as conversas da lista mudaram:
- * a que acabou de abrir, ou a que continuou a pedida com outra IA) e o que entrou na pasta dela, para as
- * fichas da mensagem.
- * - `ppc`: o Markdown do PPC (`arquivo`, o nome na pasta), com a instrução de leitura que vai na ficha e
- *   `atualizadoEm` (ISO) quando ele acabou de ser regravado porque o texto da lista mudou;
- * - `docx`: o nome, na pasta, da cópia do `.docx` que a pessoa anexou.
+ * a que acabou de abrir, ou a que continuou a pedida com outra IA) e o Markdown do PPC na pasta dela.
  */
 export const ConversaSobre = Schema.Struct({
   conversa: Schema.String,
@@ -543,7 +552,6 @@ export const ConversaSobre = Schema.Struct({
   ppc: Schema.NullOr(
     Schema.Struct({ arquivo: Schema.String, instrucao: Schema.String, atualizadoEm: Schema.NullOr(Schema.String) }),
   ),
-  docx: Schema.NullOr(Schema.String),
 });
 export type ConversaSobre = typeof ConversaSobre.Type;
 
@@ -707,39 +715,30 @@ export class GrupoRevisaoPpc extends RpcGroup.make(
     error: Schema.Union([FalhaRevisaoPpc, AvisoNaoAceito]),
   }),
   /**
-   * "Já resolvi" com o arquivo atualizado: reconfere só a ficha da pendência no `.docx` novo (o código e,
-   * nas fichas da IA, um lote pequeno); a situação sai do resultado, nunca da palavra da pessoa.
+   * Reconferir uma pendência: com `arquivo`, converte o `.docx` novo antes; sem `arquivo`, reconfere
+   * diretamente sobre o Markdown já importado na lista. A situação sai do resultado, nunca da palavra da pessoa.
    */
   Rpc.make("revisaoPpc.revisarDeNovo", {
     payload: Schema.Struct({
       lista: Schema.String,
       chave: Schema.String,
-      arquivo: Schema.String,
+      arquivo: Schema.optionalKey(Schema.String),
       provider: Schema.optionalKey(Provider),
     }),
     success: ListaPendencias,
     error: Schema.Union([FalhaRevisaoPpc, AvisoNaoAceito]),
   }),
   /**
-   * "Enviar a versão corrigida": converte e pré-confere o `.docx` novo (só o código, sem IA). Cada
+   * "Importar nova versão do PPC": converte e pré-confere o `.docx` novo (só o código, sem IA). Cada
    * pendência do código sai do resultado (resolvida ou aberta), as que só o arquivo novo aponta entram
-   * abertas, e as da IA ficam como estão (para elas, `revisarDeNovo` por pendência). A lista passa a
-   * apontar o arquivo novo, e a cópia comentada é regravada a partir dele. O arquivo precisa ter sido
-   * liberado pelo desktop, como no `revisar`.
+   * abertas, e o Markdown da lista é atualizado (permitindo reconferir pendências da IA sobre ele).
    */
   Rpc.make("revisaoPpc.revisarArquivoNovo", {
     payload: Schema.Struct({ lista: Schema.String, arquivo: Schema.String }),
     success: ResultadoArquivoNovo,
     error: FalhaRevisaoPpc,
   }),
-  /**
-   * A cópia comentada com a situação de cada pendência no comentário e no aviso, regravada só se a lista
-   * mudou desde a última cópia (ou se ela sumiu). `<nome> - revisão prévia (Simplifica IF).docx`; ` (2)`…
-   * quando a cópia está travada, só de leitura, não é arquivo comum ou foi editada pela pessoa (a cópia
-   * editada nunca é sobrescrita).
-   */
-  Rpc.make("revisaoPpc.gerarCopia", { payload: EntradaLista, success: ListaPendencias, error: FalhaRevisaoPpc }),
-  /** O texto do PPC revisado, com as seções e os trechos das pendências, para o painel de leitura. */
+  /** O texto do PPC revisado em Markdown, com as seções e as marcações das pendências, para o painel de leitura. */
   Rpc.make("revisaoPpc.documento", { payload: EntradaLista, success: DocumentoRevisado, error: FalhaRevisaoPpc }),
   /**
    * A ficha do critério `id` na revisão `lista`, para o painel de leitura: o texto vem das fichas da
@@ -752,44 +751,11 @@ export class GrupoRevisaoPpc extends RpcGroup.make(
     error: FalhaRevisaoPpc,
   }),
   /**
-   * "Acompanhar no Word": sem `arquivo`, a cópia comentada (regravada se a lista mudou, como em
-   * `gerarCopia`) passa a ser o arquivo acompanhado; com `arquivo`, o `.docx` que a pessoa escolheu (ou
-   * escolheu de novo, depois de fechar o app), liberado pelo desktop. Se a revisão já acompanha um
-   * arquivo, só confere que ele está liberado (`escolherDeNovo` se não está). A lista que volta traz o
-   * `arquivoAcompanhado`, que "Abrir no Word" passa a abrir.
-   */
-  Rpc.make("revisaoPpc.acompanhar", {
-    payload: Schema.Struct({ lista: Schema.String, arquivo: Schema.optionalKey(Schema.String) }),
-    success: ListaPendencias,
-    error: FalhaRevisaoPpc,
-  }),
-  /**
-   * A lista agora e a cada mudança, e, enquanto o fluxo está aberto, o vigia do arquivo acompanhado: cada
-   * salvamento é conferido sem IA (`conferido` ou `falhou`). Ao abrir, confere o arquivo se ele mudou
-   * desde a última conferência. Termina quando a lista sai.
-   */
-  Rpc.make("revisaoPpc.acompanharLista", {
-    payload: EntradaLista,
-    success: EventoAcompanhamento,
-    error: FalhaRevisaoPpc,
-    stream: true,
-  }),
-  /**
-   * Confere o arquivo acompanhado agora, se ele mudou desde a última conferência (a janela ganhou foco:
-   * numa pasta do OneDrive ou de rede, o vigia pode não ver o salvamento). O resultado chega pelo
-   * `acompanharLista`.
-   */
-  Rpc.make("revisaoPpc.conferirAcompanhado", { payload: EntradaLista }),
-  /**
    * Uma conversa ao lado da revisão, antes de cada mensagem dela. `conversa`: retoma essa (uma das ligadas à
    * lista, ou uma conversa da cadeia de continuações de uma delas). Sem ela, `pendencia` retoma a conversa
-   * nascida dessa pendência, se há, ou abre uma nova ligada a ela, mesmo que a pendência tenha mudado de chave
-   * (o salvamento lhe deu outro trecho); sem as duas, abre uma conversa geral nova. A nova tem a pasta própria
-   * ("PPC <curso> – <tema>": o critério da pendência; sem ela na lista, o `tema` que a interface mandou; senão,
-   * "conversa") e é livre, com a origem na revisão e a IA pedida. Com `ppc`, grava (ou regrava, se o texto da lista mudou) o Markdown do PPC com o sumário de
-   * seções e linhas, e a nota com o caminho do `.docx`; com `docx`, a cópia do `.docx` (o acompanhado ou o
-   * revisado, liberado pelo desktop). Só entra na pasta o que a ficha ainda pede. `chave`: a pendência em
-   * foco, por cuja seção a instrução de leitura manda começar.
+   * nascida dessa pendência, se há, ou abre uma nova ligada a ela; sem as duas, abre uma conversa geral nova.
+   * Com `ppc`, grava (ou regrava, se o texto da lista mudou) o Markdown do PPC na pasta da conversa.
+   * `chave`: a pendência em foco, por cujas seções a instrução de leitura manda começar.
    */
   Rpc.make("revisaoPpc.conversarSobre", {
     payload: Schema.Struct({
@@ -802,7 +768,6 @@ export class GrupoRevisaoPpc extends RpcGroup.make(
       modelo: Schema.optionalKey(Schema.String),
       esforco: Schema.optionalKey(NivelEsforco),
       ppc: Schema.Boolean,
-      docx: Schema.Boolean,
     }),
     success: ConversaSobre,
     error: Schema.Union([FalhaRevisaoPpc, AvisoNaoAceito, FalhaProvider, FalhaPasta]),

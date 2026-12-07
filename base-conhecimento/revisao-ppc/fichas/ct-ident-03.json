@@ -4,12 +4,17 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: justificativa territorial."
   },
-  "topicos_tematicos": [
-    "justificativa_objetivos"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "justificativa",
+      "contexto_institucional"
+    ],
+    "tema_ui": "justificativa_objetivos"
+  },
   "ancoras_semanticas": [
     "Justificativa baseada em demanda territorial e formativa",
     "Justificativa, objetivos e demanda social",

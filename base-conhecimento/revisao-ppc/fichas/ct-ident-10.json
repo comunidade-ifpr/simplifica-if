@@ -4,12 +4,16 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: competências × perfil do CNCT."
   },
-  "topicos_tematicos": [
-    "perfil_egresso_mundo_trabalho"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
   "ancoras_semanticas": [
     "Competências do egresso alinhadas à habilitação profissional",
     "Perfil do egresso, competências e mundo do trabalho",

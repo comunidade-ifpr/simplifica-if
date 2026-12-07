@@ -7,9 +7,14 @@
     "modo": "hibrido",
     "justificativa": "Normas citadas em todo o PPC com status revogada no registro; sem a sucessora vigente citada, é pendência; com ela, a pessoa confere se a citação é histórica."
   },
-  "topicos_tematicos": [
-    "referencias_normativas"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "referencias",
+      "legislacao"
+    ],
+    "tema_ui": "base_legal"
+  },
   "ancoras_semanticas": [
     "Referências com vigência normativa atualizada",
     "Referências, base legal e normas institucionais",

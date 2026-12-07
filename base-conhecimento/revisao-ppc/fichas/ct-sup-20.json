@@ -4,12 +4,17 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: recursos de acessibilidade e permanência."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "Recursos de acessibilidade e medidas de permanência estão previstos",
     "AEE, acessibilidade e inclusão",

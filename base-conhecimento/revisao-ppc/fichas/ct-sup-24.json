@@ -7,10 +7,14 @@
     "modo": "hibrido",
     "justificativa": "Res. CONSUP/IFPR nº 239/2025 citada, e as Res. nº 11/2009 e nº 53/2011, revogadas por ela, citadas sem ela."
   },
-  "topicos_tematicos": [
-    "assistencia_estudantil_permanencia",
-    "referencias_normativas"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "atendimento_estudante",
+      "referencias"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "Política de assistência estudantil adequada à Resolução CONSUP/IFPR nº 239/2025",
     "Assistência estudantil, permanência e êxito",

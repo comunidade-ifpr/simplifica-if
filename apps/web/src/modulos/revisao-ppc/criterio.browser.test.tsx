@@ -4,7 +4,7 @@
  * CT-CURR-22): aberta no painel pelo código da pendência, pela marca da régua (também a de um critério sem
  * pendência) e pelo "Detalhes"; o "Neste PPC" com "Ir à pendência"; as normas com o selo de vigência; e
  * a revisão apagada, que tira os links de critério dela do painel. O "Neste PPC" acompanha a pendência
- * marcada como feita, e "Ir à pendência" vale de outra tela, sem a revisão aberta e na coluna compacta.
+ * marcada como feita, e "Ir à pendência" vale de outra tela e sem a revisão aberta.
  */
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -18,7 +18,7 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   await page.viewport(1440, 900);
   await using app = await montarApp(servidor, "/revisao-ppc");
   const lista = (await escolherOPpc(app.contexto.revisao)).id;
-  const linha = page.getByRole("button", { name: /O AEE aparece como componente/ });
+  const linha = page.getByRole("button", { name: /^Corrigir O AEE aparece como componente/ });
   await linha.click();
 
   // O código da pendência abre a ficha no painel; a revisão fica na tela.
@@ -86,13 +86,12 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   );
 });
 
-it("Neste PPC: a pendência feita; Ir à pendência de outra tela, sem a revisão aberta e na coluna compacta", async () => {
-  // A janela da ponte de teste liga o modo compacto, como o desktop.
-  ponteDaRevisao(servidor, { abrirDocumento: async () => {} });
+it("Neste PPC: a pendência feita; Ir à pendência de outra tela e sem a revisão aberta", async () => {
+  ponteDaRevisao(servidor);
   await page.viewport(1440, 900);
   await using app = await montarApp(servidor, "/revisao-ppc");
   const lista = (await escolherOPpc(app.contexto.revisao)).id;
-  const linha = page.getByRole("button", { name: /O AEE aparece como componente/ });
+  const linha = page.getByRole("button", { name: /^Corrigir O AEE aparece como componente/ });
   await linha.click();
 
   // Marcada como feita com a ficha aberta, a pendência passa a dizer "Feito" no "Neste PPC".
@@ -119,18 +118,4 @@ it("Neste PPC: a pendência feita; Ir à pendência de outra tela, sem a revisã
   await expect.poll(() => app.roteador.state.location.search).toMatchObject({ id: lista });
   await expect.element(linha).toHaveAttribute("aria-expanded", "true");
   await expect.element(linha).toHaveFocus();
-
-  // Na coluna compacta, o painel que a cobre se fecha, e a linha da coluna fica aberta, com o foco.
-  app.contexto.revisao.alternarPendencia(app.contexto.revisao.obter().aberta!);
-  app.contexto.painel.fechar();
-  await page.getByRole("button", { name: "Corrigir no Word" }).click();
-  await expect.poll(() => app.roteador.state.location.search).toMatchObject({ compacto: 1 });
-  await page.viewport(380, 760);
-  app.contexto.painel.abrirLink(`ifpr://revisao-ppc/${lista}/criterio/CT-CURR-22`);
-  await neste.getByRole("button", { name: "Ir à pendência" }).click();
-  await expect.element(painelAoLado()).not.toBeInTheDocument();
-  const naColuna = page.getByRole("button", { name: /O AEE aparece como componente/ });
-  await expect.element(naColuna).toHaveAttribute("aria-expanded", "true");
-  await expect.element(naColuna).toHaveFocus();
-  expect(naColuna.element().id).toMatch(/^compacta-/);
 });

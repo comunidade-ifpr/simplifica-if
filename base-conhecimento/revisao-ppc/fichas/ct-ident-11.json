@@ -4,12 +4,17 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: campo de atuação do CNCT × termos do PPC; a IA confirma equivalências."
   },
-  "topicos_tematicos": [
-    "perfil_egresso_mundo_trabalho"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso",
+      "mundo_trabalho"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
   "ancoras_semanticas": [
     "Campos de atuação profissional do egresso estão explicitados",
     "Perfil do egresso, competências e mundo do trabalho",

@@ -7,9 +7,14 @@
     "modo": "hibrido",
     "justificativa": "CNCT, DCN da EPT (e DCNEM no integrado), PDI, PPI ou Regimento e a legislação profissional do CNCT entre as citações e menções do PPC."
   },
-  "topicos_tematicos": [
-    "referencias_normativas"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "referencias",
+      "legislacao"
+    ],
+    "tema_ui": "base_legal"
+  },
   "ancoras_semanticas": [
     "Referências institucionais e referenciais essenciais do curso",
     "Referências, base legal e normas institucionais",

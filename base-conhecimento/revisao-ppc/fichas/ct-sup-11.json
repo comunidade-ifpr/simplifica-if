@@ -4,13 +4,17 @@
   "dominio": "suporte",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: termos de acessibilidade física."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao",
-    "infraestrutura"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "infraestrutura",
+      "acessibilidade_inclusao"
+    ],
+    "tema_ui": "equipe_infraestrutura"
+  },
   "ancoras_semanticas": [
     "Acessibilidade física e arquitetônica",
     "AEE, acessibilidade e inclusão",

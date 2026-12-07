@@ -63,7 +63,7 @@ export const GABARITO: Readonly<Record<string, readonly Requisito[]>> = {
   "CT-CURR-06": [EMENTARIO, EMENTARIO_COMPLETO],
   "CT-SUP-13": [secao("referencias")],
   "CT-TRANS-01": [secao("objetivos"), secao("perfil_egresso"), MATRIZ],
-  "CT-TRANS-02": [secao("concepcao_pedagogica", "organizacao_curricular"), secao("avaliacao")],
+  "CT-TRANS-02": [secao("concepcao_pedagogica", "metodologias"), secao("avaliacao")],
   "CT-TRANS-04": [secao("corpo_docente"), secao("infraestrutura"), MATRIZ],
   "CT-TRANS-07": [
     p(/\b\d{1,3} vagas|vagas\W{0,25}\d{1,3}\b/, "número de vagas"),

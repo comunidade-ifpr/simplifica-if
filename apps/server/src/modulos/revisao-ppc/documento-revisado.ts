@@ -1,12 +1,18 @@
 /**
  * O PPC revisado para o painel de leitura: o Markdown que a lista guarda, as seções como âncoras
- * (`secao-<n>`) e, para cada pendência com trecho, a âncora `p-<chave>` nas linhas onde ele está, com o
- * texto do trecho (o leitor destaca a frase exata); a pendência sobre a seção inteira, sem trecho,
- * ganha a âncora no título da seção. A
- * localização é feita a cada leitura, sobre o texto atual da lista: depois de "Enviar a versão
- * corrigida", aponta o arquivo novo (e a pendência cujo trecho sumiu fica sem âncora).
+ * (`secao-<n>`) e, para cada evidência localizada, uma âncora (`p-<chave>` nas locais com 1 evidência,
+ * `p-<chave>~<i>` nas transversais ou com 2+ evidências) com a marcação correspondente em `marcacoes`;
+ * a pendência sobre a seção inteira (`evidencias` vazia e `secaoAlvo !== null`) ganha uma âncora no título
+ * da seção com `texto: null`.
+ *
+ * A localização é feita a cada leitura, sobre o texto atual da lista: depois de "Importar nova versão do
+ * PPC", aponta o arquivo novo (e a evidência cujo trecho sumiu fica sem âncora).
  */
-import type { DocumentoRevisado, PendenciaRevisao } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import type {
+  DocumentoRevisado,
+  MarcacaoPendenciaDocumento,
+  PendenciaRevisao,
+} from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { segmentarPpc } from "@simplifica-if/kb/ppcs/secoes";
 import { localizadorDeLinhas } from "@simplifica-if/ppc/localizar-trecho";
 import { secaoDoEmentario } from "@simplifica-if/ppc/revisao-ia/estrutura";
@@ -36,19 +42,19 @@ export function documentoRevisado(entrada: {
     linha_fim: Math.max(s.linhaInicio, s.linhaFim),
     revogado: false,
   }));
-  const trechos: Array<DocumentoRevisado["trechos"][number]> = [];
+  const marcacoes: MarcacaoPendenciaDocumento[] = [];
   for (const { chave, pendencia } of entrada.pendencias) {
-    if (pendencia.trecho === null) {
+    if (pendencia.evidencias.length === 0) {
+      if (pendencia.secaoAlvo === null) continue;
       // A pendência sobre a seção inteira abre no título dela, sem trecho para destacar.
       const secao =
-        ementario !== null && pendencia.secao === ementario.titulo
+        ementario !== null && pendencia.secaoAlvo === ementario.titulo
           ? ementario
-          : pendencia.secao !== null
-            ? secoes.find((s) => s.titulo === pendencia.secao)
-            : undefined;
-      if (secao !== undefined)
+          : secoes.find((s) => s.titulo === pendencia.secaoAlvo);
+      if (secao !== undefined) {
+        const id = `p-${chave}`;
         ancoras.push({
-          id: `p-${chave}`,
+          id,
           rotulo: pendencia.tituloFicha,
           tipo: "pendencia",
           pai: null,
@@ -56,26 +62,57 @@ export function documentoRevisado(entrada: {
           linha_fim: secao.linhaInicio,
           revogado: false,
         });
+        marcacoes.push({
+          id,
+          chave,
+          texto: null,
+          escopo: pendencia.escopo,
+          secao: pendencia.secaoAlvo,
+          indice: 0,
+          total: 1,
+        });
+      }
       continue;
     }
-    const linhas = localizar(pendencia.trecho, pendencia.secao);
-    if (linhas === null) continue;
-    ancoras.push({
-      id: `p-${chave}`,
-      rotulo: pendencia.tituloFicha,
-      tipo: "pendencia",
-      pai: null,
-      linha_inicio: linhas.inicio,
-      linha_fim: linhas.fim,
-      revogado: false,
+    const localizadas: Array<{
+      readonly ev: PendenciaRevisao["evidencias"][number];
+      readonly indiceOriginal: number;
+      readonly linhas: { readonly inicio: number; readonly fim: number };
+    }> = [];
+    pendencia.evidencias.forEach((ev, indiceOriginal) => {
+      const linhas = localizar(ev.trecho, ev.secao);
+      if (linhas !== null) localizadas.push({ ev, indiceOriginal, linhas });
     });
-    trechos.push({ id: `p-${chave}`, texto: pendencia.trecho });
+    if (localizadas.length === 0) continue;
+    const total = localizadas.length;
+    const usaIndice = pendencia.escopo === "transversal" || pendencia.evidencias.length > 1;
+    localizadas.forEach(({ ev, indiceOriginal, linhas }, indice) => {
+      const id = usaIndice ? `p-${chave}~${indiceOriginal}` : `p-${chave}`;
+      ancoras.push({
+        id,
+        rotulo: pendencia.tituloFicha,
+        tipo: "pendencia",
+        pai: null,
+        linha_inicio: linhas.inicio,
+        linha_fim: linhas.fim,
+        revogado: false,
+      });
+      marcacoes.push({
+        id,
+        chave,
+        texto: ev.trecho,
+        escopo: pendencia.escopo,
+        secao: ev.secao,
+        indice,
+        total,
+      });
+    });
   }
   ancoras.sort((a, b) => a.linha_inicio - b.linha_inicio);
   return {
     titulo: nomeDoArquivo(entrada.arquivo),
     markdown: entrada.markdown,
     ancoras,
-    trechos,
+    marcacoes,
   };
 }

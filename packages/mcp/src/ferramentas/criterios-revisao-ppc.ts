@@ -6,7 +6,11 @@
  * que se apoiam (link `ifpr://norma` e status de vigência) para citar.
  */
 import { partesDispositivo, textoDispositivos } from "@simplifica-if/kb/normas/texto-dispositivos";
-import { DESCRICAO_MODO_EXECUCAO } from "@simplifica-if/kb/revisao-ppc/constantes";
+import {
+  DESCRICAO_ESCOPO_CRITERIO,
+  DESCRICAO_MODO_EXECUCAO,
+  esquemaEscopoFicha,
+} from "@simplifica-if/kb/revisao-ppc/constantes";
 import * as Schema from "effect/Schema";
 import { EsquemaLink, Fonte } from "../contratos.ts";
 import { opcional, textoAparado } from "../esquema.ts";
@@ -27,7 +31,7 @@ export const Entrada = Schema.Struct({
   topico: opcional(
     textoAparado(
       { minimo: 1, maximo: 80 },
-      'tópico da revisão de PPC, como "estagio" ou "corpo_docente_gestao": os critérios dele; não use junto com id ou norma',
+      'tópico da revisão de PPC, como "estagio_tfc" ou "equipe_infraestrutura": os critérios dele; não use junto com id ou norma',
     ),
   ),
   norma: opcional(
@@ -74,6 +78,7 @@ const Criterio = Schema.Struct({
   /** O arquivo da ficha em `base-conhecimento/revisao-ppc/fichas/`. */
   path: Schema.String,
   topicos: Schema.Array(Schema.String),
+  escopo: Schema.optionalKey(esquemaEscopoFicha),
   execucao: Schema.Struct({ modo: Schema.NullOr(Schema.String), justificativa: Schema.NullOr(Schema.String) }),
   /** Os campos de texto (pergunta, rubrica e critérios de atendido, a conferir e não atendido), cada um com a linha no arquivo. */
   campos: Schema.Array(
@@ -124,10 +129,19 @@ const dispositivoPorExtenso = (dispositivo: string): string => {
   return partesDispositivo(fragmento) === null ? fragmento.slice(1) : textoDispositivos([fragmento]);
 };
 
+function textoEscopo(escopo: NonNullable<DadosCriterio["escopo"]>): string {
+  const rotulo = DESCRICAO_ESCOPO_CRITERIO[escopo.tipo].rotulo.toLowerCase();
+  if (escopo.tipo === "local") {
+    return `escopo ${rotulo} (seções: ${escopo.secoes.map((s) => `\`${s}\``).join(", ")})`;
+  }
+  return `escopo ${rotulo} (${escopo.subtipo}; pontas: ${escopo.pontas.map((s) => `\`${s}\``).join(", ")})`;
+}
+
 function blocoCriterio(c: DadosCriterio): string {
   const detalhe = [
     c.criticidade ? `criticidade ${c.criticidade}` : null,
     c.dominio ? `domínio ${c.dominio}` : null,
+    c.escopo ? textoEscopo(c.escopo) : null,
     c.topicos.length ? `tópicos ${c.topicos.map((t) => `\`${t}\``).join(", ")}` : null,
   ]
     .filter(Boolean)

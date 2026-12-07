@@ -15,6 +15,8 @@ import {
   textoIdComDispositivo,
   type UniversoReferencias,
 } from "@simplifica-if/kb/normas/referencia-estruturada";
+import { TAXONOMIAS } from "@simplifica-if/kb/ppcs/secoes";
+import { TEMAS_UI } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { aparar, lerTexto, ordenarTextos } from "@simplifica-if/kb/texto";
 import { VERIFICADOR_POR_FICHA } from "@simplifica-if/ppc/verificadores/registro";
 import { type CaminhosRevisaoPpc, caminhosRevisaoPpc } from "./caminhos.ts";
@@ -69,7 +71,37 @@ function textoAparado(valor: unknown): string {
   return aparar(textoOuVazio(valor));
 }
 
-/** Confere `topicos.json` (contrato e IDs únicos) contra os `topicos_tematicos` de cada ficha. */
+/** Tipos de seção válidos em `escopo.secoes`, `escopo.pontas` e `topicos.json`. */
+const TIPOS_SECAO_VALIDOS = new Set([
+  ...TAXONOMIAS.tecnico.tipos.map((t) => t.tipo).filter((t) => t !== "outros"),
+  "contexto_institucional",
+]);
+
+function validarListaSecoes(origem: string, campo: string, valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  const erros: string[] = [];
+  const vistos = new Set<string>();
+  const desconhecidos: string[] = [];
+  const duplicados: string[] = [];
+  for (const item of valor) {
+    const tipo = textoDe(item);
+    if (!TIPOS_SECAO_VALIDOS.has(tipo)) desconhecidos.push(tipo);
+    if (vistos.has(tipo)) duplicados.push(tipo);
+    vistos.add(tipo);
+  }
+  if (desconhecidos.length)
+    erros.push(
+      `${origem}: \`${campo}\` cita tipos de seção desconhecidos: ${ordenarTextos(new Set(desconhecidos)).join(", ")}`,
+    );
+  if (duplicados.length)
+    erros.push(`${origem}: \`${campo}\` repete tipos de seção: ${ordenarTextos(new Set(duplicados)).join(", ")}`);
+  return erros;
+}
+
+/**
+ * Confere `topicos.json` (contrato, IDs alinhados a `TEMAS_UI` e tipos de seção válidos) e o
+ * `escopo` de cada ficha (tipos de seção, domínio coerente com `local`/`transversal`, sem duplicatas).
+ */
 export function validarTopicosFichas(
   fichasPorId: Map<string, Ficha>,
   caminhos: CaminhosRevisaoPpc = caminhosRevisaoPpc(),
@@ -88,18 +120,49 @@ export function validarTopicosFichas(
     if (!topicoId) return;
     if (idsTopicos.has(topicoId)) erros.push(`${arquivo}: tópico duplicado: ${topicoId}`);
     idsTopicos.add(topicoId);
+    erros.push(...validarListaSecoes(`${arquivo}: tópico ${topicoId}`, "secoes", topico.secoes));
   });
+  for (const tema of TEMAS_UI) {
+    if (!idsTopicos.has(tema.id)) erros.push(`${arquivo}: tópico obrigatório ausente: ${tema.id}`);
+  }
 
   for (const fichaId of ordenarTextos(fichasPorId.keys())) {
     const ficha = fichasPorId.get(fichaId)!;
-    const topicosFicha = ficha.topicos_tematicos;
-    if (!Array.isArray(topicosFicha) || topicosFicha.length === 0) {
-      erros.push(`${fichaId}: \`topicos_tematicos\` deve ser lista não vazia`);
-      continue;
+    const escopo = ehObjeto(ficha.escopo) ? ficha.escopo : null;
+    if (escopo) {
+      const tipo = textoOuVazio(escopo.tipo);
+      const dominio = textoOuVazio(ficha.dominio);
+      if (tipo === "local") {
+        if (dominio === "transversal") {
+          erros.push(`${fichaId}: ficha com escopo local não pode ter dominio "transversal"`);
+        }
+        erros.push(...validarListaSecoes(fichaId, "escopo.secoes", escopo.secoes));
+        const temaUi = textoAparado(escopo.tema_ui);
+        if (temaUi && !idsTopicos.has(temaUi)) {
+          erros.push(`${fichaId}: \`escopo.tema_ui\` desconhecido em topicos.json: ${temaUi}`);
+        }
+      } else if (tipo === "transversal") {
+        if (dominio !== "transversal") {
+          erros.push(`${fichaId}: ficha com escopo transversal deve ter dominio "transversal"`);
+        }
+        if (Array.isArray(escopo.pontas) && escopo.pontas.length < 2) {
+          erros.push(`${fichaId}: \`escopo.pontas\` deve ter ao menos 2 seções`);
+        }
+        erros.push(...validarListaSecoes(fichaId, "escopo.pontas", escopo.pontas));
+      }
+      if (Array.isArray(escopo.estruturas)) {
+        const vistas = new Set<string>();
+        const repetidas: string[] = [];
+        for (const item of escopo.estruturas) {
+          const nome = textoDe(item);
+          if (vistas.has(nome)) repetidas.push(nome);
+          vistas.add(nome);
+        }
+        if (repetidas.length) {
+          erros.push(`${fichaId}: \`escopo.estruturas\` repete itens: ${ordenarTextos(new Set(repetidas)).join(", ")}`);
+        }
+      }
     }
-    const declarados = new Set(topicosFicha.map((valor) => textoDe(valor)));
-    const desconhecidos = ordenarTextos([...declarados].filter((valor) => !idsTopicos.has(valor)));
-    if (desconhecidos.length) erros.push(`${fichaId}: tópicos desconhecidos: ${desconhecidos.join(", ")}`);
     const ancoras = ficha.ancoras_semanticas;
     if (!Array.isArray(ancoras) || !ancoras.some((valor) => aparar(textoDe(valor)))) {
       erros.push(`${fichaId}: \`ancoras_semanticas\` deve ser lista não vazia`);

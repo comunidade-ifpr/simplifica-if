@@ -4,12 +4,16 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: norma de avaliação do IFPR citada + escala de conceitos."
   },
-  "topicos_tematicos": [
-    "avaliacao_aprendizagem"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "avaliacao"
+    ],
+    "tema_ui": "metodologias_avaliacao"
+  },
   "ancoras_semanticas": [
     "Sistema de avaliação coerente com o IFPR",
     "Avaliação do processo de ensino-aprendizagem",

@@ -135,7 +135,7 @@ const BASE = "http://simplifica.invalid";
 
 /**
  * A tela em `local` (caminho, busca e âncora) é a do trabalho de `rota`: o mesmo caminho, com todos os
- * parâmetros da rota com o mesmo valor. Os parâmetros a mais da tela (`compacto`, `conversa`) não contam.
+ * parâmetros da rota com o mesmo valor. Os parâmetros a mais da tela (`conversa`, por exemplo) não contam.
  * Compara, sem saber o que cada parâmetro quer dizer. A rota que não é do app (sem `/` no começo, ou com
  * `//`) nunca está aberta.
  */

@@ -4,12 +4,19 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: infraestrutura × proposta."
   },
-  "topicos_tematicos": [
-    "infraestrutura"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "infraestrutura"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "equipe_infraestrutura"
+  },
   "ancoras_semanticas": [
     "Infraestrutura compatível com os componentes formativos",
     "Infraestrutura, laboratórios e acervo",

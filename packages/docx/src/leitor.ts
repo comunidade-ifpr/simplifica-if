@@ -609,7 +609,6 @@ export function lerPacote(pacote: PacoteOoxml, opcoes: OpcoesDoDocumento = {}): 
 /**
  * O texto de cada caixa de texto ou forma (`w:txbxContent`) do corpo, um parágrafo por linha, lido
  * como o texto profundo da célula: sem o removido nem a versão de compatibilidade (`mc:Fallback`).
- * É o texto que a conversão lê e onde o comentário do Word não ancora.
  */
 export function textosDeCaixas(pacote: PacoteOoxml): string[] {
   const { corpo, contexto } = abrirDocumento(pacote);

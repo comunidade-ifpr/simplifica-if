@@ -6,24 +6,26 @@ O kb compila as fichas, os tópicos e os marcos no `kb.sqlite` (`pnpm kb:compila
 
 ## Estrutura
 
-- `fichas/`: um JSON por ficha (`ct-*.json`), com pergunta, rubrica, critérios de resultado (`atende`, `a_conferir`, `nao_atende`), referências normativas, criticidade (`bloqueante`, `obrigatorio`, `recomendado`), estados permitidos (`atende`, `nao_atende`, `a_conferir`, `nao_se_aplica`) e o modo de execução no app.
-- `topicos.json`: a taxonomia semântica que organiza os tópicos das fichas por tema, sem depender da numeração do PPC, incluindo os tipos de seção do PPC de cada tópico (`secoes`). A ligação tópico ↔ ficha é derivada de `topicos_tematicos` de cada ficha.
+- `fichas/`: um JSON por ficha (`ct-*.json`), com pergunta, rubrica, critérios de resultado (`atende`, `a_conferir`, `nao_atende`), referências normativas, criticidade (`bloqueante`, `obrigatorio`, `recomendado`), estados permitidos (`atende`, `nao_atende`, `a_conferir`, `nao_se_aplica`), `execucao` (`hibrido` ou `ia`) e `escopo` (`local` ou `transversal`).
+- `topicos.json`: a taxonomia dos 12 temas da revisão (os 11 temas locais de `TEMAS_UI_LOCAIS` e `cruzamentos`), com `secoes`, `aliases_titulo` e `termos_busca`. A ligação tópico ↔ ficha no `kb.sqlite` é derivada de `escopo` (`escopo.tema_ui` nas locais e `cruzamentos` nas transversais).
 - `marcos-normativos.json`: os temas normativos (DCN da EPT, DCNEM, EJA, assistência estudantil). Cada um traz a identificação (`id`, `tema`, `linha` com os atos do tema por ID canônico, `aplica_a`, fichas), a regra de transição e a orientação de análise. A norma vigente, as substituídas, as antecessoras e os dispositivos revogados são derivados de `base-conhecimento/relacoes.yaml` na leitura.
 
 Os contratos da ficha, dos tópicos e dos marcos vivem em Effect Schema em `scripts/base/revisao-ppc/esquemas.ts` (usando o vocabulário único de `packages/kb/src/revisao-ppc/constantes.ts`) e são conferidos por `validar_base.ts`.
 
-## Execução no app (`hibrido`, `focal`, `tematico`, `transversal`)
+## Escopo e execução no app
 
-Cada ficha declara `execucao: { modo, justificativa }`. A justificativa diz o que o código usa e o que sobra para a IA.
+Cada ficha declara dois eixos ortogonais, com vocabulário único em `packages/kb/src/revisao-ppc/constantes.ts`:
 
-- **`hibrido`**: o app confere primeiro em código na pré-conferência; se não conseguir concluir (extração ou ambiguidade), a ficha é escalada para a IA analisar o trecho. Cada ficha `hibrido` tem um verificador registrado em `packages/ppc/src/verificadores/registro.ts`.
-- **`focal`**: o app localiza os trechos relevantes no PPC pelas `consultas` e `ancoras_semanticas` da ficha e a IA confirma o que eles dizem em lotes curtos.
-- **`tematico`**: a IA julga as seções inteiras do tema, que vêm dos `topicos_tematicos` da ficha; o app confere o trecho e as normas citadas.
-- **`transversal`**: a IA cruza os resumos dos temas e os recortes no fim da revisão para conferir a coerência entre seções.
+- **`escopo`** (o que a IA lê, o contrato de evidências e a posição na interface):
+  - **`local`**: `{ tipo: "local", secoes, estruturas?, tema_ui }` — confere um conjunto estreito de tipos finos de seção do `kb` (`packages/kb/src/ppcs/secoes.ts`), com eventuais `estruturas` extraídas pelo código (`quadro_identificacao`, `matriz_tsv`, `indice_ementario`), agrupada na UI sob um dos 11 temas locais (`TEMAS_UI_LOCAIS`). Quando o PPC não tiver nenhuma seção dos tipos pedidos, o `kb` aciona fallback controlado pelas `consultas` da ficha. Títulos mistos de concepção + metodologia (como *"Pressupostos pedagógicos e orientações metodológicas"*) são classificados como `concepcao_pedagogica` e também entregues a fichas cujo escopo pede `metodologias`.
+  - **`transversal`**: `{ tipo: "transversal", subtipo, pontas, estruturas? }` — cruza duas ou mais seções distintas (`pontas`, ao menos 2) e aparece em `cruzamentos` ("Cruzamentos entre seções"). O `subtipo` separa `consistencia` (contradições objetivas: carga horária × horário, estágio, vagas × infraestrutura) de `coerencia` (alinhamento pedagógico e institucional exigindo conflito ou lacuna concreta e nomeada).
+- **`execucao`** (`{ modo, justificativa }`):
+  - **`hibrido`**: o app confere primeiro em código na pré-conferência; se não conseguir concluir (extração ou ambiguidade), a ficha é escalada para a IA analisar o trecho. Cada ficha `hibrido` tem um verificador registrado em `packages/ppc/src/verificadores/registro.ts` (e vice-versa).
+  - **`ia`**: a IA analisa as seções do escopo do critério e o app confere os trechos e as normas citadas.
 
-Os verificadores, o estado `a_conferir` de tudo o que depende de extração e a precisão medida nos PPCs técnicos da base estão no [README do `packages/ppc`](../../packages/ppc/README.md#pré-conferência-sem-ia-fichas-d). Passar uma ficha para D é uma mudança versionada: o verificador, o registro e os casos de teste entram no mesmo commit.
+Os verificadores, o estado `a_conferir` de tudo o que depende de extração e a precisão medida nos PPCs técnicos da base estão no [README do `packages/ppc`](../../packages/ppc/README.md#pré-conferência-sem-ia-fichas-d). Passar uma ficha para `hibrido` é uma mudança versionada: o verificador, o registro e os casos de teste entram no mesmo commit.
 
-O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-ia/`): `ficha_id`, `estado` entre os `estados_permitidos` da ficha, `confianca`, `justificativa`, `evidencias[].trecho`, `lacunas`, `o_que_fazer`, `fontes` com os IDs canônicos e `nao_recebido` (o que a decisão exigiria e não veio no conteúdo entregue: vai à tela, como "A revisão não viu", e nunca ao comentário no Word; o texto da pendência fala só do PPC). Por isso, editar `pergunta`, `rubrica`, `atende`, `a_conferir`, `nao_atende`, `consultas`, `ancoras_semanticas` ou `topicos_tematicos` de uma ficha S ou J muda o que a IA recebe no app. Mudar o `modo` muda o bloco em que a ficha vai.
+O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-ia/`): `ficha_id`, `estado` entre os `estados_permitidos` da ficha, `confianca`, `justificativa`, `evidencias[].trecho`, `lacunas`, `o_que_fazer`, `fontes` com os IDs canônicos e `nao_recebido` (o que a decisão exigiria e não veio no conteúdo entregue: vai à tela como "A revisão não viu"). Por isso, editar `pergunta`, `rubrica`, `atende`, `a_conferir`, `nao_atende`, `consultas`, `ancoras_semanticas` ou `escopo` de uma ficha muda o que a IA recebe no app.
 
 ### Coerência entre seções
 
@@ -65,17 +67,17 @@ Cada problema do PPC tem uma ficha responsável. Quando duas fichas olham para o
 
 Saíram as fichas repetidas e as de síntese, que viravam pendências que a pessoa não tinha como corrigir: CT-CURR-04 (coberta pela CT-TRANS-01), CT-CURR-07 (pela CT-CURR-12), CT-IDENT-07 (pelas CT-IDENT-10, 11 e 12), CT-SUP-05 (pela CT-SUP-15), CT-TRANS-05 e CT-TRANS-06 (cartões de síntese, não critérios) e CT-TRANS-03 (ementas × bibliografias: a afinidade entre cada título e a ementa é mérito que quase sempre ficava a conferir; os casos claros, componente sem bibliografia ou referência alheia a ele, são da CT-CURR-06). Um ID que saiu não volta a ser usado.
 
-## Tópicos das fichas
+## Tópicos e escopos das fichas
 
-As fichas usam `topicos_tematicos`, `tipo_escopo` e `ancoras_semanticas`, que apontam para tópicos semânticos (estágio, avaliação da aprendizagem, AEE, infraestrutura, matriz curricular, referências normativas…). Não use números nem nomes fixos de seção como contrato da ficha: a mesma ficha tem de funcionar quando o tema aparecer em outro capítulo, item ou título.
+As fichas apontam diretamente para tipos finos de seção do `kb` em `escopo.secoes` (local) ou `escopo.pontas` (transversal), sem depender da numeração de capítulos do PPC. Os 12 temas de `topicos.json` espelham `TEMAS_UI` (`packages/kb/src/revisao-ppc/constantes.ts`) e mantêm os termos de busca usados por `criterios_revisao_ppc --topico`, `pacote_revisao_ppc <topico>` e `criteriosAtingidosEm` (`packages/kb/src/normas/impacto.ts`).
 
-Ao criar ou editar uma ficha, mantenha a ficha e a taxonomia sincronizadas:
+Ao criar ou editar uma ficha:
 
-1. A ficha cita tópicos existentes em `topicos-fichas.json`.
-2. Cada tópico lista todas as fichas que pertencem a ele.
-3. Tópico novo também entra em `packages/kb/dados/topicos-secoes.yaml`.
+1. Use apenas tipos de seção válidos de `TAXONOMIAS.tecnico` (ou `contexto_institucional`) em `escopo.secoes` / `escopo.pontas`.
+2. Nas locais, escolha um `escopo.tema_ui` de `TEMAS_UI_LOCAIS` e declare `escopo.estruturas` apenas quando a ficha precisar de `quadro_identificacao`, `matriz_tsv` ou `indice_ementario`.
+3. Nas transversais, use `dominio: "transversal"`, `escopo.subtipo` (`consistencia` ou `coerencia`) e ao menos 2 `pontas`.
 
-As `consultas` da ficha são buscadas no PPC e trazem a melhor seção de cada uma. Prefira termos que apareçam no texto dos PPCs.
+As `consultas` da ficha atuam como fallback controlado quando o PPC não tem seção classificada com o tipo pedido pelo `escopo`. Prefira termos que apareçam no texto dos PPCs.
 
 ## Como citar normas nas fichas
 
@@ -117,7 +119,8 @@ A vigência de cada norma vem do front matter dela em `base-conhecimento/normas/
 - a `linha` de cada marco precisa citar IDs registrados e derivar um ato vigente com texto na base;
 - as normas derivadas do marco precisam existir, e nenhuma de `substitui` pode continuar `vigente`;
 - os IDs em `fichas_responsaveis` e `fichas_base_legal` precisam existir;
-- toda ficha D tem verificador registrado, e todo verificador é de uma ficha D.
+- toda ficha `hibrido` tem verificador registrado, e todo verificador é de uma ficha `hibrido`;
+- toda ficha declara `escopo` válido (`local` ou `transversal`) com tipos de seção existentes na taxonomia, e toda transversal tem `dominio: "transversal"` e ao menos 2 `pontas`.
 
 Quando uma norma da base for revogada, rode o validador: ele lista as fichas a revisar. Escreva a regra de transição e a orientação de análise no marco, em vez de repeti-las em cada ficha.
 

@@ -1,7 +1,7 @@
 /**
  * A faixa da IA, enquanto a leitura não leu tudo: numa linha, quantos critérios faltam ler, o tempo
  * estimado e "Conferir com o Claude"; as opções (a IA, o escopo, quanto usa do plano e o modelo) ficam
- * num popover. O botão é secundário: a ação principal da tela é "Corrigir no Word", no cabeçalho.
+ * num popover. O botão é secundário: a ação principal da tela é "Abrir PPC ao lado", no cabeçalho.
  * Durante a leitura, a faixa vira o andamento, com "Pausar"; pausada, diz por quê e oferece "Retomar"
  * e, com algum tema já lido, "Encerrar conferência por aqui"; se falhar, diz o que fazer. "Ver andamento"
  * abre, sob demanda, o painel bloco a bloco (a tela continua quieta). O fim fica na tela

@@ -4,12 +4,16 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: aplicabilidade (estágio) + termos (convênio, termo de compromisso, seguro)."
   },
-  "topicos_tematicos": [
-    "estagio"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "estagio_praticas"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Convênios e trâmites de estágio descritos quando houver estágio",
     "Estágio curricular",

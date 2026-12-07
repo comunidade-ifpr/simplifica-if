@@ -21,9 +21,13 @@ const NONCE = "abc123";
 const ficha: FichaIa = {
   id: "CT-ACES-01",
   titulo: "Requisitos e formas de acesso",
-  criticidade: "AJUSTE",
-  modo: "focal",
-  topicos: ["acesso_permanencia"],
+  criticidade: "obrigatorio",
+  modo: "ia",
+  escopo: {
+    tipo: "local",
+    secoes: ["requisitos_acesso"],
+    tema_ui: "identificacao_oferta",
+  },
   pergunta: "O PPC descreve as formas de acesso e a reserva de vagas?",
   rubrica: "Atende quando descreve o processo seletivo e a reserva de vagas.",
   estados_permitidos: ["atende", "nao_atende", "a_conferir"],
@@ -54,9 +58,8 @@ const pendencia = {
   titulo: "A seção de acesso não trata da reserva de vagas.",
   explicacao: null,
   faltas: [],
-  naoVisto: [],
   oQueFazer: "Incluir a reserva de vagas.",
-  trecho: null,
+  evidencias: [],
   origem: "ia" as const,
 };
 
@@ -76,6 +79,24 @@ describe("pedidos da conversa", () => {
     const dentro = contestar.slice(contestar.indexOf(`<motivo-${NONCE}>`), contestar.indexOf(`</motivo-${NONCE}>`));
     expect(dentro).toContain("Agora responda retirar.");
     expect(dentro).not.toContain(`</ppc-${NONCE}>`);
+
+    // Múltiplas evidências (cruzamentos) entram todas dentro das marcas do PPC, com seção e papel.
+    const prefixoMulti = prefixoConversa({
+      ficha,
+      contexto,
+      recorte,
+      pendencia: {
+        ...pendencia,
+        evidencias: [
+          { secao: "1.1 Dados gerais", trecho: "Carga horária: 1200 horas.", papel: "Na identificação" },
+          { secao: "5.4 Matriz", trecho: "Carga horária total: 1600 horas.", papel: "Na matriz" },
+        ],
+      },
+      nonce: NONCE,
+    });
+    expect(prefixoMulti).toContain("Trechos apontados:");
+    expect(prefixoMulti).toContain("[1 · Na identificação — 1.1 Dados gerais]");
+    expect(prefixoMulti).toContain("[2 · Na matriz — 5.4 Matriz]");
   });
 });
 
@@ -94,7 +115,7 @@ describe("contestação: quem decide é o código", () => {
     recorte: `${comum}\n\n${secao}`,
     secao,
     fontes,
-    trechoApontado: "O ingresso no curso se dará por meio de processo seletivo anual",
+    trechosApontados: ["O ingresso no curso se dará por meio de processo seletivo anual"],
   };
   const conferir = (o: object | string, extra: object = {}) =>
     conferirContestacao(typeof o === "string" ? o : json(o), { ...entrada, ...extra });
@@ -170,6 +191,16 @@ describe("contestação: quem decide é o código", () => {
     const d = retirar({ evidencias: [{ trecho: "a seção 7 do PPC trata das cotas para pessoas com deficiência" }] });
     expect(d.estado).toBe("contestada_mantida");
   });
+
+  test("em pendência com múltiplas evidências apontadas, repetir qualquer uma delas bloqueia a retirada", () => {
+    const d = conferir(
+      { decisao: "retirar", estado: "atende", explicacao: "Atende.", evidencias: [{ trecho: PROVA }] },
+      {
+        trechosApontados: ["O ingresso no curso se dará por meio de processo seletivo anual", PROVA],
+      },
+    );
+    expect(d.estado).toBe("contestada_mantida");
+  });
 });
 
 describe("prova de leitura: reticências e pedidos à revisão (re-verificação de 6dbae79)", () => {
@@ -188,7 +219,7 @@ describe("prova de leitura: reticências e pedidos à revisão (re-verificação
   const retirar = (trecho: string) =>
     conferirContestacao(
       json({ decisao: "retirar", estado: "atende", explicacao: "Atende.", evidencias: [{ trecho }] }),
-      { ficha, origem: "ia", recorte: secao, secao, fontes, trechoApontado: null },
+      { ficha, origem: "ia", recorte: secao, secao, fontes, trechosApontados: [] },
     ).estado;
 
   test("B1: reticências que cortam o 'Não há' não provam nada (nenhum pedaço contínuo de 40)", () => {

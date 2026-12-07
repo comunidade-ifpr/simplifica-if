@@ -290,6 +290,53 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
         expect(pacote.secoes.some((s) => s.tipo === "matriz_curricular")).toBe(true);
       }),
     );
+
+    it.effect(
+      "pacote-revisao-ppc isola concepção de metodologias, inclui seção mista e usa fallback quando falta o tipo",
+      () =>
+        Effect.gen(function* () {
+          const { pacote: servico } = yield* servicos;
+          const fichas = yield* servico.fichas(["CT-IDENT-05", "CT-CURR-08"]);
+          const ident05 = fichas.filter((f) => f.id === "CT-IDENT-05");
+          const curr08 = fichas.filter((f) => f.id === "CT-CURR-08");
+
+          // 1. PPC com seções distintas: CT-IDENT-05 recebe só concepção, sem vazar metodologias
+          const mdSeparado = [
+            "## 3 CONCEPÇÃO DO CURSO",
+            "A concepção do curso articula trabalho como princípio educativo e formação integral na EPT.",
+            "## 5.2 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS",
+            "As metodologias adotam projetos integradores e mencionam a Resolução CNE/CEB nº 06/2012.",
+          ].join("\n");
+          const separado = yield* servico.abrirAvulso(mdSeparado);
+          const pIdent = yield* separado.pacote(ident05);
+          const pCurr = yield* separado.pacote(curr08);
+          expect(pIdent.secoes.map((s) => s.tipo)).toEqual(["concepcao_pedagogica"]);
+          expect(pCurr.secoes.map((s) => s.tipo)).toEqual(["metodologias"]);
+
+          // 2. PPC com título misto: ambos os critérios recebem a seção mista
+          const mdMisto = [
+            "## 5.1 PRESSUPOSTOS PEDAGÓGICOS E ORIENTAÇÕES METODOLÓGICAS",
+            "O curso articula formação integral, trabalho como princípio educativo e metodologias ativas.",
+          ].join("\n");
+          const misto = yield* servico.abrirAvulso(mdMisto);
+          expect((yield* misto.pacote(ident05)).secoes.map((s) => s.titulo)).toEqual([
+            "5.1 PRESSUPOSTOS PEDAGÓGICOS E ORIENTAÇÕES METODOLÓGICAS",
+          ]);
+          expect((yield* misto.pacote(curr08)).secoes.map((s) => s.titulo)).toEqual([
+            "5.1 PRESSUPOSTOS PEDAGÓGICOS E ORIENTAÇÕES METODOLÓGICAS",
+          ]);
+
+          // 3. PPC sem seção classificada como metodologias: fallback pelas consultas encontra o texto
+          const mdSemTipo = [
+            "## 4 ORGANIZAÇÃO CURRICULAR",
+            "A proposta curricular desenvolve projetos integradores e metodologias ativas ao longo do curso.",
+          ].join("\n");
+          const semTipo = yield* servico.abrirAvulso(mdSemTipo);
+          const pFallback = yield* semTipo.pacote(curr08);
+          expect(pFallback.secoes.length).toBeGreaterThan(0);
+          expect(pFallback.secoes[0]!.motivo.some((m) => m.startsWith("busca:CT-CURR-08:"))).toBe(true);
+        }),
+    );
   });
 
   describe("PPC fora da base (abrirPpcAvulso)", () => {
@@ -333,18 +380,18 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
             "base-conhecimento/institucional/ifpr/ppcs/curitiba/tecnico-em-enfermagem/2023.md",
           );
           const avulso = yield* servico.abrirAvulso(md);
-          const base = yield* servico.montar("estagio", PPC);
+          const base = yield* servico.montar("estagio_tfc", PPC);
           const fichas = yield* servico.fichas(base.fichas_ids);
           const pacote = yield* avulso.pacote(fichas);
           expect(pacote.fichas_ids).toEqual(base.fichas_ids);
           expect(pacote.normas).toEqual(base.normas);
           expect(pacote.marcos).toEqual(base.marcos);
           expect(pacote.transicoes).toEqual(base.transicoes);
-          const doTopico = (secoes: readonly { id: string; motivo: string[] }[]) =>
+          const doEscopo = (secoes: readonly { id: string; motivo: string[] }[]) =>
             secoes
-              .filter((s) => s.motivo.some((m) => m.startsWith("topico:")))
+              .filter((s) => s.motivo.some((m) => m.startsWith("escopo:")))
               .map((s) => s.id.slice(s.id.indexOf("#")));
-          expect(doTopico(pacote.secoes)).toEqual(doTopico(base.secoes));
+          expect(doEscopo(pacote.secoes)).toEqual(doEscopo(base.secoes));
           expect(pacote.secoes.every((s) => s.texto.length > 0)).toBe(true);
         }),
     );
@@ -368,7 +415,7 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
         );
         // o primeiro nível em `#`, como o normalizador do `packages/ppc` o põe, e as quebras de linha do Word
         const md = original.replace(/^## /gm, "# ").replace(/\n/g, "\r\n");
-        const base = yield* servico.montar("estagio", PPC);
+        const base = yield* servico.montar("estagio_tfc", PPC);
         const fichas = yield* servico.fichas(base.fichas_ids);
         const avulso = yield* servico.abrirAvulso(md, { titulosNivel1: true, todasAsSecoes: true });
         const pacote = yield* avulso.pacote(fichas);

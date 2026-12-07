@@ -1,10 +1,12 @@
 /**
- * Os textos da ficha de um critério (`FichaCriterio`), em linguagem de quem revisa: a criticidade, como o
- * critério é conferido (o modo traduzido), o estado do critério neste PPC e o texto que vai à conversa ao lado na
- * ficha da pendência.
+ * Os textos da ficha de um critério (`FichaCriterio`), em linguagem de quem revisa: a criticidade, o escopo,
+ * o modo de execução traduzido, o estado do critério neste PPC e o texto que vai à conversa ao lado na ficha
+ * da pendência.
  */
 import {
   DESCRICAO_CRITICIDADE,
+  DESCRICAO_MODO_EXECUCAO,
+  DESCRICAO_SUBTIPO_TRANSVERSAL,
   ehCriticidadeCriterio,
   type EstadoCriterio,
   type FichaCriterio,
@@ -26,28 +28,39 @@ const ESTADOS: Readonly<Record<EstadoCriterio, string>> = {
 /** O estado de um critério na régua, por extenso ("para corrigir", "em ordem"). */
 export const nomeEstadoCriterio = (estado: EstadoCriterio): string => ESTADOS[estado];
 
+/** O rótulo do modo de execução ("Híbrido" ou "IA"). */
+export const nomeModoExecucao = (modo: ModoExecucao): string => DESCRICAO_MODO_EXECUCAO[modo].rotulo;
+
+/** O escopo do critério em linguagem humana ("Local", "Cruzamento entre seções (consistência)", etc.). */
+export function nomeEscopoCriterio(ficha: Pick<FichaCriterio, "escopo" | "subtipoTransversal">): string {
+  if (ficha.escopo === "local") return "Local";
+  if (ficha.subtipoTransversal !== null) {
+    return `Cruzamento entre seções (${DESCRICAO_SUBTIPO_TRANSVERSAL[ficha.subtipoTransversal].rotulo.toLowerCase()})`;
+  }
+  return "Cruzamento entre seções";
+}
+
 /** "a, b e c". */
 function emLista(itens: ReadonlyArray<string>): string {
   return itens.length <= 1 ? (itens[0] ?? "") : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;
 }
 
 /**
- * Como o critério é conferido, em linguagem de quem revisa: o modo da ficha sem o nome técnico (`hibrido`,
- * `focal`…), que é vocabulário da curadoria (`DESCRICAO_MODO_EXECUCAO`, no `kb`), não da pessoa.
+ * Como o critério é conferido, em linguagem de quem revisa: traduz `modo` (`hibrido` | `ia`), `escopo`
+ * (`local` | `transversal`) e `secoes` sem expor vocabulário interno da curadoria.
  */
-const COMO_CONFERE: Readonly<Record<ModoExecucao, string>> = {
-  hibrido: "O app confere primeiro sozinho; se não conseguir concluir, a IA lê o trecho.",
-  focal: "O app acha no PPC os trechos que tratam disso, e a IA confirma o que eles dizem.",
-  tematico: "A IA lê as seções inteiras do tema; o app confere o trecho e as normas que ela cita.",
-  transversal: "No fim da revisão, a IA compara os temas entre si, para ver se as seções combinam.",
-};
-
-/** Como o critério é conferido; no temático com seções, quais a IA lê. */
-export function comoConfere(ficha: Pick<FichaCriterio, "modo" | "secoes">): string {
-  if (ficha.modo === "tematico" && ficha.secoes.length > 0) {
-    return `A IA lê as seções de ${emLista(ficha.secoes)}; o app confere o trecho e as normas que ela cita.`;
+export function comoConfere(ficha: Pick<FichaCriterio, "modo" | "escopo" | "secoes">): string {
+  if (ficha.modo === "hibrido") {
+    return "O app confere primeiro sozinho; se não conseguir concluir, a IA lê o trecho.";
   }
-  return COMO_CONFERE[ficha.modo];
+  if (ficha.escopo === "transversal") {
+    return ficha.secoes.length > 0
+      ? `A IA cruza as seções de ${emLista(ficha.secoes)}; o app confere os trechos e as normas que ela cita.`
+      : "A IA cruza duas ou mais seções do PPC; o app confere os trechos e as normas que ela cita.";
+  }
+  return ficha.secoes.length > 0
+    ? `A IA lê as seções de ${emLista(ficha.secoes)}; o app confere o trecho e as normas que ela cita.`
+    : "A IA lê as seções do escopo do critério; o app confere o trecho e as normas que ela cita.";
 }
 
 /**

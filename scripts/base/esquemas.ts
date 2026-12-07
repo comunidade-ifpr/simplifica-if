@@ -137,6 +137,7 @@ export const TIPOS_SECAO_COM_ARQUIVO = [
   "justificativa",
   "legislacao",
   "matriz_curricular",
+  "metodologias",
   "mundo_trabalho",
   "objetivos",
   "organizacao_curricular",

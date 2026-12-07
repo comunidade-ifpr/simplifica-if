@@ -4,12 +4,20 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: integração teoria-prática."
   },
-  "topicos_tematicos": [
-    "matriz_curricular"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "organizacao_curricular",
+      "ensino_pesquisa_extensao"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Integração curricular e práticas profissionais articuladas",
     "Matriz curricular, integralização e componentes",

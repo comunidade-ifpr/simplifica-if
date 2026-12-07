@@ -23,7 +23,6 @@ describe("tabelas da revisão de PPC", () => {
         "revisao_ppc_acoes_ia",
         "revisao_ppc_blocos_ia",
         "revisao_ppc_conversas",
-        "revisao_ppc_copias_comentadas",
         "revisao_ppc_eventos_pendencia",
         "revisao_ppc_listas_pendencias",
         "revisao_ppc_pendencias_vivas",

@@ -3,14 +3,16 @@
  * pelo servidor, não pelo provider.
  *
  * 1. **Preparar** (`prepararIa`, sem IA nem o `.docx`): a leitura nasce de uma lista viva, e o
- *    `preparo.ts` monta os blocos (lotes S, temas J, transversais) e o texto de cada pedido sobre o texto
- *    e o curso que a lista guarda, com o contexto do `kb.sqlite`; a estimativa sai do tamanho real dos
- *    pedidos. O plano fica gravado (`RevisoesPpc`), e preparar de novo a mesma lista substitui a preparada.
+ *    `preparo.ts` monta os blocos (lotes locais e blocos transversais de consistência e coerência) e o texto
+ *    de cada pedido sobre o texto e o curso que a lista guarda, com o contexto do `kb.sqlite`; a estimativa
+ *    sai do tamanho real dos pedidos. O plano fica gravado (`RevisoesPpc`), e preparar de novo a mesma lista
+ *    substitui a preparada.
  * 2. **Executar** (`iniciarIa`): a revisão se liga à lista dela (uma leitura por lista), e os
- *    blocos pendentes vão ao `julgamento.ts`, `PARALELISMO` por vez; cada um se grava ao terminar e é
+ *    blocos locais pendentes vão ao `julgamento.ts`, `PARALELISMO` por vez; cada um se grava ao terminar e é
  *    mesclado na mesma lista (`RevisoesPpc.mesclarIa`, sob `comTravaDaLista`), com a montagem leve do
  *    `RevisorPpc` (sem Worker e sem reler o `.docx`): a pessoa vê os achados de cada bloco pronto, e a
- *    pausa não os prende no banco. As transversais vão por último, sobre os resumos dos temas. Uma
+ *    pausa não os prende no banco. Os blocos transversais (`transversal-consistencia` e `transversal-coerencia`)
+ *    vão por último, com os resultados já conferidos. Uma
  *    `PausaRevisao` de cota (limite de uso ou de taxa) ou de serviço fora do ar para tudo na hora; a de
  *    tempo esgotado ou de provider caído para de começar blocos e deixa o bloco irmão em andamento
  *    terminar e se gravar. A revisão
@@ -18,9 +20,8 @@
  *    retoma só o que falta, depois de mesclar de novo o que já estava pronto (o app pode ter fechado
  *    entre o bloco e a mesclagem). Uma revisão `em_andamento` de uma execução anterior do servidor (app
  *    fechado) aparece como `pausada`.
- * 3. **Concluir**: o último bloco mesclado, a cópia comentada da mesma lista é regravada com os
- *    resultados da IA (`regravarCopia`), e cada pendência guarda onde ficou no documento. O conteúdo da
- *    lista (sha256) tem de ser o da preparação: depois de "Enviar a versão corrigida", a leitura
+ * 3. **Concluir**: o último bloco mesclado na lista, sem precisar reler o `.docx`. O conteúdo da
+ *    lista (sha256) tem de ser o da preparação: depois de "Importar nova versão do PPC", a leitura
  *    preparada sobre o texto anterior não começa.
  *
  * O andamento ao vivo (a etapa de cada bloco, quando começou, o último sinal da IA) fica em memória, com
@@ -64,14 +65,13 @@ import type * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
 import type * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
 import * as Motor from "@simplifica-if/motor";
 import { estimar } from "./estimativa.ts";
-import { pedidoT } from "@simplifica-if/ppc/revisao-ia/pedido";
+import { pedidoTransversal, type ResultadoConferidoResumo } from "@simplifica-if/ppc/revisao-ia/pedido";
 import { teveTextoParaIa } from "@simplifica-if/ppc/revisao-ia/plano";
 import { MODELO_PADRAO } from "./modelos.ts";
-import { chavePendencia, type EntradaIa, estadoDaIa } from "@simplifica-if/ppc/revisao-previa";
+import { type EntradaIa, estadoDaIa } from "@simplifica-if/ppc/revisao-previa";
 import * as Atividades from "../../Atividades.ts";
 import * as Preferencias from "../../persistencia/Preferencias.ts";
 import * as RevisoesPpc from "./persistencia/RevisoesPpc.ts";
-import { comCriteriosDoCodigo, locaisNoDocumento, marcasDaCopia } from "./arquivo-novo.ts";
 import * as RevisorPpc from "./RevisorPpc.ts";
 import { julgarBloco, type PausaRevisao, type ResultadoBloco } from "./julgamento.ts";
 import { cursoEmTexto, type PlanoRevisaoIa, preparar } from "./preparo.ts";
@@ -93,47 +93,6 @@ export const cursoEscolhido = (r: RevisoesPpc.RegistroLista): { cnct?: string; f
   r.resultado.curso.origem !== "pessoa"
     ? {}
     : { ...(r.cnct === null ? {} : { cnct: r.cnct }), ...(r.forma === null ? {} : { forma: r.forma }) };
-
-/**
- * A cópia comentada do arquivo da lista, com a situação de cada pendência e os resultados da IA; o
- * resultado da lista passa a ser o dela, e cada pendência, o lugar em que ficou no documento. Só regrava
- * se a lista mudou desde a última cópia ou se a cópia sumiu. Quem chama segura `comTravaDaLista`.
- */
-export const regravarCopia = Effect.fn("ListaViva.regravarCopia")(function* (
-  registro: RevisoesPpc.RegistroLista,
-  deps: {
-    readonly persistencia: RevisoesPpc.RevisoesPpc["Service"];
-    readonly revisor: RevisorPpc.RevisorPpc["Service"];
-    readonly fs: FileSystem.FileSystem;
-  },
-) {
-  const { persistencia, revisor, fs } = deps;
-  const id = registro.id;
-  const copia = registro.resultado.arquivoComentado;
-  const existe = copia !== "" && (yield* fs.exists(copia).pipe(Effect.orElseSucceed(() => false)));
-  if (registro.versaoCopia === registro.versao && existe) return;
-  const situacoes = marcasDaCopia(yield* persistencia.pendencias(id), yield* persistencia.eventos(id));
-  // A cópia que a pessoa tem aberta no Word (a acompanhada) não é regravada: a nova vai para outro nome.
-  const acompanhada = copia !== "" && copia === registro.arquivoAcompanhado;
-  const final = yield* revisor.revisarArquivo({
-    arquivo: registro.arquivo,
-    gravar: true,
-    ...(acompanhada ? {} : { copia }),
-    sha256: registro.sha256,
-    ...cursoEscolhido(registro),
-    ...(registro.resultadosIa === null ? {} : { ia: registro.resultadosIa }),
-    situacoes,
-  });
-  const resultado = RevisorPpc.resultadoParaInterface(registro.arquivo, final);
-  yield* persistencia.trocarResultado(
-    id,
-    registro.codigoConferido
-      ? { ...resultado, criterios: comCriteriosDoCodigo(resultado.criterios, registro.resultado.criterios) }
-      : resultado,
-    registro.versao,
-    locaisNoDocumento(final.revisao.pendencias),
-  );
-});
 
 export interface EntradaPreparoIa {
   /** A lista viva cujo texto e curso a leitura confere. */
@@ -268,7 +227,6 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
   const paralelismo = Math.max(1, opcoes.paralelismo ?? PARALELISMO);
   const persistencia = yield* RevisoesPpc.RevisoesPpc;
   const revisor = yield* RevisorPpc.RevisorPpc;
-  const fs = yield* FileSystem.FileSystem;
   const { exigirAviso } = yield* Preferencias.Preferencias;
   const atividades = yield* Atividades.Atividades;
   const contextoKb = yield* Effect.context<FontesNormativas.FontesNormativas | PacoteRevisaoPpc.PacoteRevisaoPpc>();
@@ -513,20 +471,16 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
       arquivo: lista.arquivo,
       markdown: lista.markdown,
       ...cursoEscolhido(lista),
-      arquivoComentado: lista.resultado.arquivoComentado,
       ia,
     });
     const atuais = yield* persistencia.pendencias(lista.id);
     const existentes = new Set(atuais.map((p) => p.chave));
     const chavesResultado = new Set<string>();
     const novas: { chave: string; pendencia: PendenciaRevisao; ia: Provider | null; modelo: string | null }[] = [];
-    // Depois de uma conferência ao salvar, as pendências do código são as do arquivo salvo: a montagem
-    // sobre o texto revisado não traz de volta as que ela resolveu ou reescreveu.
-    const doCodigoConferido = lista.codigoConferido;
     for (const pendencia of pendencias) {
-      const chave = chavePendencia(pendencia);
+      const chave = RevisorPpc.chaveDaPendencia(pendencia);
       chavesResultado.add(chave);
-      if (existentes.has(chave) || (doCodigoConferido && pendencia.origem === "codigo")) continue;
+      if (existentes.has(chave)) continue;
       existentes.add(chave);
       novas.push({
         chave,
@@ -553,15 +507,13 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
         (p) =>
           !chavesResultado.has(p.chave) &&
           (p.pendencia.origem === "ia" ||
-            (!doCodigoConferido && p.pendencia.origem === "codigo" && fichasDecididasIa.has(p.pendencia.ficha))),
+            (p.pendencia.origem === "codigo" && fichasDecididasIa.has(p.pendencia.ficha))),
       )
       .map((p) => p.chave);
     yield* persistencia.mesclarIa(
       lista.id,
       {
-        resultado: doCodigoConferido
-          ? { ...resultado, criterios: comCriteriosDoCodigo(resultado.criterios, lista.resultado.criterios) }
-          : resultado,
+        resultado,
         resultadosIa: ia,
         revisao: registro.id,
         provider: registro.provider,
@@ -570,7 +522,7 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
       novas,
       obsoletas,
     );
-    return lista.id;
+    return resultado;
   });
 
   /* ------------------------------------------------------------ executar */
@@ -696,45 +648,56 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
     const seNaoPausou = (efeito: Effect.Effect<void, FalhaRevisaoPpc | PausaRevisao>) =>
       Effect.suspend(() => (pausa === null ? efeito : Effect.void));
 
-    const comuns = plano.blocos.filter((b) => b.tipo !== "transversal" && !prontos.has(b.id));
-    yield* Effect.forEach(comuns, (b) => seNaoPausou(rodarBloco(b, b.pedido)), {
+    const locaisPendentes = plano.blocos.filter((b) => b.tipo === "local" && !prontos.has(b.id));
+    yield* Effect.forEach(locaisPendentes, (b) => seNaoPausou(rodarBloco(b, b.pedido)), {
       concurrency: paralelismo,
       discard: true,
     });
     if (pausa !== null) return yield* Effect.fail<PausaRevisao>(pausa);
 
-    const transversal = plano.blocos.find((b) => b.tipo === "transversal");
-    if (transversal && !prontos.has(transversal.id) && plano.transversais) {
-      const resumosTemas = plano.blocos.flatMap((b) => {
-        const r = prontos.get(b.id)?.resumo;
-        return r ? [{ tema: b.tema, resumo: r }] : [];
-      });
-      const resultados = [...prontos.values()].flatMap((r) =>
-        r.resultados.map((x) => ({ ficha: x.ficha, titulo: porId.get(x.ficha)?.titulo ?? x.ficha, estado: x.estado })),
+    const transversaisPendentes = plano.blocos.filter((b) => b.tipo === "transversal" && !prontos.has(b.id));
+    if (transversaisPendentes.length > 0) {
+      const listaAtual = registro.lista === null ? null : yield* persistencia.buscarLista(registro.lista);
+      const porFicha = new Map<string, ResultadoConferidoResumo>();
+      for (const c of listaAtual?.resultado.criterios ?? []) {
+        if (c.origem === "codigo") porFicha.set(c.ficha, { ficha: c.ficha, titulo: c.titulo, estado: c.estado });
+      }
+      for (const b of plano.blocos) {
+        if (b.tipo !== "local") continue;
+        const r = prontos.get(b.id);
+        if (!r) continue;
+        for (const x of r.resultados) {
+          porFicha.set(x.ficha, { ficha: x.ficha, titulo: porId.get(x.ficha)?.titulo ?? x.ficha, estado: x.estado });
+        }
+      }
+      const resultados = [...porFicha.values()];
+      yield* Effect.forEach(
+        transversaisPendentes,
+        (bloco) =>
+          seNaoPausou(
+            Effect.suspend(() => {
+              const dados = plano.transversais[bloco.id];
+              if (dados === undefined) return Effect.void;
+              const pedido = pedidoTransversal(
+                bloco,
+                bloco.fichas.map((f) => porId.get(f)!),
+                new Map(Object.entries(dados.recortes)),
+                dados.contexto,
+                plano.nonce,
+                { comum: dados.comum, criterio: plano.criterio, resultados },
+              );
+              return rodarBloco(bloco, pedido);
+            }),
+          ),
+        { concurrency: paralelismo, discard: true },
       );
-      const pedido = pedidoT(
-        transversal,
-        transversal.fichas.map((f) => porId.get(f)!),
-        resumosTemas,
-        resultados,
-        plano.transversais.trechos,
-        plano.transversais.contexto,
-        plano.nonce,
-        plano.criterio,
-      );
-      yield* rodarBloco(transversal, pedido);
       if (pausa !== null) return yield* Effect.fail<PausaRevisao>(pausa);
     }
 
-    // Concluir na mesma lista: o último bloco mesclado e a cópia comentada regravada com a IA.
+    // Concluir na mesma lista: o último bloco mesclado, sem reler o `.docx`.
     const resultado: ResultadoRevisaoPpc = yield* comTrava(
       registro,
-      Effect.gen(function* () {
-        // Na trava da lista, que `mesclar` acabou de achar: ela não some no meio.
-        const listaId = yield* mesclar(registro, plano, prontos, iaDosBlocos, modeloDosBlocos, true);
-        yield* regravarCopia((yield* persistencia.buscarLista(listaId))!, { persistencia, revisor, fs });
-        return (yield* persistencia.buscarLista(listaId))!.resultado;
-      }),
+      mesclar(registro, plano, prontos, iaDosBlocos, modeloDosBlocos, true),
     );
     yield* persistencia.alterarRevisao(id, { situacao: "concluida", resultado });
   });
@@ -792,9 +755,6 @@ export const make = Effect.fn("RevisaoIa.make")(function* (opcoes: OpcoesRevisao
     const registro = yield* buscar(id);
     const resumo = registro.plano === null ? [] : resumoDoPlano(registro.plano);
     if (registro.situacao === "concluida") return yield* estado(registro, resumo);
-    // O fim da leitura relê o arquivo: depois de fechar o app, a pessoa o escolhe de novo antes, e não
-    // descobre no fim, com a leitura paga, que ele não podia ser lido.
-    yield* revisor.exigirLiberado(registro.arquivo);
     if (yield* FiberMap.has(execucoes, id)) return yield* estado(registro, resumo);
     if (registro.plano === null)
       return yield* falha(registro.arquivo, "Esta revisão não tem plano. Prepare-a de novo.");

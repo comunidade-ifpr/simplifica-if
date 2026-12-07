@@ -12,9 +12,6 @@ const JANELA_PADRAO: JanelaDesktop = {
   avisar: async () => {},
   selo: async () => {},
   aoAbrirRota: () => () => {},
-  // Como o desktop: o modo liga.
-  compacta: async (ligar) => ligar,
-  naFrente: async () => {},
   antesDeSair: () => () => {},
 };
 

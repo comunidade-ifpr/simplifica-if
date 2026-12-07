@@ -77,7 +77,7 @@ export const MAXIMO_CONSULTA = 300;
 const ESPERA_MS = 70;
 
 interface OpcoesPaleta {
-  /** O resultado vai ao painel em qualquer tela, como numa tela de trabalho (a lupa do painel, na janela compacta). */
+  /** O resultado vai ao painel em qualquer tela, como numa tela de trabalho. */
   readonly aoLado?: boolean;
 }
 

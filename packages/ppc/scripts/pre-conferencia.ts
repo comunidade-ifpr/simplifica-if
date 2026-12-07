@@ -10,16 +10,15 @@
  *     `--evidencias`, os resultados `atende` e os trechos que os sustentam);
  *   node packages/ppc/scripts/pre-conferencia.ts --base --check   (--gravar para registrar)
  *     confere os números por ficha com os de `precisao-base.json` (fora do `pnpm test`: dependem da base);
- *   node packages/ppc/scripts/pre-conferencia.ts --docx <PPC.docx> --cnct <slug> --forma <forma> --saida <PPC-comentado.docx>
- *     converte o DOCX, pré-confere e devolve o próprio DOCX com um comentário do Word por apontamento.
+ *   node packages/ppc/scripts/pre-conferencia.ts --docx <PPC.docx> --cnct <slug> --forma <forma> [--saida <resultado.json>]
+ *     converte o DOCX, pré-confere e imprime (ou grava) o resultado estruturado em JSON.
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
-import { comentarDocx } from "@simplifica-if/docx/comentarios";
 import { raizRepositorio } from "@simplifica-if/kb/caminhos";
 import { converterPpc } from "../src/conversao-docx/conversao.ts";
-import { achadosParaComentarios, preConferir } from "../src/pre-conferencia.ts";
+import { preConferir } from "../src/pre-conferencia.ts";
 import { verificacaoDaBase } from "../src/revisao-previa.ts";
 import { carregarBaseRevisao, lerPpc, ppcsTecnicos } from "./base-tecnica.ts";
 import { contarPorFicha } from "./precisao.ts";
@@ -130,28 +129,18 @@ if (values.base) {
         `${ficha} | ${c.atende} | ${c.nao_atende} | ${c.a_conferir} | ${c.nao_se_aplica} | ${c.apontamentos_nao_atende} | ${c.apontamentos_a_conferir}`,
       );
   }
-} else if (values.docx && values.cnct && values.saida) {
+} else if (values.docx && values.cnct) {
   const bytes = new Uint8Array(NodeFS.readFileSync(values.docx));
   const conversao = converterPpc(bytes, values.docx);
   const cnct = base.cncts.find((c) => c.slug === values.cnct);
   if (!cnct) throw new Error(`curso do CNCT fora da base: ${values.cnct}`);
   const resultado = preConferir(conversao.markdown, { ...comum, cnct, forma: values.forma });
-  const itens = achadosParaComentarios(resultado);
-  const texto = (i: (typeof itens)[number]) =>
-    `${i.estado === "nao_atende" ? "Pendência" : "A conferir"} (${i.fichas.join(", ")}): ${i.mensagem}\n\n` +
-    `${i.fontes.length ? `Fonte: ${i.fontes.join(", ")}. ` : ""}Revisão prévia do Simplifica IF; não substitui a análise da PROENS.`;
-  const comentado = comentarDocx(
-    bytes,
-    itens.map((i) => ({ trechos: i.trechos, texto: texto(i), noInicioSeAusente: true })),
-    { data: new Date().toISOString(), autor: "Simplifica IF (revisão prévia)", iniciais: "SIF" },
-  );
-  NodeFS.writeFileSync(values.saida, comentado.docx);
-  console.log(
-    JSON.stringify({ resultado, ancoradas: comentado.ancoradas, naoAncoradas: comentado.naoAncoradas }, null, 2),
-  );
+  const saidaJson = JSON.stringify({ resultado }, null, 2);
+  if (values.saida) NodeFS.writeFileSync(values.saida, `${saidaJson}\n`);
+  else console.log(saidaJson);
 } else {
   console.error(
-    "Uso: --base [--amostra <ficha> [--estado <estado>] [--n <n>]] | --docx <arquivo> --cnct <slug> [--forma <forma>] --saida <arquivo>",
+    "Uso: --base [--amostra <ficha> [--estado <estado>] [--n <n>]] | --docx <arquivo> --cnct <slug> [--forma <forma>] [--saida <arquivo.json>]",
   );
   process.exitCode = 2;
 }

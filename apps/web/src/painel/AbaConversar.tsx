@@ -155,7 +155,6 @@ function OutraConversa() {
 function BotaoTelaCheia({ id }: { readonly id: string }) {
   const navegar = useNavigate();
   const { painel } = useApp();
-  // Sem o `compacto=1`: ⤢ desliga o modo compacto, e "Trazer de volta" volta à tela inteira.
   const aqui = useRouterState({
     select: (s) => rotaParaGuardar(s.location.pathname, s.location.search as Record<string, unknown>),
   });
@@ -221,26 +220,8 @@ function ConversaAberta({ id }: { readonly id: string }) {
   );
 }
 
-/**
- * A caixa da conversa ao lado fora do painel (a caixa curta da janela compacta): a mesma conversa, as mesmas
- * fichas e o mesmo texto da aba Conversar. `aoEnviada` diz que a mensagem foi, para quem a mostra abrir a
- * resposta.
- */
-export function CaixaDaConversaAoLado({ aoEnviada }: { readonly aoEnviada: () => void }) {
-  const [estado] = usePainel();
-  const controle = useControleConversa(estado.conversa.id);
-  // Outra origem traz a IA dela (decisão 11), como o rascunho da aba.
-  return <CaixaAoLado key={estado.conversa.origem?.chave ?? "livre"} controle={controle} aoEnviada={aoEnviada} />;
-}
-
 /** A caixa do painel: as fichas, a IA (antes da primeira mensagem), o aviso da origem e o texto. */
-function CaixaAoLado({
-  controle,
-  aoEnviada,
-}: {
-  readonly controle: ControleConversa | undefined;
-  readonly aoEnviada?: () => void;
-}) {
+function CaixaAoLado({ controle }: { readonly controle: ControleConversa | undefined }) {
   const api = useApi();
   const { conversas, origens } = useApp();
   const [estado, painel] = usePainel();
@@ -296,7 +277,6 @@ function CaixaAoLado({
         await pego.controle.aposAbrir();
         if (naMesma()) {
           painel.enviada(pronto.conversa, { texto: escrito, chaves: fichas.map((f) => f.chave) });
-          aoEnviada?.();
         }
         const resultado = await pego.controle.enviar(texto, pronto.fichas);
         if (resultado !== "enviada" && naMesma()) painel.devolver(escrito, fichas, resultado === "avisoNaoAceito");

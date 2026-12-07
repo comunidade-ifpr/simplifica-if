@@ -44,11 +44,6 @@ describe("o que volta ao reabrir", () => {
     assert.strictEqual(conferir("/configuracoes").rota, "/");
   });
 
-  it("nunca o compacto=1", () => {
-    assert.strictEqual(conferir("/revisao-ppc?id=viva&compacto=1").rota, "/revisao-ppc?id=viva");
-    assert.strictEqual(rotaParaGuardar("/revisao-ppc", { id: "viva", compacto: 1 }), "/revisao-ppc?id=viva");
-  });
-
   it("nunca o pedido de abrir uma conversa na origem", () => {
     assert.strictEqual(conferir("/revisao-ppc?id=viva&conversa=c1").rota, "/revisao-ppc?id=viva");
     assert.strictEqual(rotaParaGuardar("/revisao-ppc", { id: "viva", conversa: "c1" }), "/revisao-ppc?id=viva");

@@ -4,13 +4,18 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: campos de estágio × perfil."
   },
-  "topicos_tematicos": [
-    "estagio",
-    "perfil_egresso_mundo_trabalho"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "estagio_praticas",
+      "perfil_egresso",
+      "mundo_trabalho"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Campos de estágio e equivalência coerentes com o perfil profissional",
     "Estágio curricular",

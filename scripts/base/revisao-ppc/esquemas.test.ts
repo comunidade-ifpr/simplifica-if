@@ -41,10 +41,35 @@ const FICHAS_INVALIDAS: Array<Mutacao<ObjetoJson & { referencias_normativas: Obj
   [
     "execucao com justificativa vazia",
     ["$.execucao.justificativa"],
-    (f) => void (f.execucao = { modo: "tematico", justificativa: "" }),
+    (f) => void (f.execucao = { modo: "ia", justificativa: "" }),
   ],
-  ["topicos_tematicos como texto", ["$.topicos_tematicos"], (f) => void (f.topicos_tematicos = "estagio")],
-  ["item de topicos_tematicos numérico", ["$.topicos_tematicos[0]"], (f) => void (f.topicos_tematicos = [1])],
+  ["escopo ausente", ["$.escopo"], (f) => void delete f.escopo],
+  [
+    "escopo local sem secoes",
+    ["$.escopo.secoes"],
+    (f) => void (f.escopo = { tipo: "local", secoes: [], tema_ui: "organizacao_matriz" }),
+  ],
+  [
+    "escopo local com tema_ui inválido",
+    ["$.escopo.tema_ui"],
+    (f) => void (f.escopo = { tipo: "local", secoes: ["matriz_curricular"], tema_ui: "inexistente" }),
+  ],
+  [
+    "escopo transversal com menos de 2 pontas",
+    ["$.escopo.pontas"],
+    (f) => void (f.escopo = { tipo: "transversal", subtipo: "consistencia", pontas: ["matriz_curricular"] }),
+  ],
+  [
+    "escopo com estrutura fora do enum",
+    ["$.escopo.estruturas[0]"],
+    (f) =>
+      void (f.escopo = {
+        tipo: "local",
+        secoes: ["matriz_curricular"],
+        estruturas: ["tabela_invalida"],
+        tema_ui: "organizacao_matriz",
+      }),
+  ],
   ["consultas como objeto", ["$.consultas"], (f) => void (f.consultas = {})],
   ["evidencia_minima zero", ["$.evidencia_minima"], (f) => void (f.evidencia_minima = 0)],
   ["evidencia_minima negativa", ["$.evidencia_minima"], (f) => void (f.evidencia_minima = -3)],

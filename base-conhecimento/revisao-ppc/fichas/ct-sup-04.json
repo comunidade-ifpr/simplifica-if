@@ -4,12 +4,17 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: trecho de AEE e acessibilidade na política de atendimento."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "Inclusão, acessibilidade e AEE na política de atendimento",
     "AEE, acessibilidade e inclusão",

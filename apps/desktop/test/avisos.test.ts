@@ -45,7 +45,6 @@ function janelaFalsa(focada: boolean, url = "http://localhost:5733/") {
     focada,
     url,
     minimizada: true,
-    visivel: true,
     enviados,
     passos,
     isDestroyed: () => false,
@@ -54,9 +53,6 @@ function janelaFalsa(focada: boolean, url = "http://localhost:5733/") {
     },
     isMinimized() {
       return this.minimizada;
-    },
-    isVisible() {
-      return this.visivel;
     },
     restore() {
       passos.push("restore");
@@ -76,7 +72,7 @@ function janelaFalsa(focada: boolean, url = "http://localhost:5733/") {
   };
 }
 
-function montar(focada: boolean, suportado = true, sempreAVista = false) {
+function montar(focada: boolean, suportado = true) {
   const criadas: Array<NotificacaoFalsa> = [];
   const janela = janelaFalsa(focada);
   let relogio = 0;
@@ -89,7 +85,6 @@ function montar(focada: boolean, suportado = true, sempreAVista = false) {
     suportado: () => suportado,
     janelas: () => [janela],
     ultimaUsada: () => janela,
-    sempreAVista: () => sempreAVista,
     urlJanela: "http://localhost:5733/",
     nome: "Simplifica IF",
     // Cada pedido destes testes chega depois do prazo dos repetidos.
@@ -124,29 +119,6 @@ describe("aviso do sistema", () => {
     expect(semSuporte.criadas).toEqual([]);
   });
 
-  test("no modo compacto com o alfinete preso, sempre à vista ao lado do Word: só com a janela oculta ou minimizada", () => {
-    const { avisar, criadas, janela } = montar(false, true, true);
-    // Sem foco, mas à vista (a pessoa está no Word): não avisa.
-    janela.minimizada = false;
-    expect(avisar({ tipo: "resposta", rota: "/conversa?id=abc" })).toBe(false);
-    expect(criadas).toEqual([]);
-    janela.minimizada = true;
-    expect(avisar({ tipo: "resposta", rota: "/conversa?id=abc" })).toBe(true);
-    janela.minimizada = false;
-    janela.visivel = false;
-    expect(avisar({ tipo: "permissao", rota: "/conversa?id=abc" })).toBe(true);
-    expect(criadas).toHaveLength(2);
-  });
-
-  test("no modo compacto com o alfinete solto, o Word pode cobrir a janela: avisa sem foco, mesmo visível", () => {
-    const { avisar, criadas, janela } = montar(false, true, false);
-    janela.minimizada = false;
-    expect(avisar({ tipo: "resposta", rota: "/conversa?id=abc" })).toBe(true);
-    janela.focada = true;
-    expect(avisar({ tipo: "resposta", rota: "/conversa?id=abc" })).toBe(false);
-    expect(criadas).toHaveLength(1);
-  });
-
   test.each([
     { tipo: "resposta", rota: "https://exemplo.org/" },
     { tipo: "resposta", rota: "//exemplo.org/conversa" },
@@ -178,7 +150,7 @@ describe("aviso do sistema", () => {
 
   test("várias janelas: vale o primeiro pedido, de qualquer janela, e os repetidos saem descartados", () => {
     const criadas: Array<NotificacaoFalsa> = [];
-    const principal = janelaFalsa(false, "http://localhost:5733/revisao-ppc?id=r1&compacto=1");
+    const principal = janelaFalsa(false, "http://localhost:5733/revisao-ppc?id=r1");
     const outra = janelaFalsa(false, "http://localhost:5733/explorar");
     let agora = 0;
     const avisos = criarAvisos({
@@ -191,7 +163,6 @@ describe("aviso do sistema", () => {
       janelas: () => [principal, outra],
       // A última usada (a recém-aberta, a que recarrega) não pede nada: o aviso sai pelas outras.
       ultimaUsada: () => outra,
-      sempreAVista: () => false,
       urlJanela: "http://localhost:5733/",
       nome: "Simplifica IF",
       agora: () => agora,
@@ -217,9 +188,9 @@ describe("aviso do sistema", () => {
     expect(criadas).toHaveLength(3);
   });
 
-  test("o clique vai à janela que já mostra a rota (também no modo compacto) sem navegar; sem ela, à última usada", () => {
+  test("o clique vai à janela que já mostra a rota sem navegar; sem ela, à última usada", () => {
     const criadas: Array<NotificacaoFalsa> = [];
-    const principal = janelaFalsa(false, "http://localhost:5733/revisao-ppc?id=r1&compacto=1");
+    const principal = janelaFalsa(false, "http://localhost:5733/revisao-ppc?id=r1");
     const outra = janelaFalsa(false, "http://localhost:5733/explorar");
     let agora = 0;
     const avisos = criarAvisos({
@@ -231,14 +202,13 @@ describe("aviso do sistema", () => {
       suportado: () => true,
       janelas: () => [principal, outra],
       ultimaUsada: () => outra,
-      sempreAVista: () => false,
       urlJanela: "http://localhost:5733/",
       nome: "Simplifica IF",
       agora: () => (agora += REPETIDO_MS),
     });
     expect(avisos.avisar({ tipo: "resposta", rota: "/revisao-ppc?id=r1" })).toBe(true);
     criadas[0]!.clicar();
-    // A revisão na coluna compacta vem à frente como está: a rota sem o `compacto=1` desligaria o modo.
+    // A janela que já mostra a revisão vem à frente sem navegar de novo.
     expect(principal.passos).toEqual(["restore", "show", "focus"]);
     expect(principal.enviados).toEqual([]);
     expect(outra.passos).toEqual([]);

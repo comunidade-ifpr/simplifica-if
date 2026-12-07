@@ -7,9 +7,18 @@
     "modo": "hibrido",
     "justificativa": "AEE numa linha de tabela da matriz, do ementário ou da organização curricular: é serviço, não componente."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante"
+    ],
+    "estruturas": [
+      "matriz_tsv",
+      "indice_ementario"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "AEE não incorporado como componente curricular da matriz ou do histórico",
     "AEE, acessibilidade e inclusão",

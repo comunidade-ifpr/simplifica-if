@@ -87,12 +87,12 @@ describe("validador em casos inválidos", () => {
     const c = copiaDaBase();
     const semExecucao = NodePath.join(c.fichas, "ct-curr-01.json");
     editarJson(semExecucao, (ficha) => void delete ficha.execucao);
-    // CT-CURR-12 vira hibrido sem verificador; CT-CURR-02, que tem verificador, vira tematico.
+    // CT-CURR-12 vira hibrido sem verificador; CT-CURR-02, que tem verificador, vira ia.
     editarJson(NodePath.join(c.fichas, "ct-curr-12.json"), (ficha) => {
       ficha.execucao = { modo: "hibrido", justificativa: "teste" };
     });
     editarJson(NodePath.join(c.fichas, "ct-curr-02.json"), (ficha) => {
-      ficha.execucao = { modo: "tematico", justificativa: "teste" };
+      ficha.execucao = { modo: "ia", justificativa: "teste" };
     });
     expect(validar(c)).toEqual([
       `${semExecucao}: $.execucao: campo obrigatório ausente`,
@@ -108,13 +108,21 @@ describe("validador em casos inválidos", () => {
     expect(validar(c)).toEqual([`${copia}: ficha duplicada: CT-CURR-01`]);
   });
 
-  test("tópico desconhecido na ficha", () => {
+  test("seção desconhecida no escopo e incoerência entre escopo transversal e domínio", () => {
     const c = copiaDaBase();
     const arquivo = NodePath.join(c.fichas, "ct-curr-03.json");
     editarJson(arquivo, (ficha) => {
-      ficha.topicos_tematicos = [...(ficha.topicos_tematicos as string[]), "inexistente"];
+      const escopo = ficha.escopo as { secoes: string[] };
+      escopo.secoes = [...escopo.secoes, "secao_inexistente"];
     });
-    expect(validar(c)).toEqual(["CT-CURR-03: tópicos desconhecidos: inexistente"]);
+    const transversal = NodePath.join(c.fichas, "ct-trans-01.json");
+    editarJson(transversal, (ficha) => {
+      ficha.dominio = "curriculo";
+    });
+    expect(validar(c)).toEqual([
+      "CT-CURR-03: `escopo.secoes` cita tipos de seção desconhecidos: secao_inexistente",
+      'CT-TRANS-01: ficha com escopo transversal deve ter dominio "transversal"',
+    ]);
   });
 
   test("referência a norma revogada, substituída por marco, a dispositivo revogado e a ID inexistente", () => {

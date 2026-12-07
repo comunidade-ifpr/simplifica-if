@@ -4,13 +4,19 @@
   "dominio": "identidade",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: citação da lei de cotas e alteração (registro); a IA confere a regra reproduzida."
   },
-  "topicos_tematicos": [
-    "assistencia_estudantil_permanencia",
-    "identificacao_oferta"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "requisitos_acesso"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ],
+    "tema_ui": "identificacao_oferta"
+  },
   "ancoras_semanticas": [
     "Política de cotas referenciada sem desatualização ou erro material",
     "Assistência estudantil, permanência e êxito",

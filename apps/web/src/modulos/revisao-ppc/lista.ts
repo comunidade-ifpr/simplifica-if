@@ -4,14 +4,16 @@
  * coluna da esquerda, os grupos da régua e as frases curtas (localização, curso, arquivo novo).
  */
 import type { CnctDoIndice } from "@simplifica-if/contratos-app";
-import type {
-  CriterioRevisao,
-  EstadoCriterio,
-  ListaPendencias,
-  PendenciaRevisao,
-  PendenciaViva,
-  ResultadoArquivoNovo,
-  ResultadoRevisaoPpc,
+import {
+  type CriterioRevisao,
+  type EscopoCriterio,
+  type EstadoCriterio,
+  type ListaPendencias,
+  type PendenciaRevisao,
+  type PendenciaViva,
+  type ResultadoArquivoNovo,
+  type ResultadoRevisaoPpc,
+  TEMAS_UI,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import { normalizar } from "../../explorar/normalizar.ts";
 import { plural } from "../../lib/texto.ts";
@@ -36,11 +38,24 @@ export function versaoDoPpc(lista: Pick<ListaPendencias, "sha256" | "pendencias"
 /** O tipo dos links do módulo: `ifpr://revisao-ppc/<lista>/…`, registrado na composição (`linksDeModulo.ts`). */
 export const TIPO_LINK = "revisao-ppc";
 
+/** Ordem do tema transversal ("Cruzamentos entre seções") na navegação e na régua. */
+export const ORDEM_CRUZAMENTOS = TEMAS_UI.length;
+
+/** Título do grupo transversal na ordenação por documento e no relatório. */
+export const TITULO_CRUZAMENTOS = "Cruzamentos entre seções";
+
 /**
- * O link do PPC revisado (`versaoDoPpc`), para "Abrir ao lado"; com `#p-<chave>`, o trecho da pendência,
- * para "Ver no PPC".
+ * O link do PPC revisado (`versaoDoPpc`), para "Abrir PPC ao lado"; com `ancoraId` (`p-<chave>` ou
+ * `p-<chave>~<i>`), aponta diretamente para a evidência ou seção no Markdown.
  */
-export const linkDoPpc = (lista: string, versao: string): string => `ifpr://${TIPO_LINK}/${lista}/${versao}`;
+export const linkDoPpc = (lista: string, versao: string, ancoraId?: string): string =>
+  ancoraId === undefined
+    ? `ifpr://${TIPO_LINK}/${lista}/${versao}`
+    : `ifpr://${TIPO_LINK}/${lista}/${versao}#${ancoraId}`;
+
+/** O id da âncora de uma evidência no documento revisado (`p-<chave>` nas locais de ponta única; `p-<chave>~<i>` em transversais ou múltiplas). */
+export const idAncoraEvidencia = (chave: string, indice: number, total: number, escopo: EscopoCriterio): string =>
+  escopo === "transversal" || total > 1 ? `p-${chave}~${indice}` : `p-${chave}`;
 
 /** O link da ficha do critério `ficha` (`CT-SUP-17`) na revisão `lista`, aberta no painel. */
 export const linkDoCriterio = (lista: string, ficha: string): string =>
@@ -52,12 +67,8 @@ export function criterioDoCaminho(caminho: string): { readonly lista: string; re
   return m === null ? undefined : { lista: m[1]!, id: m[2]! };
 }
 
-/** A lista da tela inteira (`pendencia`) ou a coluna ao lado do Word (`compacta`). */
-export type PrefixoLinha = "pendencia" | "compacta";
-
 /** O id da linha da pendência na lista (o botão dela é `<id>-botao`). */
-export const idDaLinha = (chave: string, prefixo: PrefixoLinha = "pendencia"): string =>
-  `${prefixo}-${chave.replace(/[^\w-]/g, "_")}`;
+export const idDaLinha = (chave: string): string => `pendencia-${chave.replace(/[^\w-]/g, "_")}`;
 
 /** A pendência da triagem não é critério da revisão: não tem ficha para abrir. */
 export const temFichaDeCriterio = (ficha: string): boolean => ficha !== "TRIAGEM";
@@ -163,13 +174,18 @@ const normalizarBusca = (texto: string): string =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-/** Confere se a pendência casa com a busca rápida (seção, título, explicação, trecho, critério ou tema). */
+/** A seção principal de uma pendência (primeira evidência com seção, ou `secaoAlvo`). */
+const secaoPrincipal = (p: PendenciaRevisao): string | null =>
+  p.evidencias.find((e) => e.secao !== null && e.secao.trim() !== "")?.secao ?? p.secaoAlvo;
+
+/** Confere se a pendência casa com a busca rápida (seções, evidências, papéis, título, explicação, critério ou tema). */
 export function correspondeBusca(viva: PendenciaViva, consulta: string): boolean {
   const termos = normalizarBusca(consulta).trim().split(/\s+/).filter(Boolean);
   if (termos.length === 0) return true;
   const p = viva.pendencia;
+  const evidencias = p.evidencias.flatMap((e) => [e.secao ?? "", e.trecho, e.papel ?? ""]);
   const alvo = normalizarBusca(
-    [p.secao ?? "", p.titulo, p.explicacao ?? "", p.trecho ?? "", p.ficha, p.tituloFicha, p.tema].join(" "),
+    [p.secaoAlvo ?? "", ...evidencias, p.titulo, p.explicacao ?? "", p.ficha, p.tituloFicha, p.tema].join(" "),
   );
   return termos.every((t) => alvo.includes(t));
 }
@@ -225,12 +241,20 @@ export function ordenar(
 ): ReadonlyArray<PendenciaViva> {
   if (modo === "documento") {
     return [...pendencias].sort((a, b) => {
+      const ta = a.pendencia.escopo === "transversal" ? 1 : 0;
+      const tb = b.pendencia.escopo === "transversal" ? 1 : 0;
+      if (ta !== tb) return ta - tb;
+      if (ta === 1) {
+        const ga = gravidadeDe(a.pendencia) === "corrigir" ? 0 : 1;
+        const gb = gravidadeDe(b.pendencia) === "corrigir" ? 0 : 1;
+        if (ga !== gb) return ga - gb;
+      }
       const la = posicoes?.get(a.chave);
       const lb = posicoes?.get(b.chave);
       if (la !== undefined && lb !== undefined && la !== lb) return la - lb;
       if (la !== undefined && lb === undefined) return -1;
       if (la === undefined && lb !== undefined) return 1;
-      const cmpSecao = compararSecoes(a.pendencia.secao, b.pendencia.secao);
+      const cmpSecao = compararSecoes(secaoPrincipal(a.pendencia), secaoPrincipal(b.pendencia));
       if (cmpSecao !== 0) return cmpSecao;
       const ga = gravidadeDe(a.pendencia) === "corrigir" ? 0 : 1;
       const gb = gravidadeDe(b.pendencia) === "corrigir" ? 0 : 1;
@@ -250,21 +274,25 @@ export function ordenar(
 }
 
 export interface GrupoSecao {
-  /** Rótulo da seção no PPC (ou "Documento todo / ausências" quando sem seção). */
+  /** Rótulo da seção no PPC ("Cruzamentos entre seções" para transversais; "Documento todo / ausências" quando sem seção). */
   readonly secao: string;
+  readonly transversal: boolean;
   readonly itens: ReadonlyArray<PendenciaViva>;
 }
 
 /** Agrupa pendências já ordenadas por `ordenar(..., "documento")` preservando a ordem de aparição no texto. */
 export function agruparPorSecao(pendencias: ReadonlyArray<PendenciaViva>): ReadonlyArray<GrupoSecao> {
-  const grupos = new Map<string, PendenciaViva[]>();
+  const grupos = new Map<string, { transversal: boolean; itens: PendenciaViva[] }>();
   for (const v of pendencias) {
-    const rotulo = v.pendencia.secao?.trim() || "Documento todo / ausências";
-    const lista = grupos.get(rotulo);
-    if (lista !== undefined) lista.push(v);
-    else grupos.set(rotulo, [v]);
+    const transversal = v.pendencia.escopo === "transversal";
+    const rotulo = transversal
+      ? TITULO_CRUZAMENTOS
+      : secaoPrincipal(v.pendencia)?.trim() || "Documento todo / ausências";
+    const grupo = grupos.get(rotulo);
+    if (grupo !== undefined) grupo.itens.push(v);
+    else grupos.set(rotulo, { transversal, itens: [v] });
   }
-  return [...grupos].map(([secao, itens]) => ({ secao, itens }));
+  return [...grupos].map(([secao, { transversal, itens }]) => ({ secao, transversal, itens }));
 }
 
 /* ---------------------------------------------------------------- régua */
@@ -272,6 +300,7 @@ export function agruparPorSecao(pendencias: ReadonlyArray<PendenciaViva>): Reado
 export interface GrupoRegua {
   readonly ordem: number;
   readonly tema: string;
+  readonly transversal: boolean;
   readonly criterios: ReadonlyArray<CriterioRevisao>;
 }
 
@@ -283,7 +312,14 @@ export function gruposDaRegua(criterios: ReadonlyArray<CriterioRevisao>): Readon
     g.criterios.push(c);
     grupos.set(c.ordemTema, g);
   }
-  return [...grupos].sort(([a], [b]) => a - b).map(([ordem, g]) => ({ ordem, ...g }));
+  return [...grupos]
+    .sort(([a], [b]) => a - b)
+    .map(([ordem, g]) => ({
+      ordem,
+      ...g,
+      transversal:
+        ordem === ORDEM_CRUZAMENTOS || (g.criterios.length > 0 && g.criterios.every((c) => c.escopo === "transversal")),
+    }));
 }
 
 const contar = (criterios: ReadonlyArray<CriterioRevisao>, estado: EstadoCriterio) =>
@@ -324,6 +360,8 @@ export const tituloRegua = (total: number): string =>
 export interface TemaNavegacao {
   readonly ordem: number;
   readonly tema: string;
+  /** True para o bloco de cruzamentos entre seções (separado dos temas locais na UI). */
+  readonly transversal: boolean;
   /** As pendentes da lista principal no tema. */
   readonly abertas: number;
   /** A gravidade mais alta entre as pendentes; nula sem pendentes. */
@@ -346,9 +384,16 @@ export function temasDaNavegacao(lista: ListaPendencias): ReadonlyArray<TemaNave
     .sort(([a], [b]) => a - b)
     .map(([ordem, t]) => {
       const abertas = t.pendencias.filter(pendente);
+      const transversal =
+        ordem === ORDEM_CRUZAMENTOS ||
+        (t.criterios.length > 0 && t.criterios.every((c) => c.escopo === "transversal")) ||
+        (t.criterios.length === 0 &&
+          t.pendencias.length > 0 &&
+          t.pendencias.every((v) => v.pendencia.escopo === "transversal"));
       return {
         ordem,
         tema: t.tema,
+        transversal,
         abertas: abertas.length,
         gravidade:
           abertas.length === 0
@@ -363,12 +408,32 @@ export function temasDaNavegacao(lista: ListaPendencias): ReadonlyArray<TemaNave
 
 /* ---------------------------------------------------------------- frases */
 
-/** "seção 4.1", "falta no documento" (o que falta fica no comentário do título) ou nada. */
+/**
+ * Localização resumida para o cabeçalho da linha:
+ * - local: "seção 4.1" (da primeira evidência ou `secaoAlvo`), ou `null`;
+ * - transversal: seções envolvidas deduplicadas separadas por ` ↔ ` (até 2 nomes + ` +N seção/seções`).
+ */
 export function localizacao(p: PendenciaRevisao): string | null {
-  if (p.secao !== null) return `seção ${p.secao}`;
-  // Sem trecho, é falta a do código e a da IA que diz o que falta (`ehFaltaNoDocumento`, no pacote ppc);
-  // a da IA sem falta (o que ela não recebeu, o julgamento sobre o conjunto) não tem lugar a mostrar.
-  return p.noDocumento === "no-inicio" && (p.origem === "codigo" || p.faltas.length > 0) ? "falta no documento" : null;
+  if (p.escopo === "transversal") {
+    const secoes: string[] = [];
+    const vistas = new Set<string>();
+    for (const ev of p.evidencias) {
+      const nome = ev.secao?.trim();
+      if (!nome || vistas.has(nome)) continue;
+      vistas.add(nome);
+      secoes.push(nome);
+    }
+    if (secoes.length === 0 && p.secaoAlvo !== null && p.secaoAlvo.trim() !== "") {
+      secoes.push(p.secaoAlvo.trim());
+    }
+    if (secoes.length === 0) return null;
+    if (secoes.length === 1) return `seção ${secoes[0]!}`;
+    const base = `${secoes[0]!} ↔ ${secoes[1]!}`;
+    const resto = secoes.length - 2;
+    return resto === 0 ? base : `${base} +${plural(resto, "seção", "seções")}`;
+  }
+  const secao = secaoPrincipal(p)?.trim();
+  return secao ? `seção ${secao}` : null;
 }
 
 const FORMAS: Readonly<Record<string, string>> = {
@@ -406,62 +471,7 @@ export function textoArquivoNovo(r: Pick<ResultadoArquivoNovo, "resolvidas" | "c
   return p.length === 0 ? "Nada mudou na conferência automática." : `${p.join(", ")}.`;
 }
 
-/** O resultado da última conferência ao salvar, como a linha do acompanhamento o mostra. */
-export type UltimaConferencia =
-  | { readonly tipo: "conferido"; readonly em: string; readonly resolvidas: number; readonly novas: number }
-  | { readonly tipo: "falhou"; readonly em: string; readonly motivo: string };
-
-/**
- * "Salvo às 14:32 · 2 pontos resolvidos, 1 novo"; sem mudança, "nada mudou na lista"; a conferência que
- * falhou diz o motivo e que o app espera o próximo salvamento.
- */
-export function textoConferencia(u: UltimaConferencia, hora: string): string {
-  if (u.tipo === "falhou") return `Salvo às ${hora} · não deu para conferir: ${motivoDaFalha(u.motivo)}`;
-  return `Salvo às ${hora} · ${mudancasDaConferencia(u)}`;
-}
-
-/** O motivo da conferência que falhou, com o ponto final e a espera do próximo salvamento. */
-const motivoDaFalha = (motivo: string): string => {
-  const frase = /[.!?]$/.test(motivo.trim()) ? motivo.trim() : `${motivo.trim()}.`;
-  return `${frase}${/próximo salvamento/.test(frase) ? "" : " O app confere de novo no próximo salvamento."}`;
-};
-
-/** "2 pontos resolvidos, 1 novo", ou "nada mudou na lista". */
-const mudancasDaConferencia = (u: { readonly resolvidas: number; readonly novas: number }): string => {
-  const p: string[] = [];
-  if (u.resolvidas) p.push(plural(u.resolvidas, "ponto resolvido", "pontos resolvidos"));
-  if (u.novas) p.push(plural(u.novas, "novo", "novos"));
-  return p.length === 0 ? "nada mudou na lista" : p.join(", ");
-};
-
-/**
- * A conferência ao salvar em duas linhas, para a coluna estreita da janela compacta: "Salvo às 14:32 ·
- * conferido sem IA" e, embaixo, o que mudou (as pendências da IA ficam como estão); ou "não deu para
- * conferir" e o motivo.
- */
-export function linhasConferencia(
-  u: UltimaConferencia,
-  hora: string,
-): { readonly linha: string; readonly detalhe: string } {
-  if (u.tipo === "falhou")
-    return { linha: `Salvo às ${hora} · não deu para conferir`, detalhe: motivoDaFalha(u.motivo) };
-  const mudou = mudancasDaConferencia(u);
-  return {
-    linha: `Salvo às ${hora} · conferido sem IA`,
-    detalhe: `${mudou.charAt(0).toUpperCase()}${mudou.slice(1)}; as da IA ficam como estão.`,
-  };
-}
-
-/** O filtro por gravidade da janela compacta. */
-export type FiltroGravidade = "tudo" | Gravidade;
-
-export const doFiltro = (
-  pendencias: ReadonlyArray<PendenciaViva>,
-  filtro: FiltroGravidade,
-): ReadonlyArray<PendenciaViva> =>
-  filtro === "tudo" ? pendencias : pendencias.filter((v) => gravidadeDe(v.pendencia) === filtro);
-
-/** As pendências da IA que a pessoa marcou "Feito", para reconferir com a IA no arquivo acompanhado. */
+/** As pendências da IA que a pessoa marcou "Feito", para reconferir com a IA sobre o texto atual do PPC. */
 export const feitasDaIa = (lista: ListaPendencias): ReadonlyArray<PendenciaViva> =>
   lista.pendencias.filter(
     (v) => v.pendencia.origem === "ia" && v.aceitaIa && v.situacao === "resolvida" && v.resolvidaPor === "pessoa",

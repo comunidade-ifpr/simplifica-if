@@ -4,12 +4,16 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: trecho de assistência estudantil."
   },
-  "topicos_tematicos": [
-    "assistencia_estudantil_permanencia"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "atendimento_estudante"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "Política de assistência estudantil e acompanhamento",
     "Assistência estudantil, permanência e êxito",

@@ -4,7 +4,7 @@
  * composição) chama `criar` num bloco à parte, e as seguintes chamam as mudanças (`0002`:
  * `adicionarProblemasDasTentativas`; `0003`: `adicionarArquivoAcompanhado`; `0004`: `adicionarConversaAoLado`; `0005`: `adicionarIaPorBloco`;
  * `0006`: `migrarVocabularioRevisaoPpc`; `0007`: `separarConversasDaRevisao`; `0008`: `seguirContinuacoesDasConversas`;
- * `0009`: `adicionarArquivamento`; `0010`: `adicionarModeloPorBloco`);
+ * `0009`: `adicionarArquivamento`; `0010`: `adicionarModeloPorBloco`; `0011`: `semWordEEvidenciasMultiplas`);
  * o módulo não tem migrador próprio.
  *
  * Revisão de PPC com IA:
@@ -22,17 +22,12 @@
  *   passou), para saber por que houve nova tentativa; nulo quando a resposta não chegou a ser conferida
  *   (pausa, ferramenta anunciada, ações por pendência). Só texto do app, nunca o texto da IA.
  *
- * Lista viva de pendências: a lista (com o texto do PPC que as ações com IA usam e os resultados da
+ * Lista viva de pendências: a lista (com o texto em Markdown do PPC que as ações com IA usam e os resultados da
  * leitura com IA em `resultados_ia`), a situação e a sugestão de cada pendência, o histórico e o uso
  * de cada ação com IA. Apagar a revisão com IA só desliga `revisao_id` (`ON DELETE SET NULL`). `versao`
- * sobe a cada mudança nas pendências; `versao_copia` é a versão que a cópia comentada reflete (nula:
- * nenhuma), e "Abrir no Word" só a regrava se elas diferem.
- *
- * O arquivo que a revisão acompanha no Word (`arquivo_acompanhado`, migração 3) e o sha256 dele na última
- * conferência ao salvar (`sha256_conferido`) ficam na lista, à parte do arquivo revisado (`arquivo`,
- * `sha256`), que a conferência não troca. Nulos: a revisão não acompanha arquivo nenhum, ou o
- * acompanhado ainda não foi conferido. `codigo_conferido` (0 ou 1): as pendências e os critérios do
- * código vieram de uma conferência ao salvar, e não do texto revisado.
+ * sobe a cada mudança nas pendências. A migração 11 (`semWordEEvidenciasMultiplas`) removeu a tabela
+ * `revisao_ppc_copias_comentadas` e as colunas legadas de acompanhamento no Word (`versao_copia`,
+ * `arquivo_acompanhado`, `sha256_conferido`, `codigo_conferido`, `markdown_conferido`).
  *
  * As conversas ao lado (migração 7, `revisao_ppc_conversas`): várias por revisão, cada uma na sua pasta, com
  * o Markdown do PPC. Uma linha por conversa (`conversa_id` único), com a lista (`ON DELETE CASCADE`: a
@@ -44,17 +39,10 @@
  * (`revisao_ppc_conversas_continuada`, onde quer que se continue, no painel ou na tela cheia), e a conversa
  * apagada que continuava outra devolve a linha a essa (`revisao_ppc_conversas_apagada`: a continuação que
  * não abriu, ou a que a pessoa apagou). Assim apagar a original não deixa a continuação órfã.
- * `markdown_conferido` (migração 4), o texto do último arquivo conferido ao salvar (sem as linhas de texto
- * dirigido a IA), que as pastas das conversas recebem no lugar do revisado (nulo sem conferência, ou depois
- * de "Enviar a versão corrigida").
  *
  * A IA de cada bloco e de cada pendência (migração 5): `revisao_ppc_blocos_ia.provider`, a IA que leu o bloco,
  * e `revisao_ppc_pendencias_vivas.ia`, a que julgou a pendência da IA. A leitura pausada no limite da
- * assinatura continua com outra IA (`RevisaoIa.continuarCom`), e cada pendência diz qual a julgou. Nulos
- * nos blocos e pendências de antes da migração (a IA era a da revisão) e nas pendências do código.
- *
- * `revisao_ppc_copias_comentadas`: o sha256 da última cópia comentada que o app gravou em cada caminho. Um arquivo
- * nesse caminho com outro conteúdo foi editado pela pessoa (ou não é do app) e não é sobrescrito.
+ * assinatura continua com outra IA (`RevisaoIa.continuarCom`), e cada pendência diz qual a julgou.
  *
  * Guarda o texto do PPC da pessoa (no `plano` e na lista), como as conversas guardam os anexos: fica só
  * no banco local, na pasta de estado do app.
@@ -448,4 +436,28 @@ export const migrarVocabularioRevisaoPpc = Effect.gen(function* () {
 export const adicionarArquivamento = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`ALTER TABLE revisao_ppc_listas_pendencias ADD COLUMN arquivada_em TEXT`;
+});
+
+/**
+ * Migração 11: remoção da cópia comentada no Word, do acompanhamento de salvamento e limpeza dos registros
+ * anteriores ao contrato de múltiplas evidências e blocos locais/transversais.
+ */
+export const semWordEEvidenciasMultiplas = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`DROP TABLE IF EXISTS revisao_ppc_copias_comentadas`;
+  // Listas e revisões antigas guardam JSONs incompatíveis com o contrato atual (`evidencias`, sem
+  // `arquivoComentado`/`noDocumento`, blocos `local`/`transversal`): saem na migração.
+  yield* sql`DELETE FROM revisao_ppc_pendencias_vivas`;
+  yield* sql`DELETE FROM revisao_ppc_eventos_pendencia`;
+  yield* sql`DELETE FROM revisao_ppc_acoes_ia`;
+  yield* sql`DELETE FROM revisao_ppc_conversas`;
+  yield* sql`DELETE FROM revisao_ppc_blocos_ia`;
+  yield* sql`DELETE FROM revisao_ppc_tentativas_ia`;
+  yield* sql`DELETE FROM revisao_ppc_listas_pendencias`;
+  yield* sql`DELETE FROM revisao_ppc_revisoes_ia`;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN versao_copia`;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN arquivo_acompanhado`;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN sha256_conferido`;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN codigo_conferido`;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN markdown_conferido`;
 });

@@ -166,7 +166,7 @@ describe("separarTrabalhos", () => {
 describe("rotaAberta", () => {
   it("o mesmo caminho com os parâmetros da rota; os a mais da tela não contam", () => {
     assert.isTrue(rotaAberta("/revisao-ppc?id=a", "/revisao-ppc?id=a"));
-    assert.isTrue(rotaAberta("/revisao-ppc?id=a&compacto=1&conversa=c", "/revisao-ppc?id=a"));
+    assert.isTrue(rotaAberta("/revisao-ppc?id=a&conversa=c", "/revisao-ppc?id=a"));
     assert.isTrue(rotaAberta("/revisao-ppc?conversa=c&id=a#p-1", "/revisao-ppc?id=a"));
   });
 

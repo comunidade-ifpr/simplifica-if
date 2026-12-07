@@ -1,26 +1,24 @@
 /**
- * Revisão com IA (M1.11, etapa 4): a conferência em código de toda resposta da IA.
+ * Revisão com IA: a conferência em código de toda resposta da IA.
  *
  * Nenhuma resposta entra no resultado sem passar por aqui:
  * - o tamanho da resposta inteira, antes do `JSON.parse`, e de cada campo (`LIMITES_RESPOSTA`);
  * - o JSON pelo contrato (Effect Schema `ResultadoIa`), com os estados da ficha (`estados_permitidos`);
  * - um resultado para cada ficha do bloco, nenhum de fora;
- * - cada `trecho` citado existe literalmente no conteúdo do PPC **entregue àquela ficha** (ignorando
- *   espaços e marcação; com reticências, cada pedaço tem ao menos 15 caracteres, e o trecho, 25);
+ * - cada `trecho` citado existe literalmente no conteúdo do PPC **entregue estritamente àquela ficha**
+ *   (`alvosPorFicha`: suas seções + estruturas declaradas; nunca seções de outra ficha do lote);
  * - cada fonte é o ID exato de uma norma ou de um dispositivo entregue ao bloco (`fontesPermitidas`),
  *   ou `cnct` quando o CNCT foi entregue;
- * - ATENDE e NAO_ATENDE com ao menos uma evidência conferida; o tema J com o `resumo`;
- * - no critério `ausencia` (etapa 5), NAO_ATENDE com o `tipo_achado`, e a ausência numa seção presente
- *   com a falta em `lacunas`: o trecho conferido no conteúdo da ficha é a prova de que a seção foi lida.
+ * - ATENDE e NAO_ATENDE com ao menos uma evidência conferida;
+ * - no critério `ausencia`, NAO_ATENDE com o `tipo_achado`, e a ausência numa seção presente com a
+ *   falta em `lacunas`: o trecho conferido na seção da ficha é a prova de que a seção foi lida.
  *
  * A conferência é por ficha: uma ficha com problema não derruba as boas do mesmo bloco. O servidor
  * pede uma nova tentativa com os problemas; se falhar de novo, a ficha sai "a conferir", com o motivo,
  * nunca com um fato que a conferência recusou.
  *
  * Os problemas voltam à IA na nova tentativa, **fora das marcas do PPC**: nunca repetem nada que a IA
- * escreveu (um ID de ficha inventado, um trecho recusado, a mensagem do `JSON.parse` podem trazer a
- * instrução escondida). Só IDs das fichas do bloco, IDs canônicos de dispositivo de uma norma entregue
- * e frases fixas.
+ * escreveu. Só IDs das fichas do bloco, IDs canônicos de dispositivo de uma norma entregue e frases fixas.
  */
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -41,9 +39,10 @@ export const LIMITES_RESPOSTA = {
   lacuna: 200,
   evidencias: 5,
   trecho: 400,
+  /** Rótulo curto opcional de cada ponta em cruzamentos (ex.: "Na identificação", "Na matriz"). */
+  papel: 80,
   oQueFazer: 1500,
   fontes: 10,
-  resumo: 800,
   /** O que a decisão exigiria e não veio no conteúdo entregue (`nao_recebido`). */
   naoRecebidos: 3,
   naoRecebido: 200,
@@ -51,19 +50,26 @@ export const LIMITES_RESPOSTA = {
 
 const L = LIMITES_RESPOSTA;
 
+/** Uma evidência devolvida pela IA: trecho literal e papel curto opcional (cruzamentos). */
+export const EvidenciaIaSchema = Schema.Struct({
+  trecho: ate(L.trecho),
+  papel: Schema.optionalKey(ate(L.papel)),
+});
+export type EvidenciaIaSchema = typeof EvidenciaIaSchema.Type;
+
 /** Um resultado de ficha, no contrato da ficha reduzido ao que o app usa. */
 export const ResultadoIa = Schema.Struct({
   ficha_id: Texto,
   estado: EstadoIa,
   confianca: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
   /**
-   * O problema numa frase curta: o título da pendência. Opcional e sem limite aqui: as respostas
-   * gravadas antes dele não o trazem, e um título longo demais não pode recusar o critério. Sem ele, ou
-   * acima de `LIMITES_RESPOSTA.titulo`, o título sai da primeira frase da justificativa (`itensDaIa`).
+   * O problema numa frase curta: o título da pendência. Opcional e sem limite aqui: um título longo
+   * demais não recusa o critério; acima de `LIMITES_RESPOSTA.titulo`, o título sai da primeira frase
+   * da justificativa (`itensDaIa`).
    */
   titulo: Schema.optionalKey(Texto),
   justificativa: ate(L.justificativa).check(Schema.isMinLength(1)),
-  evidencias: Schema.Array(Schema.Struct({ trecho: ate(L.trecho) })).check(Schema.isMaxLength(L.evidencias)),
+  evidencias: Schema.Array(EvidenciaIaSchema).check(Schema.isMaxLength(L.evidencias)),
   lacunas: Schema.Array(ate(L.lacuna)).check(Schema.isMaxLength(L.lacunas)),
   o_que_fazer: Schema.optionalKey(ate(L.oQueFazer)),
   fontes: Schema.optionalKey(Schema.Array(ate(120)).check(Schema.isMaxLength(L.fontes))),
@@ -71,7 +77,7 @@ export const ResultadoIa = Schema.Struct({
   tipo_achado: Schema.optionalKey(Schema.Literals(TIPOS_ACHADO)),
   /**
    * As partes do PPC que a decisão exigiria e que não vieram no conteúdo entregue: o limite do que a IA
-   * viu, não um problema do PPC (vai à pendência, não ao comentário no Word).
+   * viu, não um problema do PPC.
    */
   nao_recebido: Schema.optionalKey(Schema.Array(ate(L.naoRecebido)).check(Schema.isMaxLength(L.naoRecebidos))),
 });
@@ -80,7 +86,6 @@ export type ResultadoIa = typeof ResultadoIa.Type;
 const Casca = Schema.Struct({
   bloco: Schema.optionalKey(Texto),
   resultados: Schema.Array(Schema.Unknown),
-  resumo: Schema.optionalKey(ate(L.resumo)),
 });
 
 const decodificarCasca = Schema.decodeUnknownResult(Casca);
@@ -140,7 +145,6 @@ export type Conferencia = {
   validos: Map<string, ResultadoIa>;
   /** Os problemas de cada ficha recusada (ou `*` para a resposta inteira). Só texto do app. */
   problemas: Map<string, string[]>;
-  resumo: string | null;
 };
 
 const adicionar = (mapa: Map<string, string[]>, chave: string, problema: string) =>
@@ -161,7 +165,7 @@ const fonteParaCorrecao = (fonte: string, fontes: ReadonlySet<string>) =>
 /** Confere a resposta de um bloco. Nunca lança: o que falha vira problema. */
 export function conferirResposta(
   texto: string,
-  bloco: Bloco,
+  _bloco: Bloco,
   fichas: readonly FichaIa[],
   entrada: {
     alvoDaFicha: (ficha: string) => string;
@@ -180,15 +184,13 @@ export function conferirResposta(
   const bruto = extrairJson(texto, L.resposta);
   if (Result.isFailure(bruto)) {
     adicionar(problemas, "*", "a resposta não é um objeto JSON válido (ou passa do tamanho máximo)");
-    return { validos, problemas, resumo: null };
+    return { validos, problemas };
   }
   const casca = decodificarCasca(bruto.success);
   if (Result.isFailure(casca)) {
-    adicionar(problemas, "*", "a resposta não segue o contrato (`resultados` em lista; `resumo` até 800 caracteres)");
-    return { validos, problemas, resumo: null };
+    adicionar(problemas, "*", "a resposta não segue o contrato (`resultados` em lista)");
+    return { validos, problemas };
   }
-  const resumo = casca.success.resumo?.trim() || null;
-  if (bloco.tipo === "tematico" && !resumo) adicionar(problemas, "*", "falta o `resumo` do tema");
   const porId = new Map(fichas.map((f) => [f.id, f]));
   for (const item of casca.success.resultados) {
     const id = (item as { ficha_id?: unknown } | null)?.ficha_id;
@@ -213,9 +215,6 @@ export function conferirResposta(
       );
       continue;
     }
-    // No critério conservador, o `tipo_achado` não foi pedido: não entra no resultado (o rebaixamento
-    // por confiança continua valendo como na etapa 4).
-    // O `tipo_achado` só vale no critério `ausencia` e num NAO_ATENDE; a revisão humana não vem da IA.
     const { tipo_achado: tipoAchado, ...semTipo } = decodificado.success;
     const r: ResultadoIa =
       criterio === "ausencia" && tipoAchado && semTipo.estado === "nao_atende"
@@ -247,8 +246,6 @@ export function conferirResposta(
       else if (r.tipo_achado === "ausencia_em_secao_presente") {
         if (!r.lacunas.some((l) => l.trim()))
           erros.push("nao_atende por ausência sem `lacunas`: diga o que falta na seção lida");
-        // A prova de leitura é da seção do critério, não do comum do bloco (quadro, matriz) nem de um
-        // aviso de seção não achada: sem a seção no recorte, a ausência não se prova.
         const secao = entrada.secaoDaFicha?.(fichaId);
         if (secao === null)
           erros.push(
@@ -260,7 +257,7 @@ export function conferirResposta(
           !conferidosNoAlvo.some((t) => trechoExiste(t, secao))
         )
           erros.push(
-            "nao_atende por ausência com trecho fora da seção do critério: cite a seção lida (o recorte deste critério ou as seções do tema), não o quadro de identificação nem a matriz",
+            "nao_atende por ausência com trecho fora da seção do critério: cite a seção lida (o recorte deste critério), não o quadro de identificação nem a matriz",
           );
       }
     }
@@ -269,7 +266,7 @@ export function conferirResposta(
   }
   for (const f of fichas)
     if (!validos.has(f.id) && !problemas.has(f.id)) adicionar(problemas, f.id, "sem resultado na resposta");
-  return { validos, problemas, resumo };
+  return { validos, problemas };
 }
 
 /** Os problemas de uma resposta, para o fim do pedido da nova tentativa (numa sessão nova). */

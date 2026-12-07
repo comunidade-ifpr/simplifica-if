@@ -131,7 +131,13 @@ function topicosAtingidos(ato: string, fonte: FonteCriterios): Map<string, { fic
     : dispositivos;
   const texto = semAcentoMinusculo(materiais.map((d) => d.texto).join("\n"));
   for (const topico of taxonomia) {
-    if (topico.id === "referencias_normativas" || topico.id === "sintese_transversal_revisao") continue;
+    if (
+      topico.id === "base_legal" ||
+      topico.id === "cruzamentos" ||
+      topico.id === "referencias_normativas" ||
+      topico.id === "sintese_transversal_revisao"
+    )
+      continue;
     const termos = (topico.termos_busca ?? []).map(semAcentoMinusculo).filter((t) => t.length >= 4);
     if (termos.some((termo) => new RegExp(`\\b${termo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(texto))) {
       saida.set(topico.id, { fichas: topico.fichas ?? [] });

@@ -42,7 +42,7 @@ const bloco = (
   extra: Partial<BlocoRevisaoIa> = {},
 ): BlocoRevisaoIa => ({
   id,
-  tipo: "focal",
+  tipo: "local",
   tema,
   ordemTema,
   fichas: 2,

@@ -129,7 +129,8 @@ const TIPOS_TECNICO: DefinicaoTipo[] = [
   { tipo: "organizacao_curricular", rotulo: "Organização curricular", art28: ["IX", "§1º"] },
   { tipo: "matriz_curricular", rotulo: "Matriz curricular", art28: ["IX"] },
   { tipo: "ementas", rotulo: "Ementário e bibliografia dos componentes", art28: ["§1º-I"] },
-  { tipo: "concepcao_pedagogica", rotulo: "Concepção e orientações metodológicas", art28: ["§1º-II"] },
+  { tipo: "concepcao_pedagogica", rotulo: "Concepção do curso e princípios pedagógicos" },
+  { tipo: "metodologias", rotulo: "Metodologias e estratégias pedagógicas", art28: ["§1º-II"] },
   { tipo: "aproveitamento_estudos", rotulo: "Aproveitamento de conhecimentos e experiências", art28: ["X"] },
   { tipo: "avaliacao", rotulo: "Avaliação e recomposição da aprendizagem", art28: ["XI", "§1º-V"] },
   { tipo: "infraestrutura", rotulo: "Infraestrutura física e tecnológica", art28: ["XII"] },
@@ -162,7 +163,8 @@ const TIPOS_GERAL: DefinicaoTipo[] = [
   { tipo: "organizacao_curricular", rotulo: "Organização curricular" },
   { tipo: "matriz_curricular", rotulo: "Matriz curricular" },
   { tipo: "ementas", rotulo: "Ementário e bibliografia dos componentes" },
-  { tipo: "concepcao_pedagogica", rotulo: "Concepção e metodologia" },
+  { tipo: "concepcao_pedagogica", rotulo: "Concepção pedagógica" },
+  { tipo: "metodologias", rotulo: "Metodologias e estratégias pedagógicas" },
   { tipo: "aproveitamento_estudos", rotulo: "Aproveitamento de estudos" },
   { tipo: "avaliacao", rotulo: "Avaliação da aprendizagem" },
   { tipo: "estagio_praticas", rotulo: "Estágio e práticas" },
@@ -219,6 +221,24 @@ const EQUIVALENCIAS: Record<NomeTaxonomia, Record<string, string>> = {
   },
 };
 
+/** Títulos de concepção do curso e princípios pedagógicos (excluindo "pressupostos metodológicos"). */
+const RE_CONCEPCAO_PEDAGOGICA =
+  /concepcao|pressupostos(?!\s+metodologic)|principios (pedagogicos|norteadores|filosoficos)|fundamentos? (pedagogicos|filosoficos|epistemologicos|teorico)|principios e fundamentos|filosofia do curso/;
+
+/** Títulos de metodologias, estratégias pedagógicas e tecnologias digitais no ensino. */
+const RE_METODOLOGIAS =
+  /orientac(ao|oes) metodologic|metodologi|pressupostos metodologic|bases metodologic|procedimentos metodologic|estrategias (pedagogicas|de ensino|didaticas|metodologicas)|tecnologias digitais|tecnologias de informacao|abordagem|interdisciplinar/;
+
+/**
+ * Título misto que reúne concepção pedagógica e metodologias na mesma seção
+ * (ex.: "Pressupostos pedagógicos e orientações metodológicas", "Concepção e metodologia").
+ * Classificado como `concepcao_pedagogica`, mas elegível também quando um critério pede `metodologias`.
+ */
+export function ehSecaoMistaConcepcaoMetodologia(titulo: string): boolean {
+  const n = normalizarTitulo(titulo);
+  return RE_CONCEPCAO_PEDAGOGICA.test(n) && RE_METODOLOGIAS.test(n);
+}
+
 /**
  * Regras sobre o título normalizado, em ordem: a primeira que casa decide. Os conceitos são os
  * tipos das duas taxonomias; `EQUIVALENCIAS` traduz os que não existem num nível.
@@ -229,8 +249,9 @@ const REGRAS: Array<[string, RegExp]> = [
     "pretextual",
     /^(sumario|lista de (figuras|tabelas|quadros|siglas|abreviaturas)|reitor|vice-?reitor|pro-?reitor|diretor|diretora|ficha catalografica|projeto (politico[- ])?pedagogico (de|do) curso\b.{20,})|(aprovacao|ajuste curricular) do projeto pedagogico (de|do) curso \(/,
   ],
-  // Objetivos do plano de ensino de um componente: são do ementário, não os objetivos do curso.
+  // Objetivos e cartões do plano de ensino de um componente: são do ementário, não seções do curso.
   ["ementas", /^objetivos? (geral |gerais )?(do|da|dos|das) (componentes?|disciplinas?|unidades? curriculares?)\b/],
+  ["ementas", /(?:^|\b)(?:componente|unidade)\s+(?:curricular|obrigatori[oa]|optativ[oa])\s*:/],
   [
     "acompanhamento_egresso",
     /(acompanhamento|politica|monitoramento|insercao|relacionamento|programa).{0,40}egress|egress.{0,30}(acompanhamento|insercao)/,
@@ -322,10 +343,10 @@ const REGRAS: Array<[string, RegExp]> = [
     "avaliacao",
     /avaliacao|recuperacao|recomposicao|progressao parcial|aprovacao|emissao de resultados|conselho de classe|frequencia|dependencia|reprovacao|exame final/,
   ],
-  [
-    "concepcao_pedagogica",
-    /concepcao|pressupostos|orientac(ao|oes) metodologic|metodologi|estrategias (pedagogicas|de ensino|didaticas)|tecnologias digitais|tecnologias de informacao|principios (pedagogicos|norteadores|filosoficos)|fundamentos pedagogicos|principios e fundamentos|abordagem|interdisciplinar|contextualizacao/,
-  ],
+  // Títulos mistos (concepção + metodologia) casam concepcao_pedagogica primeiro e são
+  // reconhecidos por `ehSecaoMistaConcepcaoMetodologia` para que ambos os escopos os encontrem.
+  ["concepcao_pedagogica", RE_CONCEPCAO_PEDAGOGICA],
+  ["metodologias", RE_METODOLOGIAS],
   [
     "ementas",
     /ementa|ementario|^componente curricular|^componentes? curriculares?:|^disciplina\b|^unidade curricular|planos?(\(s\))? de ensino|programas? (dos|das) (componentes|disciplinas)/,
@@ -366,7 +387,7 @@ const RE_LINHA_COMPONENTE =
   /^(componente curricular|unidade curricular|disciplina|nome do componente( curricular)?)\s*:/;
 /** Rótulos que só são internos dentro do ementário. */
 const RE_ROTULO_EMENTARIO =
-  /^(objetivos?( (geral|gerais|especificos?))?|conteudos?( programaticos?)?|referencias( (basicas|complementares|bibliograficas))?|metodologia|avaliacao|habilidades|competencias)$/;
+  /^(objetivos?( (geral|gerais|especificos?))?|conteudos?( programaticos?)?|referencias( (basicas|complementares|bibliograficas))?|metodologias?|avaliacao|habilidades|competencias)$/;
 
 /** Palavras dos nomes de campi (sem acentos, minúsculas), para reconhecer cabeçalhos de página. */
 export function palavrasDeCampi(nomes: Iterable<string>): Set<string> {

@@ -4,12 +4,17 @@
   "dominio": "suporte",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: AEE: procedimentos e público."
   },
-  "topicos_tematicos": [
-    "aee_acessibilidade_inclusao"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
   "ancoras_semanticas": [
     "AEE tratado com procedimentos e público-alvo compatíveis, quando aplicável",
     "AEE, acessibilidade e inclusão",

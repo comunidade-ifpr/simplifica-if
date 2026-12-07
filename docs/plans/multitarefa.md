@@ -2,7 +2,7 @@
 
 Situação em 28/11/2026, depois da revisão final (Opus e Gemini 4 Neon) e da troca da decisão 12 (várias conversas por revisão). Plano vivo: como o Simplifica IF deixa a pessoa fazer mais de uma coisa ao mesmo tempo (revisar um PPC e pesquisar a base, revisar e conversar com a IA sobre uma norma, deixar uma conversa longa rodando, corrigir o PPC no Word com as pendências à vista) sem virar um gerenciador de janelas. As dez etapas estão em `main`, com as correções da revisão de conjunto ([Depois da implementação](#depois-da-implementação)). O painel e a conversa ao lado foram revistos em 01/12/2026, na segunda revisão das telas (etapa 8 do [plano da navegação](navegacao.md)): o desenho abaixo já é o de depois dela.
 
-Complementa o [plano do app](app-simplifica-if.md) (princípios, aviso de uso, política de fábrica, M2.2) e o [plano das tarefas](tarefas.md) (módulos e a fronteira deles). Os mockups das telas com tudo implementado, em situações de uso, estão em [multitarefa-mockups.html](multitarefa-mockups.html).
+Complementa o [plano do app](app-simplifica-if.md) (princípios, aviso de uso, política de fábrica, M2.2), o [plano das tarefas](tarefas.md) (módulos e a fronteira deles) e o [plano da revisão de PPC](revisao-ppc.md) (que em 06/12/2026 removeu a cópia comentada no Word, o acompanhamento de salvamento e o modo compacto, centrando a revisão no leitor Markdown). Os mockups das telas com tudo implementado, em situações de uso, estão em [multitarefa-mockups.html](multitarefa-mockups.html).
 
 ## Problema
 

@@ -4,14 +4,18 @@
   "dominio": "transversal",
   "criticidade": "bloqueante",
   "execucao": {
-    "modo": "transversal",
-    "justificativa": "Julgamento transversal sobre os resumos dos temas: coerência entre concepção, metodologias e avaliação."
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara concepção do curso, metodologias e avaliação da aprendizagem."
   },
-  "topicos_tematicos": [
-    "avaliacao_aprendizagem",
-    "concepcao_metodologias",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "concepcao_pedagogica",
+      "metodologias",
+      "avaliacao"
+    ]
+  },
   "ancoras_semanticas": [
     "Coerência entre concepção, metodologias e avaliação",
     "Avaliação do processo de ensino-aprendizagem",
@@ -66,9 +70,9 @@
     }
   ],
   "pergunta": "A concepção do curso, as metodologias e a avaliação da aprendizagem operam de forma coerente entre si?",
-  "rubrica": "Verificar se o discurso pedagógico do PPC se materializa nas estratégias de ensino e avaliação. Usar como parâmetro a exigência de que critérios e instrumentos de avaliação sejam coerentes com o perfil profissional, os resultados de aprendizagem e a organização curricular (Resolução CNE/CP nº 2/2026, art. 38, § 2º). Verificar em particular: se as metodologias de ensino decorrem da concepção pedagógica declarada (e não a contradizem); se a avaliação da aprendizagem segue a mesma concepção (por exemplo, avaliação processual e formativa quando a concepção é de formação integral); e se os instrumentos de avaliação são compatíveis com as metodologias e as práticas previstas na organização curricular (projetos, práticas laboratoriais e de campo avaliados por instrumentos adequados a eles).",
+  "rubrica": "Cruzar diretamente as seções de concepção do curso, metodologias e avaliação da aprendizagem, usando como parâmetro a exigência de que critérios e instrumentos de avaliação sejam coerentes com o perfil profissional, os resultados de aprendizagem e a organização curricular (Resolução CNE/CP nº 2/2026, art. 38, § 2º). Procurar conflitos ou desconexões concretas e nomeadas entre trechos específicos: por exemplo, concepção processual/formativa contradita por avaliação puramente somativa ou classificatória; metodologias baseadas em projetos integradores, oficinas ou práticas laboratoriais sem instrumentos avaliativos compatíveis na seção de avaliação (ex.: previsão exclusiva de provas escritas); ou procedimentos metodológicos que contradizem os princípios da concepção. Quando as três seções forem compatíveis entre si e sem conflito concreto observável, marcar atende — não emitir a_conferir genérico.",
   "atende": "Concepção pedagógica refletida em metodologias e critérios avaliativos compatíveis.",
-  "a_conferir": "Quando o alinhamento for apenas parcial ou depender de inferência frágil.",
+  "a_conferir": "Apenas quando houver ponto concreto nomeado de desalinhamento potencial entre duas seções (ex.: prática ou metodologia específica citada sem instrumento correspondente na avaliação) que dependa de norma ou plano de ensino externo não transcrito.",
   "nao_atende": "Concepção progressista com avaliação puramente classificatória ou metodologias desconectadas. Instrumentos de avaliação incompatíveis com as metodologias previstas (só provas escritas para componentes práticos ou de projeto, por exemplo).",
   "evidencia_minima": 3,
   "estados_permitidos": [

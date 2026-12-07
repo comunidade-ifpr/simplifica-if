@@ -8,20 +8,17 @@ describe("apagar a revisão", () => {
     arquivoOriginal: "/d/PPC.docx",
     pendencias: [{}, {}],
     conversas: [],
-    resultado: { leituraIa: "nenhuma", arquivoComentado: "/d/PPC - revisão prévia (Simplifica IF).docx" },
+    resultado: { leituraIa: "nenhuma" },
   } as unknown as ListaPendencias;
 
-  it("o PPC convertido e o que a pessoa escreveu saem; o arquivo e a cópia comentada ficam", () => {
+  it("o PPC convertido e o que a pessoa escreveu saem; o arquivo original fica", () => {
     const t = textosApagarRevisao(lista, false);
     expect(t.titulo).toBe("Apagar a revisão de “PPC.docx”?");
     expect(t.saiDoApp).toEqual([
       "O texto do PPC convertido e 2 pendências",
       "O que você marcou e o que escreveu ao discordar",
     ]);
-    expect(t.ficaNoComputador.map((item) => item.caminho)).toEqual([
-      "/d/PPC.docx",
-      "/d/PPC - revisão prévia (Simplifica IF).docx",
-    ]);
+    expect(t.ficaNoComputador.map((item) => item.caminho)).toEqual(["/d/PPC.docx"]);
     expect(t.opcaoPasta).toBeNull();
   });
 
@@ -80,7 +77,7 @@ describe("apagar a revisão", () => {
       ],
     } as ListaPendencias;
     const t = textosApagarRevisao(comDuas, false, true);
-    expect(t.ficaNoComputador.slice(2)).toEqual([
+    expect(t.ficaNoComputador.slice(1)).toEqual([
       {
         texto: "Uma conversa ao lado e a pasta dela, “PPC Enfermagem – Estágio”, com o texto do PPC",
         caminho: pasta("PPC Enfermagem – Estágio"),

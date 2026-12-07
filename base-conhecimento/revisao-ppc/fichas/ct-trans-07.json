@@ -4,14 +4,21 @@
   "dominio": "transversal",
   "criticidade": "recomendado",
   "execucao": {
-    "modo": "transversal",
-    "justificativa": "Julgamento transversal sobre os resumos dos temas: vagas × infraestrutura e interesse público."
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de consistência: compara vagas ofertadas na identificação com demanda na justificativa e capacidade instalada na infraestrutura."
   },
-  "topicos_tematicos": [
-    "identificacao_oferta",
-    "infraestrutura",
-    "sintese_transversal_revisao"
-  ],
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "consistencia",
+    "pontas": [
+      "identificacao",
+      "justificativa",
+      "infraestrutura"
+    ],
+    "estruturas": [
+      "quadro_identificacao"
+    ]
+  },
   "ancoras_semanticas": [
     "Dimensionamento de vagas compatível com infraestrutura e interesse público",
     "Identificação e características da oferta",

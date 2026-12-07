@@ -11,7 +11,7 @@ Este é o repositório do **Simplifica IF**, um app desktop para os servidores d
 - `packages/kb`: núcleo da base (resolvedor de citações, vigência, banco `kb.sqlite`, CLI `kb`).
 - `packages/mcp`: o `simplifica-mcp`: ferramentas de consulta só de leitura ao `kb.sqlite` e a `etapa`, que informa ao app o andamento da tarefa; roda dentro do app e como executável à parte.
 - `packages/motor`: motor de conversa com um driver por IA (Agent SDK do Claude, `codex app-server`, `agy acp`).
-- `packages/ppc` e `packages/docx`: conversão de PPC em `.docx`, pré-conferência, revisão com IA e comentários no Word; o `docx` também converte `.docx` e `.odt` quaisquer em Markdown, para a IA ler os anexos.
+- `packages/ppc` e `packages/docx`: conversão de PPC em `.docx`, pré-conferência e revisão com IA; o `docx` também converte `.docx` e `.odt` quaisquer em Markdown, para a IA ler os anexos.
 - `packages/pdf`: o texto de um PDF em Markdown (`pdfjs-dist`, com títulos, tabelas e sem cabeçalhos de página), para a IA ler os anexos e para a entrada de PPC pelo PDF; e a limpeza, o diagnóstico e a conferência do Markdown convertido (`scripts/conversao_ppc.ts`).
 - `packages/contratos-app`: contratos RPC entre a interface e o servidor.
 - `packages/atualizacao`: manifesto do canal (com o catálogo de tarefas e as skills retiradas), assinatura minisign e pacotes da base e das skills.

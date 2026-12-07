@@ -5,8 +5,8 @@
  * arrastar nada para o `main.cjs`. O `@simplifica-if/contratos-app` reexporta as constantes; os
  * schemas que as usam (`EnvelopePartida`, `LinhaPartida`) ficam em `partida.ts`.
  *
- * - Os caminhos HTTP do servidor e a variável do token;
- * - as extensões de documento que a pasta da tarefa aceita e o sufixo da cópia comentada;
+ * - os caminhos HTTP do servidor e a variável do token;
+ * - as extensões de documento que a pasta da tarefa aceita;
  * - a linha de partida, que o desktop decodifica à mão;
  * - `PonteDesktop`, o que o preload expõe em `window.simplifica`, e os canais do IPC.
  */
@@ -21,9 +21,6 @@ export const CAMINHO_INGRESSO = "/ingresso";
 
 /** `POST` com `Authorization: Bearer <tokenDesktop>` e `{ "arquivo": "<caminho absoluto>" }`: libera o arquivo. */
 export const CAMINHO_LIBERAR_ARQUIVO = "/arquivos/liberar";
-
-/** `GET` com `Authorization: Bearer <tokenDesktop>`: devolve `{ "originais": [...], "acompanhados": [...] }` das revisões de PPC ativas. */
-export const CAMINHO_ARQUIVOS_LIBERADOS = "/arquivos/liberados";
 
 /** A variável de ambiente com o token, a alternativa ao `EnvelopePartida` no stdin; o desktop a tira do filho. */
 export const VARIAVEL_TOKEN = "SIMPLIFICA_SERVIDOR_TOKEN";
@@ -70,13 +67,6 @@ export const cortarRegistro = (texto: string, limite: number = LIMITE_REGISTRO_I
 };
 
 /* ================================================================== arquivos */
-
-/**
- * Composição (módulo `revisao-ppc`). O sufixo da cópia comentada: `<nome> - revisão prévia (Simplifica IF).docx`, na pasta do original,
- * regravada a cada revisão (` (2)`, ` (3)`… quando ela está travada ou foi editada pela pessoa). O
- * servidor grava com ele; o desktop só abre arquivos com ele.
- */
-export const SUFIXO_REVISAO_PREVIA = " - revisão prévia (Simplifica IF)";
 
 /**
  * As extensões de documento que a pasta da tarefa aceita no "Anexar" e que "Abrir" abre no programa
@@ -142,28 +132,18 @@ export interface PonteDesktop {
   /** Abre um link http(s) no navegador do sistema, ou um `mailto:` no programa de e-mail; outros esquemas são recusados. */
   abrirExterno(url: string): Promise<void>;
   /*
-   * Composição: a parte do módulo `revisao-ppc` (`escolherDocx`, `soltarDocx`, `abrirDocumento`,
-   * `mostrarNaPasta`), estreita, por caso de uso; o preload a tira de `apps/desktop/src/modulos/revisao-ppc/`.
+   * Composição: a parte do módulo `revisao-ppc` (`escolherDocx`, `soltarDocx`), estreita, por caso de uso;
+   * o preload a tira de `apps/desktop/src/modulos/revisao-ppc/`.
    */
   /** O diálogo de arquivo do sistema, só `.docx`; `null` se a pessoa cancelar. */
   escolherDocx(): Promise<string | null>;
   /**
    * O `.docx` solto na área de soltar da revisão (arrastar e soltar), com a regra de `escolherDocx`: o
    * preload tira o caminho do `File` (`webUtils.getPathForFile`) e o processo principal confere e libera
-   * no servidor (para `revisaoPpc.revisar`, `abrirDocumento` e `mostrarNaPasta`). `null` se recusado
+   * no servidor (para `revisaoPpc.revisar` e `revisaoPpc.revisarArquivoNovo`). `null` se recusado
    * (outra extensão, pasta, `File` sem caminho).
    */
   soltarDocx(arquivo: File): Promise<string | null>;
-  /**
-   * Abre no programa padrão (o Word) a cópia comentada de um `.docx` escolhido por `escolherDocx`, ou o
-   * próprio `.docx` escolhido nesta execução (o que a revisão acompanha no Word); outro arquivo é recusado.
-   */
-  abrirDocumento(caminho: string): Promise<void>;
-  /**
-   * Mostra na pasta (Finder, Explorador) só a cópia comentada de um `.docx` escolhido por `escolherDocx`,
-   * e não o `.docx` acompanhado que `abrirDocumento` também aceita.
-   */
-  mostrarNaPasta(caminho: string): Promise<void>;
   /**
    * O diálogo de arquivo para anexar à tarefa (M1.9), filtrado por `extensoes` (só documentos; ver
    * `EXTENSOES_DOCUMENTO`); o processo principal libera o arquivo escolhido no servidor, e
@@ -219,8 +199,8 @@ export interface JanelaDesktop {
    */
   readonly continuidade: ContinuidadeDaJanela;
   /**
-   * Abre uma janela nova do app na `rota` (`/…`, no formato da rota guardada na continuidade, sem o
-   * `compacto=1`): "Abrir em nova janela", ⇧⌘-clique (Ctrl+Shift+clique). Cada janela tem a sua conexão com o
+   * Abre uma janela nova do app na `rota` (`/…`, no formato da rota guardada na continuidade):
+   * "Abrir em nova janela", ⇧⌘-clique (Ctrl+Shift+clique). Cada janela tem a sua conexão com o
    * servidor. A rota de outra origem é recusada.
    */
   abrirJanela(rota: string): Promise<void>;
@@ -252,15 +232,6 @@ export interface JanelaDesktop {
   /** Avisa quando o clique num aviso do sistema pede uma rota; devolve a função que para de avisar. */
   aoAbrirRota(ouvinte: (rota: string) => void): () => void;
   /**
-   * O modo compacto (`docs/plans/multitarefa.md`, "Modo compacto ao lado do Word"): ligado, a janela vira
-   * uma coluna de uns 380 px encostada à direita da tela, com a altura toda e sempre por cima; desligado,
-   * volta às medidas de antes. A página que recarrega volta com a janela fora do modo. Devolve se o modo
-   * ficou ligado: não liga com a janela que não saiu da tela cheia a tempo.
-   */
-  compacta(ligar: boolean): Promise<boolean>;
-  /** O alfinete do modo compacto: solta (`false`) ou prende (`true`) o "sempre por cima". */
-  naFrente(sempre: boolean): Promise<void>;
-  /**
    * O app vai fechar (sair do app ou fechar a janela): o processo principal espera `gravar` (a continuidade,
    * onde a pessoa estava) terminar, por no máximo 1 s, antes de fechar. Devolve a função que para de ouvir.
    */
@@ -289,8 +260,6 @@ export const CANAIS = {
   // Composição: os canais do módulo `revisao-ppc`.
   escolherDocx: "simplifica:escolher-docx",
   soltarDocx: "simplifica:soltar-docx",
-  abrirDocumento: "simplifica:abrir-documento",
-  mostrarNaPasta: "simplifica:mostrar-na-pasta",
   reiniciarServidor: "simplifica:reiniciar-servidor",
   registrarErro: "simplifica:registrar-erro",
   escolherAnexo: "simplifica:escolher-anexo",
@@ -308,8 +277,6 @@ export const CANAIS = {
   selo: "simplifica:selo",
   /** Do processo principal para a janela: o clique num aviso do sistema pede esta rota. */
   abrirRota: "simplifica:abrir-rota",
-  janelaCompacta: "simplifica:janela-compacta",
-  janelaNaFrente: "simplifica:janela-na-frente",
   abrirJanela: "simplifica:abrir-janela",
   /** Do processo principal para a janela: o app vai fechar; a janela grava e responde em `prontoParaSair`. */
   antesDeSair: "simplifica:antes-de-sair",

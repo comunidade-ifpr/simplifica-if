@@ -2,8 +2,8 @@
  * As conversas ao lado da revisão (`docs/plans/multitarefa.md`, "Conversa ao lado", decisão 12): o pedido que
  * a revisão leva ao painel do app. As fichas da revisão, já incluídas e removíveis: o PPC inteiro (o Markdown
  * que o servidor grava na pasta da conversa no envio, só se a ficha ficou) e a pendência em foco (o texto
- * dela e o trecho do PPC, com o texto do critério dela: o que confere e o que conta como atendido); a oferta
- * "Anexar o .docx". A IA é a da revisão (senão, a última usada).
+ * dela e as evidências no PPC, com o texto do critério dela: o que confere e o que conta como atendido). A
+ * IA é a da revisão (senão, a última usada).
  *
  * Várias conversas por revisão, cada uma com a sua pasta e a sua origem no painel (só dado; o painel junta
  * os pedidos de uma mesma origem):
@@ -17,11 +17,11 @@
  *
  * `origensDaRevisao` é o que o módulo faz com essas origens (a composição o põe no contexto do app): antes de
  * cada mensagem, `revisaoPpc.conversarSobre` com a conversa do painel (se já há), a pendência da origem (e o
- * tema dela, se ela já saiu da lista) e o que as fichas que ficaram pedem (o PPC, o `.docx` e a pendência
- * cuja ficha ficou, que guia a instrução de leitura); depois do envio, a lista relida se ela ainda não tem a
- * conversa ou o título dela; e o aviso de que a leitura com IA em andamento desta revisão gasta a mesma
- * assinatura, que muda com o `ControleRevisao`. As fichas do PPC e do `.docx` têm chaves sem o id da lista
- * (`FICHA_PPC`, `FICHA_DOCX`): "Qual é o curso?" troca o id e a origem, e a ficha continua pedindo o PPC.
+ * tema dela, se ela já saiu da lista) e o que as fichas que ficaram pedem (o PPC e a pendência cuja ficha
+ * ficou, que guia a instrução de leitura); depois do envio, a lista relida se ela ainda não tem a conversa
+ * ou o título dela; e o aviso de que a leitura com IA em andamento desta revisão gasta a mesma assinatura,
+ * que muda com o `ControleRevisao`. A ficha do PPC tem chave sem o id da lista (`FICHA_PPC`): "Qual é o
+ * curso?" troca o id e a origem, e a ficha continua pedindo o PPC.
  *
  * O link `ifpr://revisao-ppc/<lista>/…` (o PPC ou um critério no Ler) não é da base: `pedidoDoLinkDaRevisao`
  * o troca pelas fichas da revisão (a composição o liga ao contexto do app).
@@ -109,17 +109,30 @@ export function carregarCriterio(api: Api, lista: string, id: string): Promise<s
 }
 
 /**
- * A pendência como vai à IA: o problema, o que falta, o que fazer, o trecho do PPC e o critério (o texto
- * dele, quando lido; senão, o título).
+ * A pendência como vai à IA: o problema, o que falta, o que fazer, as evidências no PPC (ou a seção alvo) e o
+ * critério (o texto dele, quando lido; senão, o título).
  */
 export function textoDaPendencia(p: PendenciaRevisao, criterio?: string): string {
+  const linhasEvidencias: string[] = [];
+  if (p.evidencias.length === 1) {
+    const ev = p.evidencias[0]!;
+    if (ev.secao !== null) linhasEvidencias.push(`Seção do PPC: ${ev.secao}`);
+    linhasEvidencias.push(ev.papel ? `Trecho do PPC (${ev.papel}): “${ev.trecho}”` : `Trecho do PPC: “${ev.trecho}”`);
+  } else if (p.evidencias.length > 1) {
+    linhasEvidencias.push("Pontos comparados no PPC:");
+    for (const ev of p.evidencias) {
+      const rotulo = [ev.papel, ev.secao].filter(Boolean).join(" · ");
+      linhasEvidencias.push(rotulo ? `- ${rotulo}: “${ev.trecho}”` : `- “${ev.trecho}”`);
+    }
+  } else if (p.secaoAlvo !== null) {
+    linhasEvidencias.push(`Seção do PPC: ${p.secaoAlvo}`);
+  }
   return [
     p.titulo,
     p.explicacao ?? "",
     p.faltas.length === 0 ? "" : `Falta: ${p.faltas.join("; ")}.`,
     p.oQueFazer === "" ? "" : `O que fazer: ${p.oQueFazer}`,
-    p.secao === null ? "" : `Seção do PPC: ${p.secao}`,
-    p.trecho === null ? "" : `Trecho do PPC: “${p.trecho}”`,
+    ...linhasEvidencias,
     criterio === undefined ? `Critério da revisão: ${p.tituloFicha}` : `\n${criterio}`,
   ]
     .filter(Boolean)
@@ -127,11 +140,10 @@ export function textoDaPendencia(p: PendenciaRevisao, criterio?: string): string
 }
 
 /**
- * A chave da ficha do PPC e da oferta do `.docx` na caixa: sem o id da lista, que "Qual é o curso?" troca (a
- * caixa é de uma revisão só, a da origem; a ficha que volta do pedido seguinte toma o lugar da de antes).
+ * A chave da ficha do PPC na caixa: sem o id da lista, que "Qual é o curso?" troca (a caixa é de uma revisão
+ * só, a da origem; a ficha que volta do pedido seguinte toma o lugar da de antes).
  */
 export const FICHA_PPC = "revisao-ppc:ppc";
-export const FICHA_DOCX = "revisao-ppc:docx";
 
 /** O grupo dos pedidos da revisão `lista` (o começo da chave de toda origem dela). */
 export const grupoDaRevisao = (lista: string) => `revisao-ppc:${lista}`;
@@ -213,15 +225,6 @@ export function pedidoDaRevisao(apoio: ApoioConversa, chave: string | null): Ped
     detalhe:
       "O texto inteiro do PPC, em Markdown, na pasta da conversa, com o pedido de lê-lo inteiro antes de responder (começando pela seção da pendência, se ela vai junto).",
   };
-  const arquivoDocx = lista.arquivoAcompanhado ?? lista.arquivoOriginal;
-  const docx: FichaRascunho = {
-    chave: FICHA_DOCX,
-    rotulo: nomeDoArquivo(arquivoDocx),
-    tipo: "arquivo",
-    tirar: "Tirar o .docx do contexto",
-    detalhe: "Uma cópia do .docx, na pasta da conversa.",
-    oferta: "Anexar o .docx",
-  };
   const viva = chave === null ? undefined : lista.pendencias.find((v) => v.chave === chave);
   const criterio = viva === undefined ? undefined : lidosDa(apoio.api).textos.get(viva.pendencia.ficha);
   const vivas = conversasVivas(lista, apoio.conversas);
@@ -248,7 +251,6 @@ export function pedidoDaRevisao(apoio: ApoioConversa, chave: string | null): Ped
   return {
     ...(ligada === undefined ? {} : { conversa: ligada }),
     fichas: pendencia === undefined ? [ppc] : [ppc, pendencia],
-    ofertas: [docx],
     origem: { chave: origem, ...(lista.provider === null ? {} : { ia: lista.provider }) },
     grupo: grupoDaRevisao(lista.id),
   };
@@ -291,7 +293,6 @@ export function origensDaRevisao(apoio: ApoioConversa): OrigensConversa {
       if (daRevisao === undefined) return undefined;
       const { lista, pendencia: daOrigem } = daRevisao;
       const ppc = fichas.find((f) => f.chave === FICHA_PPC);
-      const docx = fichas.find((f) => f.chave === FICHA_DOCX);
       // A pendência cuja ficha ficou (a última que entrou): a instrução de leitura começa pela seção dela.
       const pendencia = fichas.findLast((f) => f.chave.startsWith("pendencia:"))?.chave.slice("pendencia:".length);
       // O tema da pasta, se a pendência da origem já saiu da lista do servidor (o salvamento lhe deu outro
@@ -316,7 +317,6 @@ export function origensDaRevisao(apoio: ApoioConversa): OrigensConversa {
             ...(ia.modelo === undefined ? {} : { modelo: ia.modelo }),
             ...(ia.esforco === undefined ? {} : { esforco: ia.esforco }),
             ppc: ppc !== undefined,
-            docx: docx !== undefined,
           }),
         );
         // A pendência cujo critério não chegou antes: o texto dela, com o do critério, da lista desta conversa
@@ -355,7 +355,6 @@ export function origensDaRevisao(apoio: ApoioConversa): OrigensConversa {
                     texto: r.ppc.instrucao,
                   },
                 ];
-          if (f === docx) return r.docx === null ? [] : [{ _tag: "arquivo", rotulo: f.rotulo, arquivo: r.docx }];
           const completa = completas.get(f) ?? f.ficha;
           return completa === undefined ? [] : [completa];
         });
@@ -390,15 +389,16 @@ export function origensDaRevisao(apoio: ApoioConversa): OrigensConversa {
 }
 
 /**
- * O link do PPC em revisão (`ifpr://revisao-ppc/<lista>/…#p-<chave>`) vira o pedido da revisão aberta, com
- * a pendência do fragmento; o de um critério (`…/criterio/<ID>`), o pedido da revisão sem pendência.
+ * O link do PPC em revisão (`ifpr://revisao-ppc/<lista>/…#p-<chave>` ou `#p-<chave>~<i>`) vira o pedido da
+ * revisão aberta, com a pendência do fragmento; o de um critério (`…/criterio/<ID>`), o pedido da revisão sem
+ * pendência.
  */
 export function pedidoDoLinkDaRevisao(apoio: ApoioConversa, link: string): PedidoConversa | undefined {
   const m = /^ifpr:\/\/revisao-ppc\/([^/#]+)\/[^#]*(?:#p-(.+))?$/.exec(link);
   if (m === null) return undefined;
   // O PPC de outra revisão (não a aberta) não tem o que levar: a IA não o lê.
   if (apoio.revisao.obter().lista?.id !== m[1]) return {};
-  return pedidoDaRevisao(apoio, m[2] ?? null);
+  return pedidoDaRevisao(apoio, m[2]?.replace(/~\d+$/, "") ?? null);
 }
 
 /** O link do PPC da revisão `lista` no Ler. */

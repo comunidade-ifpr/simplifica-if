@@ -125,15 +125,19 @@ export function inserirExplorar(caminho: string): void {
     const arquivoFicha = "base-conhecimento/revisao-ppc/fichas/ct-curr-12.json";
     const ficha = JSON.parse(
       NodeFS.readFileSync(NodePath.resolve(import.meta.dirname, "../../..", arquivoFicha), "utf8"),
-    ) as Record<string, string | null>;
+    ) as Record<string, unknown>;
+    const tipoEscopo =
+      typeof ficha.escopo === "object" && ficha.escopo !== null && "tipo" in ficha.escopo
+        ? String((ficha.escopo as { tipo: unknown }).tipo)
+        : null;
     inserir("revisao_ppc_fichas", {
-      id: ficha.id!,
-      titulo: ficha.titulo!,
-      dominio: ficha.dominio ?? null,
-      criticidade: ficha.criticidade ?? null,
-      tipo_escopo: ficha.tipo_escopo ?? null,
-      pergunta: ficha.pergunta ?? null,
-      rubrica: ficha.rubrica ?? null,
+      id: String(ficha.id),
+      titulo: String(ficha.titulo),
+      dominio: typeof ficha.dominio === "string" ? ficha.dominio : null,
+      criticidade: typeof ficha.criticidade === "string" ? ficha.criticidade : null,
+      tipo_escopo: tipoEscopo,
+      pergunta: typeof ficha.pergunta === "string" ? ficha.pergunta : null,
+      rubrica: typeof ficha.rubrica === "string" ? ficha.rubrica : null,
       path: arquivoFicha,
       dados_json: JSON.stringify(ficha),
       arquivo_json: JSON.stringify(ficha),

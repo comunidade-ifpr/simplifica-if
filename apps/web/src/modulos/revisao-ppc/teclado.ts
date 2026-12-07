@@ -1,7 +1,7 @@
 /**
- * O teclado na lista de pendências, igual na tela inteira (`Leitura.tsx`) e na coluna compacta
- * (`VistaCompacta.tsx`): ↑ e ↓ andam entre os cabeçalhos das linhas, e F marca a linha em foco como feita
- * (ou desfaz). Nada nos campos de texto. A dica (`DICA_TECLADO`) anuncia as teclas ao leitor de tela.
+ * O teclado na lista de pendências (`Leitura.tsx`): ↑ e ↓ andam entre os cabeçalhos das linhas, e F marca a
+ * linha em foco como feita (ou desfaz). Nada nos campos de texto. A dica (`DICA_TECLADO`) anuncia as teclas
+ * ao leitor de tela.
  */
 import type { ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import type { KeyboardEvent } from "react";

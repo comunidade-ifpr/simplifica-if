@@ -4,12 +4,17 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "tematico",
+    "modo": "ia",
     "justificativa": "Julgamento da IA: aplicabilidade em código (PFI/TCC na matriz); caracterização é julgamento."
   },
-  "topicos_tematicos": [
-    "aproveitamento_certificacao_tfc"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "trabalho_conclusao",
+      "estagio_praticas"
+    ],
+    "tema_ui": "estagio_tfc"
+  },
   "ancoras_semanticas": [
     "Projeto final, TCC/TFC ou componente equivalente disciplinado quando previsto",
     "Aproveitamento, certificação intermediária e trabalho final",

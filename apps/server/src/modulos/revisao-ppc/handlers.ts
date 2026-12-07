@@ -50,15 +50,8 @@ export const layer = GrupoRevisaoPpc.toLayer(
         traduzir("revisaoPpc.revisarDeNovo", viva.revisarDeNovo(lista, chave, arquivo, provider)),
       "revisaoPpc.revisarArquivoNovo": ({ lista, arquivo }) =>
         traduzir("revisaoPpc.revisarArquivoNovo", aoLado.revisarArquivoNovo(lista, arquivo)),
-      "revisaoPpc.gerarCopia": ({ lista }) => traduzir("revisaoPpc.gerarCopia", viva.gerarCopia(lista)),
       "revisaoPpc.documento": ({ lista }) => traduzir("revisaoPpc.documento", viva.documento(lista)),
       "revisaoPpc.criterio": ({ lista, id }) => traduzir("revisaoPpc.criterio", criterios.ficha(lista, id)),
-      "revisaoPpc.acompanhar": ({ lista, arquivo }) =>
-        traduzir("revisaoPpc.acompanhar", viva.acompanhar(lista, arquivo)),
-      "revisaoPpc.acompanharLista": ({ lista }) =>
-        traduzirStream("revisaoPpc.acompanharLista", aoLado.acompanharLista(lista)),
-      "revisaoPpc.conferirAcompanhado": ({ lista }) =>
-        traduzir("revisaoPpc.conferirAcompanhado", aoLado.conferirAcompanhado(lista)),
       "revisaoPpc.conversarSobre": (entrada) => traduzir("revisaoPpc.conversarSobre", aoLado.conversarSobre(entrada)),
     });
   }),

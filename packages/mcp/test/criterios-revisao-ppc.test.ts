@@ -29,7 +29,8 @@ const FICHA = {
   titulo: "Acompanhamento de egressos",
   dominio: "gestao",
   criticidade: "obrigatorio",
-  execucao: { modo: "focal", justificativa: "Busca semântica do trecho de egressos." },
+  execucao: { modo: "ia", justificativa: "Análise pela IA sobre acompanhamento de egressos." },
+  escopo: { tipo: "local", secoes: ["acompanhamento_egresso"], tema_ui: "metodologias_avaliacao" },
   pergunta: "O PPC descreve o acompanhamento de egressos?",
   rubrica: "Conferir a metodologia e o cronograma do acompanhamento.",
   atende: "Metodologia e cronograma do acompanhamento.",
@@ -79,7 +80,12 @@ describe("criterios_revisao_ppc", () => {
       expect(resposta.dados.filtro).toEqual({ campo: "id", valor: "ct-teste-01" });
       expect(c!.id).toBe("CT-TESTE-01");
       expect(c!.topicos).toEqual(["egressos"]);
-      expect(c!.execucao).toEqual({ modo: "focal", justificativa: "Busca semântica do trecho de egressos." });
+      expect(c!.execucao).toEqual({ modo: "ia", justificativa: "Análise pela IA sobre acompanhamento de egressos." });
+      expect(c!.escopo).toEqual({
+        tipo: "local",
+        secoes: ["acompanhamento_egresso"],
+        tema_ui: "metodologias_avaliacao",
+      });
       expect(c!.campos.map((campo) => campo.campo)).toEqual([
         "pergunta",
         "rubrica",
@@ -94,7 +100,7 @@ describe("criterios_revisao_ppc", () => {
         "A conferir",
         "Não atendido",
       ]);
-      expect(c!.campos[0]!.fonte).toEqual({ path: PATH, linha_inicio: 10, linha_fim: 10 });
+      expect(c!.campos[0]!.fonte).toEqual({ path: PATH, linha_inicio: 17, linha_fim: 17 });
       expect(c!.referencias).toEqual([
         {
           ref: "br/cne-cp/res/2026/2",
@@ -111,8 +117,9 @@ describe("criterios_revisao_ppc", () => {
       expect(texto).toContain("não fonte normativa");
       expect(texto).toContain("**O que confere:** O PPC descreve o acompanhamento de egressos?");
       expect(texto).toContain(
-        "**Como o app confere:** Focal — O app localiza os trechos relevantes no PPC e a IA confirma o que eles dizem",
+        "**Como o app confere:** IA — A IA analisa as seções do escopo do critério e o app confere os trechos e as normas citadas",
       );
+      expect(texto).toContain("escopo local (seções: `acompanhamento_egresso`)");
       expect(texto).toContain(
         "- [Resolução CNE/CP nº 2/2026, art. 28, XVIII](ifpr://norma/br/cne-cp/res/2026/2#art28-xviii) (fundamento; ainda-nao-vigente)",
       );

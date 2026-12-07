@@ -4,12 +4,21 @@
   "dominio": "curriculo",
   "criticidade": "obrigatorio",
   "execucao": {
-    "modo": "focal",
+    "modo": "ia",
     "justificativa": "Código localiza e extrai, IA confirma: termos de educação política e cidadania nas ementas (integrado)."
   },
-  "topicos_tematicos": [
-    "temas_transversais_cidadania"
-  ],
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv",
+      "indice_ementario"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
   "ancoras_semanticas": [
     "Educação política e direitos da cidadania no currículo",
     "Temas transversais e formação cidadã no currículo",
