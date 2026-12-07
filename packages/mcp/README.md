@@ -74,8 +74,8 @@ pnpm kb ficha-norma br/cne-cp/res/2021/1 --em 2026-11-01          # vigência, r
 pnpm kb resolver-citacoes "Resolução CNE/CP nº 1/2021, art. 20" "Lei nº 9.394/1996, art. 36"
 pnpm kb buscar-secoes "estágio obrigatório" --nivel médio --tipo estagio_praticas --tipo avaliacao
 pnpm kb listar-cursos --campus curitiba --todas-as-paginas
-pnpm kb pacote-revisao-ppc CT-CURR-12 --ppc curitiba/tecnico-em-enfermagem   # ou --arquivo PPC.md (do diretório atual)
-pnpm kb criterios-revisao-ppc --id CT-SUP-17                   # ou --topico estagio, ou --norma br/cne-cp/res/2021/1
+pnpm kb pacote-revisao-ppc progressao-formativa --ppc curitiba/tecnico-em-enfermagem   # ou --arquivo PPC.md (do diretório atual)
+pnpm kb criterios-revisao-ppc --id formacao-pedagogica-docente                   # ou --topico estagio, ou --norma br/cne-cp/res/2021/1
 pnpm kb <comando> --help
 ```
 

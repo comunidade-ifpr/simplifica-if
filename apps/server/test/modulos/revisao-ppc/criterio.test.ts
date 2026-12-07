@@ -31,13 +31,13 @@ import {
 afterAll(limparTemporarios);
 
 /**
- * As fichas de fixture, a do AEE (CT-CURR-22, do código, que o PPC sintético não atende) e a do estágio
- * (CT-CURR-25, que cita o CNCT e um regulamento externo, sem texto na base).
+ * As fichas de fixture, a do AEE (aee-fora-da-matriz, do código, que o PPC sintético não atende) e a do estágio
+ * (estagio-campos-perfil, que cita o CNCT e um regulamento externo, sem texto na base).
  */
 function banco(): string {
   const arquivo = bancoComFichas();
   const db = new NodeSqlite.DatabaseSync(arquivo);
-  for (const id of ["CT-CURR-22", "CT-CURR-25"]) {
+  for (const id of ["aee-fora-da-matriz", "estagio-campos-perfil"]) {
     const texto = NodeFS.readFileSync(NodePath.join(PASTA_FICHAS, `${id.toLowerCase()}.json`), "utf8");
     const json = JSON.parse(texto) as { titulo: string };
     db.prepare(
@@ -66,8 +66,8 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       const lista = yield* rpc["revisaoPpc.lista"]({ lista: resultado.lista });
 
       // Um critério com pendência: o texto da ficha, o modo, as normas e a pendência dele.
-      const aee = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-CURR-22" });
-      const viva = lista.pendencias.find((v) => v.pendencia.ficha === "CT-CURR-22")!;
+      const aee = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "aee-fora-da-matriz" });
+      const viva = lista.pendencias.find((v) => v.pendencia.ficha === "aee-fora-da-matriz")!;
       assert.strictEqual(aee.titulo, "AEE não incorporado como componente curricular da matriz ou do histórico");
       assert.strictEqual(aee.criticidade, "bloqueante");
       assert.strictEqual(aee.modo, "hibrido");
@@ -89,18 +89,21 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
         evidencias: viva.pendencia.evidencias,
         secaoAlvo: viva.pendencia.secaoAlvo,
       });
-      assert.strictEqual(aee.nestePpc.estado, resultado.criterios.find((c) => c.ficha === "CT-CURR-22")!.estado);
+      assert.strictEqual(
+        aee.nestePpc.estado,
+        resultado.criterios.find((c) => c.ficha === "aee-fora-da-matriz")!.estado,
+      );
 
       // As normas da base abrem no Ler, com o título.
       assert.isTrue(aee.normas.every((n) => n.tipo === "norma" && n.link === `ifpr://norma/${n.norma}`));
 
       // A pendência marcada como feita: o "Neste PPC" acompanha.
       yield* rpc["revisaoPpc.marcar"]({ lista: resultado.lista, chave: viva.chave, situacao: "resolvida" });
-      const feita = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-CURR-22" });
+      const feita = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "aee-fora-da-matriz" });
       assert.strictEqual(feita.nestePpc.pendencia?.situacao, "resolvida");
 
       // O CNCT abre no curso da revisão; a referência externa não tem destino no Ler nem vigência.
-      const estagio = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-CURR-25" });
+      const estagio = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "estagio-campos-perfil" });
       const cnct = estagio.normas.find((n) => n.norma === "cnct:catalogo")!;
       const curso = lista.resultado.curso.cnct;
       assert.deepInclude(cnct, {
@@ -113,7 +116,7 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       assert.deepInclude(externo, { tipo: "externo", link: null, vigencia: null });
 
       // A ficha local com dispositivos: um por norma, na ordem da ficha, com a vigência do banco.
-      const s = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-IDENT-02" });
+      const s = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "apresentacao-curso" });
       assert.strictEqual(s.modo, "ia");
       assert.strictEqual(s.escopo, "local");
       assert.isNull(s.subtipoTransversal);
@@ -123,7 +126,10 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       assert.isTrue(s.normas.every((n) => n.dispositivos.every((d) => !d.startsWith("#"))));
 
       // A ficha transversal: expõe escopo transversal, subtipo e rótulos das pontas.
-      const trans = yield* rpc["revisaoPpc.criterio"]({ lista: resultado.lista, id: "CT-TRANS-04" });
+      const trans = yield* rpc["revisaoPpc.criterio"]({
+        lista: resultado.lista,
+        id: "cruzamento-curriculo-docentes-infraestrutura",
+      });
       assert.strictEqual(trans.escopo, "transversal");
       assert.isNotNull(trans.subtipoTransversal);
       assert.isAtLeast(trans.secoes.length, 2);
@@ -142,11 +148,17 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.criterio", (it) => {
       assert.isTrue(ehFalhaRevisaoPpc(semCriterio));
       assert.include(semCriterio.message, "CT-XX-99");
       const semLista = yield* Effect.flip(
-        rpc["revisaoPpc.criterio"]({ lista: "lista-que-nao-existe", id: "CT-CURR-22" }),
+        rpc["revisaoPpc.criterio"]({ lista: "lista-que-nao-existe", id: "aee-fora-da-matriz" }),
       );
       assert.isTrue(ehFalhaRevisaoPpc(semLista));
     }),
   );
 });
 
-const FICHAS_SEM_PENDENCIA = ["CT-CURR-03", "CT-CURR-12", "CT-CURR-19", "CT-TRANS-04", "CT-IDENT-02"];
+const FICHAS_SEM_PENDENCIA = [
+  "distribuicao-fgb-tecnica",
+  "progressao-formativa",
+  "praticas-profissionais",
+  "cruzamento-curriculo-docentes-infraestrutura",
+  "apresentacao-curso",
+];

@@ -26,7 +26,7 @@ const markdown = [
 ].join("\n");
 
 const pendencia = (extra: Partial<PendenciaRevisao>): PendenciaRevisao => ({
-  ficha: "CT-CURR-05",
+  ficha: "ementas-completas",
   tituloFicha: "Ementas completas e auditáveis",
   escopo: "local",
   tema: "Ementário e bibliografias",
@@ -62,7 +62,7 @@ describe("documento revisado", () => {
         {
           chave: "trans",
           pendencia: pendencia({
-            ficha: "CT-TRANS-12",
+            ficha: "cruzamento-carga-horaria",
             tituloFicha: "Fechamento aritmético",
             escopo: "transversal",
             evidencias: [
@@ -155,7 +155,7 @@ describe("documento revisado", () => {
         {
           chave: "parcial",
           pendencia: pendencia({
-            ficha: "CT-TRANS-12",
+            ficha: "cruzamento-carga-horaria",
             tituloFicha: "Fechamento aritmético",
             escopo: "transversal",
             evidencias: [

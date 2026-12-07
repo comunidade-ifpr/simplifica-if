@@ -635,7 +635,7 @@ mark.diferenca {
 
 /*
  * Anotações clicáveis no leitor do PPC em revisão (estilo comentários do Word): filete lateral na cor
- * da gravidade, área inteira clicável e etiqueta inline com o código da ficha (ex.: "CT-IDENT-05").
+ * da gravidade, área inteira clicável e etiqueta inline com o código da ficha (ex.: "concepcao-ept").
  */
 .documento-leitor .anotacao-bloco {
   border-left: 3px solid transparent;

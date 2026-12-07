@@ -108,9 +108,9 @@ const EXPLICACAO =
   "\nRegras de transição: o PPC elaborado antes da vigência pode manter a citação até a próxima revisão.";
 
 const viva: PendenciaViva = {
-  chave: "CT-SUP-12:abc",
+  chave: "referencias-vigencia-atualizada:abc",
   pendencia: {
-    ficha: "CT-SUP-12",
+    ficha: "referencias-vigencia-atualizada",
     tituloFicha: "Referências com vigência normativa atualizada",
     escopo: "local",
     tema: "Base legal e referências",
@@ -138,9 +138,9 @@ const viva: PendenciaViva = {
 };
 
 const vivaTransversal: PendenciaViva = {
-  chave: "CT-TRANS-12:xyz",
+  chave: "cruzamento-carga-horaria:xyz",
   pendencia: {
-    ficha: "CT-TRANS-12",
+    ficha: "cruzamento-carga-horaria",
     tituloFicha: "Fechamento aritmético entre carga horária e matriz",
     escopo: "transversal",
     tema: TITULO_CRUZAMENTOS,
@@ -216,7 +216,7 @@ it("a linha recolhida mostra só o título, em até duas linhas; aberta, a expli
   expect(copiado).toBe(viva.pendencia.evidencias[0]!.trecho);
 
   await page.getByRole("button", { name: "Ver no PPC", exact: true }).click();
-  expect(abertos).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-SUP-12:abc"]);
+  expect(abertos).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-referencias-vigencia-atualizada:abc"]);
 });
 
 it("pendência transversal com múltiplas evidências mostra seções cruzadas, Pontos comparados com âncoras ~0/~1 e sem Sugerir texto único", async () => {
@@ -254,8 +254,8 @@ it("pendência transversal com múltiplas evidências mostra seções cruzadas, 
   await botoesVer.nth(0).click();
   await botoesVer.nth(1).click();
   expect(abertos).toEqual([
-    "ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-12:xyz~0",
-    "ifpr://revisao-ppc/lista-1/20261122#p-CT-TRANS-12:xyz~1",
+    "ifpr://revisao-ppc/lista-1/20261122#p-cruzamento-carga-horaria:xyz~0",
+    "ifpr://revisao-ppc/lista-1/20261122#p-cruzamento-carga-horaria:xyz~1",
   ]);
 });
 
@@ -337,7 +337,7 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
         revogado: false,
       },
       {
-        id: "p-CT-TRANS-12:xyz~0",
+        id: "p-cruzamento-carga-horaria:xyz~0",
         rotulo: "Fechamento aritmético",
         tipo: "pendencia",
         pai: null,
@@ -355,7 +355,7 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
         revogado: false,
       },
       {
-        id: "p-CT-TRANS-12:xyz~1",
+        id: "p-cruzamento-carga-horaria:xyz~1",
         rotulo: "Fechamento aritmético",
         tipo: "pendencia",
         pai: null,
@@ -373,7 +373,7 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
         revogado: false,
       },
       {
-        id: "p-CT-SUP-12:abc",
+        id: "p-referencias-vigencia-atualizada:abc",
         rotulo: "Referências",
         tipo: "pendencia",
         pai: null,
@@ -384,7 +384,7 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
     ],
     marcacoes: [
       {
-        id: "p-CT-TRANS-12:xyz~0",
+        id: "p-cruzamento-carga-horaria:xyz~0",
         chave: vivaTransversal.chave,
         texto: "Carga horária total do curso: 1200 horas.",
         escopo: "transversal",
@@ -393,7 +393,7 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
         total: 2,
       },
       {
-        id: "p-CT-TRANS-12:xyz~1",
+        id: "p-cruzamento-carga-horaria:xyz~1",
         chave: vivaTransversal.chave,
         texto: "Total geral da matriz: 1600 horas.",
         escopo: "transversal",
@@ -402,7 +402,7 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
         total: 2,
       },
       {
-        id: "p-CT-SUP-12:abc",
+        id: "p-referencias-vigencia-atualizada:abc",
         chave: viva.chave,
         texto: "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
         escopo: "local",
@@ -428,19 +428,19 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
   montar(<Leitor caminho="lista-1/v1" fragmento={null} aoAbrirLink={(link) => saltos.push(link)} />, revisao, api);
 
   // Sem transversal aberta nem no fragmento: só a local aparece marcada; barra transversal não aparece.
-  await expect.element(page.getByRole("button", { name: /CT-SUP-12 · Conferir/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /referencias-vigencia-atualizada · Conferir/ })).toBeVisible();
   expect(page.getByRole("region", { name: "Pontos comparados no PPC" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: /CT-TRANS-12 \(1\/2\)/ }).query()).toBeNull();
+  expect(page.getByRole("button", { name: /cruzamento-carga-horaria \(1\/2\)/ }).query()).toBeNull();
 
   // Ao abrir a transversal na lista: acendem as duas pontas com (1/2) e (2/2) e surge a barra de salto.
   revisao.alternarPendencia(vivaTransversal.chave);
   const barra = page.getByRole("region", { name: "Pontos comparados no PPC" });
   await expect.element(barra).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /CT-TRANS-12 \(1\/2\)/ })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /CT-TRANS-12 \(2\/2\)/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /cruzamento-carga-horaria \(1\/2\)/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /cruzamento-carga-horaria \(2\/2\)/ })).toBeVisible();
 
   await barra.getByRole("button", { name: /Ir para ponto 2 de 2/ }).click();
-  expect(saltos).toEqual(["ifpr://revisao-ppc/lista-1/v1#p-CT-TRANS-12:xyz~1"]);
+  expect(saltos).toEqual(["ifpr://revisao-ppc/lista-1/v1#p-cruzamento-carga-horaria:xyz~1"]);
 });
 
 it("o painel de uma ação por pendência explica a ação, sem estimativa de tempo nem de custo", async () => {
@@ -470,10 +470,10 @@ it("o que a IA não recebeu fica numa nota discreta, fora de 'O que falta'", asy
   });
   const naoViu: PendenciaViva = {
     ...viva,
-    chave: "CT-CURR-05:def",
+    chave: "ementas-completas:def",
     pendencia: {
       ...viva.pendencia,
-      ficha: "CT-CURR-05",
+      ficha: "ementas-completas",
       titulo: "Ementas do 2º semestre a conferir",
       explicacao: null,
       faltas: [],
@@ -504,10 +504,10 @@ it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e se
   const links: string[] = [];
   const naSecao: PendenciaViva = {
     ...viva,
-    chave: "CT-CURR-05:ghi",
+    chave: "ementas-completas:ghi",
     pendencia: {
       ...viva.pendencia,
-      ficha: "CT-CURR-05",
+      ficha: "ementas-completas",
       titulo: "As ementas de vários componentes repetem o mesmo texto genérico",
       explicacao: null,
       faltas: [],
@@ -533,7 +533,7 @@ it("a pendência sobre a seção inteira mostra a seção, com 'Ver no PPC' e se
   await expect.element(page.getByRole("button", { name: "Copiar trecho" })).not.toBeInTheDocument();
   expect(document.querySelector("[data-secao-no-ppc]")!.textContent).toContain("5.7 EMENTÁRIO");
   await page.getByRole("button", { name: "Ver no PPC", exact: true }).click();
-  expect(links).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-CT-CURR-05:ghi"]);
+  expect(links).toEqual(["ifpr://revisao-ppc/lista-1/20261122#p-ementas-completas:ghi"]);
 });
 
 const bloco = (

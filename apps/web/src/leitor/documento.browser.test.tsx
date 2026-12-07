@@ -469,8 +469,8 @@ it("destacarAlvo=false: sem grifo amarelo, realça a partir do alvo (mesmo cruza
           id: "1",
           linhaInicio: 6,
           linhaFim: 8,
-          etiqueta: "CT-IDENT-05",
-          rotulo: "CT-IDENT-05 · Corrigir",
+          etiqueta: "concepcao-ept",
+          rotulo: "concepcao-ept · Corrigir",
           tom: "corrigir",
           ativa: true,
         },
@@ -488,10 +488,10 @@ it("destacarAlvo=false: sem grifo amarelo, realça a partir do alvo (mesmo cruza
   expect(conteiner.querySelector(".com-realce")).toBeNull();
   // Etiqueta da ficha presente e ignorada por textosDe.
   const anotado = conteiner.querySelector(".anotacao-bloco")!;
-  expect(anotado.textContent).toContain("CT-IDENT-05");
+  expect(anotado.textContent).toContain("concepcao-ept");
   expect(
     textosDe([anotado])
       .map((n) => n.data)
       .join(" "),
-  ).not.toContain("CT-IDENT-05");
+  ).not.toContain("concepcao-ept");
 });

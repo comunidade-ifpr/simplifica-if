@@ -4,7 +4,7 @@
  *
  *   pnpm kb buscar-norma "Resolução CNE/CP nº 2/2026, art. 28" [--limite 5] [--json]
  *   pnpm kb ficha-norma br/cne-cp/res/2021/1 --em 2026-11-01
- *   pnpm kb pacote-revisao-ppc CT-CURR-12 --arquivo rodada/PPC.md
+ *   pnpm kb pacote-revisao-ppc progressao-formativa --arquivo rodada/PPC.md
  *   pnpm kb compilar [--destino tmp/kb.sqlite]
  *   pnpm kb --help
  *

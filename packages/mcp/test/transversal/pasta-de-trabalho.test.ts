@@ -59,7 +59,7 @@ afterAll(limparTemporarios);
 
 const pacote = (arquivo: string): Chamada => ({
   nome: "pacote_revisao_ppc",
-  args: { tarefa: "CT-CURR-12", arquivo },
+  args: { tarefa: "progressao-formativa", arquivo },
   valida: true,
 });
 

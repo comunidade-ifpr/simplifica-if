@@ -122,7 +122,7 @@ export function inserirExplorar(caminho: string): void {
 
     // a ficha real do repositório, como a compilação a grava: a revisão prévia do servidor de teste lê a
     // tabela `fichas` inteira, e uma ficha incompleta a quebraria
-    const arquivoFicha = "base-conhecimento/revisao-ppc/fichas/ct-curr-12.json";
+    const arquivoFicha = "base-conhecimento/revisao-ppc/fichas/progressao-formativa.json";
     const ficha = JSON.parse(
       NodeFS.readFileSync(NodePath.resolve(import.meta.dirname, "../../..", arquivoFicha), "utf8"),
     ) as Record<string, unknown>;

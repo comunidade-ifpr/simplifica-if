@@ -21,7 +21,7 @@ function fichasValidas(): Array<[string, unknown]> {
   return listarJson(caminhos.fichas).map((arquivo) => [NodePath.relative(caminhos.raiz, arquivo), lerJson(arquivo)]);
 }
 
-const FICHA = lerJson(NodePath.join(caminhos.fichas, "ct-curr-02.json")) as ObjetoJson;
+const FICHA = lerJson(NodePath.join(caminhos.fichas, "carga-horaria-minima.json")) as ObjetoJson;
 const MARCOS = lerJson(caminhos.marcos) as ObjetoJson & { marcos: ObjetoJson[] };
 
 /** Desvio do contrato: descrição, caminhos esperados dos problemas e a mutação. */

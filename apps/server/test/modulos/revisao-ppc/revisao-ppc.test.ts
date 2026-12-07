@@ -129,7 +129,7 @@ layer(camada, { excludeTestServices: true })("revisaoPpc.revisar", (it) => {
       assert.strictEqual(resultado.conferidos, 12);
       assert.strictEqual(resultado.dataBase, "2026-11-13");
       const lista = yield* rpc["revisaoPpc.lista"]({ lista: resultado.lista });
-      const aee = lista.pendencias.find((v) => v.pendencia.ficha === "CT-CURR-22")?.pendencia;
+      const aee = lista.pendencias.find((v) => v.pendencia.ficha === "aee-fora-da-matriz")?.pendencia;
       assert.isDefined(aee);
       assert.isAbove(aee!.evidencias.length, 0);
 

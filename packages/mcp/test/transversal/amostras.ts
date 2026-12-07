@@ -297,18 +297,18 @@ export const AMOSTRAS: { readonly [N in NomeFerramenta]: Amostras } = {
     fixture: "ppcs",
     // só com `ppc`: o `arquivo` depende da pasta de trabalho, e tem a suíte própria (`pasta-de-trabalho.test.ts`)
     validas: [
-      { tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM },
+      { tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM },
       { tarefa: "todas", ppc: `ifpr://ppc/${PPC_ENFERMAGEM}` },
     ],
     reais: [
-      { tarefa: "CT-CURR-12", ppc: PPC_REAL },
+      { tarefa: "progressao-formativa", ppc: PPC_REAL },
       { tarefa: "estagio", ppc: PPC_REAL },
       { tarefa: "todas", ppc: PPC_REAL },
     ],
     invalidas: [
       [{ tarefa: "", ppc: PPC_ENFERMAGEM }, "tarefa: "],
-      [{ tarefa: "CT-CURR-12" }, "informe exatamente um destes: ppc"],
-      [{ tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM, arquivo: "PPC.md" }, "informe exatamente um destes: ppc"],
+      [{ tarefa: "progressao-formativa" }, "informe exatamente um destes: ppc"],
+      [{ tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM, arquivo: "PPC.md" }, "informe exatamente um destes: ppc"],
       [{ tarefa: "CT-XXXX-99", ppc: PPC_ENFERMAGEM }, "tarefa não reconhecida"],
     ],
     teto: fixo(TETO_PACOTE_REVISAO_PPC),
@@ -316,9 +316,9 @@ export const AMOSTRAS: { readonly [N in NomeFerramenta]: Amostras } = {
   },
   criterios_revisao_ppc: {
     fixture: "ppcs",
-    validas: [{ id: "CT-CURR-12" }, { norma: "br/cne-cp/res/2021/1" }, { norma: "br/lei/1996/9394" }],
+    validas: [{ id: "progressao-formativa" }, { norma: "br/cne-cp/res/2021/1" }, { norma: "br/lei/1996/9394" }],
     reais: [
-      { id: "CT-SUP-17" },
+      { id: "formacao-pedagogica-docente" },
       { topico: "estagio" },
       { topico: "matriz_curricular" },
       { norma: NORMA_REAL },
@@ -326,7 +326,7 @@ export const AMOSTRAS: { readonly [N in NomeFerramenta]: Amostras } = {
     ],
     invalidas: [
       [{}, "informe exatamente um destes: id"],
-      [{ id: "CT-CURR-12", norma: "br/cne-cp/res/2021/1" }, "informe exatamente um destes: id"],
+      [{ id: "progressao-formativa", norma: "br/cne-cp/res/2021/1" }, "informe exatamente um destes: id"],
       [{ id: "CT-XXXX-99" }, "critério não encontrado"],
       [{ norma: "não é um ID" }, "norma: "],
     ],

@@ -6,7 +6,7 @@ O kb compila as fichas, os tópicos e os marcos no `kb.sqlite` (`pnpm kb:compila
 
 ## Estrutura
 
-- `fichas/`: um JSON por ficha (`ct-*.json`), com pergunta, rubrica, critérios de resultado (`atende`, `a_conferir`, `nao_atende`), referências normativas, criticidade (`bloqueante`, `obrigatorio`, `recomendado`), estados permitidos (`atende`, `nao_atende`, `a_conferir`, `nao_se_aplica`), `execucao` (`hibrido` ou `ia`) e `escopo` (`local` ou `transversal`).
+- `fichas/`: um JSON por ficha (`<id>.json`, em kebab-case; cruzamentos transversais usam o prefixo `cruzamento-`), com pergunta, rubrica, critérios de resultado (`atende`, `a_conferir`, `nao_atende`), referências normativas, criticidade (`bloqueante`, `obrigatorio`, `recomendado`), estados permitidos (`atende`, `nao_atende`, `a_conferir`, `nao_se_aplica`), `execucao` (`hibrido` ou `ia`) e `escopo` (`local` ou `transversal`).
 - `topicos.json`: a taxonomia dos 12 temas da revisão (os 11 temas locais de `TEMAS_UI_LOCAIS` e `cruzamentos`), com `secoes`, `aliases_titulo` e `termos_busca`. A ligação tópico ↔ ficha no `kb.sqlite` é derivada de `escopo` (`escopo.tema_ui` nas locais e `cruzamentos` nas transversais).
 - `marcos-normativos.json`: os temas normativos (DCN da EPT, DCNEM, EJA, assistência estudantil). Cada um traz a identificação (`id`, `tema`, `linha` com os atos do tema por ID canônico, `aplica_a`, fichas), a regra de transição e a orientação de análise. A norma vigente, as substituídas, as antecessoras e os dispositivos revogados são derivados de `base-conhecimento/relacoes.yaml` na leitura.
 
@@ -29,43 +29,43 @@ O contrato de resposta da IA é conferido em código (`packages/ppc/src/revisao-
 
 ### Coerência entre seções
 
-As fichas transversais (`CT-TRANS-*`) conferem a coerência entre seções. Até 21/11/2026, as antigas validações cruzadas da skill `revisar-ppc` (29 arquivos `VC-*`) faziam esse papel. Elas viraram fichas ou passaram para verificadores:
+As fichas transversais (`cruzamento-*`) conferem a coerência entre seções. Até 21/11/2026, as antigas validações cruzadas da skill `revisar-ppc` (29 arquivos `VC-*`) faziam esse papel. Elas viraram fichas ou passaram para verificadores:
 
-- **Normas citadas no texto e ausentes das referências** (as de identificação, organização curricular e atendimento, inclusive AEE e inclusão): verificador da CT-SUP-09, em código.
+- **Normas citadas no texto e ausentes das referências** (as de identificação, organização curricular e atendimento, inclusive AEE e inclusão): verificador da referencias-vigencia-observavel, em código.
 - **Fichas novas** (as antigas cruzadas de cada uma entre parênteses):
-  - CT-TRANS-09: inclusão e AEE coerentes entre atendimento, currículo e avaliação (05×07, 07×05, 07×06);
-  - CT-TRANS-10: profissional de educação especial e acessibilidade da infraestrutura (05×08 do AEE, 07×09);
-  - CT-TRANS-11: estágio consistente em todo o PPC (05-14);
-  - CT-TRANS-12: fechamento aritmético entre horário, dias letivos e carga horária (05-16).
+  - cruzamento-inclusao-aee-curriculo-avaliacao: inclusão e AEE coerentes entre atendimento, currículo e avaliação (05×07, 07×05, 07×06);
+  - cruzamento-aee-docente-infraestrutura: profissional de educação especial e acessibilidade da infraestrutura (05×08 do AEE, 07×09);
+  - cruzamento-estagio: estágio consistente em todo o PPC (05-14);
+  - cruzamento-carga-horaria: fechamento aritmético entre horário, dias letivos e carga horária (05-16).
 - **Rubricas que absorveram as antigas cruzadas:**
-  - CT-TRANS-01: objetivos, competências e componentes, nos dois sentidos;
-  - CT-TRANS-02: metodologias, avaliação e instrumentos coerentes com a concepção;
-  - CT-TRANS-04: docentes e laboratórios para as competências e os componentes;
-  - CT-TRANS-08: a matriz pedagogicamente explicitada.
+  - cruzamento-objetivos-perfil-matriz: objetivos, competências e componentes, nos dois sentidos;
+  - cruzamento-concepcao-metodologias-avaliacao: metodologias, avaliação e instrumentos coerentes com a concepção;
+  - cruzamento-curriculo-docentes-infraestrutura: docentes e laboratórios para as competências e os componentes;
+  - cruzamento-concepcao-perfil-matriz: a matriz pedagogicamente explicitada.
 - **Já cobertas por outras fichas:**
-  - denominação × CNCT: CT-IDENT-01;
-  - carga horária da apresentação × matriz: CT-TRANS-12;
-  - base legal entre seções: CT-IDENT-08, CT-SUP-09 e CT-SUP-12;
-  - bibliografias do ementário: CT-CURR-06;
-  - AEE fora da matriz: CT-CURR-22;
-  - estágio × perfil: CT-CURR-25;
-  - egressos: CT-IDENT-18;
-  - habilitação docente por componente: CT-SUP-15.
+  - denominação × CNCT: denominacao-cnct;
+  - carga horária da apresentação × matriz: cruzamento-carga-horaria;
+  - base legal entre seções: base-legal-identidade, referencias-vigencia-observavel e referencias-vigencia-atualizada;
+  - bibliografias do ementário: bibliografia-ementario;
+  - AEE fora da matriz: aee-fora-da-matriz;
+  - estágio × perfil: estagio-campos-perfil;
+  - egressos: acompanhamento-egressos;
+  - habilitação docente por componente: habilitacao-docente.
 
 ### Um fato, uma ficha
 
-Cada problema do PPC tem uma ficha responsável. Quando duas fichas olham para o mesmo dado, a rubrica de uma diz o que não avaliar e qual ficha o avalia ("não avaliar aqui… (CT-…)"), para a pessoa não receber o mesmo ponto duas vezes. A revisão de 26/11/2026 achou estas sobreposições depois de uma leitura completa com IA:
+Cada problema do PPC tem uma ficha responsável. Quando duas fichas olham para o mesmo dado, a rubrica de uma diz o que não avaliar e qual ficha o avalia ("não avaliar aqui… (<id>)"), para a pessoa não receber o mesmo ponto duas vezes. A revisão de 26/11/2026 achou estas sobreposições depois de uma leitura completa com IA:
 
-- **Carga horária total:** a divergência entre os totais declarados nas seções é da CT-TRANS-12; a CT-CURR-02 confere só o total contra o mínimo (o verificador deixou de apontar outro total no texto), e a CT-IDENT-02, só a presença do total.
-- **Estágio:** a CT-TRANS-11 não avalia a carga horária total do curso.
-- **Registro profissional:** a CT-IDENT-19 avalia a seção; a legislação profissional entre as citações é da CT-SUP-21, em código.
-- **Infraestrutura:** a comparação item a item com o mínimo do CNCT é da CT-SUP-22; a CT-SUP-07 fica com os componentes práticos e o ambiente virtual.
-- **Inclusão e AEE:** o AEE em si (público, procedimentos, distinção entre AEE, adaptação e flexibilização) é da CT-SUP-19, e o AEE na matriz, da CT-CURR-22; a CT-CURR-09 fica com a adaptação e a flexibilização no currículo, e a CT-SUP-04, com a inclusão e a acessibilidade na política de atendimento.
-- **Concepção × matriz:** a CT-TRANS-08 avalia a mediação da concepção e dos princípios; a cobertura entre objetivos, perfil e componentes é da CT-TRANS-01, e a integração entre formação geral e técnica, da CT-CURR-19.
-- **Governança:** a coordenação é da CT-SUP-23; a CT-SUP-06 fica com o colegiado e as demais instâncias.
-- **Ementário e bibliografias:** a CT-CURR-05 avalia as ementas; a CT-CURR-06, a quantidade e a forma (ABNT) das referências de cada componente e a referência claramente alheia a ele; a CT-SUP-13 confere a forma da seção final de referências do PPC.
+- **Carga horária total:** a divergência entre os totais declarados nas seções é da cruzamento-carga-horaria; a carga-horaria-minima confere só o total contra o mínimo (o verificador deixou de apontar outro total no texto), e a apresentacao-curso, só a presença do total.
+- **Estágio:** a cruzamento-estagio não avalia a carga horária total do curso.
+- **Registro profissional:** a registro-profissional avalia a seção; a legislação profissional entre as citações é da legislacao-profissional-cnct, em código.
+- **Infraestrutura:** a comparação item a item com o mínimo do CNCT é da infraestrutura-minima-cnct; a infraestrutura-componentes fica com os componentes práticos e o ambiente virtual.
+- **Inclusão e AEE:** o AEE em si (público, procedimentos, distinção entre AEE, adaptação e flexibilização) é da aee-procedimentos, e o AEE na matriz, da aee-fora-da-matriz; a flexibilizacao-curricular fica com a adaptação e a flexibilização no currículo, e a inclusao-atendimento, com a inclusão e a acessibilidade na política de atendimento.
+- **Concepção × matriz:** a cruzamento-concepcao-perfil-matriz avalia a mediação da concepção e dos princípios; a cobertura entre objetivos, perfil e componentes é da cruzamento-objetivos-perfil-matriz, e a integração entre formação geral e técnica, da praticas-profissionais.
+- **Governança:** a coordenação é da coordenacao-curso; a governanca-curso fica com o colegiado e as demais instâncias.
+- **Ementário e bibliografias:** a ementas-completas avalia as ementas; a bibliografia-ementario, a quantidade e a forma (ABNT) das referências de cada componente e a referência claramente alheia a ele; a referencias-abnt confere a forma da seção final de referências do PPC.
 
-Saíram as fichas repetidas e as de síntese, que viravam pendências que a pessoa não tinha como corrigir: CT-CURR-04 (coberta pela CT-TRANS-01), CT-CURR-07 (pela CT-CURR-12), CT-IDENT-07 (pelas CT-IDENT-10, 11 e 12), CT-SUP-05 (pela CT-SUP-15), CT-TRANS-05 e CT-TRANS-06 (cartões de síntese, não critérios) e CT-TRANS-03 (ementas × bibliografias: a afinidade entre cada título e a ementa é mérito que quase sempre ficava a conferir; os casos claros, componente sem bibliografia ou referência alheia a ele, são da CT-CURR-06). Um ID que saiu não volta a ser usado.
+Saíram as fichas repetidas e as de síntese, que viravam pendências que a pessoa não tinha como corrigir: CT-CURR-04 (coberta pela cruzamento-objetivos-perfil-matriz), CT-CURR-07 (pela progressao-formativa), CT-IDENT-07 (pelas competencias-egresso, campos-atuacao-egresso e perfil-egresso-clareza), CT-SUP-05 (pela habilitacao-docente), CT-TRANS-05 e CT-TRANS-06 (cartões de síntese, não critérios) e CT-TRANS-03 (ementas × bibliografias: a afinidade entre cada título e a ementa é mérito que quase sempre ficava a conferir; os casos claros, componente sem bibliografia ou referência alheia a ele, são da bibliografia-ementario). Um ID que saiu não volta a ser usado.
 
 ## Tópicos e escopos das fichas
 

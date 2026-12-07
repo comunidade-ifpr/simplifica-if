@@ -1,7 +1,7 @@
 /**
  * A ficha do critério no Chromium (`docs/plans/tarefas.md`, "Os critérios são da tarefa, não da base"),
  * com o app inteiro conectado ao `apps/server` de verdade (o servidor de teste tem a ficha do AEE,
- * CT-CURR-22): aberta no painel pelo código da pendência, pela marca da régua (também a de um critério sem
+ * aee-fora-da-matriz): aberta no painel pelo código da pendência, pela marca da régua (também a de um critério sem
  * pendência) e pelo "Detalhes"; o "Neste PPC" com "Ir à pendência"; as normas com o selo de vigência; e
  * a revisão apagada, que tira os links de critério dela do painel. O "Neste PPC" acompanha a pendência
  * marcada como feita, e "Ir à pendência" vale de outra tela e sem a revisão aberta.
@@ -22,7 +22,7 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   await linha.click();
 
   // O código da pendência abre a ficha no painel; a revisão fica na tela.
-  await page.getByRole("button", { name: "CT-CURR-22 · O que este critério confere" }).click();
+  await page.getByRole("button", { name: "aee-fora-da-matriz · O que este critério confere" }).click();
   const painel = painelAoLado();
   const ficha = painel.getByRole("article", { name: "Critério da revisão" });
   await expect
@@ -43,7 +43,9 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   // As normas do "Por que" são da base: abrem no Ler.
   const porQue = ficha.getByRole("region", { name: "Por que" });
   await expect.element(porQue.getByRole("button", { name: /^Nota/ })).toBeVisible();
-  expect(app.contexto.painel.obter().historico.links).toContain(`ifpr://revisao-ppc/${lista}/criterio/CT-CURR-22`);
+  expect(app.contexto.painel.obter().historico.links).toContain(
+    `ifpr://revisao-ppc/${lista}/criterio/aee-fora-da-matriz`,
+  );
   expect(page.getByRole("heading", { name: "Revisar um PPC" }).element()).toBeTruthy();
   semIngles();
 
@@ -52,11 +54,11 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
   await expect.element(linha).toHaveAttribute("aria-expanded", "true");
   await expect.element(linha).toHaveFocus();
 
-  // A marca da régua abre a ficha também do critério sem pendência (o servidor de teste tem a CT-CURR-12).
+  // A marca da régua abre a ficha também do critério sem pendência (o servidor de teste tem a progressao-formativa).
   const regua = page.getByRole("group", { name: /^Régua de critérios\./ });
-  await regua.getByRole("button", { name: /^CT-CURR-12 · .*: ainda não lido\. Ver o critério$/ }).click();
+  await regua.getByRole("button", { name: /^progressao-formativa · .*: ainda não lido\. Ver o critério$/ }).click();
   await expect
-    .element(painel.getByRole("article", { name: "Critério da revisão" }).getByText(/^CT-CURR-12$/))
+    .element(painel.getByRole("article", { name: "Critério da revisão" }).getByText(/^progressao-formativa$/))
     .toBeVisible();
   await expect.element(painel.getByRole("region", { name: "Neste PPC" }).getByText("Ainda não lido")).toBeVisible();
   await expect.element(painel.getByRole("button", { name: "Ir à pendência" })).not.toBeInTheDocument();
@@ -70,7 +72,7 @@ it("a ficha do critério: pela pendência, pela régua e pelo Detalhes; Ir à pe
     .getByRole("button", { name: "AEE não incorporado como componente curricular da matriz ou do histórico" })
     .click();
   await expect
-    .element(painel.getByRole("article", { name: "Critério da revisão" }).getByText(/^CT-CURR-22$/))
+    .element(painel.getByRole("article", { name: "Critério da revisão" }).getByText(/^aee-fora-da-matriz$/))
     .toBeVisible();
 
   // A revisão apagada leva junto os links de critério dela.
@@ -95,7 +97,7 @@ it("Neste PPC: a pendência feita; Ir à pendência de outra tela e sem a revis�
   await linha.click();
 
   // Marcada como feita com a ficha aberta, a pendência passa a dizer "Feito" no "Neste PPC".
-  await page.getByRole("button", { name: "CT-CURR-22 · O que este critério confere" }).click();
+  await page.getByRole("button", { name: "aee-fora-da-matriz · O que este critério confere" }).click();
   const neste = painelAoLado().getByRole("region", { name: "Neste PPC" });
   await expect.element(neste.getByText("Para corrigir")).toBeVisible();
   await expect.element(neste.getByText("· Feito")).not.toBeInTheDocument();

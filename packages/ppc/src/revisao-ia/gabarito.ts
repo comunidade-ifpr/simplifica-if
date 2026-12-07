@@ -41,31 +41,33 @@ const FORMATO = p(
 
 /** O gabarito das fichas do modo rápido (as 22 do teste real). */
 export const GABARITO: Readonly<Record<string, readonly Requisito[]>> = {
-  "CT-CURR-23": [
+  "distribuicao-semanal-aulas": [
     p(
       /segunda\W{0,3}(feira\W{0,3})?a\W{0,3}sexta|\b\d{1,2} ?h ?\d{2}\b|horario (de oferta|das aulas)/,
       "horário ou dias das aulas",
     ),
   ],
-  "CT-CURR-27": [FORMATO],
-  "CT-IDENT-02": [FORMA, p(/carga\W{0,2}horaria total/, "carga horária total")],
-  "CT-IDENT-09": [FORMA, FORMATO],
-  "CT-IDENT-16": [
+  "carga-nao-presencial": [FORMATO],
+  "apresentacao-curso": [FORMA, p(/carga\W{0,2}horaria total/, "carga horária total")],
+  "modalidade-narrativa": [FORMA, FORMATO],
+  "forma-ingresso-acesso": [
     p(/processo seletivo|formas? de (ingresso|acesso)|requisitos? (e formas )?de acesso/, "forma de ingresso"),
   ],
-  "CT-IDENT-17": [p(/reserva de vagas|cotas|12\.?711|acoes afirmativas/, "reserva de vagas")],
-  "CT-CURR-01": [MATRIZ],
-  "CT-CURR-03": [MATRIZ],
-  "CT-CURR-10": [p(/representacao grafica/, 'representação gráfica (a seção; "fluxograma" aparece em ementas)')],
-  "CT-CURR-12": [MATRIZ],
-  "CT-CURR-19": [p(/pratica(s)? profissiona|estagio/, "prática profissional ou estágio")],
-  "CT-CURR-05": [EMENTARIO, EMENTARIO_COMPLETO],
-  "CT-CURR-06": [EMENTARIO, EMENTARIO_COMPLETO],
-  "CT-SUP-13": [secao("referencias")],
-  "CT-TRANS-01": [secao("objetivos"), secao("perfil_egresso"), MATRIZ],
-  "CT-TRANS-02": [secao("concepcao_pedagogica", "metodologias"), secao("avaliacao")],
-  "CT-TRANS-04": [secao("corpo_docente"), secao("infraestrutura"), MATRIZ],
-  "CT-TRANS-07": [
+  "politica-cotas": [p(/reserva de vagas|cotas|12\.?711|acoes afirmativas/, "reserva de vagas")],
+  "matriz-estruturada": [MATRIZ],
+  "distribuicao-fgb-tecnica": [MATRIZ],
+  "representacao-grafica-matriz": [
+    p(/representacao grafica/, 'representação gráfica (a seção; "fluxograma" aparece em ementas)'),
+  ],
+  "progressao-formativa": [MATRIZ],
+  "praticas-profissionais": [p(/pratica(s)? profissiona|estagio/, "prática profissional ou estágio")],
+  "ementas-completas": [EMENTARIO, EMENTARIO_COMPLETO],
+  "bibliografia-ementario": [EMENTARIO, EMENTARIO_COMPLETO],
+  "referencias-abnt": [secao("referencias")],
+  "cruzamento-objetivos-perfil-matriz": [secao("objetivos"), secao("perfil_egresso"), MATRIZ],
+  "cruzamento-concepcao-metodologias-avaliacao": [secao("concepcao_pedagogica", "metodologias"), secao("avaliacao")],
+  "cruzamento-curriculo-docentes-infraestrutura": [secao("corpo_docente"), secao("infraestrutura"), MATRIZ],
+  "cruzamento-vagas-infraestrutura": [
     p(/\b\d{1,3} vagas|vagas\W{0,25}\d{1,3}\b/, "número de vagas"),
     p(/laboratorio|infraestrutura|sala/, "infraestrutura"),
   ],

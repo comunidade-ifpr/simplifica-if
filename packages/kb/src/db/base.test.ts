@@ -274,8 +274,8 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
     it.effect("pacote-revisao-ppc de uma ficha é menor que o PPC inteiro e traz o artigo citado", () =>
       Effect.gen(function* () {
         const { pacote: servico } = yield* servicos;
-        const pacote = yield* servico.montar("CT-CURR-12", PPC);
-        expect(pacote.fichas_ids).toEqual(["CT-CURR-12"]);
+        const pacote = yield* servico.montar("progressao-formativa", PPC);
+        expect(pacote.fichas_ids).toEqual(["progressao-formativa"]);
         expect(pacote.tamanho.caracteres).toBeLessThan(pacote.tamanho.caracteres_ppc_inteiro);
         const dcn = pacote.normas.find((n) => n.ref === "br/cne-cp/res/2026/2");
         // a ficha cita o art. 9º e o inciso VII do art. 28: o inciso vem com o caput do artigo, não o artigo inteiro
@@ -296,11 +296,11 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
       () =>
         Effect.gen(function* () {
           const { pacote: servico } = yield* servicos;
-          const fichas = yield* servico.fichas(["CT-IDENT-05", "CT-CURR-08"]);
-          const ident05 = fichas.filter((f) => f.id === "CT-IDENT-05");
-          const curr08 = fichas.filter((f) => f.id === "CT-CURR-08");
+          const fichas = yield* servico.fichas(["concepcao-ept", "metodologias-integracao"]);
+          const ident05 = fichas.filter((f) => f.id === "concepcao-ept");
+          const curr08 = fichas.filter((f) => f.id === "metodologias-integracao");
 
-          // 1. PPC com seções distintas: CT-IDENT-05 recebe só concepção, sem vazar metodologias
+          // 1. PPC com seções distintas: concepcao-ept recebe só concepção, sem vazar metodologias
           const mdSeparado = [
             "## 3 CONCEPÇÃO DO CURSO",
             "A concepção do curso articula trabalho como princípio educativo e formação integral na EPT.",
@@ -334,7 +334,7 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
           const semTipo = yield* servico.abrirAvulso(mdSemTipo);
           const pFallback = yield* semTipo.pacote(curr08);
           expect(pFallback.secoes.length).toBeGreaterThan(0);
-          expect(pFallback.secoes[0]!.motivo.some((m) => m.startsWith("busca:CT-CURR-08:"))).toBe(true);
+          expect(pFallback.secoes[0]!.motivo.some((m) => m.startsWith("busca:metodologias-integracao:"))).toBe(true);
         }),
     );
   });
@@ -400,7 +400,7 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
       Effect.gen(function* () {
         const { pacote: servico } = yield* servicos;
         const md = yield* lerTexto("base-conhecimento/institucional/ifpr/ppcs/curitiba/tecnico-em-enfermagem/2023.md");
-        const fichas = yield* servico.fichas(["CT-CURR-12"]);
+        const fichas = yield* servico.fichas(["progressao-formativa"]);
         const avulso = yield* Effect.scoped(servico.abrirAvulso(md));
         const erro = yield* Effect.flip(avulso.pacote(fichas));
         expect(Sql.ehFalhaNaConsulta(erro)).toBe(true);

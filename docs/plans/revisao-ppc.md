@@ -10,15 +10,15 @@ O diagnóstico de uma revisão real completa (PPC Técnico em Radiologia — Sub
 
 1. **Blocos largos demais e vazamento de escopo entre critérios.**
    Entre cada ficha e as seções do PPC existem hoje duas camadas grossas: `topicos.json` (onde `concepcao_metodologias` junta `concepcao_pedagogica`, `organizacao_curricular` e `ensino_pesquisa_extensao`) e `TEMAS` em `packages/ppc/src/temas.ts` (que junta dois tópicos no mesmo bloco `tematico`). Na revisão de Radiologia, o bloco `tematico-08` entregou 12 seções juntas (de `2.1.1 Contexto histórico` a `7.1.4 Inovação`) para 5 critérios. O resultado foi duplo:
-   - **Vazamento:** `CT-IDENT-05` (*Concepção de EPT explicitada*) apontou a Resolução CNE/CEB nº 6/2012 revogada na seção `5.2 METODOLOGIAS`, repetindo um achado já capturado pelo verificador em código em `CT-IDENT-08`.
+   - **Vazamento:** `concepcao-ept` (*Concepção de EPT explicitada*) apontou a Resolução CNE/CEB nº 6/2012 revogada na seção `5.2 METODOLOGIAS`, repetindo um achado já capturado pelo verificador em código em `base-legal-identidade`.
    - **Encurtamento:** o bloco estourou o teto de 30.000 caracteres (`LIMITE_SECOES_J`) e **todas as 12 seções foram encurtadas proporcionalmente**, inclusive o final da própria seção `3 CONCEPÇÃO DO CURSO`. O mesmo ocorreu em blocos `focal` largos (`focal-01-1`: 11 seções encurtadas; `focal-06-1`: 13).
    - O `kb` já classifica o PPC em tipos finos de seção (`packages/kb/src/ppcs/secoes.ts`, alinhados ao art. 28 da Res. CNE/CP nº 2/2026), mas as fichas não apontam diretamente para eles.
 
 2. **Critérios transversais tratados como pendências pontuais.**
-   Os critérios que cruzam duas ou mais seções (`CT-TRANS-*`) são onde a revisão encontra contradições críticas — em Radiologia, `CT-TRANS-11` e `CT-TRANS-12` encontraram divergências objetivas entre `1.1 Dados gerais` (1200h, 4 semestres), `5.4 Matriz` (1600h, 3 semestres), `5.8 Atividades complementares` e `5.9 Estágio`, devolvendo 5 trechos de seções distintas. Porém:
+   Os critérios que cruzam duas ou mais seções (`cruzamento-*`) são onde a revisão encontra contradições críticas — em Radiologia, `cruzamento-estagio` e `cruzamento-carga-horaria` encontraram divergências objetivas entre `1.1 Dados gerais` (1200h, 4 semestres), `5.4 Matriz` (1600h, 3 semestres), `5.8 Atividades complementares` e `5.9 Estágio`, devolvendo 5 trechos de seções distintas. Porém:
    - `packages/ppc/src/revisao-previa.ts` corta para `trechos.slice(0, 1)` (herança da cópia comentada no Word, para não criar múltiplos balões) e `PendenciaRevisao` só carrega um único `trecho` e uma única `secao`. Quatro das cinco provas se perdem.
    - Na UI, "Coerência do conjunto" é apenas o 12º item de `NavTemas`, e o cartão mostra a contradição como se pertencesse a uma única seção.
-   - Além disso, 7 dos 9 `CT-TRANS-*` produziram `a_conferir` genéricos (julgamentos amplos de coerência pedagógica sobre resumos parciais), diluindo o sinal das contradições concretas.
+   - Além disso, 7 dos 9 `cruzamento-*` produziram `a_conferir` genéricos (julgamentos amplos de coerência pedagógica sobre resumos parciais), diluindo o sinal das contradições concretas.
 
 3. **Cópia comentada no Word drena complexidade e limita a UX.**
    Grande parte do código do módulo existe apenas para gerar, versionar, proteger contra sobrescrita e regravar um `.docx` com balões de comentário (`packages/docx/src/comentarios.ts`, `CopiasComentadas.ts`, `regravarCopia`, `SUFIXO_REVISAO_PREVIA`, `LocalNoDocumento`, `marcasDaCopia`, limites de 1 balão por pendência, travas de arquivo no Windows). Ao mesmo tempo, o app já possui um leitor de PPC em Markdown (`LeitorRevisao.tsx`) com anotações coloridas clicáveis, índice de seções com indicadores e sincronização bidirecional com a lista — mas esse leitor ainda aparece como ação secundária ("Ver PPC") atrás de "Corrigir no Word".
@@ -33,7 +33,7 @@ O diagnóstico de uma revisão real completa (PPC Técnico em Radiologia — Sub
 2. **Fichas locais têm escopo estreito e explícito, executadas em lotes isolados com conferência em código.**
    - Cada ficha local declara diretamente `escopo.secoes` (tipos finos do `kb`) e `escopo.estruturas` (substituindo heurísticas implícitas de `comumDoBloco` em `estrutura.ts`).
    - Em vez de disparar uma sessão por combinação exata de `secoes` (o que dobraria de ~16 para ~30+ sessões e adicionaria ~100k–140k tokens de system prompt/contexto no Codex e no Gemini, além de penalizar latência com `PARALELISMO = 2`), o planejador agrupa fichas locais do mesmo `tema_ui` em **lotes de até ~5–6 fichas ou teto de ~30–35k caracteres de seções únicas** (quebrando em segundo lote só quando estourar o teto; ementário segue em bloco próprio).
-   - **A garantia contra vazamento é determinística, em código:** `alvos[fichaId]` em `packages/ppc/src/revisao-ia/conferencia.ts` contém **estritamente** as seções do `escopo.secoes` daquela ficha (mais as `estruturas` dela). Se `CT-IDENT-05` tentar citar um trecho da `5.2 METODOLOGIAS`, `conferirResposta` recusa. O prompt reforça a fronteira por ficha.
+   - **A garantia contra vazamento é determinística, em código:** `alvos[fichaId]` em `packages/ppc/src/revisao-ia/conferencia.ts` contém **estritamente** as seções do `escopo.secoes` daquela ficha (mais as `estruturas` dela). Se `concepcao-ept` tentar citar um trecho da `5.2 METODOLOGIAS`, `conferirResposta` recusa. O prompt reforça a fronteira por ficha.
 
 3. **Separação `concepcao_pedagogica` vs. `metodologias` na taxonomia de seções.**
    Nos 102 PPCs técnicos da base, 62/102 (~61%) têm títulos distintos para Concepção e Metodologias; 2/102 juntam ambos num título misto; 29/102 (maioria 2013–2017) não têm nenhum dos dois títulos; e 2 PPCs repetem cabeçalhos `Metodologia` dentro do ementário. Portanto:
@@ -50,7 +50,7 @@ O diagnóstico de uma revisão real completa (PPC Técnico em Radiologia — Sub
    - Tanto `NavTemas` (≥ 960 px) quanto `SeletorTema` (< 960 px — que é o que aparece em notebooks 1366×768 assim que o painel do PPC abre ao lado!) separam visualmente **Por seção do PPC** de **Cruzamentos entre seções**.
    - `ReguaCriterios` separa visualmente a cobertura por seção dos cruzamentos com um divisor.
    - `LinhaPendencia` renderiza dois formatos: cartão local (1 seção, 1 trecho, 1 `Ver no PPC`) e cartão de cruzamento (cabeçalho com as seções relacionadas, ex. `1.1 Dados gerais ↔ 5.4 Matriz curricular`, e bloco compacto **Pontos comparados no PPC** com `Copiar trecho` e `Ver no PPC` por ponta, reduzindo o recuo fixo de ~100 px em telas estreitas).
-   - **Âncoras sob demanda para transversais no Markdown:** para não poluir o texto do PPC com dezenas de etiquetas inline (`CT-TRANS-12 (1/4)`, `CT-TRANS-11 (1/5)`…), o `LeitorRevisao` exibe permanentemente apenas as anotações **locais**; as pontas de uma pendência **transversal** acendem no Markdown quando aquela pendência está aberta, acompanhadas de uma barra compacta no topo do leitor (`1/4 · 2/4 · 3/4 · 4/4` com salto rápido entre pontas).
+   - **Âncoras sob demanda para transversais no Markdown:** para não poluir o texto do PPC com dezenas de etiquetas inline (`cruzamento-carga-horaria (1/4)`, `cruzamento-estagio (1/5)`…), o `LeitorRevisao` exibe permanentemente apenas as anotações **locais**; as pontas de uma pendência **transversal** acendem no Markdown quando aquela pendência está aberta, acompanhadas de uma barra compacta no topo do leitor (`1/4 · 2/4 · 3/4 · 4/4` com salto rápido entre pontas).
    - O painel do PPC **não** abre automaticamente ao clicar numa linha (evita layout shift brusco em 1366×768 quando `NavTemas` vira `SeletorTema`): abre por **Abrir PPC ao lado** ou **Ver no PPC**, e a partir daí sincroniza com os cliques na lista.
 
 6. **Sem comentários no Word: Word apenas como importação; toda a UX gira em torno do PPC em Markdown.**
@@ -71,7 +71,7 @@ O diagnóstico de uma revisão real completa (PPC Técnico em Radiologia — Sub
 
 ```json
 {
-  "id": "CT-IDENT-05",
+  "id": "concepcao-ept",
   "titulo": "Concepção de EPT explicitada",
   "escopo": {
     "tipo": "local",
@@ -90,7 +90,7 @@ Para uma ficha transversal:
 
 ```json
 {
-  "id": "CT-TRANS-12",
+  "id": "cruzamento-carga-horaria",
   "titulo": "Fechamento aritmético entre horário, dias letivos e carga horária",
   "escopo": {
     "tipo": "transversal",
@@ -172,7 +172,7 @@ Além de `revisao-previa.ts`, `documento-revisado.ts` e `LinhaPendencia.tsx`, a 
 9. **`apps/web/src/modulos/revisao-ppc/relatorio.ts`:** renderizar a lista de evidências no relatório `.md` exportado.
 10. **`lista.ts` (`correspondeBusca`, `ordenar("documento")`, `agruparPorSecao`):** buscar em todas as evidências; na ordenação `"documento"`, agrupar transversais num bloco próprio (**Cruzamentos entre seções**).
 11. **Âncoras no leitor (`documento-revisado.ts`, `Leitura.tsx`, `LeitorRevisao.tsx`, `rehypeDispositivos.ts`):**
-    - Como `chave` já contém `-` e `:` (`CT-TRANS-12:a1b2c3d4`), usar separador inequívoco `p-<chave>~<i>` (ou campo explícito `chave` em `DocumentoRevisado.ancoras`/`trechos`) e ajustar o parsing em `Leitura.tsx` e `LeitorRevisao.tsx` (que hoje fazem `a.id.slice(2)`).
+    - Como `chave` já contém `-` e `:` (`cruzamento-carga-horaria:a1b2c3d4`), usar separador inequívoco `p-<chave>~<i>` (ou campo explícito `chave` em `DocumentoRevisado.ancoras`/`trechos`) e ajustar o parsing em `Leitura.tsx` e `LeitorRevisao.tsx` (que hoje fazem `a.id.slice(2)`).
     - Em `LeitorRevisao.tsx` (`secoesComIndicador`) e `rehypeDispositivos.ts`: deduplicar por `chave` para não inflar contagens por seção nem travar o clique cíclico quando duas evidências da mesma transversal caírem no mesmo bloco; exibir etiquetas de transversais **sob demanda** (só quando a pendência transversal está aberta) com barra de salto `1/N … N/N` no topo do leitor.
 
 ---
@@ -212,7 +212,7 @@ Além de `revisao-previa.ts`, `documento-revisado.ts` e `LinhaPendencia.tsx`, a 
    - Migrar as 77 fichas para `escopo` + `execucao` (`hibrido` | `ia`) e atualizar `planejarBlocos`/`preparar`/`conferencia` para **lotes isolados por `tema_ui` com `alvos[fichaId]` estrito em código** e `contextoDaFicha` compatível com transversais.
 
 4. **Etapa 4 — Revisão editorial dos transversais e avaliação comparativa**
-   - Dividir a execução transversal em 2 blocos (`transversal-consistencia` e `transversal-coerencia`), declarar `pontas`/`estruturas` exatas em cada `CT-TRANS-*` e afinar rubricas de coerência pedagógica para exigir lacunas/conflitos concretos.
+   - Dividir a execução transversal em 2 blocos (`transversal-consistencia` e `transversal-coerencia`), declarar `pontas`/`estruturas` exatas em cada `cruzamento-*` e afinar rubricas de coerência pedagógica para exigir lacunas/conflitos concretos.
    - Rodar avaliação comparativa contra o baseline da Etapa 3 (encurtamentos, vazamentos, tokens, tempo e taxa de `a_conferir` genéricos).
 
 ---

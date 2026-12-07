@@ -16,7 +16,12 @@ import { citacaoSegura } from "../src/verificadores/comum.ts";
 import { verificacaoDaBase } from "../src/revisao-previa.ts";
 import { carregarBaseRevisao, lerPpc, ppcsTecnicos } from "../scripts/base-tecnica.ts";
 
-const FICHAS_DE_CITACAO = new Set(["CT-IDENT-08", "CT-SUP-09", "CT-SUP-12", "CT-SUP-24"]);
+const FICHAS_DE_CITACAO = new Set([
+  "base-legal-identidade",
+  "referencias-vigencia-observavel",
+  "referencias-vigencia-atualizada",
+  "assistencia-estudantil-res-239",
+]);
 
 const raiz = raizRepositorio();
 const base = await carregarBaseRevisao(raiz);

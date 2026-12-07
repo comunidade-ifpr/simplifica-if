@@ -84,7 +84,7 @@ export const EvidenciaRevisao = Schema.Struct({
 export type EvidenciaRevisao = typeof EvidenciaRevisao.Type;
 
 export const PendenciaRevisao = Schema.Struct({
-  /** A ficha da revisão de PPC (`CT-SUP-12`) ou `TRIAGEM`. Código interno: a interface mostra `tituloFicha`. */
+  /** A ficha da revisão de PPC (`referencias-vigencia-atualizada`) ou `TRIAGEM`. Código interno: a interface mostra `tituloFicha`. */
   ficha: Schema.String,
   /** O título humano da ficha (nunca o código). */
   tituloFicha: Schema.String,
@@ -467,7 +467,7 @@ export type DocumentoRevisado = typeof DocumentoRevisado.Type;
  * É critério da tarefa, não fonte normativa.
  */
 export const FichaCriterio = Schema.Struct({
-  /** O código da ficha (`CT-SUP-17`). */
+  /** O código da ficha (`formacao-pedagogica-docente`). */
   id: Schema.String,
   titulo: Schema.String,
   /** `BLOQ`, `OBRIG` ou `REC`; `null` se a ficha não diz. */

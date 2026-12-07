@@ -207,7 +207,7 @@ describe("recursos ifpr://", () => {
         ["ifpr://cnct/tecnico-em-astronautica", /curso não encontrado no CNCT: "tecnico-em-astronautica"/],
         ["ifpr://campus/marte", /campus não encontrado na base: "marte"/],
         // os critérios da revisão de PPC não são recurso: são da tarefa, pela ferramenta criterios_revisao_ppc
-        ["ifpr://ficha/CT-CURR-12", /^link desconhecido: "ifpr:\/\/ficha\/CT-CURR-12"/],
+        ["ifpr://ficha/progressao-formativa", /^link desconhecido: "ifpr:\/\/ficha\/progressao-formativa"/],
       ];
       for (const [uri, mensagem] of casos) {
         const erro = yield* erroAoLer(cliente, uri);

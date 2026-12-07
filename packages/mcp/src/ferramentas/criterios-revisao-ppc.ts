@@ -24,8 +24,8 @@ export const TETO_CRITERIOS = 30_000;
 export const Entrada = Schema.Struct({
   id: opcional(
     textoAparado(
-      { minimo: 1, maximo: 40 },
-      'ID do critério (a ficha), como "CT-CURR-12"; não use junto com topico ou norma',
+      { minimo: 1, maximo: 80 },
+      'ID do critério (a ficha), como "progressao-formativa"; não use junto com topico ou norma',
     ),
   ),
   topico: opcional(

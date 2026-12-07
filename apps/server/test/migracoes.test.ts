@@ -247,20 +247,20 @@ describe("migrações do banco das conversas", () => {
       yield* Migrator.make({})({ loader: migracoesAte(5) });
       const planoAntigo = JSON.stringify({
         blocos: [
-          { id: "s-01-1", tipo: "S", tema: "Identificação", ordemTema: 1, fichas: ["CT-IDENT-02"] },
-          { id: "j-02", tipo: "J", tema: "Matriz", ordemTema: 2, fichas: ["CT-CURR-12"] },
-          { id: "t", tipo: "T", tema: "Transversais", ordemTema: 9, fichas: ["CT-TRANS-01"] },
+          { id: "s-01-1", tipo: "S", tema: "Identificação", ordemTema: 1, fichas: ["apresentacao-curso"] },
+          { id: "j-02", tipo: "J", tema: "Matriz", ordemTema: 2, fichas: ["progressao-formativa"] },
+          { id: "t", tipo: "T", tema: "Transversais", ordemTema: 9, fichas: ["cruzamento-objetivos-perfil-matriz"] },
         ],
         fichas: [
           {
-            id: "CT-IDENT-02",
+            id: "apresentacao-curso",
             modo: "S",
             tipo_escopo: "tematico",
             criticidade: "BLOQ",
             estados_permitidos: ["ATENDE", "NAO_ATENDE", "INCONCLUSIVO", "NAO_APLICAVEL"],
           },
           {
-            id: "CT-TRANS-01",
+            id: "cruzamento-objetivos-perfil-matriz",
             modo: "J",
             tipo_escopo: "transversal",
             criticidade: "OBRIG",
@@ -276,7 +276,7 @@ describe("migrações do banco das conversas", () => {
         `;
       yield* sql`
           INSERT INTO revisao_ppc_blocos_ia (revisao_id, bloco_id, resultado, uso, segundos, criado_em, provider)
-          VALUES ('r6', 's-01-1', '{"resultados":[{"ficha":"CT-IDENT-02","estado":"NAO_ATENDE"},{"ficha":"CT-CURR-12","estado":"INCONCLUSIVO"}]}', '{}', 2, '2026-11-26T14:55:50Z', 'claude')
+          VALUES ('r6', 's-01-1', '{"resultados":[{"ficha":"apresentacao-curso","estado":"NAO_ATENDE"},{"ficha":"progressao-formativa","estado":"INCONCLUSIVO"}]}', '{}', 2, '2026-11-26T14:55:50Z', 'claude')
         `;
       yield* sql`
           INSERT INTO revisao_ppc_tentativas_ia (revisao_id, bloco_id, numero, uso, segundos, ferramentas, criada_em)
@@ -286,7 +286,7 @@ describe("migrações do banco das conversas", () => {
           INSERT INTO revisao_ppc_listas_pendencias (id, arquivo, sha256, markdown, linhas_texto_ia, resultado,
             resultados_ia, versao, versao_copia, criada_em, atualizada_em)
           VALUES ('l6', '/docs/PPC.docx', 'abc', '# PPC', '[]', '{}',
-            '{"resultados":[{"ficha":"CT-IDENT-02","estado":"ATENDE"},{"ficha":"CT-CURR-12","estado":"NAO_APLICAVEL"}],"fora":[]}',
+            '{"resultados":[{"ficha":"apresentacao-curso","estado":"ATENDE"},{"ficha":"progressao-formativa","estado":"NAO_APLICAVEL"}],"fora":[]}',
             1, 1, '2026-11-26T14:55:15Z', '2026-11-26T14:59:18Z')
         `;
 

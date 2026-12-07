@@ -65,7 +65,7 @@ describe("base da revisão de PPC real", () => {
 describe("validador em casos inválidos", () => {
   test("ficha fora do contrato, com o caminho de cada campo", () => {
     const c = copiaDaBase();
-    const arquivo = NodePath.join(c.fichas, "ct-curr-01.json");
+    const arquivo = NodePath.join(c.fichas, "matriz-estruturada.json");
     editarJson(arquivo, (ficha) => {
       ficha.criticidade = "XX";
       ficha.evidencia_minima = 0;
@@ -85,49 +85,49 @@ describe("validador em casos inválidos", () => {
 
   test("ficha sem execucao, hibrido sem verificador e verificador de ficha que não é hibrido", () => {
     const c = copiaDaBase();
-    const semExecucao = NodePath.join(c.fichas, "ct-curr-01.json");
+    const semExecucao = NodePath.join(c.fichas, "matriz-estruturada.json");
     editarJson(semExecucao, (ficha) => void delete ficha.execucao);
-    // CT-CURR-12 vira hibrido sem verificador; CT-CURR-02, que tem verificador, vira ia.
-    editarJson(NodePath.join(c.fichas, "ct-curr-12.json"), (ficha) => {
+    // progressao-formativa vira hibrido sem verificador; carga-horaria-minima, que tem verificador, vira ia.
+    editarJson(NodePath.join(c.fichas, "progressao-formativa.json"), (ficha) => {
       ficha.execucao = { modo: "hibrido", justificativa: "teste" };
     });
-    editarJson(NodePath.join(c.fichas, "ct-curr-02.json"), (ficha) => {
+    editarJson(NodePath.join(c.fichas, "carga-horaria-minima.json"), (ficha) => {
       ficha.execucao = { modo: "ia", justificativa: "teste" };
     });
     expect(validar(c)).toEqual([
       `${semExecucao}: $.execucao: campo obrigatório ausente`,
-      "CT-CURR-12: execucao.modo hibrido sem verificador registrado em packages/ppc/src/verificadores/registro.ts",
-      "verificador d-carga-horaria-total: registrado para CT-CURR-02, que não é ficha hibrido",
+      "progressao-formativa: execucao.modo hibrido sem verificador registrado em packages/ppc/src/verificadores/registro.ts",
+      "verificador d-carga-horaria-total: registrado para carga-horaria-minima, que não é ficha hibrido",
     ]);
   });
 
   test("ficha duplicada", () => {
     const c = copiaDaBase();
-    const copia = NodePath.join(c.fichas, "ct-curr-99.json");
-    NodeFS.cpSync(NodePath.join(c.fichas, "ct-curr-01.json"), copia);
-    expect(validar(c)).toEqual([`${copia}: ficha duplicada: CT-CURR-01`]);
+    const copia = NodePath.join(c.fichas, "zzz-duplicada.json");
+    NodeFS.cpSync(NodePath.join(c.fichas, "matriz-estruturada.json"), copia);
+    expect(validar(c)).toEqual([`${copia}: ficha duplicada: matriz-estruturada`]);
   });
 
   test("seção desconhecida no escopo e incoerência entre escopo transversal e domínio", () => {
     const c = copiaDaBase();
-    const arquivo = NodePath.join(c.fichas, "ct-curr-03.json");
+    const arquivo = NodePath.join(c.fichas, "distribuicao-fgb-tecnica.json");
     editarJson(arquivo, (ficha) => {
       const escopo = ficha.escopo as { secoes: string[] };
       escopo.secoes = [...escopo.secoes, "secao_inexistente"];
     });
-    const transversal = NodePath.join(c.fichas, "ct-trans-01.json");
+    const transversal = NodePath.join(c.fichas, "cruzamento-objetivos-perfil-matriz.json");
     editarJson(transversal, (ficha) => {
       ficha.dominio = "curriculo";
     });
     expect(validar(c)).toEqual([
-      "CT-CURR-03: `escopo.secoes` cita tipos de seção desconhecidos: secao_inexistente",
-      'CT-TRANS-01: ficha com escopo transversal deve ter dominio "transversal"',
+      'cruzamento-objetivos-perfil-matriz: ficha com escopo transversal deve ter dominio "transversal"',
+      "distribuicao-fgb-tecnica: `escopo.secoes` cita tipos de seção desconhecidos: secao_inexistente",
     ]);
   });
 
   test("referência a norma revogada, substituída por marco, a dispositivo revogado e a ID inexistente", () => {
     const c = copiaDaBase();
-    editarJson(NodePath.join(c.fichas, "ct-sup-01.json"), (ficha) => {
+    editarJson(NodePath.join(c.fichas, "sistema-avaliacao.json"), (ficha) => {
       ficha.referencias_normativas = [
         { ref: "ifpr/proens/in/2021/1", papel: "fundamento" },
         { ref: "br/cne-ceb/res/2012/2", papel: "fundamento" },
@@ -137,19 +137,19 @@ describe("validador em casos inválidos", () => {
       ];
     });
     expect(validar(c)).toEqual([
-      "CT-SUP-01: `referencias_normativas[0]` cita norma revogada: Instrução Normativa Reitoria/PROENS/IFPR nº 1/2021 " +
+      "sistema-avaliacao: `referencias_normativas[0]` cita norma revogada: Instrução Normativa Reitoria/PROENS/IFPR nº 1/2021 " +
         "(ifpr/proens/in/2021/1; veja `revogada_por` em base-conhecimento/normas/ifpr/instrucoes-normativas/INSTRUCAO-NORMATIVA_PROENS-IFPR_1-2021_desenvolvimento-colecoes-bibliotecas.md; " +
         "atualize a ficha e base-conhecimento/revisao-ppc/marcos-normativos.json)",
-      "CT-SUP-01: `referencias_normativas[1]` cita norma substituída no marco dcnem: " +
+      "sistema-avaliacao: `referencias_normativas[1]` cita norma substituída no marco dcnem: " +
         "Resolução CNE/CEB nº 2/2012 (br/cne-ceb/res/2012/2)",
-      "CT-SUP-01: `referencias_normativas[3]` cita ID inexistente na base: br/cne-cp/res/2099/1 " +
+      "sistema-avaliacao: `referencias_normativas[3]` cita ID inexistente na base: br/cne-cp/res/2099/1 " +
         "(inclua a norma em base-conhecimento/normas/ ou registre-a em base-conhecimento/normas/stubs.yaml)",
     ]);
   });
 
   test("referência fora do contrato: ID em texto, dispositivo malformado, papel e campo desconhecidos", () => {
     const c = copiaDaBase();
-    const arquivo = NodePath.join(c.fichas, "ct-sup-01.json");
+    const arquivo = NodePath.join(c.fichas, "sistema-avaliacao.json");
     editarJson(arquivo, (ficha) => {
       ficha.referencias_normativas = [
         "Resolução CNE/CP nº 2/2026, art. 38",
@@ -174,7 +174,7 @@ describe("validador em casos inválidos", () => {
   test("marco com ficha desconhecida", () => {
     const c = copiaDaBase();
     editarJson(c.marcos, (registro) => {
-      (registro.marcos as ObjetoJson[])[0]!.fichas_base_legal = ["CT-INEXISTENTE", "CT-SUP-12"];
+      (registro.marcos as ObjetoJson[])[0]!.fichas_base_legal = ["CT-INEXISTENTE", "referencias-vigencia-atualizada"];
     });
     expect(validar(c)).toEqual([
       `${c.marcos}: marco dcn_ept: \`fichas_base_legal\` cita ficha desconhecida: CT-INEXISTENTE`,
@@ -241,8 +241,8 @@ function marcoValido(sobrescritas: ObjetoJson = {}): ObjetoJson {
     tema: "DCN da EPT",
     linha: [DCN_EPT_2021, DCN_EPT_2026],
     aplica_a: "Cursos técnicos.",
-    fichas_responsaveis: ["CT-SUP-12"],
-    fichas_base_legal: ["CT-SUP-12"],
+    fichas_responsaveis: ["referencias-vigencia-atualizada"],
+    fichas_base_legal: ["referencias-vigencia-atualizada"],
     transicao: "",
     orientacao_analise: "Teste.",
     ...sobrescritas,
@@ -358,7 +358,7 @@ describe("registro de marcos normativos", () => {
 
   test("aceita marco válido", () => {
     const arquivo = gravarMarcos(marcoValido());
-    expect(validar(arquivo, new Map([["CT-SUP-12", {}]]))).toEqual([]);
+    expect(validar(arquivo, new Map([["referencias-vigencia-atualizada", {}]]))).toEqual([]);
   });
 
   test("deriva vigente e substituídas da linha", () => {
@@ -374,7 +374,7 @@ describe("registro de marcos normativos", () => {
       marcoValido(),
     );
 
-    const erros = validar(arquivo, new Map([["CT-SUP-12", {}]]));
+    const erros = validar(arquivo, new Map([["referencias-vigencia-atualizada", {}]]));
 
     expect(erros).toEqual([
       `${arquivo}: marco dcn_ept: norma marcada como vigente está revogada no registro: Resolução CNE/CP nº 1/2021 (${DCN_EPT_2021})`,
@@ -439,6 +439,6 @@ describe("base real", () => {
     expect(dcnEpt.substitui).toEqual(expect.arrayContaining(["br/cne-ceb/res/2012/6"]));
     expect(String(dcnEpt.transicao)).toContain("art. 70");
     expect(String(dcnEpt.transicao)).toContain("têm assegurado o direito de concluir");
-    expect(dcnEpt.fichas_responsaveis).toEqual(["CT-SUP-12"]);
+    expect(dcnEpt.fichas_responsaveis).toEqual(["referencias-vigencia-atualizada"]);
   });
 });

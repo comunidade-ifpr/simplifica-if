@@ -149,9 +149,9 @@ export function preConferir(markdown: string, base: BaseVerificacao): PreConfere
 }
 
 /**
- * Apontamento agrupado da pré-conferência. As fichas se sobrepõem (CT-IDENT-08, CT-SUP-09 e CT-SUP-12 registram os
- * mesmos fatos de vigência; CT-SUP-12 e CT-SUP-24 a Res. CONSUP/IFPR nº 11/2009 e nº 53/2011;
- * CT-SUP-12 e CT-SUP-14 a mesma citação), por isso os apontamentos sobre o mesmo trecho (ou, sem
+ * Apontamento agrupado da pré-conferência. As fichas se sobrepõem (base-legal-identidade, referencias-vigencia-observavel e referencias-vigencia-atualizada registram os
+ * mesmos fatos de vigência; referencias-vigencia-atualizada e assistencia-estudantil-res-239 a Res. CONSUP/IFPR nº 11/2009 e nº 53/2011;
+ * referencias-vigencia-atualizada e referencias-institucionais a mesma citação), por isso os apontamentos sobre o mesmo trecho (ou, sem
  * trecho, sobre a mesma norma ausente) viram um item só: `ficha` é a que define a gravidade (a que
  * dá `nao_atende`, que é a responsável pelo marco), e `fichas`, todas as envolvidas.
  */

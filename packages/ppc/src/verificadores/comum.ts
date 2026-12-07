@@ -271,7 +271,7 @@ export function textoTransicao(base: BaseVerificacao, id: string): { texto: stri
 
 /**
  * Apontamento de norma revogada citada, pela ficha `ficha`. Só a ficha responsável pelo marco da norma
- * (`marcos-normativos.json`; fora de marco, CT-SUP-12) dá `nao_atende`, e só quando a citação é segura,
+ * (`marcos-normativos.json`; fora de marco, referencias-vigencia-atualizada) dá `nao_atende`, e só quando a citação é segura,
  * fora de seção de histórico, a revogação é certa e sem transição em curso, e o PPC não cita nenhuma
  * sucessora da cadeia. Nos outros casos, `a_conferir`, com o motivo.
  */

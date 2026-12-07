@@ -323,7 +323,7 @@ it("coleções: a linha do tempo, filtros de cursos, normas, CNCT e Consepe; cam
   await expect
     .element(page.getByRole("navigation", { name: "Coleções" }).getByRole("link", { name: /Ficha|Critério/ }))
     .not.toBeInTheDocument();
-  await app.roteador.navigate({ to: "/explorar/ver", search: { link: "ifpr://ficha/CT-CURR-12" } });
+  await app.roteador.navigate({ to: "/explorar/ver", search: { link: "ifpr://ficha/progressao-formativa" } });
   await expect.element(page.getByText("Não foi possível ler este link")).toBeVisible();
   semIngles();
 });

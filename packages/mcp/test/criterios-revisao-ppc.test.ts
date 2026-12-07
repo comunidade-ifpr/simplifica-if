@@ -142,10 +142,10 @@ describe("criterios_revisao_ppc", () => {
       const { resposta, texto } = yield* chamar({ norma: "br/cne-cp/res/2021/1" });
       expect(resposta.dados.titulo).toBe("Resolução CNE/CP nº 1/2021");
       expect(resposta.dados.criterios.map((c) => [c.id, c.atingido])).toEqual([
-        ["CT-CURR-12", { motivos: ["referencia"], dispositivos: ["br/cne-cp/res/2021/1#art20"] }],
+        ["progressao-formativa", { motivos: ["referencia"], dispositivos: ["br/cne-cp/res/2021/1#art20"] }],
       ]);
       expect(texto).toContain(
-        "- **CT-CURR-12** Progressão formativa explicitada na organização curricular — referencia (br/cne-cp/res/2021/1#art20)",
+        "- **progressao-formativa** Progressão formativa explicitada na organização curricular — referencia (br/cne-cp/res/2021/1#art20)",
       );
       const nenhum = yield* chamar({ norma: "br/lei/1996/9394" });
       expect(nenhum.resposta.dados.criterios).toEqual([]);

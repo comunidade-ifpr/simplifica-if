@@ -192,7 +192,7 @@ const rpc = Effect.gen(function* () {
 });
 
 /**
- * A revisão com IA (com CT-CURR-12 como pendência) do arquivo, mesclada na lista da pré-conferência
+ * A revisão com IA (com progressao-formativa como pendência) do arquivo, mesclada na lista da pré-conferência
  * dele (feita aqui, se ainda não houver).
  */
 const revisarComIa = (arquivo: string) =>
@@ -201,7 +201,7 @@ const revisarComIa = (arquivo: string) =>
     const id =
       (yield* c["revisaoPpc.listas"]({})).find((l) => l.arquivoOriginal === arquivo)?.id ??
       (yield* revisarAteOFim(c, { arquivo })).lista;
-    roteiro.responder = (p) => respostaLote(p, new Set(["CT-CURR-12"]));
+    roteiro.responder = (p) => respostaLote(p, new Set(["progressao-formativa"]));
     const preparada = yield* c["revisaoPpc.prepararIa"]({ lista: id, provider: "claude", modo: "rapido" });
     yield* c["revisaoPpc.iniciarIa"]({ revisao: preparada.id });
     const final: EstadoRevisaoIa = (yield* c["revisaoPpc.acompanharIa"]({ revisao: preparada.id }).pipe(
@@ -251,7 +251,7 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
             pre.criterios.find((x) => x.ficha === ficha),
             { estado: "nao_lido", origem: "ia" },
           );
-        assert.isTrue(pre.criterios.every((x) => !/^CT-/.test(x.titulo)));
+        assert.isTrue(pre.criterios.every((x) => x.titulo !== x.ficha));
         const codigo = listaPre.pendencias[0]!;
         const marcada = yield* c["revisaoPpc.marcar"]({
           lista: pre.lista,
@@ -272,14 +272,14 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
         const mesma = lista.pendencias.find((p) => p.chave === codigo.chave)!;
         assert.strictEqual(mesma.situacao, "resolvida");
         assert.strictEqual(mesma.historico.length, 1);
-        assert.strictEqual(daFicha(lista, "CT-CURR-12").pendencia.origem, "ia");
+        assert.strictEqual(daFicha(lista, "progressao-formativa").pendencia.origem, "ia");
         // Na régua, o que a IA decidiu (modo rápido: só uma parte das fichas) e o resto ainda não lido.
         const r = lista.resultado;
         assert.strictEqual(r.criterios.length, r.totalCriterios);
         const daIa = r.criterios.filter((x) => x.origem === "ia" && x.estado !== "nao_lido");
         assert.strictEqual(daIa.length, r.conferidosIa + r.paraConferirIa);
         assert.isAbove(daIa.length, 0);
-        assert.strictEqual(r.criterios.find((x) => x.ficha === "CT-CURR-12")!.estado, "nao_atende");
+        assert.strictEqual(r.criterios.find((x) => x.ficha === "progressao-formativa")!.estado, "nao_atende");
         assert.strictEqual(
           r.criterios.filter((x) => x.estado === "nao_lido").length,
           r.totalCriterios - r.conferidos - r.conferidosIa - r.paraConferirIa,
@@ -330,7 +330,7 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
       const { c, lista, final } = yield* revisarComIa(
         gravar("PPC contestar.docx", ppcSintetico({ caixaDeTexto: "atual" })),
       );
-      const chave = daFicha(lista, "CT-CURR-12").chave;
+      const chave = daFicha(lista, "progressao-formativa").chave;
       roteiro.configs.length = 0;
       roteiro.pedidos.length = 0;
 
@@ -448,7 +448,7 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
     Effect.gen(function* () {
       reiniciar();
       const { c, lista } = yield* revisarComIa(gravar("PPC sugerir.docx", ppcSintetico()));
-      const chave = daFicha(lista, "CT-CURR-12").chave;
+      const chave = daFicha(lista, "progressao-formativa").chave;
       roteiro.responder = () =>
         JSON.stringify({
           texto:
@@ -562,20 +562,20 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
 
       // Uma pendência da IA: o lote de uma ficha no arquivo novo decide.
       const { lista } = yield* revisarComIa(gravar("PPC nova revisao IA.docx", ppcSintetico()));
-      const chave = daFicha(lista, "CT-CURR-12").chave;
+      const chave = daFicha(lista, "progressao-formativa").chave;
       yield* c["revisaoPpc.marcar"]({ lista: lista.id, chave, situacao: "resolvida" });
       const novo = gravar(
         "PPC nova revisao IA v2.docx",
         ppcSintetico({ corpoExtra: "<w:p><w:r><w:t>Versão revisada.</w:t></w:r></w:p>" }),
       );
       roteiro.pedidos.length = 0;
-      roteiro.responder = (pedido) => respostaLote(pedido, new Set(["CT-CURR-12"]));
+      roteiro.responder = (pedido) => respostaLote(pedido, new Set(["progressao-formativa"]));
       l = yield* c["revisaoPpc.revisarDeNovo"]({ lista: lista.id, chave, arquivo: novo });
       p = l.pendencias.find((x) => x.chave === chave)!;
       // A pessoa disse "resolvi", mas o arquivo novo ainda não atende: volta a aberta.
       assert.strictEqual(p.situacao, "aberta");
       assert.include(p.historico.at(-1)!.texto, "ainda aponta");
-      assert.deepStrictEqual(fichasDo(roteiro.pedidos[0]!), ["CT-CURR-12"]);
+      assert.deepStrictEqual(fichasDo(roteiro.pedidos[0]!), ["progressao-formativa"]);
       roteiro.responder = (pedido) => respostaLote(pedido, new Set());
       l = yield* c["revisaoPpc.revisarDeNovo"]({ lista: lista.id, chave, arquivo: novo });
       p = l.pendencias.find((x) => x.chave === chave)!;
@@ -590,7 +590,7 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
       p = l.pendencias.find((x) => x.chave === chave)!;
       assert.strictEqual(p.situacao, "resolvida");
       assert.strictEqual(p.resolvidaPor, "revisarDeNovo");
-      assert.deepStrictEqual(fichasDo(roteiro.pedidos[0]!), ["CT-CURR-12"]);
+      assert.deepStrictEqual(fichasDo(roteiro.pedidos[0]!), ["progressao-formativa"]);
     }),
   );
 
@@ -621,7 +621,7 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
         const doCurso = (yield* pendenciasDa(sem.lista)).filter((p) => p.dependeDoCurso);
         assert.includeMembers(
           doCurso.map((p) => p.ficha),
-          ["CT-IDENT-01", "CT-IDENT-13", "CT-SUP-21"],
+          ["denominacao-cnct", "eixo-tecnologico-cnct", "legislacao-profissional-cnct"],
         );
         assert.isTrue((yield* pendenciasDa(sem.lista)).filter((p) => !p.dependeDoCurso).length > 0);
         // Nenhuma pendência repetida (mesma ficha, mensagem e evidências).
@@ -699,7 +699,7 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
 
         // Uma lista com IA: a pendência da IA fica como está; uma pendência nova do código entra aberta.
         const { lista } = yield* revisarComIa(gravar("PPC versao IA.docx", ppcSintetico()));
-        const daIa = daFicha(lista, "CT-CURR-12");
+        const daIa = daFicha(lista, "progressao-formativa");
         const comCaixa = gravar("PPC versao IA v2.docx", ppcSintetico({ caixaDeTexto: "atual" }));
         const pedidos = roteiro.pedidos.length;
         const ri = yield* c["revisaoPpc.revisarArquivoNovo"]({ lista: lista.id, arquivo: comCaixa });
@@ -1012,13 +1012,21 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
       assert.deepStrictEqual(r.sobras, []);
       // O critério aponta trechos distintos: casa pelas evidências; o que sumiu foi resolvido, o novo entra.
       const a = daLista(
-        pendencia({ ficha: "CT-SUP-12", tituloFicha: "Referências", evidencias: [{ secao: null, trecho: "Lei A" }] }),
+        pendencia({
+          ficha: "referencias-vigencia-atualizada",
+          tituloFicha: "Referências",
+          evidencias: [{ secao: null, trecho: "Lei A" }],
+        }),
       );
       const b = daLista(
-        pendencia({ ficha: "CT-SUP-12", tituloFicha: "Referências", evidencias: [{ secao: null, trecho: "Lei B" }] }),
+        pendencia({
+          ficha: "referencias-vigencia-atualizada",
+          tituloFicha: "Referências",
+          evidencias: [{ secao: null, trecho: "Lei B" }],
+        }),
       );
       const bNova = pendencia({
-        ficha: "CT-SUP-12",
+        ficha: "referencias-vigencia-atualizada",
         tituloFicha: "Referências",
         evidencias: [{ secao: null, trecho: "Lei B" }],
         titulo: "2 pendências",
@@ -1027,7 +1035,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
         naoVisto: [],
       });
       const cNova = pendencia({
-        ficha: "CT-SUP-12",
+        ficha: "referencias-vigencia-atualizada",
         tituloFicha: "Referências",
         evidencias: [{ secao: null, trecho: "Lei C" }],
       });
@@ -1048,9 +1056,11 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
       assert.isNull(r.casadas.get(um.chave));
       assert.deepStrictEqual(r.sobras, [secoes]);
       // O plano conta como a lista mostra: sem o bloqueio do curso nem a retirada.
-      const doCurso = daLista(pendencia({ ficha: "CT-IDENT-01", tituloFicha: "Denominação", dependeDoCurso: true }));
+      const doCurso = daLista(
+        pendencia({ ficha: "denominacao-cnct", tituloFicha: "Denominação", dependeDoCurso: true }),
+      );
       const retirada = {
-        ...daLista(pendencia({ ficha: "CT-SUP-21", tituloFicha: "Legislação" })),
+        ...daLista(pendencia({ ficha: "legislacao-profissional-cnct", tituloFicha: "Legislação" })),
         situacao: "contestada_aceita" as const,
       };
       const plano = planoArquivoNovo([doCurso, retirada, um], [], "v2.docx", true);
@@ -1088,7 +1098,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
   it.effect("criarLista: cada revisão é independente; só com `substitui` a lista herda e a anterior sai", () =>
     Effect.gen(function* () {
       const pendencia: PendenciaRevisao = {
-        ficha: "CT-CURR-12",
+        ficha: "progressao-formativa",
         tituloFicha: "Matriz",
         tema: "Organização curricular e matriz",
         ordemTema: 5,
@@ -1168,7 +1178,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
     Effect.gen(function* () {
       const arquivo = NodePath.join(diretorioTemporario("simplifica-lista-banco-"), "conversas.sqlite");
       const pendencia: PendenciaRevisao = {
-        ficha: "CT-CURR-12",
+        ficha: "progressao-formativa",
         tituloFicha: "Matriz",
         tema: "Organização curricular e matriz",
         ordemTema: 5,
@@ -1247,7 +1257,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
     Effect.gen(function* () {
       const arquivo = NodePath.join(diretorioTemporario("simplifica-lista-mescla-"), "conversas.sqlite");
       const base: PendenciaRevisao = {
-        ficha: "CT-CURR-12",
+        ficha: "progressao-formativa",
         tituloFicha: "Matriz",
         tema: "Organização curricular e matriz",
         ordemTema: 5,
@@ -1267,7 +1277,7 @@ layer(NodeServices.layer)("lista viva no banco", (it) => {
       };
       const daIa: PendenciaRevisao = {
         ...base,
-        ficha: "CT-CURR-19",
+        ficha: "praticas-profissionais",
         titulo: "Falta o ementário.",
         explicacao: null,
         faltas: [],
@@ -1413,7 +1423,7 @@ layer(camada, { excludeTestServices: true })("conversa ao lado e resumos", (it) 
     Effect.gen(function* () {
       reiniciar();
       const { c, lista } = yield* revisarComIa(gravar("PPC corrida discordar.docx", ppcSintetico()));
-      const daIa = daFicha(lista, "CT-CURR-12");
+      const daIa = daFicha(lista, "progressao-formativa");
       const entrou = yield* Deferred.make<void>();
       const portao = yield* Deferred.make<void>();
       roteiro.responder = contestacao({ decisao: "manter", estado: "nao_atende" });
@@ -1431,7 +1441,7 @@ layer(camada, { excludeTestServices: true })("conversa ao lado e resumos", (it) 
       const recusa = yield* Fiber.join(fibra);
       assert.isTrue(ehFalhaRevisaoPpc(recusa));
       assert.include(recusa.message, "Este ponto mudou enquanto a ação rodava");
-      const depois = daFicha(yield* c["revisaoPpc.lista"]({ lista: lista.id }), "CT-CURR-12");
+      const depois = daFicha(yield* c["revisaoPpc.lista"]({ lista: lista.id }), "progressao-formativa");
       assert.strictEqual(depois.situacao, "resolvida");
       assert.strictEqual(depois.resolvidaPor, "pessoa");
       assert.notInclude(

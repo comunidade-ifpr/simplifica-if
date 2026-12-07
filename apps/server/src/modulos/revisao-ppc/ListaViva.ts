@@ -288,7 +288,7 @@ const textoSugestao = (c: Conversa): TextoDaAcao => ({
 const blocoRevisarDeNovo = (p: Pick<PendenciaRevisao, "ficha" | "tema" | "ordemTema">, ficha: FichaIa): Bloco =>
   ficha.escopo.tipo === "transversal"
     ? {
-        id: `revisar-de-novo-${p.ficha.toLowerCase()}`,
+        id: `revisar-de-novo-${p.ficha}`,
         tipo: "transversal",
         subtipo: ficha.escopo.subtipo,
         tema: p.tema,
@@ -296,7 +296,7 @@ const blocoRevisarDeNovo = (p: Pick<PendenciaRevisao, "ficha" | "tema" | "ordemT
         fichas: [p.ficha],
       }
     : {
-        id: `revisar-de-novo-${p.ficha.toLowerCase()}`,
+        id: `revisar-de-novo-${p.ficha}`,
         tipo: "local",
         tema: p.tema,
         ordemTema: p.ordemTema,
@@ -873,7 +873,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
             ...cursoEscolhido(registro),
           })).pendencias;
         // Casa todas as pendências do código da lista com as da nova conferência: distingue as regras da
-        // triagem e os pontos distintos da mesma ficha (ex.: várias normas revogadas em CT-SUP-12).
+        // triagem e os pontos distintos da mesma ficha (ex.: várias normas revogadas em referencias-vigencia-atualizada).
         const { casadas } = casarPendencias(
           atuais.filter((x) => x.pendencia.origem === "codigo"),
           pendenciasNovas.filter((x) => x.origem === "codigo"),

@@ -1,7 +1,7 @@
 {
   "ppcs": 107,
   "fichas": {
-    "CT-IDENT-01": {
+    "denominacao-cnct": {
       "atende": 105,
       "nao_atende": 0,
       "a_conferir": 2,
@@ -9,7 +9,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 1
     },
-    "CT-IDENT-08": {
+    "base-legal-identidade": {
       "atende": 16,
       "nao_atende": 0,
       "a_conferir": 91,
@@ -17,7 +17,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 230
     },
-    "CT-IDENT-13": {
+    "eixo-tecnologico-cnct": {
       "atende": 104,
       "nao_atende": 0,
       "a_conferir": 3,
@@ -25,7 +25,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 2
     },
-    "CT-CURR-02": {
+    "carga-horaria-minima": {
       "atende": 94,
       "nao_atende": 0,
       "a_conferir": 13,
@@ -33,7 +33,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 12
     },
-    "CT-CURR-16": {
+    "requisitos-ingresso-cnct": {
       "atende": 103,
       "nao_atende": 0,
       "a_conferir": 4,
@@ -41,7 +41,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 4
     },
-    "CT-CURR-18": {
+    "componentes-obrigatorios-fgb": {
       "atende": 73,
       "nao_atende": 0,
       "a_conferir": 8,
@@ -49,7 +49,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 8
     },
-    "CT-CURR-22": {
+    "aee-fora-da-matriz": {
       "atende": 104,
       "nao_atende": 3,
       "a_conferir": 0,
@@ -57,7 +57,7 @@
       "apontamentos_nao_atende": 3,
       "apontamentos_a_conferir": 0
     },
-    "CT-SUP-09": {
+    "referencias-vigencia-observavel": {
       "atende": 0,
       "nao_atende": 0,
       "a_conferir": 107,
@@ -65,7 +65,7 @@
       "apontamentos_nao_atende": 0,
       "apontamentos_a_conferir": 281
     },
-    "CT-SUP-12": {
+    "referencias-vigencia-atualizada": {
       "atende": 3,
       "nao_atende": 95,
       "a_conferir": 9,
@@ -73,7 +73,7 @@
       "apontamentos_nao_atende": 184,
       "apontamentos_a_conferir": 221
     },
-    "CT-SUP-14": {
+    "referencias-institucionais": {
       "atende": 70,
       "nao_atende": 8,
       "a_conferir": 29,
@@ -81,7 +81,7 @@
       "apontamentos_nao_atende": 8,
       "apontamentos_a_conferir": 35
     },
-    "CT-SUP-21": {
+    "legislacao-profissional-cnct": {
       "atende": 23,
       "nao_atende": 12,
       "a_conferir": 72,
@@ -89,7 +89,7 @@
       "apontamentos_nao_atende": 12,
       "apontamentos_a_conferir": 72
     },
-    "CT-SUP-24": {
+    "assistencia-estudantil-res-239": {
       "atende": 0,
       "nao_atende": 15,
       "a_conferir": 92,

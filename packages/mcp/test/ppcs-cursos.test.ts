@@ -331,7 +331,7 @@ describe("impacto_da_norma", () => {
       expect(d.ppcs.amostra.map((p) => p.ppc)).toEqual([PPC_ENFERMAGEM, PPC_INFORMATICA]);
       // os critérios da revisão de PPC não são base: vêm de `criterios_revisao_ppc`
       expect(Object.keys(d)).not.toContain("fichas");
-      expect(texto).not.toContain("CT-CURR-12");
+      expect(texto).not.toContain("progressao-formativa");
       expect(resposta.avisos).toEqual([]);
       expect(texto).toContain("norma revogada não é inaplicável");
       // a sucessora, ainda não vigente, vem com o aviso

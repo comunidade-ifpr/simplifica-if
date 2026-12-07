@@ -1,0 +1,87 @@
+{
+  "id": "itinerarios-formativos",
+  "titulo": "Itinerários formativos coerentes com o CNCT",
+  "dominio": "curriculo",
+  "criticidade": "recomendado",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: itinerários do CNCT × termos do PPC."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "itinerario_formativo",
+      "certificados_diplomas"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
+  "ancoras_semanticas": [
+    "Itinerários formativos coerentes com o CNCT",
+    "Aproveitamento, certificação intermediária e trabalho final",
+    "aproveitamento de estudos",
+    "certificação intermediária",
+    "terminalidade",
+    "trabalho final de curso",
+    "TFC",
+    "aproveitamento",
+    "certificação",
+    "trabalho final",
+    "certificado intermediário",
+    "competências já desenvolvidas",
+    "itinerários formativos",
+    "itinerarios formativos",
+    "certificações intermediárias",
+    "verticalização",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.itinerarios_formativos"
+  ],
+  "consultas": [
+    "itinerários formativos",
+    "itinerarios formativos",
+    "certificações intermediárias",
+    "verticalização",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.itinerarios_formativos"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "cnct:catalogo",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art9",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art17-par2",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art28-vi",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art28-vii",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art29-par4",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "Os itinerários formativos, certificações intermediárias ou possibilidades de verticalização do PPC são coerentes com o CNCT?",
+  "rubrica": "Quando o PPC tratar de itinerários, certificações intermediárias, formação continuada ou verticalização, comparar essas previsões com `contexto_estrutural.cnct.comparacao_catalogo.correspondencia.itinerarios_formativos`. Quando houver certificação intermediária de qualificação profissional técnica, verificar se a etapa correspondente tem no mínimo 20% da carga horária prevista no CNCT para o curso e se o PPC define o perfil profissional dessa certificação (Resolução CNE/CP nº 2/2026, art. 17, § 2º; art. 28, VI e VII; art. 29, § 4º). A organização por itinerário formativo profissional é obrigatória e o itinerário a ser percorrido pelos estudantes deve constar do PPC (art. 9º; art. 28, VII); essa exigência é verificada também em progressao-formativa. As certificações intermediárias são preferenciais: não registrar problema pela simples ausência delas.",
+  "atende": "Itinerários, certificações ou possibilidades de continuidade formativa compatíveis com as sugestões e trajetórias do CNCT.",
+  "a_conferir": "Quando houver menção a itinerários ou verticalização, mas a relação com o campo do CNCT permanecer vaga ou contraditória.",
+  "nao_atende": "Itinerários ou certificações desconectados da habilitação, incompatíveis com o CNCT ou apresentados como obrigatórios sem sustentação no PPC. Também não atende a certificação intermediária com menos de 20% da carga horária do CNCT ou sem perfil profissional definido.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

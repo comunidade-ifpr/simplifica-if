@@ -111,7 +111,7 @@ export const makePacote = Effect.fn("Leitura.makePacote")(function* (base: Base)
     if (pedidos.length !== 1) {
       return yield* new EntradaInvalida({
         mensagem:
-          'informe exatamente um destes: id (um critério, como "CT-CURR-12"), topico (como "estagio_tfc") ou norma (um ID canônico, como "br/cne-cp/res/2021/1")',
+          'informe exatamente um destes: id (um critério, como "progressao-formativa"), topico (como "estagio_tfc") ou norma (um ID canônico, como "br/cne-cp/res/2021/1")',
       });
     }
     const resultado = yield* pacotes

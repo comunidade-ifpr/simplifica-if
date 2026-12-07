@@ -1,11 +1,11 @@
-/** Verificadores D de identificação do curso: denominação (CT-IDENT-01) e eixo (CT-IDENT-13) contra o CNCT. */
+/** Verificadores D de identificação do curso: denominação (denominacao-cnct) e eixo (eixo-tecnologico-cnct) contra o CNCT. */
 import { type Apontamento, chave, linhaDe, linkCnct, resultado, trecho, type Verificador } from "./comum.ts";
 
 const SEM_CNCT = "O curso não foi identificado no CNCT; a pessoa confere a identificação antes da revisão.";
 
 export const denominacaoCnct: Verificador = {
   id: "d-denominacao-cnct",
-  ficha: "CT-IDENT-01",
+  ficha: "denominacao-cnct",
   descricao:
     "A denominação “Técnico em …” mais próxima do início do PPC (200 primeiras linhas) começa pela denominação do CNCT, sem diferença de maiúsculas e acentos.",
   verificar(ppc, { cnct }) {
@@ -57,7 +57,7 @@ export const denominacaoCnct: Verificador = {
 
 export const eixoCnct: Verificador = {
   id: "d-eixo-cnct",
-  ficha: "CT-IDENT-13",
+  ficha: "eixo-tecnologico-cnct",
   descricao:
     "Alguma declaração “Eixo Tecnológico: …” contém o eixo do CNCT. Divergência ou ausência saem a conferir: na base, a maioria das divergências era abreviação ou texto colado pela conversão.",
   verificar(ppc, { cnct }) {

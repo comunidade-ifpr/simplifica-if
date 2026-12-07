@@ -1,0 +1,62 @@
+{
+  "id": "justificativa-demanda",
+  "titulo": "Justificativa baseada em demanda territorial e formativa",
+  "dominio": "identidade",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Julgamento da IA: justificativa territorial."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "justificativa",
+      "contexto_institucional"
+    ],
+    "tema_ui": "justificativa_objetivos"
+  },
+  "ancoras_semanticas": [
+    "Justificativa baseada em demanda territorial e formativa",
+    "Justificativa, objetivos e demanda social",
+    "justificativa",
+    "objetivos",
+    "objetivo geral",
+    "objetivos específicos",
+    "demanda social",
+    "demanda",
+    "arranjo produtivo",
+    "desenvolvimento regional",
+    "finalidade do curso",
+    "mercado de trabalho"
+  ],
+  "consultas": [
+    "justificativa",
+    "demanda",
+    "arranjo produtivo",
+    "mercado de trabalho"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art27",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art28-iii",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "A justificativa do PPC demonstra demanda territorial, social ou produtiva de forma suficientemente ancorada?",
+  "rubrica": "Verificar se a oferta do curso é contextualizada por dados, diagnósticos locais ou argumentos concretos sobre pertinência regional. A Resolução CNE/CP nº 2/2026 condiciona a autorização de cursos técnicos ao atendimento de aspirações e interesses da sociedade e às demandas socioeconômicas, tecnológicas e ambientais locais e regionais (art. 27), o que reforça a exigência de justificativa ancorada no território.",
+  "atende": "Trechos sobre contexto regional, setores econômicos, demandas de formação e relevância social do curso.",
+  "a_conferir": "Quando a justificativa existir, mas sem lastro territorial claro ou com dados frágeis.",
+  "nao_atende": "Justificativa genérica, abstrata ou baseada apenas em fórmulas amplas sem vínculo com o território.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

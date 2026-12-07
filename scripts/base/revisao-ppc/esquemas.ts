@@ -49,7 +49,7 @@ const execucao = Schema.Struct({
 const textos = Schema.Array(Schema.String);
 
 export const esquemaFicha = Schema.Struct({
-  id: Schema.String,
+  id: Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)),
   titulo: Schema.String,
   dominio: Schema.Literals(["identidade", "curriculo", "suporte", "transversal"]),
   criticidade: esquemaCriticidade,

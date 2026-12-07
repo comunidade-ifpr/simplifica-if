@@ -104,18 +104,18 @@ const itens = achadosParaComentarios({ fichas, triagem }); // um item por trecho
 
 | Ficha | Verificador | O que confere |
 |---|---|---|
-| CT-IDENT-01 | `d-denominacao-cnct` | denominação "Técnico em …" do início do PPC contra a do CNCT |
-| CT-IDENT-08 | `d-base-legal-identidade` | normas revogadas nas seções de identidade; DCN da EPT 2026 (e DCNEM no integrado) citadas (ficha de base legal: só registra) |
-| CT-IDENT-13 | `d-eixo-cnct` | eixo tecnológico declarado contra o do CNCT (divergência a conferir) |
-| CT-CURR-02 | `d-carga-horaria-total` | CH total extraída contra o mínimo do CNCT e as 3.000 h do integrado (a conferir) |
-| CT-CURR-16 | `d-requisito-ingresso` | escolaridade de ingresso contra a do CNCT para a forma (a conferir) |
-| CT-CURR-18 | `d-componentes-fgb` | os 12 componentes da Formação Geral Básica na matriz e no ementário, no integrado (a conferir) |
-| CT-CURR-22 | `d-aee-componente` | AEE como componente nas tabelas da matriz ou do ementário |
-| CT-SUP-09 | `d-marcos-nas-referencias` | marcos vigentes da forma de oferta na seção de referências (as DCN só registra) |
-| CT-SUP-12 | `d-normas-revogadas` | normas revogadas citadas (vigência, transição e cadeia de sucessoras), e a norma vigente dos marcos não citada; é a responsável pelos marcos da DCN da EPT e da DCNEM |
-| CT-SUP-14 | `d-cnct-e-marcos-institucionais` | CNCT e PDI, PPI, Regimento ou Estatuto mencionados |
-| CT-SUP-21 | `d-legislacao-profissional` | legislação profissional do CNCT citada (com o conselho só mencionado, a conferir) |
-| CT-SUP-24 | `d-politica-assistencia-estudantil` | Res. CONSUP/IFPR nº 239/2025 citada, e as nº 11/2009 e 53/2011, revogadas por ela |
+| denominacao-cnct | `d-denominacao-cnct` | denominação "Técnico em …" do início do PPC contra a do CNCT |
+| base-legal-identidade | `d-base-legal-identidade` | normas revogadas nas seções de identidade; DCN da EPT 2026 (e DCNEM no integrado) citadas (ficha de base legal: só registra) |
+| eixo-tecnologico-cnct | `d-eixo-cnct` | eixo tecnológico declarado contra o do CNCT (divergência a conferir) |
+| carga-horaria-minima | `d-carga-horaria-total` | CH total extraída contra o mínimo do CNCT e as 3.000 h do integrado (a conferir) |
+| requisitos-ingresso-cnct | `d-requisito-ingresso` | escolaridade de ingresso contra a do CNCT para a forma (a conferir) |
+| componentes-obrigatorios-fgb | `d-componentes-fgb` | os 12 componentes da Formação Geral Básica na matriz e no ementário, no integrado (a conferir) |
+| aee-fora-da-matriz | `d-aee-componente` | AEE como componente nas tabelas da matriz ou do ementário |
+| referencias-vigencia-observavel | `d-marcos-nas-referencias` | marcos vigentes da forma de oferta na seção de referências (as DCN só registra) |
+| referencias-vigencia-atualizada | `d-normas-revogadas` | normas revogadas citadas (vigência, transição e cadeia de sucessoras), e a norma vigente dos marcos não citada; é a responsável pelos marcos da DCN da EPT e da DCNEM |
+| referencias-institucionais | `d-cnct-e-marcos-institucionais` | CNCT e PDI, PPI, Regimento ou Estatuto mencionados |
+| legislacao-profissional-cnct | `d-legislacao-profissional` | legislação profissional do CNCT citada (com o conselho só mencionado, a conferir) |
+| assistencia-estudantil-res-239 | `d-politica-assistencia-estudantil` | Res. CONSUP/IFPR nº 239/2025 citada, e as nº 11/2009 e 53/2011, revogadas por ela |
 
 **Prudência:** tudo o que depende de extração incerta (fatos `extraido`, classificação de títulos, citação de confiança menor) ou de vigência a confirmar (a Res. CNE/CP nº 2/2026, sem a publicação no DOU) sai `a_conferir`, nunca `nao_atende`; norma revogada com transição em curso também. Só a ficha responsável pelo marco normativo (`base-conhecimento/revisao-ppc/marcos-normativos.json`, copiado em `verificadores/vigencia.ts` e conferido em teste) eleva um fato do marco a `nao_atende`; as fichas de base legal registram. Uma regra só dá `nao_atende` com a precisão medida na base: a tabela, as regras de vigência e a amostra conferida à mão estão em [`PRECISAO.md`](PRECISAO.md); os números exatos são conferidos por `pre-conferencia.ts --base --check` (fora do `pnpm test`, porque dependem da base), e `test/precisao-base.test.ts` confere os invariantes.
 
@@ -124,7 +124,7 @@ const itens = achadosParaComentarios({ fichas, triagem }); // um item por trecho
 ```bash
 node packages/ppc/scripts/pre-conferencia.ts --base                                    # contagem por ficha nos 110 PPCs técnicos
 node packages/ppc/scripts/pre-conferencia.ts --base --check                            # os números de PRECISAO.md
-node packages/ppc/scripts/pre-conferencia.ts --base --amostra CT-SUP-21 --estado nao_atende
+node packages/ppc/scripts/pre-conferencia.ts --base --amostra legislacao-profissional-cnct --estado nao_atende
 node packages/ppc/scripts/pre-conferencia.ts --docx <PPC.docx> --cnct <slug> --forma integrado --saida <comentado.docx>
 ```
 

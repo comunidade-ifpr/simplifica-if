@@ -49,8 +49,8 @@ const CONSULTAS: ReadonlyArray<readonly [string, Effect.Effect<unknown, Erro, La
   ["impacto br/cne-cp/res/2021/1", Impacto.Impacto.use((i) => i.daNorma("br/cne-cp/res/2021/1"))],
   ["correspondencia #art20", Normas.Normas.use((n) => n.correspondencia("br/cne-cp/res/2021/1#art20"))],
   [
-    "pacote-revisao-ppc CT-CURR-12",
-    PacoteRevisaoPpc.PacoteRevisaoPpc.use((p) => p.montar("CT-CURR-12", "curitiba/tecnico-em-enfermagem")),
+    "pacote-revisao-ppc progressao-formativa",
+    PacoteRevisaoPpc.PacoteRevisaoPpc.use((p) => p.montar("progressao-formativa", "curitiba/tecnico-em-enfermagem")),
   ],
 ];
 

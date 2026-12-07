@@ -29,7 +29,7 @@ export class CriteriosNaoEncontrados extends Schema.TaggedError<CriteriosNaoEnco
   override get message(): string {
     switch (this.campo) {
       case "id":
-        return `critério não encontrado: "${this.valor}". Use o ID da ficha, como "CT-CURR-12"`;
+        return `critério não encontrado: "${this.valor}". Use o ID da ficha, como "progressao-formativa"`;
       case "topico":
         return `tópico sem critérios: "${this.valor}". Use um tópico de topicos.json, como "estagio"`;
       case "norma":

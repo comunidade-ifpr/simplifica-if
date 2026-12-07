@@ -1,0 +1,108 @@
+{
+  "id": "registro-profissional",
+  "titulo": "Registro profissional descrito com conselho e base aplicável",
+  "dominio": "identidade",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: conselho do CNCT citado; a IA confere \"promessa automática\" de registro."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
+  "ancoras_semanticas": [
+    "Registro profissional descrito com conselho e base aplicável",
+    "Perfil do egresso, competências e mundo do trabalho",
+    "perfil do egresso",
+    "perfil profissional",
+    "competências profissionais",
+    "campo de atuação",
+    "mundo do trabalho",
+    "competências",
+    "perfil profissional de conclusão",
+    "ocupações",
+    "CNCT",
+    "verticalização",
+    "Referências, base legal e normas institucionais",
+    "base legal",
+    "fundamentação legal",
+    "referências",
+    "referências normativas",
+    "legislação",
+    "lei",
+    "resolução",
+    "portaria",
+    "parecer",
+    "norma",
+    "DCNEPT",
+    "DCNEM",
+    "IFPR",
+    "registro profissional",
+    "conselho profissional",
+    "conselho regional",
+    "conselho federal",
+    "CRT",
+    "CFT",
+    "técnicos industriais",
+    "legislação profissional",
+    "habilitará seus egressos",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.legislacao_profissional"
+  ],
+  "consultas": [
+    "registro profissional",
+    "conselho profissional",
+    "conselho regional",
+    "conselho federal",
+    "CRT",
+    "CFT",
+    "técnicos industriais",
+    "legislação profissional",
+    "habilitará seus egressos",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.legislacao_profissional"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "cnct:catalogo",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/lei/1968/5524",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/decreto/1985/90922",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/lei/2018/13639",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "externo:cft/res/2019/89",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "O PPC trata o registro profissional de forma compatível com o conselho competente e com a legislação profissional aplicável à habilitação indicada pelo CNCT?",
+  "rubrica": "Localizar a seção de registro profissional ou trechos equivalentes, independentemente da numeração. Verificar se o PPC identifica adequadamente o conselho ou sistema profissional aplicável, descreve com precisão a possibilidade de registro dos egressos, evita promessa automática indevida quando o registro depende de requerimento e regras do conselho, e não contradiz a legislação profissional indicada pelo CNCT. Esta ficha avalia a seção temática. Não apontar aqui a ausência da legislação profissional entre as citações ou as referências: a legislacao-profissional-cnct confere isso em código.",
+  "atende": "Seção que identifica CFT/CRT ou conselho competente, trata o registro como possibilidade ou procedimento do egresso junto ao conselho, cita ou remete à legislação profissional pertinente e mantém coerência com dados gerais e referências.",
+  "a_conferir": "Quando o PPC mencionar conselho profissional ou registro, mas houver dúvida sobre a legislação aplicável, sobre a vigência da norma citada ou sobre a suficiência da redação para orientar autores e avaliadores.",
+  "nao_atende": "Seção ausente, conselho equivocado ou impreciso, promessa automática de registro, ausência de legislação profissional essencial indicada pelo CNCT, ou divergência entre seção de registro, dados gerais e referências.",
+  "evidencia_minima": 1,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ],
+  "feedback_autores": {
+    "obrigatorio_quando_estado": [
+      "nao_atende",
+      "a_conferir"
+    ],
+    "orientacao": "Quando houver fragilidade, apontar se o problema está na identificação do conselho, na redação sobre o procedimento de registro ou na ausência/inconsistência da legislação profissional aplicável."
+  }
+}

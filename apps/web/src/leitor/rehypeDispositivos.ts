@@ -29,7 +29,7 @@ export interface AnotacaoLinha {
   readonly chave?: string;
   readonly linhaInicio: number;
   readonly linhaFim: number;
-  /** Texto curto exibido junto ao trecho destacado (ex.: código da ficha "CT-IDENT-05"). */
+  /** Texto curto exibido junto ao trecho destacado (ex.: código da ficha "concepcao-ept"). */
   readonly etiqueta?: string;
   readonly rotulo: string;
   readonly tom: "corrigir" | "conferir" | "ok";

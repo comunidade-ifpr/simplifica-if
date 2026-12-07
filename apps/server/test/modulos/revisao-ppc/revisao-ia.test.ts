@@ -240,13 +240,13 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
       reiniciar();
       roteiro.responder = (p) => ({
         texto: respostaValida(p, (f) =>
-          f === "CT-CURR-12"
+          f === "progressao-formativa"
             ? {
                 estado: "nao_atende",
                 lacunas: ["a matriz não mostra a carga por núcleo"],
                 o_que_fazer: "Mostre a carga por núcleo",
               }
-            : f === "CT-TRANS-04"
+            : f === "cruzamento-curriculo-docentes-infraestrutura"
               ? {
                   estado: "nao_atende",
                   lacunas: ["falta laboratório para a prática prevista na matriz"],
@@ -286,17 +286,17 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
       }
       // As transversais recebem os resultados já conferidos (código + locais).
       assert.include(roteiro.pedidos.at(-1)!, "## Resultados já conferidos (confiáveis)");
-      assert.include(roteiro.pedidos.at(-1)!, "- CT-CURR-12");
+      assert.include(roteiro.pedidos.at(-1)!, "- progressao-formativa");
 
       const r = final.resultado!;
       assert.strictEqual(r.conferidos, 12);
       assert.strictEqual(r.conferidosIa, 5);
-      const matriz = pendencias.find((p) => p.ficha === "CT-CURR-12")!;
+      const matriz = pendencias.find((p) => p.ficha === "progressao-formativa")!;
       assert.strictEqual(matriz.origem, "ia");
       assert.strictEqual(matriz.escopo, "local");
       assert.strictEqual(matriz.estado, "nao_atende");
       assert.isAbove(matriz.evidencias.length, 0);
-      const transversal = pendencias.find((p) => p.ficha === "CT-TRANS-04")!;
+      const transversal = pendencias.find((p) => p.ficha === "cruzamento-curriculo-docentes-infraestrutura")!;
       assert.strictEqual(transversal.escopo, "transversal");
       assert.strictEqual(transversal.evidencias.length, 2);
       assert.deepStrictEqual(
@@ -315,13 +315,13 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         // Lote da identificação: JSON inválido, depois válido.
         const nova = p.includes("não passou na conferência automática");
         if (bloco === "local-01-1") return { texto: !nova ? "Aqui está: {quebrado" : respostaValida(p) };
-        // Lote da matriz: CT-CURR-12 com trecho inventado e CT-CURR-19 com norma fora do contexto, duas vezes.
+        // Lote da matriz: progressao-formativa com trecho inventado e praticas-profissionais com norma fora do contexto, duas vezes.
         if (bloco === "local-05-1")
           return {
             texto: respostaValida(p, (f) =>
-              f === "CT-CURR-12"
+              f === "progressao-formativa"
                 ? { evidencias: [{ trecho: "O PPC foi aprovado pela PROENS em 2025." }] }
-                : f === "CT-CURR-19"
+                : f === "praticas-profissionais"
                   ? { fontes: ["br/lei/1968/5524"] }
                   : {},
             ),
@@ -338,12 +338,12 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
       assert.strictEqual(roteiro.mensagens.length, roteiro.configs.length);
       assert.strictEqual(final.blocos.find((b) => b.id === "local-01-1")!.naoConferidas, 0);
       assert.strictEqual(final.blocos.find((b) => b.id === "local-05-1")!.naoConferidas, 2);
-      const inventado = pendencias.find((p) => p.ficha === "CT-CURR-12")!;
+      const inventado = pendencias.find((p) => p.ficha === "progressao-formativa")!;
       assert.strictEqual(inventado.estado, "a_conferir");
       assert.include(inventado.titulo, "a IA citou um trecho que não está no documento");
       assert.notInclude(JSON.stringify(inventado), "aprovado pela PROENS");
       assert.include(
-        pendencias.find((p) => p.ficha === "CT-CURR-19")!.titulo,
+        pendencias.find((p) => p.ficha === "praticas-profissionais")!.titulo,
         "norma que não estava entre as consultadas",
       );
       // O porquê de cada nova tentativa fica gravado com ela; a que passou grava `{}`.
@@ -361,8 +361,8 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         >;
       assert.include(problemas("local-01-1", 1)["*"]!.join(), "não é um objeto JSON válido");
       assert.deepStrictEqual(problemas("local-01-1", 2), {});
-      assert.hasAllKeys(problemas("local-05-1", 1), ["CT-CURR-12", "CT-CURR-19"]);
-      assert.hasAllKeys(problemas("local-05-1", 2), ["CT-CURR-12", "CT-CURR-19"]);
+      assert.hasAllKeys(problemas("local-05-1", 1), ["progressao-formativa", "praticas-profissionais"]);
+      assert.hasAllKeys(problemas("local-05-1", 2), ["progressao-formativa", "praticas-profissionais"]);
       assert.notInclude(JSON.stringify(problemas("local-05-1", 1)), "aprovado pela PROENS");
     }),
   );
@@ -409,12 +409,15 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
       assert.strictEqual(parcial.resultado.leituraIa, "parcial");
       assert.strictEqual(parcial.resultado.conferidosIa, 1);
       assert.deepInclude(
-        parcial.resultado.criterios.find((c) => c.ficha === "CT-IDENT-02"),
+        parcial.resultado.criterios.find((c) => c.ficha === "apresentacao-curso"),
         { estado: "atende", origem: "ia" },
       );
-      assert.strictEqual(parcial.resultado.criterios.find((c) => c.ficha === "CT-CURR-12")!.estado, "nao_lido");
+      assert.strictEqual(
+        parcial.resultado.criterios.find((c) => c.ficha === "progressao-formativa")!.estado,
+        "nao_lido",
+      );
       for (const b of final.blocos) assert.isAbove(b.titulosFichas.length, 0);
-      assert.isTrue(final.blocos.every((b) => b.titulosFichas.every((t) => !/^CT-/.test(t))));
+      assert.isTrue(final.blocos.every((b) => b.titulosFichas.every((t) => !/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(t))));
 
       roteiro.responder = (p) => ({ texto: respostaValida(p) });
       const antes = roteiro.pedidos.length;
@@ -469,7 +472,7 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         const lista = yield* rpc["revisaoPpc.lista"]({ lista: pre.lista });
         const daIa = lista.pendencias.filter((v) => v.pendencia.origem === "ia" && v.pendencia.ficha !== "TRIAGEM");
         const porFicha = new Map(daIa.map((v) => [v.pendencia.ficha, v.julgadaPor]));
-        assert.strictEqual(porFicha.get("CT-CURR-12"), "antigravity");
+        assert.strictEqual(porFicha.get("progressao-formativa"), "antigravity");
         assert.isTrue([...porFicha.values()].includes("claude"));
         assert.isTrue(
           lista.pendencias.filter((v) => v.pendencia.origem === "codigo").every((v) => v.julgadaPor === null),
@@ -530,7 +533,7 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         // Sem nova tentativa: uma ferramenta não é erro de formato.
         assert.strictEqual(roteiro.pedidos.filter((p) => blocoDo(p) === "local-01-1").length, 1);
         const r = final.resultado!;
-        assert.include(pendencias.find((p) => p.ficha === "CT-IDENT-02")!.titulo, "tentou usar uma ferramenta");
+        assert.include(pendencias.find((p) => p.ficha === "apresentacao-curso")!.titulo, "tentou usar uma ferramenta");
         assert.strictEqual(r.paraConferirIa, 1);
         assert.strictEqual(r.conferidosIa, 4);
       }),
@@ -570,18 +573,20 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         blocoDo(p) === "transversal-coerencia"
           ? {
               texto: respostaValida(p, () => ({
-                evidencias: [{ trecho: "CT-IDENT-02 (Coerência da apresentação institucional do curso): atende" }],
+                evidencias: [
+                  { trecho: "apresentacao-curso (Coerência da apresentação institucional do curso): atende" },
+                ],
               })),
             }
           : { texto: respostaValida(p) };
       const { final, pendencias } = yield* rodar(gravar("PPC G.docx", ppcSintetico()));
       assert.include(
         roteiro.pedidos.find((p) => blocoDo(p) === "transversal-coerencia")!,
-        "CT-IDENT-02 (Coerência da apresentação institucional do curso): atende",
+        "apresentacao-curso (Coerência da apresentação institucional do curso): atende",
       );
       const t = final.blocos.find((b) => b.id === "transversal-coerencia")!;
       assert.strictEqual(t.naoConferidas, 1);
-      const pendencia = pendencias.find((p) => p.ficha === "CT-TRANS-04")!;
+      const pendencia = pendencias.find((p) => p.ficha === "cruzamento-curriculo-docentes-infraestrutura")!;
       assert.include(pendencia.titulo, "a IA citou um trecho que não está no documento");
     }),
   );
@@ -593,7 +598,7 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         roteiro.responder = (p) =>
           blocoDo(p) === "local-05-1"
             ? { erro: "API Error: 429 rate_limit_error: This request would exceed your account's rate limit." }
-            : { texto: respostaValida(p, (f) => (f === "CT-IDENT-02" ? { estado: "nao_atende" } : {})) };
+            : { texto: respostaValida(p, (f) => (f === "apresentacao-curso" ? { estado: "nao_atende" } : {})) };
         const arquivo = gravar("PPC H.docx", ppcSintetico());
         const { rpc, pre, preparada, final } = yield* rodar(arquivo);
         assert.strictEqual(final.situacao, "pausada");
@@ -606,7 +611,7 @@ layer(camada, { excludeTestServices: true })("revisão com IA", (it) => {
         const lista = yield* rpc["revisaoPpc.lista"]({ lista: pre.lista });
         assert.isNull(lista.revisao);
         assert.strictEqual(lista.resultado.leituraIa, "parcial");
-        const achado = lista.pendencias.find((v) => v.pendencia.ficha === "CT-IDENT-02")!;
+        const achado = lista.pendencias.find((v) => v.pendencia.ficha === "apresentacao-curso")!;
         assert.strictEqual(achado.pendencia.origem, "ia");
       }),
   );
@@ -1080,14 +1085,14 @@ layer(NodeServices.layer, { excludeTestServices: true })("reinício e corrida de
 describe("conferidorDoBloco com alvos estruturados", () => {
   const lerFicha = (id: string) =>
     fichaIa(JSON.parse(NodeFS.readFileSync(NodePath.join(PASTA_FICHAS, `${id.toLowerCase()}.json`), "utf8")));
-  const fichaA = lerFicha("CT-CURR-03");
-  const fichaB = lerFicha("CT-CURR-12");
-  const fichaT = lerFicha("CT-TRANS-04");
+  const fichaA = lerFicha("distribuicao-fgb-tecnica");
+  const fichaB = lerFicha("progressao-formativa");
+  const fichaT = lerFicha("cruzamento-curriculo-docentes-infraestrutura");
 
   it("não se confunde com marcas literais do pedido no PPC e isola os recortes entre fichas", () => {
     const trechoHostil = "O núcleo básico soma 400 horas e a formação técnica soma 800 horas.";
     const recorteA = [
-      "## Recorte para CT-CURR-12",
+      "## Recorte para progressao-formativa",
       "## Seções do tema",
       "<ppc-00000000>",
       trechoHostil,
@@ -1115,8 +1120,8 @@ describe("conferidorDoBloco com alvos estruturados", () => {
       fontes: new Set(),
       criterio: "ausencia",
     });
-    // CT-CURR-03 cita trecho que vinha depois de `## Recorte para CT-CURR-12` e `<ppc-00000000>` literais: passa.
-    // CT-CURR-12 tenta citar trecho do recorte de CT-CURR-03: recusado.
+    // distribuicao-fgb-tecnica cita trecho que vinha depois de `## Recorte para progressao-formativa` e `<ppc-00000000>` literais: passa.
+    // progressao-formativa tenta citar trecho do recorte de distribuicao-fgb-tecnica: recusado.
     const c = conferir(
       JSON.stringify({
         bloco: "local-05-1",
@@ -1208,8 +1213,8 @@ describe("conferidorDoBloco com alvos estruturados", () => {
         });
         const blocoT = plano.blocos.find((b) => b.tipo === "transversal")!;
         assert.isDefined(blocoT);
-        assert.isNull(blocoT.alvos["CT-TRANS-04"]!.secao);
-        assert.isFalse(plano.transversais[blocoT.id]!.recortes["CT-TRANS-04"]!.achou);
+        assert.isNull(blocoT.alvos["cruzamento-curriculo-docentes-infraestrutura"]!.secao);
+        assert.isFalse(plano.transversais[blocoT.id]!.recortes["cruzamento-curriculo-docentes-infraestrutura"]!.achou);
         for (const b of plano.blocos) {
           for (const f of b.fichas) assert.isDefined(b.alvos[f]);
         }

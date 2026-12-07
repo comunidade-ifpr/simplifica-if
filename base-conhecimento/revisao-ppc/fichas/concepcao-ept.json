@@ -1,0 +1,73 @@
+{
+  "id": "concepcao-ept",
+  "titulo": "Concepção de EPT explicitada",
+  "dominio": "identidade",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Julgamento conceitual sobre a seção de concepção do curso."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "concepcao_pedagogica"
+    ],
+    "tema_ui": "concepcao_curso"
+  },
+  "ancoras_semanticas": [
+    "Concepção de EPT explicitada",
+    "concepção do curso",
+    "concepção pedagógica",
+    "princípios e fundamentos pedagógicos",
+    "pressupostos pedagógicos",
+    "trabalho como princípio educativo",
+    "pesquisa como princípio pedagógico",
+    "educação profissional e tecnológica",
+    "formação integral",
+    "resolução cne/cp nº 1/2021",
+    "resolução cne/cp nº 2/2026",
+    "resolução cne/ceb nº 06/2012"
+  ],
+  "consultas": [
+    "educação profissional e tecnológica",
+    "trabalho como princípio educativo",
+    "formação integral",
+    "resolução cne/cp nº 1/2021",
+    "resolução cne/cp nº 2/2026",
+    "resolução cne/ceb nº 06/2012"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art1",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art2",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art3",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art4",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "A concepção do curso explicita a perspectiva de Educação Profissional e Tecnológica com base normativa e pedagógica reconhecível?",
+  "rubrica": "Avaliar estritamente a seção de concepção do curso (não avaliar citações normativas de metodologias, matriz ou outras seções, nem substituir base-legal-identidade ou referencias-vigencia-atualizada). Verificar se a concepção articula EPT, trabalho, ciência, cultura e tecnologia para além de uma citação superficial e se toma como referência normativa principal as DCN da EPT vigentes, a Resolução CNE/CP nº 2/2026, cujos princípios (art. 3º) incluem a centralidade do trabalho como princípio educativo, a indissociabilidade entre ensino, pesquisa, extensão, inovação, ciência e tecnologia, a integração entre teoria e prática, o protagonismo do estudante e a organização por itinerários formativos profissionais. A Resolução CNE/CP nº 1/2021, revogada pela Resolução CNE/CP nº 2/2026, e a Resolução CNE/CEB nº 06/2012 podem aparecer como referência histórica ou de transição, mas não como fundamento vigente principal. Aplicar a regra de transição registrada nos marcos normativos (a seção “Marcos e transições” do contexto).",
+  "atende": "Seção conceitual que explicita princípios, base legal atual e visão formativa coerente com a EPT, usando a Resolução CNE/CP nº 2/2026 como marco central.",
+  "a_conferir": "Quando a seção mencionar EPT apenas nominalmente, sem explicar implicações curriculares, ou quando a concepção usar normas revogadas ou anteriores como fundamento central sem indicar sua relação com a norma vigente.",
+  "nao_atende": "Citações soltas sem desenvolvimento conceitual, ausência de concepção pedagógica explícita ou uso da Resolução CNE/CP nº 1/2021 ou da Resolução CNE/CEB nº 06/2012 como eixo normativo atual, sem indicar sua substituição pela Resolução CNE/CP nº 2/2026.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

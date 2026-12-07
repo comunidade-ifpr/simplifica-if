@@ -204,7 +204,10 @@ describe("a régua", () => {
   const criterios = resultado().criterios;
 
   test("um grupo por tema, na ordem do parecer, distinguindo cruzamentos", () => {
-    const comTransversal = [...criterios, criterio("CT-TRANS-12", ORDEM_CRUZAMENTOS, "nao_atende", "transversal")];
+    const comTransversal = [
+      ...criterios,
+      criterio("cruzamento-carga-horaria", ORDEM_CRUZAMENTOS, "nao_atende", "transversal"),
+    ];
     const grupos = gruposDaRegua([...comTransversal].reverse());
     expect(grupos.map((g) => [g.ordem, g.criterios.length, g.transversal])).toEqual([
       [1, 2, false],
@@ -227,9 +230,12 @@ describe("a régua", () => {
 });
 
 test("os temas da coluna: gravidade mais alta, contagem, ✓, não lido e flag transversal", () => {
-  const trans = viva(pendencia("CT-TRANS-12", ORDEM_CRUZAMENTOS, "nao_atende", { escopo: "transversal" }));
+  const trans = viva(pendencia("cruzamento-carga-horaria", ORDEM_CRUZAMENTOS, "nao_atende", { escopo: "transversal" }));
   const l = lista([corrigir1, conferir2, feita, doCurso, trans], {
-    criterios: [...resultado().criterios, criterio("CT-TRANS-12", ORDEM_CRUZAMENTOS, "nao_atende", "transversal")],
+    criterios: [
+      ...resultado().criterios,
+      criterio("cruzamento-carga-horaria", ORDEM_CRUZAMENTOS, "nao_atende", "transversal"),
+    ],
   });
   expect(temasDaNavegacao(l)).toEqual([
     { ordem: 1, tema: "Tema 1", transversal: false, abertas: 1, gravidade: "corrigir", naoLido: false },
@@ -319,8 +325,13 @@ describe("linkDoPpc, idAncoraEvidencia e versaoDoPpc", () => {
   });
 
   test("o critério da revisão: o link e o caminho de volta; o PPC não é critério", () => {
-    expect(linkDoCriterio("abc", "CT-SUP-17")).toBe("ifpr://revisao-ppc/abc/criterio/CT-SUP-17");
-    expect(criterioDoCaminho("abc/criterio/CT-SUP-17")).toEqual({ lista: "abc", id: "CT-SUP-17" });
+    expect(linkDoCriterio("abc", "formacao-pedagogica-docente")).toBe(
+      "ifpr://revisao-ppc/abc/criterio/formacao-pedagogica-docente",
+    );
+    expect(criterioDoCaminho("abc/criterio/formacao-pedagogica-docente")).toEqual({
+      lista: "abc",
+      id: "formacao-pedagogica-docente",
+    });
     expect(criterioDoCaminho("abc/v1")).toBeUndefined();
     expect(criterioDoCaminho("abc/criterio")).toBeUndefined();
   });

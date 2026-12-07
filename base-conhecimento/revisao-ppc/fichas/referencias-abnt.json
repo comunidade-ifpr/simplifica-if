@@ -1,0 +1,74 @@
+{
+  "id": "referencias-abnt",
+  "titulo": "Referências com aderência formal mínima à ABNT",
+  "dominio": "suporte",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: padrões ABNT por expressão regular; a IA olha só as linhas fora do padrão."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "referencias"
+    ],
+    "tema_ui": "base_legal"
+  },
+  "ancoras_semanticas": [
+    "Referências com aderência formal mínima à ABNT",
+    "Ementário, bibliografias e conteúdos",
+    "ementário",
+    "ementas",
+    "bibliografia",
+    "bibliografias",
+    "programas dos componentes",
+    "ementa",
+    "conteúdo programático",
+    "bibliografia básica",
+    "bibliografia complementar",
+    "acervo",
+    "livros",
+    "Referências, base legal e normas institucionais",
+    "base legal",
+    "fundamentação legal",
+    "referências",
+    "referências normativas",
+    "legislação",
+    "lei",
+    "resolução",
+    "portaria",
+    "parecer",
+    "norma",
+    "DCNEPT",
+    "DCNEM",
+    "CNCT",
+    "IFPR",
+    "abnt",
+    "nbr 6023",
+    "data de acesso"
+  ],
+  "consultas": [
+    "abnt",
+    "nbr 6023",
+    "referências",
+    "data de acesso"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "externo:abnt/nbr/6023",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "A seção de referências mantém aderência formal mínima a padrões bibliográficos reconhecíveis, especialmente ABNT, sem inconsistências evidentes?",
+  "rubrica": "Avaliar se a lista apresenta padrão minimamente consistente de referência, com sinais formais compatíveis com a ABNT e dados essenciais quando cabíveis, como URL e data de acesso.",
+  "atende": "Referências com padrão formal consistente e, nos itens eletrônicos, presença de URL e data de acesso quando necessário.",
+  "a_conferir": "Quando houver padrão formal parcial, mas não for claro se os problemas são pontuais ou estruturais.",
+  "nao_atende": "Lista heterogênea ou desorganizada, com ausência recorrente de elementos formais indispensáveis ou formatação incompatível de modo generalizado.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

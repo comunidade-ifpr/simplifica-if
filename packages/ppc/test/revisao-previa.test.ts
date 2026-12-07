@@ -81,12 +81,12 @@ describe("revisarDocx", () => {
     expect(transversais).toHaveLength(9);
     expect(transversais.every((c) => c.ordemTema === ORDEM_CRUZAMENTOS)).toBe(true);
     for (const c of revisao.criterios) {
-      expect(c.titulo).not.toMatch(/^CT-/);
+      expect(c.titulo).not.toBe(c.ficha);
       expect(c.titulo).toBe(base.fichas[c.ficha]);
     }
     const semTitulos = revisarDocx(ppcSintetico(), "ppc.docx", { ...base, fichas: {} });
     expect(semTitulos.criterios).toHaveLength(12);
-    for (const p of semTitulos.pendencias) expect(p.tituloFicha).not.toMatch(/^CT-/);
+    for (const p of semTitulos.pendencias) expect(p.tituloFicha).not.toBe(p.ficha);
   });
 
   test("as etapas, na ordem em que começam (sem etapa gravando)", () => {
@@ -97,18 +97,18 @@ describe("revisarDocx", () => {
 
   test("fontes e títulos legíveis: nunca o ID da norma nem o código da ficha; sem pendência repetida", () => {
     for (const p of revisao.pendencias) {
-      expect(p.tituloFicha).not.toMatch(/^CT-/);
+      expect(p.tituloFicha).not.toBe(p.ficha);
       for (const f of p.fontes) expect(f.rotulo).not.toMatch(/^(br|ifpr|externo:)[/a-z0-9-]*\/\d{4}\/\d+/);
       expect(textoDaPendencia(p)).not.toMatch(/\((s|es)\)/);
     }
-    const aee = revisao.pendencias.find((p) => p.ficha === "CT-CURR-22")!;
+    const aee = revisao.pendencias.find((p) => p.ficha === "aee-fora-da-matriz")!;
     expect(aee.fontes.map((f) => f.rotulo)).toEqual(["Nota Técnica PROENS/IFPR nº 1/2025"]);
     expect(textoDaPendencia(aee)).toContain("(1 linha)");
     const semNt = revisarDocx(ppcSintetico(), "ppc.docx", {
       ...base,
       normas: base.normas.filter((n) => n.id !== "ifpr/proens/nt/2025/1"),
     });
-    expect(semNt.pendencias.find((p) => p.ficha === "CT-CURR-22")!.fontes[0]!.rotulo).toBe(
+    expect(semNt.pendencias.find((p) => p.ficha === "aee-fora-da-matriz")!.fontes[0]!.rotulo).toBe(
       "Nota Técnica PROENS/IFPR nº 1/2025",
     );
     const iguais = revisao.pendencias.map((p) =>
@@ -123,7 +123,9 @@ describe("revisarDocx", () => {
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
     expect(
       revisao.pendencias.filter(
-        (p) => p.evidencias.some((e) => e.trecho === "Resolução CNE/CP nº 1/2021") && p.ficha === "CT-SUP-12",
+        (p) =>
+          p.evidencias.some((e) => e.trecho === "Resolução CNE/CP nº 1/2021") &&
+          p.ficha === "referencias-vigencia-atualizada",
       ),
     ).toEqual([]);
 
@@ -135,7 +137,10 @@ describe("revisarDocx", () => {
       trecho: "Resolução CNE/CP nº 1/2021",
       secao: "1 JUSTIFICATIVA",
     });
-    expect([revogada.ficha, ...revogada.tambemEm.map((t) => t.ficha)].sort()).toEqual(["CT-IDENT-08", "CT-SUP-12"]);
+    expect([revogada.ficha, ...revogada.tambemEm.map((t) => t.ficha)].sort()).toEqual([
+      "base-legal-identidade",
+      "referencias-vigencia-atualizada",
+    ]);
     expect(
       revisaoPublicada.pendencias.filter((p) => p.evidencias.some((e) => e.trecho === "Resolução CNE/CP nº 1/2021")),
     ).toHaveLength(1);
@@ -146,11 +151,11 @@ describe("revisarDocx", () => {
     expect(textoDaPendencia(revogada)).not.toMatch(/a confirmar na base|revogada|marco/);
     expect(revogada.fontes.map((f) => f.rotulo)).toContain("Resolução CNE/CP nº 2/2026, arts. 70 e 71");
     expect(textoDaPendencia(revogada)).not.toMatch(/\bart\d/);
-    for (const ficha of ["CT-IDENT-08", "CT-SUP-09"])
+    for (const ficha of ["base-legal-identidade", "referencias-vigencia-observavel"])
       expect(revisaoPublicada.pendencias.filter((p) => p.ficha === ficha && p.estado === "nao_atende")).toEqual([]);
     expect(revogada.tema).toBe("Base legal e referências");
 
-    const aee = revisao.pendencias.find((p) => p.ficha === "CT-CURR-22")!;
+    const aee = revisao.pendencias.find((p) => p.ficha === "aee-fora-da-matriz")!;
     expect(aee.evidencias).toEqual([
       { secao: "4.1 MATRIZ CURRICULAR", trecho: "Atendimento Educacional Especializado" },
     ]);
@@ -184,13 +189,19 @@ describe("revisarDocx", () => {
     expect(escolhido.curso.cnct?.slug).toBe("tecnico-em-agronegocio");
     const semCnct = revisarDocx(ppcSintetico(), "ppc.docx", { ...base, cncts: [] });
     expect(semCnct.curso.cnct).toBeNull();
-    expect(semCnct.pendencias.filter((p) => p.ficha === "CT-IDENT-01")).toHaveLength(1);
+    expect(semCnct.pendencias.filter((p) => p.ficha === "denominacao-cnct")).toHaveLength(1);
     expect(
       semCnct.pendencias
         .filter((p) => p.dependeDoCurso)
         .map((p) => p.ficha)
         .sort(),
-    ).toEqual(["CT-CURR-02", "CT-CURR-16", "CT-IDENT-01", "CT-IDENT-13", "CT-SUP-21"]);
+    ).toEqual([
+      "carga-horaria-minima",
+      "denominacao-cnct",
+      "eixo-tecnologico-cnct",
+      "legislacao-profissional-cnct",
+      "requisitos-ingresso-cnct",
+    ]);
     expect(semCnct.pendencias.filter((p) => !p.dependeDoCurso).length).toBeGreaterThan(0);
   });
 

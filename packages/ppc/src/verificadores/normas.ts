@@ -2,13 +2,13 @@
  * Verificadores D da fundamentação normativa, sobre as citações resolvidas pelo registro do kb
  * (`extrairCitacoes`) e as relações de revogação (`relacoes.yaml`):
  *
- * - CT-SUP-12: normas revogadas citadas em qualquer ponto (a ficha responsável pela vigência);
- * - CT-IDENT-08: normas revogadas nas seções de identidade, e a DCN da EPT (e a DCNEM no integrado) citadas;
- * - CT-SUP-09: os marcos centrais vigentes na seção de referências, e as normas citadas no texto que
+ * - referencias-vigencia-atualizada: normas revogadas citadas em qualquer ponto (a ficha responsável pela vigência);
+ * - base-legal-identidade: normas revogadas nas seções de identidade, e a DCN da EPT (e a DCNEM no integrado) citadas;
+ * - referencias-vigencia-observavel: os marcos centrais vigentes na seção de referências, e as normas citadas no texto que
  *   faltam nela;
- * - CT-SUP-14: CNCT e marcos institucionais (PDI, PPI, Regimento) referenciados;
- * - CT-SUP-21: a legislação profissional que o CNCT indica;
- * - CT-SUP-24: a Política de Assistência Estudantil (Res. CONSUP/IFPR nº 239/2025) e as revogadas por ela.
+ * - referencias-institucionais: CNCT e marcos institucionais (PDI, PPI, Regimento) referenciados;
+ * - legislacao-profissional-cnct: a legislação profissional que o CNCT indica;
+ * - assistencia-estudantil-res-239: a Política de Assistência Estudantil (Res. CONSUP/IFPR nº 239/2025) e as revogadas por ela.
  */
 import { extrairCitacoes } from "@simplifica-if/kb/normas/resolver";
 import {
@@ -74,7 +74,7 @@ const evidenciaDe = (ppc: PpcPreparado, citacao: { linha: number; trecho: string
  */
 function ausenciaDoMarco(base: BaseVerificacao, id: string, ficha: string, mensagem: string): Apontamento {
   const marco = marcoDa(id, base.relacoes, base.marcos);
-  const responsavel = marco?.responsavel ?? "CT-SUP-12";
+  const responsavel = marco?.responsavel ?? "referencias-vigencia-atualizada";
   return responsavel === ficha
     ? { estado: "nao_atende", mensagem, trechos: [], fontes: [linkNorma(id)] }
     : {
@@ -91,13 +91,13 @@ const NOME_DO_MARCO: Record<string, string> = {
   dcnem: "as Diretrizes Curriculares Nacionais do ensino médio mais recentes",
 };
 
-/* ------------------------------------------------------------------ CT-SUP-12 */
+/* ------------------------------------------------------------------ referencias-vigencia-atualizada */
 
 export const normasRevogadas: Verificador = {
   id: "d-normas-revogadas",
-  ficha: "CT-SUP-12",
+  ficha: "referencias-vigencia-atualizada",
   descricao:
-    "Normas citadas em qualquer ponto do PPC com `status_vigencia: revogada` no registro. Pendência só sem transição em curso, sem nenhuma sucessora da cadeia citada, fora de seção de histórico e quando a norma não é de marco de outra ficha (a 11/2009 é da CT-SUP-24); senão, a conferir. E a norma vigente dos marcos (DCN da EPT; no integrado, DCNEM) não citada, quando nenhuma norma da linha é citada: a vigente é a mais recente já em vigor (a que aguarda publicação, como a Res. CNE/CP nº 2/2026, ainda não conta).",
+    "Normas citadas em qualquer ponto do PPC com `status_vigencia: revogada` no registro. Pendência só sem transição em curso, sem nenhuma sucessora da cadeia citada, fora de seção de histórico e quando a norma não é de marco de outra ficha (a 11/2009 é da assistencia-estudantil-res-239); senão, a conferir. E a norma vigente dos marcos (DCN da EPT; no integrado, DCNEM) não citada, quando nenhuma norma da linha é citada: a vigente é a mais recente já em vigor (a que aguarda publicação, como a Res. CNE/CP nº 2/2026, ainda não conta).",
   verificar(ppc, base) {
     const revogadas = normasRevogadasCitadas(ppc.citacoes, ppc.citacoes, base);
     const apontamentos = revogadas.map((norma) => apontamentoRevogada(ppc, base, norma, this.ficha));
@@ -126,7 +126,7 @@ export const normasRevogadas: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-IDENT-08 */
+/* ------------------------------------------------------------------ base-legal-identidade */
 
 /** Seções de identidade do curso (taxonomia `tecnico` do kb). */
 const SECOES_IDENTIDADE = new Set([
@@ -142,9 +142,9 @@ const SECOES_IDENTIDADE = new Set([
 
 export const baseLegalIdentidade: Verificador = {
   id: "d-base-legal-identidade",
-  ficha: "CT-IDENT-08",
+  ficha: "base-legal-identidade",
   descricao:
-    "Nas seções de identidade (identificação, justificativa, objetivos, concepção, perfil, legislação), as normas revogadas citadas; e, em todo o PPC, a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; citar a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024) citadas. É ficha de base legal dos marcos: registra os fatos como a conferir, e a pendência fica com a ficha responsável (CT-SUP-12).",
+    "Nas seções de identidade (identificação, justificativa, objetivos, concepção, perfil, legislação), as normas revogadas citadas; e, em todo o PPC, a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; citar a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024) citadas. É ficha de base legal dos marcos: registra os fatos como a conferir, e a pendência fica com a ficha responsável (referencias-vigencia-atualizada).",
   verificar(ppc, base) {
     const linhas = new Set(linhasDasSecoes(ppc, SECOES_IDENTIDADE));
     const naIdentidade = ppc.citacoes.filter((c) => linhas.has(c.linha));
@@ -183,13 +183,13 @@ export const baseLegalIdentidade: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-SUP-09 */
+/* ------------------------------------------------------------------ referencias-vigencia-observavel */
 
 export const marcosNasReferencias: Verificador = {
   id: "d-marcos-nas-referencias",
-  ficha: "CT-SUP-09",
+  ficha: "referencias-vigencia-observavel",
   descricao:
-    "Na seção de referências, a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024), a LDB e a Lei nº 14.945/2024. Ausente em todo o PPC é pendência para a LDB; as DCN são marcos de CT-SUP-12 (aqui, a conferir) e a Lei nº 14.945/2024, “quando pertinente”, também fica a conferir; citada só fora das referências, a conferir. As demais normas citadas com segurança no texto e ausentes das referências vão num apontamento só, a conferir. As normas revogadas ficam com CT-SUP-12.",
+    "Na seção de referências, a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024), a LDB e a Lei nº 14.945/2024. Ausente em todo o PPC é pendência para a LDB; as DCN são marcos de referencias-vigencia-atualizada (aqui, a conferir) e a Lei nº 14.945/2024, “quando pertinente”, também fica a conferir; citada só fora das referências, a conferir. As demais normas citadas com segurança no texto e ausentes das referências vão num apontamento só, a conferir. As normas revogadas ficam com referencias-vigencia-atualizada.",
   verificar(ppc, base) {
     const linhas = new Set(linhasDasSecoes(ppc, new Set(["referencias"])));
     const dcnEpt = vigenteDoMarco(base, "dcn_ept");
@@ -253,7 +253,7 @@ const NORMAS_NA_MENSAGEM = 6;
 /**
  * As normas da base citadas com segurança fora da seção de referências e ausentes dela (nem com
  * citação incerta), sem as externas (ABNT), as fora do registro, as revogadas e as superadas num
- * marco (CT-SUP-12) e as que o verificador já cobre: um apontamento `a_conferir`, porque a citação
+ * marco (referencias-vigencia-atualizada) e as que o verificador já cobre: um apontamento `a_conferir`, porque a citação
  * pode ser só de passagem.
  */
 function normasForaDasReferencias(
@@ -262,7 +262,7 @@ function normasForaDasReferencias(
   linhas: ReadonlySet<number>,
   jaCobertas: ReadonlySet<string>,
 ): Apontamento | null {
-  /** Normas superadas num marco (todas da linha, menos a última): citá-las é com CT-SUP-12, não aqui. */
+  /** Normas superadas num marco (todas da linha, menos a última): citá-las é com referencias-vigencia-atualizada, não aqui. */
   const superadasEmMarco = new Set(base.marcos.flatMap((m) => m.linha.slice(0, -1)));
   const faltantes: { id: string; linha: number; trecho: string }[] = [];
   for (const [id, lista] of citacoesPorAto(ppc.citacoes)) {
@@ -286,7 +286,7 @@ function normasForaDasReferencias(
   };
 }
 
-/* ------------------------------------------------------------------ CT-SUP-14 */
+/* ------------------------------------------------------------------ referencias-institucionais */
 
 /** Sobre o texto sem acento e sem negrito (`chave`): "Catálogo Nacional dos Cursos Técnicos" também vale. */
 const RE_CNCT = /catalogo\s*nacional\s*d[eo]s?\s*cursos\s*tecnicos|\bcnct\b/;
@@ -301,9 +301,9 @@ function primeiraLinha(ppc: PpcPreparado, padrao: RegExp): Trecho | null {
 
 export const marcosInstitucionais: Verificador = {
   id: "d-cnct-e-marcos-institucionais",
-  ficha: "CT-SUP-14",
+  ficha: "referencias-institucionais",
   descricao:
-    "O CNCT e ao menos um marco institucional do IFPR (PDI, PPI, Regimento Geral ou Estatuto) mencionados no PPC. As DCN ficam com CT-SUP-09 e a legislação profissional com CT-SUP-21.",
+    "O CNCT e ao menos um marco institucional do IFPR (PDI, PPI, Regimento Geral ou Estatuto) mencionados no PPC. As DCN ficam com referencias-vigencia-observavel e a legislação profissional com legislacao-profissional-cnct.",
   verificar(ppc, base) {
     const fontes = base.cnct ? [linkCnct(base.cnct.slug)] : [];
     const apontamentos: Apontamento[] = [];
@@ -347,7 +347,7 @@ export const marcosInstitucionais: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-SUP-21 */
+/* ------------------------------------------------------------------ legislacao-profissional-cnct */
 
 /** Conselho de fiscalização profissional (sobre o texto sem acento, em minúsculas). */
 const RE_CONSELHO =
@@ -355,7 +355,7 @@ const RE_CONSELHO =
 
 export const legislacaoProfissional: Verificador = {
   id: "d-legislacao-profissional",
-  ficha: "CT-SUP-21",
+  ficha: "legislacao-profissional-cnct",
   descricao:
     "Os atos da legislação profissional do CNCT (campo `legislacao_profissional`, resolvidos pelo registro) contra as citações do PPC: nenhum citado é pendência; citar parte basta (a ficha pede tratamento reconhecível). Sem legislação no CNCT, não se aplica; com legislação que o registro não resolve, a conferir.",
   verificar(ppc, base) {
@@ -428,11 +428,11 @@ export const legislacaoProfissional: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-SUP-24 */
+/* ------------------------------------------------------------------ assistencia-estudantil-res-239 */
 
 export const politicaAssistenciaEstudantil: Verificador = {
   id: "d-politica-assistencia-estudantil",
-  ficha: "CT-SUP-24",
+  ficha: "assistencia-estudantil-res-239",
   descricao:
     "A Res. CONSUP/IFPR nº 239/2025 (Política de Assistência Estudantil) citada, e as Res. nº 11/2009 e nº 53/2011, revogadas por ela: só as antigas é pendência; as duas juntas ou nenhuma, a conferir; só a 239/2025, atende.",
   verificar(ppc, base) {

@@ -1,0 +1,65 @@
+{
+  "id": "perfil-egresso-clareza",
+  "titulo": "Perfil do egresso redigido com clareza, especificidade e foco operacional",
+  "dominio": "identidade",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Julgamento da IA: clareza, especificidade e formulação operacional das competências do perfil do egresso."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
+  "ancoras_semanticas": [
+    "Perfil do egresso redigido com clareza e especificidade",
+    "Perfil do egresso, competências e mundo do trabalho",
+    "perfil do egresso",
+    "perfil profissional",
+    "competências profissionais",
+    "resultados de aprendizagem",
+    "campo de atuação",
+    "mundo do trabalho",
+    "competências",
+    "perfil profissional de conclusão",
+    "ocupações",
+    "CNCT",
+    "verticalização",
+    "clareza",
+    "objetividade",
+    "especificidade"
+  ],
+  "consultas": [
+    "perfil do egresso",
+    "perfil profissional de conclusão",
+    "competências profissionais",
+    "resultados de aprendizagem"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art28-vi",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art26-v",
+      "papel": "complementar"
+    }
+  ],
+  "pergunta": "O perfil profissional de conclusão está redigido com clareza, especificidade técnica e formulação operacional orientada ao que o egresso será capaz de realizar?",
+  "rubrica": "Avaliar a qualidade redacional e a operacionalidade do perfil profissional de conclusão: o texto deve traduzir a identidade profissional em competências e resultados de aprendizagem observáveis do egresso, especificando o que ele executa, planeja, opera, analisa ou avalia, com objeto técnico delimitado e, quando pertinente, contexto de trabalho, grau de autonomia, normas, protocolos ou padrões de qualidade da área. Evitar descrições puramente genéricas e intercambiáveis entre quaisquer cursos (ex.: 'profissional crítico, ético e comprometido' sem entregas técnicas), enunciados centrados na ação do curso/docente ('o curso capacitará...', 'serão abordados...') ou verbos vagos não observáveis ('conhecer...', 'compreender...') como eixo principal do perfil. Não avaliar aqui a aderência de conteúdo ao CNCT (competencias-egresso), os campos de atuação (campos-atuacao-egresso) nem a cobertura das competências na matriz curricular (cruzamento-objetivos-perfil-matriz). Quando houver fragilidade, orientar em `o_que_fazer` como reescrever o perfil em termos de desempenhos profissionais verificáveis e apresentar até 3 exemplos curtos no formato 'Em vez de \"...\" → \"...\"' (um por linha), partindo de trechos reais do perfil deste PPC e contextualizados à habilitação.",
+  "atende": "Perfil claro, direto e específico, com competências profissionais formuladas com verbos de desempenho observável do egresso, objetos técnicos próprios da área e referência a protocolos, contextos de atuação ou padrões técnicos.",
+  "a_conferir": "Quando o perfil trouxer entregas técnicas pertinentes à área, mas misturar enunciados operacionais com trechos vagos, redundantes ou redigidos na perspectiva do curso.",
+  "nao_atende": "Perfil abstrato, redundante ou genérico (que serviria para qualquer curso), redigido predominantemente como intenções do curso/docente ('capacitar para...', 'oferecer noções de...') ou apoiado apenas em verbos vagos sem caracterizar entregas e desempenhos verificáveis do egresso.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

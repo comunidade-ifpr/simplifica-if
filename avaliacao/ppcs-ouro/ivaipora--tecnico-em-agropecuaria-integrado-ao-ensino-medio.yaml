@@ -9,7 +9,7 @@ justificativa_escolha: >-
   mínimos do integrado (3.000 h nacionais e regra do IFPR), curso sem estágio obrigatório, conselho
   profissional (CFTA), acompanhamento de egressos com seção própria e base legal com normas revogadas.
 achados:
-  - ficha: CT-IDENT-01
+  - ficha: denominacao-cnct
     estado_esperado: atende
     justificativa: A denominação coincide com a habilitação "Técnico em Agropecuária" do CNCT.
     evidencias:
@@ -21,7 +21,7 @@ achados:
         trecho: '"denominacao": "Técnico em Agropecuária"'
     status: rascunho
 
-  - ficha: CT-IDENT-13
+  - ficha: eixo-tecnologico-cnct
     estado_esperado: atende
     justificativa: O eixo declarado (Recursos Naturais) é o eixo do curso no CNCT.
     evidencias:
@@ -33,7 +33,7 @@ achados:
         trecho: '"eixo_tecnologico": "Recursos Naturais"'
     status: rascunho
 
-  - ficha: CT-CURR-02
+  - ficha: carga-horaria-minima
     estado_esperado: atende
     justificativa: >-
       3.200 h em 3 anos (1.200 h técnicas, 1.800 h de formação básica e 200 h complementares): acima de
@@ -51,7 +51,7 @@ achados:
         trecho: mínimo de 3000 (três mil) horas para a duração total do curso
     status: rascunho
 
-  - ficha: CT-CURR-16
+  - ficha: requisitos-ingresso-cnct
     estado_esperado: atende
     justificativa: Exige ensino fundamental completo, como o CNCT para o integrado.
     evidencias:
@@ -62,7 +62,7 @@ achados:
         trecho: Para ingresso no curso técnico integrado ao ensino médio, o estudante deverá ter concluído o ensino fundamental.
     status: rascunho
 
-  - ficha: CT-CURR-20
+  - ficha: estagio-carga-horaria
     estado_esperado: a_conferir
     justificativa: >-
       A identificação diz que o estágio obrigatório "não se aplica" (o CNCT deixa a critério da
@@ -78,7 +78,7 @@ achados:
         trecho: o curso poderá ter estágio curricular supervisionado obrigatório, a critério da instituição ofertante
     status: rascunho
 
-  - ficha: CT-IDENT-08
+  - ficha: base-legal-identidade
     estado_esperado: nao_atende
     justificativa: >-
       A base legal cita a DCN da EPT como "Resolução CNE/CEB nº 1/2021" (órgão trocado; a CNE/CP nº 1/2021
@@ -97,7 +97,7 @@ achados:
         trecho: Ficam revogadas a Resolução IFPR nº 54, de 21 de dezembro de 2011
     status: rascunho
 
-  - ficha: CT-IDENT-18
+  - ficha: acompanhamento-egressos
     estado_esperado: atende
     justificativa: >-
       Seção 4.3 vincula o acompanhamento à Política de Acompanhamento de Egressos do IFPR e prevê
@@ -108,7 +108,7 @@ achados:
       - trecho: Aplicação de questionários para as turmas concluintes
     status: rascunho
 
-  - ficha: CT-SUP-21
+  - ficha: legislacao-profissional-cnct
     estado_esperado: atende
     justificativa: >-
       Cita a Lei nº 5.524/1968, o Decreto nº 90.922/1985 (com as alterações do Decreto nº 4.560/2002) e a
@@ -123,14 +123,14 @@ achados:
         trecho: Lei nº 5.524, de 5 de novembro de 1968
     status: rascunho
 
-  - ficha: CT-IDENT-15
+  - ficha: diploma-habilitacao
     estado_esperado: atende
     justificativa: O diploma explicita a habilitação e o eixo tecnológico do CNCT.
     evidencias:
       - trecho: Diploma de Técnico em Agropecuária, do Eixo Tecnológico Recursos Naturais e histórico escolar de conclusão do ensino médio.
     status: rascunho
 
-  - ficha: CT-CURR-22
+  - ficha: aee-fora-da-matriz
     estado_esperado: atende
     justificativa: O AEE é descrito como atendimento no contraturno, não como componente da matriz.
     evidencias:

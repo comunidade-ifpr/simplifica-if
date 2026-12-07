@@ -186,7 +186,7 @@ describe("explorarIndice e explorarBuscar (fixture)", () => {
       expect(grupo(campus.dados, "campus").map((r) => r.titulo)).toEqual(["Campus Foz do Iguaçu"]);
 
       // as fichas da revisão de PPC não entram na busca do Explorar
-      const ficha = yield* comCliente(banco, (c) => c.explorarBuscar({ consulta: "ct-curr-12", limite: 6 }));
+      const ficha = yield* comCliente(banco, (c) => c.explorarBuscar({ consulta: "progressao-formativa", limite: 6 }));
       const links = ficha.dados.grupos.flatMap((g) => g.resultados.map((r) => r.link ?? ""));
       expect(links.filter((l) => l.startsWith("ifpr://ficha/"))).toEqual([]);
 

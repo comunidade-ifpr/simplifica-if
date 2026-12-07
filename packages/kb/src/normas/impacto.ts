@@ -309,13 +309,7 @@ export function criteriosAtingidosEm(fonte: FonteCriterios): {
   for (const { arquivo, texto } of fonte.fichas) {
     const { json, motivos, dispositivos } = atingeArquivo(texto, registro, alcanceDaNorma);
     const doJson = json !== null && typeof json === "object" && "id" in json ? (json as { id: unknown }).id : undefined;
-    const id =
-      typeof doJson === "string"
-        ? doJson
-        : arquivo
-            .slice(arquivo.lastIndexOf("/") + 1)
-            .replace(/\.json$/, "")
-            .toUpperCase();
+    const id = typeof doJson === "string" ? doJson : arquivo.slice(arquivo.lastIndexOf("/") + 1).replace(/\.json$/, "");
     const topicosDaFicha = topicosPorFicha.get(id);
     if (topicosDaFicha) motivos.add("tema");
     if (motivos.size) {

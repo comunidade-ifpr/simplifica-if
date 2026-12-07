@@ -1,0 +1,84 @@
+{
+  "id": "legislacao-profissional-cnct",
+  "titulo": "Legislação profissional CNCT tratada quando aplicável",
+  "dominio": "suporte",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "hibrido",
+    "justificativa": "Atos de legislação profissional que o CNCT indica para o curso contra as citações resolvidas do PPC."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "perfil_egresso",
+      "legislacao",
+      "referencias"
+    ],
+    "tema_ui": "perfil_egresso"
+  },
+  "ancoras_semanticas": [
+    "Legislação profissional CNCT tratada quando aplicável",
+    "Perfil do egresso, competências e mundo do trabalho",
+    "perfil do egresso",
+    "perfil profissional",
+    "competências profissionais",
+    "campo de atuação",
+    "mundo do trabalho",
+    "competências",
+    "perfil profissional de conclusão",
+    "ocupações",
+    "CNCT",
+    "verticalização",
+    "Referências, base legal e normas institucionais",
+    "base legal",
+    "fundamentação legal",
+    "referências",
+    "referências normativas",
+    "legislação",
+    "lei",
+    "resolução",
+    "portaria",
+    "parecer",
+    "norma",
+    "DCNEPT",
+    "DCNEM",
+    "IFPR",
+    "registro profissional",
+    "legislação profissional",
+    "legislacao profissional",
+    "profissão regulamentada",
+    "conselho profissional",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.legislacao_profissional"
+  ],
+  "consultas": [
+    "registro profissional",
+    "legislação profissional",
+    "legislacao profissional",
+    "profissão regulamentada",
+    "conselho profissional",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.legislacao_profissional"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "cnct:catalogo",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art24-parunico",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "Quando o CNCT indicar legislação profissional específica, o PPC trata essa base legal de modo reconhecível e pertinente?",
+  "rubrica": "Verificar `contexto_estrutural.cnct.comparacao_catalogo.correspondencia.legislacao_profissional`; se houver legislação específica ou restrição profissional, avaliar se o PPC a cita, interpreta ou incorpora corretamente. Se o CNCT indicar profissão não regulamentada, verificar se o PPC não cria exigências indevidas. Em profissões regulamentadas, o perfil profissional de conclusão deve contemplar as atribuições funcionais previstas na legislação própria como condição para o registro e o exercício profissional (Resolução CNE/CP nº 2/2026, art. 24, parágrafo único).",
+  "atende": "Legislação profissional específica do CNCT citada ou tratada no PPC com pertinência, ou reconhecimento de profissão não regulamentada quando for o caso.",
+  "a_conferir": "Quando a legislação profissional do CNCT for extensa, ambígua ou parcialmente citada, ou quando houver dúvida sobre sua vigência e impacto na oferta.",
+  "nao_atende": "Omissão de legislação profissional específica indicada pelo CNCT, uso de norma incompatível ou criação de exigência profissional que o catálogo não sustenta.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

@@ -114,7 +114,7 @@ describe("turno sem ferramentas", () => {
 describe("resultado do bloco", () => {
   it("o que a IA não recebeu vai ao resultado como `naoVisto`, à parte das lacunas", () => {
     const ficha: FichaIa = {
-      id: "CT-CURR-05",
+      id: "ementas-completas",
       titulo: "Ementas completas e auditáveis",
       criticidade: "bloqueante",
       modo: "ia",

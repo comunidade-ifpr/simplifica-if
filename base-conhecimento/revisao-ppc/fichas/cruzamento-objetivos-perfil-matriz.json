@@ -1,0 +1,79 @@
+{
+  "id": "cruzamento-objetivos-perfil-matriz",
+  "titulo": "Coerência entre objetivos, perfil do egresso e matriz",
+  "dominio": "transversal",
+  "criticidade": "bloqueante",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara objetivos, perfil do egresso e matriz curricular."
+  },
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "objetivos",
+      "perfil_egresso",
+      "matriz_curricular",
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ]
+  },
+  "ancoras_semanticas": [
+    "Coerência entre objetivos, perfil do egresso e matriz",
+    "Justificativa, objetivos e demanda social",
+    "justificativa",
+    "objetivos",
+    "objetivo geral",
+    "objetivos específicos",
+    "demanda social",
+    "demanda",
+    "arranjo produtivo",
+    "desenvolvimento regional",
+    "finalidade do curso",
+    "Perfil do egresso, competências e mundo do trabalho",
+    "perfil do egresso",
+    "perfil profissional",
+    "competências profissionais",
+    "campo de atuação",
+    "mundo do trabalho",
+    "competências",
+    "perfil profissional de conclusão",
+    "ocupações",
+    "CNCT",
+    "verticalização",
+    "Síntese transversal e riscos para a revisão",
+    "síntese transversal",
+    "conclusão da revisão",
+    "conclusão da análise",
+    "recomendação final",
+    "riscos do PPC",
+    "coerência transversal",
+    "risco",
+    "recomendação",
+    "achados",
+    "síntese",
+    "pendências",
+    "matriz curricular"
+  ],
+  "consultas": [
+    "objetivos",
+    "perfil do egresso",
+    "matriz curricular",
+    "competências"
+  ],
+  "referencias_normativas": [],
+  "pergunta": "Há coerência suficiente entre o que o curso promete formar, o perfil do egresso e o que efetivamente aparece na matriz curricular?",
+  "rubrica": "Cruzar diretamente objetivos (geral e específicos), perfil do egresso e matriz curricular nos dois sentidos: verificar se cada competência central do perfil tem objetivo e componente(s) curricular(es) reconhecíveis que a desenvolvem, e se cada objetivo específico se reflete em competências e componentes da matriz. Exigir conflito ou lacuna concreta e nomeada entre itens específicos (por exemplo, citar nominalmente uma competência do perfil ou um objetivo específico sem nenhum componente correspondente na matriz, ou componente nuclear sem vínculo com os objetivos/perfil). Quando objetivos, perfil e componentes forem compatíveis em conjunto e não houver lacuna ou contradição concreta nomeável, marcar atende — não usar a_conferir genérico apenas porque o PPC não apresenta uma tabela formal de cruzamento. Lacuna pontual sem efeito na formação prometida é recomendação, não nao_atende.",
+  "atende": "Objetivos, competências e componentes convergentes, sem lacunas formativas evidentes.",
+  "a_conferir": "Apenas quando houver item concreto nomeado (competência do perfil ou objetivo específico) cuja cobertura na matriz dependa de componente de título genérico cujo escopo não possa ser confirmado no documento.",
+  "nao_atende": "Perfil profissional amplo sem cobertura curricular percebida ou matriz desalinhada com os objetivos. Objetivos específicos sem componente correspondente, ou competências do perfil sem objetivo nem componente que as desenvolva.",
+  "evidencia_minima": 3,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

@@ -33,7 +33,7 @@ export const esquemaPadrao = textoNaoVazio.check(
 
 /**
  * Âncora no formato de ID canônico da base: `br/cne-cp/res/2026/2#art71`,
- * `cnct:tecnico-em-enfermagem`, `curso:curitiba/tecnico-em-enfermagem`, `ficha:CT-CURR-20`.
+ * `cnct:tecnico-em-enfermagem`, `curso:curitiba/tecnico-em-enfermagem`, `ficha:estagio-carga-horaria`.
  */
 export const esquemaAncora = Schema.String.check(
   Schema.isPattern(
@@ -43,7 +43,7 @@ export const esquemaAncora = Schema.String.check(
 );
 
 const esquemaAchadoOuro = Schema.Struct({
-  ficha: Schema.String.check(Schema.isPattern(/^CT-(?:CURR|IDENT|SUP|TRANS)-\d{2}$/u)),
+  ficha: Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)),
   estado_esperado: Schema.Literals(ESTADOS_CRITERIO),
   justificativa: textoNaoVazio,
   /** Trechos literais do PPC convertido; o teste confere que cada um existe no arquivo. */

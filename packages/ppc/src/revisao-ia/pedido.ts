@@ -136,7 +136,7 @@ function exemploResposta(bloco: Bloco, criterio: CriterioInconclusivo): string {
       bloco: bloco.id,
       resultados: [
         {
-          ficha_id: "CT-TRANS-EXEMPLO",
+          ficha_id: "cruzamento-exemplo-carga-horaria",
           estado: "nao_atende",
           confianca: 0.9,
           ...(criterio === "ausencia" ? { tipo_achado: "contradicao" } : {}),
@@ -164,7 +164,7 @@ function exemploResposta(bloco: Bloco, criterio: CriterioInconclusivo): string {
     bloco: bloco.id,
     resultados: [
       {
-        ficha_id: "CT-EXEMPLO-01",
+        ficha_id: "exemplo-acesso-cotas",
         estado: "nao_atende",
         confianca: 0.8,
         ...(criterio === "ausencia" ? { tipo_achado: "ausencia_em_secao_presente" } : {}),
@@ -177,7 +177,7 @@ function exemploResposta(bloco: Bloco, criterio: CriterioInconclusivo): string {
         fontes: [],
       },
       {
-        ficha_id: "CT-EXEMPLO-02",
+        ficha_id: "exemplo-ementas-seguranca",
         estado: "a_conferir",
         confianca: 0.5,
         titulo: "Ementas do 3º semestre a conferir quanto à segurança do trabalho",

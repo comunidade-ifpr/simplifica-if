@@ -60,7 +60,7 @@ export const montarBaseRevisao = Effect.gen(function* () {
       )).marcos.map((m) => ({
         id: m.id,
         linha: [...m.linha],
-        responsavel: m.fichas_responsaveis[0] ?? "CT-SUP-12",
+        responsavel: m.fichas_responsaveis[0] ?? "referencias-vigencia-atualizada",
       }))
     : [];
   const base: BaseRevisaoPrevia = {

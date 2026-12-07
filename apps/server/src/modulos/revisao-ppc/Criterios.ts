@@ -79,7 +79,7 @@ export function nestePpc(atual: ListaPendencias, id: string): FichaCriterio["nes
 export class Criterios extends Context.Service<
   Criterios,
   {
-    /** A ficha do critério `id` (`CT-SUP-17`) na revisão `lista`. */
+    /** A ficha do critério `id` (`formacao-pedagogica-docente`) na revisão `lista`. */
     readonly ficha: (lista: string, id: string) => Effect.Effect<FichaCriterio, FalhaRevisaoPpc>;
   }
 >()("@simplifica-if/server/modulos/revisao-ppc/Criterios") {}

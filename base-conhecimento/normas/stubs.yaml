@@ -687,7 +687,7 @@ normas:
 externos:
   - id: externo:cft/res/2019/89
     title: Resolução CFT nº 89/2019
-    descricao: Resolução do Conselho Federal dos Técnicos Industriais citada pela ficha ct-ident-19 (atribuições profissionais).
+    descricao: Resolução do Conselho Federal dos Técnicos Industriais citada pela ficha registro-profissional (atribuições profissionais).
     curadoria: rascunho
   - id: externo:abnt/nbr/6023
     title: ABNT NBR 6023

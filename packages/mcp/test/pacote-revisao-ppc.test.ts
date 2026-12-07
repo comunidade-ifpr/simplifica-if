@@ -82,15 +82,15 @@ describe("pacote_revisao_ppc: contrato", () => {
   it.effect("PPC da base: o pacote do kb, com a ficha e o tamanho do PPC inteiro", () =>
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
-      const { resposta, texto } = yield* chamar({ tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM }, banco, pasta);
+      const { resposta, texto } = yield* chamar({ tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM }, banco, pasta);
       const dados = resposta.dados as PacoteDaBase;
-      expect(dados.tarefa).toBe("CT-CURR-12");
-      expect(dados.fichas_ids).toEqual(["CT-CURR-12"]);
+      expect(dados.tarefa).toBe("progressao-formativa");
+      expect(dados.fichas_ids).toEqual(["progressao-formativa"]);
       expect(dados.ppc.id).toBe(`ppc:${PPC_ENFERMAGEM}`);
       expect(dados.tamanho.caracteres_ppc_inteiro).toBe(12000);
-      expect(texto).toContain("**Pacote de contexto da revisão de PPC: CT-CURR-12**");
+      expect(texto).toContain("**Pacote de contexto da revisão de PPC: progressao-formativa**");
       // a ficha da fixture não traz o título no JSON
-      expect(texto).toContain("### CT-CURR-12\n");
+      expect(texto).toContain("### progressao-formativa\n");
       expect(texto).toContain(`ifpr://ppc/${PPC_ENFERMAGEM}`);
     }),
   );
@@ -98,9 +98,9 @@ describe("pacote_revisao_ppc: contrato", () => {
   it.effect("aceita o PPC como link ifpr:// ou com o prefixo ppc:", () =>
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
-      const a = yield* chamar({ tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM }, banco, pasta);
-      const b = yield* chamar({ tarefa: "CT-CURR-12", ppc: `ifpr://ppc/${PPC_ENFERMAGEM}` }, banco, pasta);
-      const c = yield* chamar({ tarefa: "CT-CURR-12", ppc: `ppc:${PPC_ENFERMAGEM}` }, banco, pasta);
+      const a = yield* chamar({ tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM }, banco, pasta);
+      const b = yield* chamar({ tarefa: "progressao-formativa", ppc: `ifpr://ppc/${PPC_ENFERMAGEM}` }, banco, pasta);
+      const c = yield* chamar({ tarefa: "progressao-formativa", ppc: `ppc:${PPC_ENFERMAGEM}` }, banco, pasta);
       expect(b.resposta).toEqual(a.resposta);
       expect(c.resposta).toEqual(a.resposta);
     }),
@@ -109,7 +109,11 @@ describe("pacote_revisao_ppc: contrato", () => {
   it.effect("arquivo: o pacote do .md, com o caminho relativo à pasta de trabalho", () =>
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
-      const { resposta, texto } = yield* chamar({ tarefa: "CT-CURR-12", arquivo: "rodada/PPC.md" }, banco, pasta);
+      const { resposta, texto } = yield* chamar(
+        { tarefa: "progressao-formativa", arquivo: "rodada/PPC.md" },
+        banco,
+        pasta,
+      );
       const dados = resposta.dados as { path: string; tamanho: { caracteres_ppc_inteiro: number } };
       expect(dados.path).toBe("rodada/PPC.md");
       expect(dados.tamanho.caracteres_ppc_inteiro).toBe(MARKDOWN.length);
@@ -122,23 +126,23 @@ describe("pacote_revisao_ppc: contrato", () => {
       const { banco, pasta } = ambiente();
       const esperada =
         'informe exatamente um destes: ppc (um PPC da base, como "curitiba/tecnico-em-enfermagem") ou arquivo (um .md dentro da pasta de trabalho do servidor)';
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12" }, banco, pasta)).toBe(esperada);
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM, arquivo: "PPC.md" }, banco, pasta)).toBe(
-        esperada,
-      );
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa" }, banco, pasta)).toBe(esperada);
+      expect(
+        yield* erroDeEntrada({ tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM, arquivo: "PPC.md" }, banco, pasta),
+      ).toBe(esperada);
     }),
   );
 
   it.effect("tarefa e PPC desconhecidos: mensagem legível", () =>
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
-      expect(yield* erroDeEntrada({ tarefa: "CT-XXXX-99", ppc: PPC_ENFERMAGEM }, banco, pasta)).toBe(
-        "tarefa não reconhecida (ficha, tópico ou todas): CT-XXXX-99",
+      expect(yield* erroDeEntrada({ tarefa: "ficha-inexistente", ppc: PPC_ENFERMAGEM }, banco, pasta)).toBe(
+        "tarefa não reconhecida (ficha, tópico ou todas): ficha-inexistente",
       );
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", ppc: "curitiba/inexistente" }, banco, pasta)).toBe(
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", ppc: "curitiba/inexistente" }, banco, pasta)).toBe(
         'PPC não encontrado: ppc:curitiba/inexistente. Use "campus/curso/versao" (como "curitiba/tecnico-em-enfermagem/2023") ou o curso, "campus/curso", para o PPC vigente, vindo de listar_cursos ou de ficha_curso',
       );
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", ppc: "só-um-segmento" }, banco, pasta)).toMatch(
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", ppc: "só-um-segmento" }, banco, pasta)).toMatch(
         /^ppc: esperava "campus\/curso\/versao"/,
       );
     }),
@@ -152,7 +156,7 @@ describe("pacote_revisao_ppc: contrato", () => {
         /tarefa/,
       );
       expect(
-        yield* mensagemDeErro(pacoteRevisaoPpc, { tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM, extra: 1 }).pipe(
+        yield* mensagemDeErro(pacoteRevisaoPpc, { tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM, extra: 1 }).pipe(
           Effect.provide(camada),
         ),
       ).toMatch(/extra/);
@@ -163,16 +167,17 @@ describe("pacote_revisao_ppc: contrato", () => {
     Effect.gen(function* () {
       const { banco } = ambiente();
       const camada = camadaFerramentas(banco);
-      const erro = yield* mensagemDeErro(pacoteRevisaoPpc, { tarefa: "CT-CURR-12", arquivo: "PPC.md" }).pipe(
+      const erro = yield* mensagemDeErro(pacoteRevisaoPpc, { tarefa: "progressao-formativa", arquivo: "PPC.md" }).pipe(
         Effect.provide(camada),
       );
       expect(erro).toBe(
         "arquivo: este servidor não tem pasta de trabalho e não lê arquivos; use ppc, com um PPC da base",
       );
-      const { resposta } = yield* responder(pacoteRevisaoPpc, { tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM }).pipe(
-        Effect.provide(camada),
-      );
-      expect((resposta.dados as PacoteDaBase).fichas_ids).toEqual(["CT-CURR-12"]);
+      const { resposta } = yield* responder(pacoteRevisaoPpc, {
+        tarefa: "progressao-formativa",
+        ppc: PPC_ENFERMAGEM,
+      }).pipe(Effect.provide(camada));
+      expect((resposta.dados as PacoteDaBase).fichas_ids).toEqual(["progressao-formativa"]);
     }),
   );
 });
@@ -182,7 +187,7 @@ describe("pacote_revisao_ppc: pasta de trabalho", () => {
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
       for (const arquivo of ["../fora/segredo.md", "rodada/../../fora/segredo.md"]) {
-        const erro = yield* erroDeEntrada({ tarefa: "CT-CURR-12", arquivo }, banco, pasta);
+        const erro = yield* erroDeEntrada({ tarefa: "progressao-formativa", arquivo }, banco, pasta);
         expect(erro).toContain(`arquivo: "${arquivo}" fica fora da pasta de trabalho`);
       }
     }),
@@ -192,11 +197,11 @@ describe("pacote_revisao_ppc: pasta de trabalho", () => {
     Effect.gen(function* () {
       const { banco, pasta, fora } = ambiente();
       const absoluto = NodePath.join(fora, "segredo.md");
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", arquivo: absoluto }, banco, pasta)).toContain(
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", arquivo: absoluto }, banco, pasta)).toContain(
         "fica fora da pasta de trabalho",
       );
       const dentro = yield* chamar(
-        { tarefa: "CT-CURR-12", arquivo: NodePath.join(pasta, "rodada", "PPC.md") },
+        { tarefa: "progressao-formativa", arquivo: NodePath.join(pasta, "rodada", "PPC.md") },
         banco,
         pasta,
       );
@@ -210,13 +215,13 @@ describe("pacote_revisao_ppc: pasta de trabalho", () => {
       NodeFS.symlinkSync(NodePath.join(fora, "segredo.md"), NodePath.join(pasta, "atalho.md"));
       NodeFS.symlinkSync(fora, NodePath.join(pasta, "pasta-de-fora"));
       for (const arquivo of ["atalho.md", "pasta-de-fora/segredo.md"]) {
-        expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", arquivo }, banco, pasta)).toContain(
+        expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", arquivo }, banco, pasta)).toContain(
           `arquivo: "${arquivo}" é um link simbólico para fora da pasta de trabalho`,
         );
       }
       // link simbólico que fica dentro da pasta é aceito
       NodeFS.symlinkSync(NodePath.join(pasta, "PPC.md"), NodePath.join(pasta, "interno.md"));
-      const r = yield* chamar({ tarefa: "CT-CURR-12", arquivo: "interno.md" }, banco, pasta);
+      const r = yield* chamar({ tarefa: "progressao-formativa", arquivo: "interno.md" }, banco, pasta);
       expect((r.resposta.dados as { path: string }).path).toBe("interno.md");
     }),
   );
@@ -224,14 +229,14 @@ describe("pacote_revisao_ppc: pasta de trabalho", () => {
   it.effect("arquivo inexistente, que não é .md ou que é pasta", () =>
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", arquivo: "nao-existe.md" }, banco, pasta)).toMatch(
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", arquivo: "nao-existe.md" }, banco, pasta)).toMatch(
         /^arquivo: "nao-existe\.md" não existe na pasta de trabalho \(/,
       );
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", arquivo: "PPC.docx" }, banco, pasta)).toBe(
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", arquivo: "PPC.docx" }, banco, pasta)).toBe(
         'arquivo: esperava um arquivo .md (o PPC convertido para Markdown), veio "PPC.docx"',
       );
       NodeFS.mkdirSync(NodePath.join(pasta, "pasta.md"));
-      expect(yield* erroDeEntrada({ tarefa: "CT-CURR-12", arquivo: "pasta.md" }, banco, pasta)).toBe(
+      expect(yield* erroDeEntrada({ tarefa: "progressao-formativa", arquivo: "pasta.md" }, banco, pasta)).toBe(
         'arquivo: "pasta.md" não é um arquivo',
       );
     }),
@@ -244,8 +249,10 @@ describe("pacote_revisao_ppc: ppc contra arquivo", () => {
     () =>
       Effect.gen(function* () {
         const { banco, pasta } = ambiente();
-        const daBase = (yield* chamar({ tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM }, banco, pasta)).resposta.dados;
-        const doArquivo = (yield* chamar({ tarefa: "CT-CURR-12", arquivo: "PPC.md" }, banco, pasta)).resposta.dados;
+        const daBase = (yield* chamar({ tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM }, banco, pasta)).resposta
+          .dados;
+        const doArquivo = (yield* chamar({ tarefa: "progressao-formativa", arquivo: "PPC.md" }, banco, pasta)).resposta
+          .dados;
         for (const parte of ["fichas_ids", "fichas", "normas", "vigencia_em"] as const) {
           expect(doArquivo[parte]).toEqual(daBase[parte]);
         }
@@ -261,7 +268,7 @@ describe("pacote_revisao_ppc: determinismo", () => {
     Effect.gen(function* () {
       const { banco, pasta } = ambiente();
       for (const args of [
-        { tarefa: "CT-CURR-12", ppc: PPC_ENFERMAGEM },
+        { tarefa: "progressao-formativa", ppc: PPC_ENFERMAGEM },
         { tarefa: "todas", arquivo: "PPC.md" },
       ]) {
         const a = yield* chamar(args, banco, pasta);

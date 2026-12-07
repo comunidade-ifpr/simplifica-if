@@ -1,0 +1,90 @@
+{
+  "id": "recursos-acessibilidade-permanencia",
+  "titulo": "Recursos de acessibilidade e medidas de permanência estão previstos",
+  "dominio": "suporte",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Julgamento da IA: recursos de acessibilidade e permanência."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
+  "ancoras_semanticas": [
+    "Recursos de acessibilidade e medidas de permanência estão previstos",
+    "AEE, acessibilidade e inclusão",
+    "atendimento educacional especializado",
+    "AEE",
+    "acessibilidade",
+    "inclusão",
+    "necessidades educacionais específicas",
+    "AICE",
+    "adaptação curricular",
+    "flexibilização",
+    "NAPNE",
+    "tecnologia assistiva",
+    "materiais acessíveis",
+    "sinalização",
+    "critérios diferenciados de avaliação",
+    "acompanhamento"
+  ],
+  "consultas": [
+    "acessibilidade",
+    "materiais acessíveis",
+    "sinalização",
+    "critérios diferenciados de avaliação",
+    "acompanhamento"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "ifpr/consup/res/2023/148",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "ifpr/consup/res/2023/159",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art5",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art38-par6",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art44-par5",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art44-par6",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art45-par8",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "O PPC prevê recursos de acessibilidade e medidas pedagógicas de acompanhamento suficientes para apoiar permanência e aprendizagem?",
+  "rubrica": "Verificar se o documento menciona recursos acessíveis, adaptações de materiais, critérios ou procedimentos diferenciados de avaliação e acompanhamento periódico das medidas adotadas. Considerar a Resolução CNE/CP nº 2/2026: acessibilidade, tecnologias assistivas e adaptações razoáveis (art. 5º); instrumentos e procedimentos avaliativos adequados, vedada a redução prévia das expectativas formativas (art. 38, § 6º). Quando o PPC tratar de terminalidade ou certificação específica, verificar se ela é excepcional, precedida dos apoios previstos, e se o documento segue o art. 45, § 8º: frente igual à dos demais certificados e verso com o que foi efetivamente desenvolvido, sem menção ao não desenvolvido nem à deficiência (art. 44, §§ 5º e 6º).",
+  "atende": "Previsão reconhecível de recursos de acessibilidade, materiais adequados e medidas de acompanhamento pedagógico para permanência estudantil.",
+  "a_conferir": "Quando o PPC trouxer alguns recursos ou medidas, mas a suficiência prática do apoio à permanência continuar incerta.",
+  "nao_atende": "Seção de inclusão sem recursos concretos, sem medidas pedagógicas observáveis ou sem acompanhamento das ações previstas.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

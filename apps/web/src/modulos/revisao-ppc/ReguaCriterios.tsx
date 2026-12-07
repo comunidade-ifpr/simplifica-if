@@ -24,7 +24,7 @@ const TRACO: Readonly<Record<EstadoCriterio, string>> = {
 };
 
 /**
- * Uma marca: o botão que abre a ficha do critério ("CT-SUP-17 · Formação pedagógica…: para conferir"). O
+ * Uma marca: o botão que abre a ficha do critério ("formacao-pedagogica-docente · Formação pedagógica…: para conferir"). O
  * botão é maior que o traço (1 px de cada lado, no lugar do vão entre as marcas, e 8 px acima e abaixo):
  * as áreas de clique se tocam sem se cobrir, e o desenho fica o mesmo.
  */

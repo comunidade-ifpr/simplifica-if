@@ -138,6 +138,6 @@ export function marcoDa(id: string, relacoes: readonly Relacao[], marcos: readon
   return marcos.find((m) => cadeia.some((n) => m.linha.includes(n))) ?? null;
 }
 
-/** Ficha que eleva a gravidade de um fato sobre a norma: a responsável do marco; fora de marco, CT-SUP-12 (a ficha da vigência). */
+/** Ficha que eleva a gravidade de um fato sobre a norma: a responsável do marco; fora de marco, referencias-vigencia-atualizada (a ficha da vigência). */
 export const fichaResponsavel = (id: string, relacoes: readonly Relacao[], marcos: readonly Marco[]) =>
-  marcoDa(id, relacoes, marcos)?.responsavel ?? "CT-SUP-12";
+  marcoDa(id, relacoes, marcos)?.responsavel ?? "referencias-vigencia-atualizada";

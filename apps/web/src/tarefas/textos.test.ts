@@ -60,7 +60,7 @@ describe("nome curto das citações", () => {
     expect(nomeCurtoLink("ifpr://cnct/tecnico-em-enfermagem")).toBe("CNCT · Técnico em enfermagem");
     expect(nomeCurtoLink("ifpr://campus/curitiba")).toBe("Campus Curitiba");
     // As fichas da revisão de PPC não são da base: o link antigo não se reconhece.
-    expect(nomeCurtoLink("ifpr://ficha/CT-CURR-12")).toBe("Fonte da base");
+    expect(nomeCurtoLink("ifpr://ficha/progressao-formativa")).toBe("Fonte da base");
     expect(nomeCurtoLink("ifpr://outra/coisa")).toBe("Fonte da base");
   });
 });

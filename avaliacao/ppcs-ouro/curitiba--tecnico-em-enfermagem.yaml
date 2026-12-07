@@ -9,7 +9,7 @@ justificativa_escolha: >-
   no limite de um terço da carga do CNCT, legislação profissional (Cofen), certificação intermediária,
   oferta só presencial (art. 49, § 8º) e base legal com a DCN revogada e órgão trocado.
 achados:
-  - ficha: CT-IDENT-01
+  - ficha: denominacao-cnct
     estado_esperado: atende
     justificativa: A denominação coincide com a habilitação "Técnico em Enfermagem" do CNCT.
     evidencias:
@@ -21,7 +21,7 @@ achados:
         trecho: '"denominacao": "Técnico em Enfermagem"'
     status: rascunho
 
-  - ficha: CT-IDENT-13
+  - ficha: eixo-tecnologico-cnct
     estado_esperado: atende
     justificativa: O eixo declarado (Ambiente e Saúde) é o eixo do curso no CNCT.
     evidencias:
@@ -33,7 +33,7 @@ achados:
         trecho: '"eixo_tecnologico": "Ambiente e Saúde"'
     status: rascunho
 
-  - ficha: CT-CURR-02
+  - ficha: carga-horaria-minima
     estado_esperado: atende
     justificativa: >-
       Carga total de 1.600 h, das quais 1.200 h teóricas e 400 h de estágio; o mínimo de 1.200 h do CNCT é
@@ -51,7 +51,7 @@ achados:
         trecho: deve ser acrescida à carga horária mínima do curso estabelecida no CNCT ou no CNCST
     status: rascunho
 
-  - ficha: CT-CURR-20
+  - ficha: estagio-carga-horaria
     estado_esperado: atende
     justificativa: >-
       Estágio obrigatório de 400 h, acrescido às 1.200 h teóricas e igual ao teto de um terço da carga
@@ -65,7 +65,7 @@ achados:
         trecho: não poderá ultrapassar a um terço da carga horária mínima prevista para a habilitação profissional estabelecida no CNCT
     status: rascunho
 
-  - ficha: CT-CURR-16
+  - ficha: requisitos-ingresso-cnct
     estado_esperado: atende
     justificativa: >-
       Exige ensino médio completo, como o CNCT para o subsequente. A idade mínima de 18 anos é requisito
@@ -79,7 +79,7 @@ achados:
         trecho: Para ingresso no Curso Técnico Subsequente, o estudante deverá ter concluído o Ensino Médio.
     status: rascunho
 
-  - ficha: CT-IDENT-08
+  - ficha: base-legal-identidade
     estado_esperado: nao_atende
     justificativa: >-
       A base legal cita como DCN da EPT a "Resolução do Conselho Nacional de Educação/CEB nº 1/2021" (órgão
@@ -94,7 +94,7 @@ achados:
         trecho: a Resolução CNE/CP nº 1, de 5 de janeiro de 2021;
     status: rascunho
 
-  - ficha: CT-IDENT-18
+  - ficha: acompanhamento-egressos
     estado_esperado: atende
     justificativa: >-
       Seção 4.3 vincula o acompanhamento à Resolução IFPR nº 23/2021, atribui o contato à coordenação e
@@ -109,7 +109,7 @@ achados:
         trecho: por pelo menos dois anos consecutivos, contados a partir da conclusão do curso
     status: rascunho
 
-  - ficha: CT-SUP-21
+  - ficha: legislacao-profissional-cnct
     estado_esperado: atende
     justificativa: >-
       O item 1.1.22 cita Cofen/Coren, a Lei nº 7.498/1986, o Decreto nº 94.406/1987 e a Resolução Cofen
@@ -123,7 +123,7 @@ achados:
         trecho: Lei nº 7.498, de 25 de junho de 1986
     status: rascunho
 
-  - ficha: CT-IDENT-15
+  - ficha: diploma-habilitacao
     estado_esperado: atende
     justificativa: O diploma explicita a habilitação e o eixo tecnológico do CNCT; há também certificação intermediária de Auxiliar de Enfermagem.
     evidencias:
@@ -131,7 +131,7 @@ achados:
       - trecho: Certificado de qualificação profissional em Auxiliar de Enfermagem, do Eixo Tecnológico Ambiente e Saúde
     status: rascunho
 
-  - ficha: CT-CURR-27
+  - ficha: carga-nao-presencial
     estado_esperado: atende
     justificativa: >-
       Formato presencial declarado, sem carga a distância na matriz. É o único formato admitido para a área

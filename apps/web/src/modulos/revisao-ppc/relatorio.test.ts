@@ -6,7 +6,7 @@ function pendenciaBase(parcial: Partial<PendenciaViva> = {}): PendenciaViva {
   return {
     chave: "k-1",
     pendencia: {
-      ficha: "CT-CURR-10",
+      ficha: "representacao-grafica-matriz",
       tituloFicha: "Representação gráfica",
       escopo: "local",
       tema: "Organização curricular e matriz",
@@ -51,7 +51,7 @@ function listaBase(pendencias: PendenciaViva[]): ListaPendencias {
       },
       criterios: [
         {
-          ficha: "CT-CURR-10",
+          ficha: "representacao-grafica-matriz",
           titulo: "Representação gráfica",
           escopo: "local",
           tema: "Organização curricular e matriz",
@@ -61,7 +61,7 @@ function listaBase(pendencias: PendenciaViva[]): ListaPendencias {
           origem: "ia",
         },
         {
-          ficha: "CT-IDENT-01",
+          ficha: "denominacao-cnct",
           titulo: "Identificação",
           escopo: "local",
           tema: "Identificação e oferta",
@@ -113,7 +113,7 @@ describe("relatorioRevisaoMarkdown", () => {
       chave: "k-trans",
       pendencia: {
         ...pendenciaBase().pendencia,
-        ficha: "CT-TRANS-12",
+        ficha: "cruzamento-carga-horaria",
         tituloFicha: "Fechamento aritmético de carga horária",
         escopo: "transversal",
         tema: "Cruzamentos entre seções",

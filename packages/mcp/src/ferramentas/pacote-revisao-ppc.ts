@@ -25,7 +25,7 @@ const LITERAL_MINIMO = 300;
 export const Entrada = Schema.Struct({
   tarefa: textoAparado(
     { minimo: 1, maximo: 1000 },
-    'a tarefa da revisão de PPC: uma ficha ("CT-CURR-12"), várias separadas por vírgula ("CT-CURR-12,CT-IDENT-01"), um tópico ("estagio_tfc") ou "todas"',
+    'a tarefa da revisão de PPC: uma ficha ("progressao-formativa"), várias separadas por vírgula ("progressao-formativa,denominacao-cnct"), um tópico ("estagio_tfc") ou "todas"',
   ),
   ppc: opcional(
     textoAparado(

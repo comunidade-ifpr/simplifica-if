@@ -1,0 +1,93 @@
+{
+  "id": "cruzamento-curriculo-docentes-infraestrutura",
+  "titulo": "Coerência entre currículo, corpo docente e infraestrutura",
+  "dominio": "transversal",
+  "criticidade": "bloqueante",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara perfil e matriz curricular com corpo docente e infraestrutura."
+  },
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "perfil_egresso",
+      "matriz_curricular",
+      "corpo_docente",
+      "infraestrutura"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ]
+  },
+  "ancoras_semanticas": [
+    "Coerência entre currículo, corpo docente e infraestrutura",
+    "Corpo docente, equipe técnica e gestão do curso",
+    "corpo docente",
+    "equipe técnica",
+    "gestão do curso",
+    "coordenação do curso",
+    "colegiado",
+    "docente",
+    "professor",
+    "titulação",
+    "habilitação",
+    "coordenação",
+    "equipe pedagógica",
+    "técnicos administrativos",
+    "Infraestrutura, laboratórios e acervo",
+    "laboratórios",
+    "biblioteca",
+    "acervo",
+    "instalações físicas",
+    "laboratório",
+    "equipamento",
+    "sala de aula",
+    "acessibilidade física",
+    "Matriz curricular, integralização e componentes",
+    "organização curricular",
+    "matriz curricular",
+    "estrutura curricular",
+    "itinerário formativo",
+    "integralização curricular",
+    "matriz",
+    "componentes curriculares",
+    "carga horária",
+    "integralização",
+    "período",
+    "semestre",
+    "ano",
+    "atividade curricular",
+    "Síntese transversal e riscos para a revisão",
+    "síntese transversal",
+    "conclusão da revisão",
+    "conclusão da análise",
+    "recomendação final",
+    "riscos do PPC",
+    "coerência transversal",
+    "risco",
+    "recomendação",
+    "achados",
+    "síntese",
+    "pendências"
+  ],
+  "consultas": [
+    "componentes curriculares",
+    "corpo docente",
+    "infraestrutura",
+    "laboratório"
+  ],
+  "referencias_normativas": [],
+  "pergunta": "O conjunto currículo-docentes-infraestrutura forma uma base institucional coerente para a oferta do curso?",
+  "rubrica": "Cruzar diretamente a matriz curricular e o perfil do egresso com o corpo docente e a infraestrutura descritos no PPC. Procurar lacunas ou incompatibilidades concretas e nomeadas entre itens específicos: por exemplo, eixo ou bloco de componentes técnicos da matriz sem nenhuma área docente correspondente no quadro, ou componente prático/laboratorial previsto na matriz sem laboratório ou ambiente compatível na seção de infraestrutura (a habilitação componente a componente é da habilitacao-docente e a comparação item a item com o mínimo do CNCT é da infraestrutura-minima-cnct). Quando a equipe e os ambientes descritos sustentarem o conjunto da matriz sem lacuna concreta nomeável, marcar atende — não emitir a_conferir genérico.",
+  "atende": "Correspondência plausível entre componentes formativos, equipe e ambientes institucionais.",
+  "a_conferir": "Apenas quando um componente prático ou área técnica específica da matriz não tiver ambiente ou área docente claramente identificável porque o PPC descreve a equipe ou a infraestrutura de forma agregada demais para confirmar a cobertura daquele item.",
+  "nao_atende": "Oferta curricular exigente sem recursos humanos ou físicos visíveis para sustentá-la.",
+  "evidencia_minima": 3,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

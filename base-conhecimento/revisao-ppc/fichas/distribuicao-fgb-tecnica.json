@@ -1,0 +1,101 @@
+{
+  "id": "distribuicao-fgb-tecnica",
+  "titulo": "Distribuição entre formação geral e formação técnica",
+  "dominio": "curriculo",
+  "criticidade": "bloqueante",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: somas por núcleo na matriz; a IA confirma o rótulo dos núcleos."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "matriz_curricular",
+      "organizacao_curricular"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
+  "ancoras_semanticas": [
+    "Distribuição entre formação geral e formação técnica",
+    "Matriz curricular, integralização e componentes",
+    "organização curricular",
+    "matriz curricular",
+    "estrutura curricular",
+    "itinerário formativo",
+    "integralização curricular",
+    "matriz",
+    "componentes curriculares",
+    "carga horária",
+    "integralização",
+    "período",
+    "semestre",
+    "ano",
+    "atividade curricular",
+    "núcleo básico",
+    "componentes técnicos",
+    "formação geral",
+    "formação técnica"
+  ],
+  "consultas": [
+    "núcleo básico",
+    "componentes técnicos",
+    "formação geral",
+    "formação técnica"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "br/lei/2024/14945",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "ifpr/consup/res/2022/64",
+      "papel": "complementar"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art29-par2",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art29-par3",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art30",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-ceb/res/2024/2",
+      "dispositivo": "#art13",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-ceb/res/2024/2",
+      "dispositivo": "#art25",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art18-par2",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "A distribuição entre formação geral e formação técnica aparece de forma auditável e compatível com a modalidade ofertada?",
+  "rubrica": "Verificar se o PPC separa ou torna reconstituível a distribuição de cargas e componentes entre as dimensões formativas exigidas. Quando o PPC contabilizar simultaneamente horas na formação geral básica e na formação técnica, verificar se o total simultâneo não passa de 300 horas, se os componentes e as horas envolvidos estão identificados e se a contagem decorre de organização curricular integrada, com correlação explícita entre conteúdos da BNCC e competências profissionais, vedada a simples justaposição ou duplicidade formal de componentes (Resolução CNE/CP nº 2/2026, art. 29, §§ 2º e 3º; art. 30, parágrafo único, para a EJA). No integrado, verificar também a formação geral básica mínima da DCNEM: 2.100 horas para cursos técnicos de 1.000 ou 1.200 horas e 2.200 horas para cursos de 800 horas (Resolução CNE/CEB nº 2/2024, art. 13, II e III), e 2.400 horas na oferta em tempo integral (art. 25, § 5º), como manda a Resolução CNE/CP nº 2/2026, art. 18, § 2º. Se houver contabilização simultânea em curso técnico de 800 horas ou em oferta de tempo integral, deixar a conferir, por causa da divergência entre a DCNEM, art. 25, e a Resolução CNE/CP nº 2/2026, art. 29, § 2º. O parâmetro de 1.800 horas da Resolução IFPR nº 64/2022 não substitui esses mínimos.",
+  "atende": "Totais, subtotais ou quadros que permitam compreender a composição da carga horária.",
+  "a_conferir": "Quando a estrutura permitir inferências, mas não oferecer discriminação suficiente. Também quando houver indício de dupla contagem de horas sem demonstração de integração curricular.",
+  "nao_atende": "Distribuição opaca, não reconstituível ou contraditória com a oferta integrada. Também não atende a contabilização simultânea acima de 300 horas, não identificada ou baseada apenas na repetição formal de componentes.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

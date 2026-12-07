@@ -13,7 +13,7 @@ const arquivos = NodeFS.readdirSync(DIR_OURO)
 function idsFichas(): Set<string> {
   return new Set(
     NodeFS.readdirSync(DIR_FICHAS)
-      .filter((nome) => /^ct-.*\.json$/u.test(nome))
+      .filter((nome) => nome.endsWith(".json"))
       .map((nome) => (JSON.parse(NodeFS.readFileSync(NodePath.join(DIR_FICHAS, nome), "utf-8")) as { id: string }).id),
   );
 }

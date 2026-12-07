@@ -191,11 +191,11 @@ export type PendenciaRevisao = {
  * escolaridade de ingresso, legislação profissional). Sem o curso, o que elas apontam depende dele.
  */
 export const FICHAS_DO_CURSO: ReadonlySet<string> = new Set([
-  "CT-IDENT-01",
-  "CT-IDENT-13",
-  "CT-CURR-02",
-  "CT-CURR-16",
-  "CT-SUP-21",
+  "denominacao-cnct",
+  "eixo-tecnologico-cnct",
+  "carga-horaria-minima",
+  "requisitos-ingresso-cnct",
+  "legislacao-profissional-cnct",
 ]);
 
 /**
@@ -322,21 +322,26 @@ export const NOME_DA_FORMA: Record<string, string> = {
 
 /** O que fazer, por ficha híbrida (e pela triagem): uma frase para quem edita o PPC. */
 const O_QUE_FAZER: Record<string, string> = {
-  "CT-IDENT-01": "Use no PPC a denominação do curso exatamente como está no CNCT.",
-  "CT-IDENT-08":
+  "denominacao-cnct": "Use no PPC a denominação do curso exatamente como está no CNCT.",
+  "base-legal-identidade":
     "Nas seções de identidade, fundamente o curso nas diretrizes vigentes (DCN da EPT e, no integrado, a DCNEM), no lugar das revogadas.",
-  "CT-IDENT-13": "Declare o eixo tecnológico como está no CNCT.",
-  "CT-CURR-02":
+  "eixo-tecnologico-cnct": "Declare o eixo tecnológico como está no CNCT.",
+  "carga-horaria-minima":
     "Confira a carga horária total na identificação, na matriz e no texto, e se ela atinge o mínimo exigido.",
-  "CT-CURR-16": "Descreva a escolaridade exigida no ingresso conforme o CNCT e a forma de oferta.",
-  "CT-CURR-18": "Inclua na matriz ou no ementário os componentes obrigatórios da Formação Geral Básica.",
-  "CT-CURR-22":
+  "requisitos-ingresso-cnct": "Descreva a escolaridade exigida no ingresso conforme o CNCT e a forma de oferta.",
+  "componentes-obrigatorios-fgb":
+    "Inclua na matriz ou no ementário os componentes obrigatórios da Formação Geral Básica.",
+  "aee-fora-da-matriz":
     "Retire o AEE da matriz e do quadro de componentes; descreva-o como serviço de apoio, na seção de inclusão.",
-  "CT-SUP-09": "Inclua na seção de referências as normas citadas no texto e os marcos vigentes da forma de oferta.",
-  "CT-SUP-12": "Substitua a norma revogada pela vigente ou deixe claro que a citação é só histórica.",
-  "CT-SUP-14": "Mencione o CNCT e os marcos institucionais do IFPR (PDI, PPI, Regimento Geral ou Estatuto).",
-  "CT-SUP-21": "Trate a legislação profissional que o CNCT indica (atribuições, registro no conselho).",
-  "CT-SUP-24":
+  "referencias-vigencia-observavel":
+    "Inclua na seção de referências as normas citadas no texto e os marcos vigentes da forma de oferta.",
+  "referencias-vigencia-atualizada":
+    "Substitua a norma revogada pela vigente ou deixe claro que a citação é só histórica.",
+  "referencias-institucionais":
+    "Mencione o CNCT e os marcos institucionais do IFPR (PDI, PPI, Regimento Geral ou Estatuto).",
+  "legislacao-profissional-cnct":
+    "Trate a legislação profissional que o CNCT indica (atribuições, registro no conselho).",
+  "assistencia-estudantil-res-239":
     "Cite a Resolução CONSUP/IFPR nº 239/2025, a Política de Assistência Estudantil vigente, no lugar das revogadas.",
   "texto-dirigido-a-ia": "Remova o trecho antes de submeter o PPC.",
   "secoes-do-modelo":
@@ -548,7 +553,7 @@ const ESTADO_CRITERIO_IA: Record<ResultadoFichaIa["estado"], CriterioConferido["
 export const legivel = (mensagem: string) =>
   mensagem
     .replace(/, ((?:art|anexo)\d[0-9a-z-]*)\)/gi, (_, dispositivo: string) => `, ${rotuloDispositivo(dispositivo)})`)
-    .replace(/ Registrado aqui; a pendência é da [A-Z]+-[A-Z]+-\d+\./g, "")
+    .replace(/ Registrado aqui; a pendência é da [a-z0-9-]+\./g, "")
     .replace(/ (Regras de transição: )/, "\n$1")
     .replace(/ (Se o PPC foi elaborado antes de a nova norma)/, "\n$1");
 

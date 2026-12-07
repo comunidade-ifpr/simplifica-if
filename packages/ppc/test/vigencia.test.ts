@@ -56,7 +56,7 @@ describe("marcos e vigência", () => {
     const comum = verificacaoDaBase(base, "2026-11-13");
     const apontamentos = (dataPpc: string | null) =>
       preConferir(markdown, { cnct: null, forma: "subsequente", ...comum, dataPpc })
-        .fichas.find((f) => f.ficha === "CT-SUP-12")!
+        .fichas.find((f) => f.ficha === "referencias-vigencia-atualizada")!
         .apontamentos.filter((a) => a.mensagem.includes("39/2012"));
     expect(apontamentos("2024")[0]).toMatchObject({ estado: "a_conferir" });
     expect(apontamentos("2024")[0]!.mensagem).toMatch(/revogada em 04\/02\/2026 .* recomenda-se atualizar/);

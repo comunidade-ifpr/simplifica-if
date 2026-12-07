@@ -112,11 +112,11 @@ function povoar(db: NodeSqlite.DatabaseSync): void {
     path: "base-conhecimento/normas/br_cne-cp_res_2026_2.md",
     linha_inicio: 900,
   });
-  const ficha = { id: "CT-CURR-12", referencias: [{ ref: "br/cne-cp/res/2021/1", dispositivo: "#art20" }] };
+  const ficha = { id: "progressao-formativa", referencias: [{ ref: "br/cne-cp/res/2021/1", dispositivo: "#art20" }] };
   inserir("revisao_ppc_fichas", {
-    id: "CT-CURR-12",
+    id: "progressao-formativa",
     titulo: "Progressão formativa explicitada na organização curricular",
-    path: "base-conhecimento/revisao-ppc/fichas/ct-curr-12.json",
+    path: "base-conhecimento/revisao-ppc/fichas/progressao-formativa.json",
     dados_json: JSON.stringify(ficha),
     arquivo_json: JSON.stringify(ficha, null, 2),
   });

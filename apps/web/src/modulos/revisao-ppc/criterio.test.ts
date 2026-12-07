@@ -13,7 +13,7 @@ import {
 } from "./criterio.ts";
 
 const ficha: FichaCriterio = {
-  id: "CT-SUP-17",
+  id: "formacao-pedagogica-docente",
   titulo: "Formação pedagógica e desenvolvimento docente previstos",
   criticidade: "obrigatorio",
   pergunta: "O PPC mostra a formação pedagógica?",
@@ -65,7 +65,7 @@ describe("a ficha do critério em linguagem de quem revisa", () => {
   test("o texto do critério, e a pendência que o leva no lugar do título (local e transversal)", () => {
     const texto = textoDoCriterio(ficha);
     expect(texto.split("\n")).toEqual([
-      "Critério da revisão: CT-SUP-17 — Formação pedagógica e desenvolvimento docente previstos (Obrigatório)",
+      "Critério da revisão: formacao-pedagogica-docente — Formação pedagógica e desenvolvimento docente previstos (Obrigatório)",
       "O que confere: O PPC mostra a formação pedagógica?",
       "Atendido: Política de formação pedagógica.",
       "A conferir: Remissão genérica demais.",

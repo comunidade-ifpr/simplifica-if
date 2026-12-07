@@ -148,18 +148,18 @@ const da = (resultado: typeof bom, ficha: string) => resultado.fichas.find((f) =
 
 /** Estado esperado por ficha, no PPC bom e no ruim. */
 const ESPERADO: Record<string, [bom: EstadoVerificacao, ruim: EstadoVerificacao]> = {
-  "CT-IDENT-01": ["atende", "nao_atende"],
-  "CT-IDENT-08": ["atende", "a_conferir"],
-  "CT-IDENT-13": ["atende", "a_conferir"],
-  "CT-CURR-02": ["atende", "a_conferir"],
-  "CT-CURR-16": ["atende", "a_conferir"],
-  "CT-CURR-18": ["atende", "a_conferir"],
-  "CT-CURR-22": ["atende", "nao_atende"],
-  "CT-SUP-09": ["atende", "a_conferir"],
-  "CT-SUP-12": ["atende", "nao_atende"],
-  "CT-SUP-14": ["atende", "nao_atende"],
-  "CT-SUP-21": ["atende", "nao_atende"],
-  "CT-SUP-24": ["atende", "nao_atende"],
+  "denominacao-cnct": ["atende", "nao_atende"],
+  "base-legal-identidade": ["atende", "a_conferir"],
+  "eixo-tecnologico-cnct": ["atende", "a_conferir"],
+  "carga-horaria-minima": ["atende", "a_conferir"],
+  "requisitos-ingresso-cnct": ["atende", "a_conferir"],
+  "componentes-obrigatorios-fgb": ["atende", "a_conferir"],
+  "aee-fora-da-matriz": ["atende", "nao_atende"],
+  "referencias-vigencia-observavel": ["atende", "a_conferir"],
+  "referencias-vigencia-atualizada": ["atende", "nao_atende"],
+  "referencias-institucionais": ["atende", "nao_atende"],
+  "legislacao-profissional-cnct": ["atende", "nao_atende"],
+  "assistencia-estudantil-res-239": ["atende", "nao_atende"],
 };
 
 describe("registro ficha → verificador", () => {
@@ -213,32 +213,36 @@ describe("verificadores no PPC com problemas", () => {
   });
 
   test("norma revogada sem a sucessora é pendência só na ficha responsável pelo marco", () => {
-    expect(da(ruim, "CT-SUP-12").apontamentos).toMatchObject([
+    expect(da(ruim, "referencias-vigencia-atualizada").apontamentos).toMatchObject([
       {
         estado: "nao_atende",
         trechos: [{ linha: 10, secao: "2 JUSTIFICATIVA" }],
         fontes: ["ifpr://norma/br/cne-ceb/res/2012/6", "ifpr://norma/br/cne-cp/res/2021/1"],
       },
-      // A 11/2009 é do marco de assistência estudantil: a pendência é da CT-SUP-24.
-      { estado: "a_conferir", trechos: [{ linha: 24 }], mensagem: expect.stringContaining("CT-SUP-24") },
+      // A 11/2009 é do marco de assistência estudantil: a pendência é da assistencia-estudantil-res-239.
+      {
+        estado: "a_conferir",
+        trechos: [{ linha: 24 }],
+        mensagem: expect.stringContaining("assistencia-estudantil-res-239"),
+      },
       // Sem nenhuma norma da linha da DCNEM: a vigente (2/2024, de vigência certa) não citada.
       { estado: "nao_atende", trechos: [], fontes: ["ifpr://norma/br/cne-ceb/res/2024/2"] },
     ]);
     // A mesma revogada na identidade é registrada, sem elevar.
-    expect(da(ruim, "CT-IDENT-08").apontamentos[0]).toMatchObject({
+    expect(da(ruim, "base-legal-identidade").apontamentos[0]).toMatchObject({
       estado: "a_conferir",
-      mensagem: expect.stringContaining("CT-SUP-12"),
+      mensagem: expect.stringContaining("referencias-vigencia-atualizada"),
     });
   });
 
   test("CH abaixo das 3.000 h do integrado fica a conferir, com o § 2º do art. 29", () => {
-    expect(da(ruim, "CT-CURR-02").apontamentos).toMatchObject([
+    expect(da(ruim, "carga-horaria-minima").apontamentos).toMatchObject([
       { estado: "a_conferir", fontes: ["ifpr://norma/br/cne-cp/res/2026/2#art29-par2"] },
     ]);
   });
 
   test("sem a política vigente, a Res. CONSUP/IFPR nº 11/2009 é pendência", () => {
-    expect(da(ruim, "CT-SUP-24").apontamentos[0]!.trechos[0]!.texto).toContain("nº 11");
+    expect(da(ruim, "assistencia-estudantil-res-239").apontamentos[0]!.trechos[0]!.texto).toContain("nº 11");
   });
 
   test("triagem: texto dirigido à IA e seções do modelo ausentes", () => {
@@ -263,7 +267,9 @@ describe("regras de prudência", () => {
       "Resolução CNE/CEB nº 6, de 20 de setembro de 2012",
       "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
     );
-    const fontes = da(preConferir(ppc, base("integrado")), "CT-SUP-12").apontamentos.flatMap((a) => a.fontes);
+    const fontes = da(preConferir(ppc, base("integrado")), "referencias-vigencia-atualizada").apontamentos.flatMap(
+      (a) => a.fontes,
+    );
     expect(fontes.filter((f) => f.includes("br/cne-cp/res/2021/1") || f.includes("br/cne-cp/res/2026/2"))).toEqual([]);
   });
 
@@ -272,8 +278,10 @@ describe("regras de prudência", () => {
       "Resolução CNE/CEB nº 6, de 20 de setembro de 2012",
       "Resolução CNE/CP nº 1, de 5 de janeiro de 2021",
     );
-    const apontamento = da(preConferir(ppc, base("integrado", CNCT, comDcn2026Publicada)), "CT-SUP-12")
-      .apontamentos[0]!;
+    const apontamento = da(
+      preConferir(ppc, base("integrado", CNCT, comDcn2026Publicada)),
+      "referencias-vigencia-atualizada",
+    ).apontamentos[0]!;
     expect(apontamento).toMatchObject({ estado: "a_conferir", trechos: [{ linha: 10 }] });
     expect(apontamento.mensagem).toMatch(/pode manter a citação; recomenda-se atualizar/);
     expect(apontamento.mensagem).not.toMatch(/a confirmar na base|art\d/);
@@ -286,19 +294,20 @@ describe("regras de prudência", () => {
       "Resolução CNE/CP nº 2, de 11 de novembro de 2026",
       "Lei nº 9.394, de 20 de dezembro de 1996",
     );
-    const sup12 = da(preConferir(ppc, base("integrado")), "CT-SUP-12");
+    const sup12 = da(preConferir(ppc, base("integrado")), "referencias-vigencia-atualizada");
     expect(sup12.apontamentos).toMatchObject([
       { estado: "nao_atende", trechos: [], fontes: ["ifpr://norma/br/cne-cp/res/2021/1"] },
     ]);
     // publicada a 2/2026, a ausência passa a ser dela
-    expect(da(preConferir(ppc, base("integrado", CNCT, comDcn2026Publicada)), "CT-SUP-12").apontamentos).toMatchObject([
-      { estado: "nao_atende", fontes: ["ifpr://norma/br/cne-cp/res/2026/2"] },
-    ]);
+    expect(
+      da(preConferir(ppc, base("integrado", CNCT, comDcn2026Publicada)), "referencias-vigencia-atualizada")
+        .apontamentos,
+    ).toMatchObject([{ estado: "nao_atende", fontes: ["ifpr://norma/br/cne-cp/res/2026/2"] }]);
   });
 
   test("norma citada no texto e ausente das referências: um apontamento só, a conferir", () => {
     const ppc = PPC_BOM.replace("BRASIL. Lei nº 5.524, de 5 de novembro de 1968.\n", "");
-    const sup09 = da(preConferir(ppc, base("integrado")), "CT-SUP-09");
+    const sup09 = da(preConferir(ppc, base("integrado")), "referencias-vigencia-observavel");
     expect(sup09.estado).toBe("a_conferir");
     expect(sup09.apontamentos).toHaveLength(1);
     expect(sup09.apontamentos[0]!.mensagem).toMatch(
@@ -312,8 +321,8 @@ describe("regras de prudência", () => {
       "e atende à demanda",
       "e na Resolução CNE/CP nº 1, de 5 de janeiro de 2021, e atende à demanda",
     );
-    const seisDe2012 = da(preConferir(ppc, base("integrado")), "CT-SUP-12").apontamentos.find((a) =>
-      a.fontes.includes("ifpr://norma/br/cne-ceb/res/2012/6"),
+    const seisDe2012 = da(preConferir(ppc, base("integrado")), "referencias-vigencia-atualizada").apontamentos.find(
+      (a) => a.fontes.includes("ifpr://norma/br/cne-ceb/res/2012/6"),
     )!;
     expect(seisDe2012.estado).toBe("a_conferir");
     expect(seisDe2012.mensagem).toContain("Resolução CNE/CP nº 1/2021");
@@ -325,14 +334,14 @@ describe("regras de prudência", () => {
       "Resolução CNE/CEB nº 6, de 20 de setembro de 2012",
       "Resolução CNE/CEB nº 3, de 21 de novembro de 2018",
     );
-    const apontamento = da(preConferir(ppc, base("integrado")), "CT-SUP-12").apontamentos[0]!;
+    const apontamento = da(preConferir(ppc, base("integrado")), "referencias-vigencia-atualizada").apontamentos[0]!;
     expect(apontamento.estado).toBe("a_conferir");
     expect(apontamento.fontes).toContain("ifpr://norma/br/cne-ceb/res/2024/2#art42");
   });
 
   test("CNCT com as palavras grudadas pela conversão", () => {
     const ppc = PPC_BOM.replace("Catálogo Nacional de Cursos Técnicos", "CatalogoNacional dosCursosTécnicos");
-    expect(estado(preConferir(ppc, base("integrado")), "CT-SUP-14")).toBe("atende");
+    expect(estado(preConferir(ppc, base("integrado")), "referencias-institucionais")).toBe("atende");
   });
 
   test("um comentário por trecho, com as fichas envolvidas e a gravidade da responsável", () => {
@@ -340,20 +349,24 @@ describe("regras de prudência", () => {
     const chaves = itens.map((i) => i.trechos[0] ?? `${i.ficha}:${i.mensagem}`);
     expect(new Set(chaves).size).toBe(chaves.length);
     expect(itens.find((i) => i.trechos[0]?.includes("nº 6, de 20 de setembro de 2012"))).toMatchObject({
-      ficha: "CT-SUP-12",
-      fichas: ["CT-SUP-12", "CT-IDENT-08"],
+      ficha: "referencias-vigencia-atualizada",
+      fichas: ["referencias-vigencia-atualizada", "base-legal-identidade"],
       estado: "nao_atende",
     });
     expect(itens.find((i) => i.trechos[0]?.includes("nº 11, de 21 de dezembro de 2009"))).toMatchObject({
-      ficha: "CT-SUP-24",
+      ficha: "assistencia-estudantil-res-239",
       estado: "nao_atende",
-      fichas: expect.arrayContaining(["CT-SUP-24", "CT-SUP-12", "CT-SUP-14"]),
+      fichas: expect.arrayContaining([
+        "assistencia-estudantil-res-239",
+        "referencias-vigencia-atualizada",
+        "referencias-institucionais",
+      ]),
     });
   });
 
   test("revogada citada junto da sucessora fica a conferir", () => {
     const ppc = `${PPC_BOM}\nBRASIL. Resolução CNE/CEB nº 6, de 20 de setembro de 2012.\n`;
-    const resultado = da(preConferir(ppc, base("integrado")), "CT-SUP-12");
+    const resultado = da(preConferir(ppc, base("integrado")), "referencias-vigencia-atualizada");
     expect(resultado.estado).toBe("a_conferir");
     expect(resultado.mensagem).toContain("histórica");
   });
@@ -363,7 +376,7 @@ describe("regras de prudência", () => {
       "## 4 ATENDIMENTO",
       "## 3.1 HISTÓRICO DO CAMPUS\n\nO campus foi criado sob a Resolução CNE/CEB nº 6, de 20 de setembro de 2012.\n\n## 4 ATENDIMENTO",
     );
-    expect(estado(preConferir(ppc, base("integrado")), "CT-SUP-12")).toBe("a_conferir");
+    expect(estado(preConferir(ppc, base("integrado")), "referencias-vigencia-atualizada")).toBe("a_conferir");
   });
 
   test("sem a legislação profissional, mas com o conselho, fica a conferir", () => {
@@ -371,22 +384,22 @@ describe("regras de prudência", () => {
       "## 5 REFERÊNCIAS",
       "O egresso se registra no Conselho Regional dos Técnicos Agrícolas.\n\n## 5 REFERÊNCIAS",
     );
-    expect(estado(preConferir(ppc, base("integrado")), "CT-SUP-21")).toBe("a_conferir");
+    expect(estado(preConferir(ppc, base("integrado")), "legislacao-profissional-cnct")).toBe("a_conferir");
   });
 
   test("forma subsequente: FGB não se aplica, e o ingresso exige ensino médio", () => {
     const resultado = preConferir(PPC_BOM, base("subsequente"));
-    expect(estado(resultado, "CT-CURR-18")).toBe("nao_se_aplica");
-    expect(estado(resultado, "CT-CURR-16")).toBe("a_conferir");
+    expect(estado(resultado, "componentes-obrigatorios-fgb")).toBe("nao_se_aplica");
+    expect(estado(resultado, "requisitos-ingresso-cnct")).toBe("a_conferir");
   });
 
   test("sem CNCT, as fichas que dependem dele ficam a conferir", () => {
     const resultado = preConferir(PPC_BOM, base("integrado", null));
-    for (const ficha of ["CT-IDENT-01", "CT-IDENT-13", "CT-SUP-21"])
+    for (const ficha of ["denominacao-cnct", "eixo-tecnologico-cnct", "legislacao-profissional-cnct"])
       expect(estado(resultado, ficha)).toBe("a_conferir");
   });
 
-  test("a conclusão do curso não é requisito de ingresso (CT-CURR-16, caso real da seção 4.1)", () => {
+  test("a conclusão do curso não é requisito de ingresso (requisitos-ingresso-cnct, caso real da seção 4.1)", () => {
     const frase =
       "Após cumprirem os requisitos exigidos pelo curso, os estudantes receberão o Histórico Escolar de Conclusão do Ensino Médio e o diploma de Técnico em Agropecuária.";
     const semRequisito = PPC_BOM.replace(
@@ -404,7 +417,7 @@ describe("regras de prudência", () => {
       `${frase} A assistência estudantil segue`,
     );
     for (const ppc of [naSecao, foraDaSecao]) {
-      const resultado = da(preConferir(ppc, base("integrado")), "CT-CURR-16");
+      const resultado = da(preConferir(ppc, base("integrado")), "requisitos-ingresso-cnct");
       expect(resultado.estado).toBe("a_conferir");
       expect(resultado.apontamentos[0]!.mensagem).toMatch(/^Não encontramos o requisito/);
       expect(resultado.apontamentos[0]!.trechos).toEqual([]);
@@ -414,7 +427,7 @@ describe("regras de prudência", () => {
       "A assistência estudantil segue",
       "Os candidatos deverão comprovar a conclusão do Ensino Fundamental no ato da matrícula, por certificado ou histórico escolar. A assistência estudantil segue",
     );
-    expect(estado(preConferir(comprovacao, base("integrado")), "CT-CURR-16")).toBe("atende");
+    expect(estado(preConferir(comprovacao, base("integrado")), "requisitos-ingresso-cnct")).toBe("atende");
   });
 
   test("escolaridade de ingresso: por forma no CNCT, única no CNCT, ou a do art. 18", () => {

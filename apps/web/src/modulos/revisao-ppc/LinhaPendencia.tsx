@@ -2,7 +2,7 @@
  * Uma pendência da lista, numa linha que abre e fecha (uma aberta por vez). Recolhida: a gravidade
  * (glifo e palavra), o título da pendência em até duas linhas e onde ela está no documento (uma seção nas
  * locais, ou as seções relacionadas `A ↔ B` nos cruzamentos transversais), com "Novo" ou "Retirado" quando
- * couber. Aberta: o código do critério, que abre a ficha dele no painel ("CT-SUP-17 · O que este critério
+ * couber. Aberta: o código do critério, que abre a ficha dele no painel ("formacao-pedagogica-docente · O que este critério
  * confere"), a explicação, o que falta, o que fazer, o(s) trecho(s) do PPC (um trecho nas locais ou os
  * "Pontos comparados no PPC" nos cruzamentos, com "Ver no PPC" e "Copiar trecho" em cada ponta), o que a IA
  * não viu, as fontes pelo nome e as ações: "Feito" (ou "Desfazer"), "Reconferir com a IA" (quando marcada

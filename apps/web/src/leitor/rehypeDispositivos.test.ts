@@ -263,8 +263,8 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
               id: "k1",
               linhaInicio: 1,
               linhaFim: 1,
-              etiqueta: "CT-IDENT-05",
-              rotulo: "CT-IDENT-05 · Corrigir · Concepção de EPT",
+              etiqueta: "concepcao-ept",
+              rotulo: "concepcao-ept · Corrigir · Concepção de EPT",
               tom: "corrigir",
               ativa: true,
             },
@@ -275,7 +275,7 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
     expect(saida).toContain('class="anotacao-bloco anotacao-corrigir anotacao-ativa"');
     expect(saida).toContain('data-anotacao-unica="k1"');
     expect(saida).toContain(
-      '<button type="button" data-anotacao-id="k1" aria-label="CT-IDENT-05 · Corrigir · Concepção de EPT" aria-pressed="true" title="CT-IDENT-05 · Corrigir · Concepção de EPT" class="marcador-anotacao marcador-anotacao-corrigir marcador-anotacao-ativa">● CT-IDENT-05</button>',
+      '<button type="button" data-anotacao-id="k1" aria-label="concepcao-ept · Corrigir · Concepção de EPT" aria-pressed="true" title="concepcao-ept · Corrigir · Concepção de EPT" class="marcador-anotacao marcador-anotacao-corrigir marcador-anotacao-ativa">● concepcao-ept</button>',
     );
   });
 
@@ -292,8 +292,8 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
               id: "k1",
               linhaInicio: 1,
               linhaFim: 1,
-              etiqueta: "CT-IDENT-05",
-              rotulo: "CT-IDENT-05 · Corrigir",
+              etiqueta: "concepcao-ept",
+              rotulo: "concepcao-ept · Corrigir",
               tom: "corrigir",
               ativa: false,
             },
@@ -301,8 +301,8 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
               id: "k2",
               linhaInicio: 1,
               linhaFim: 1,
-              etiqueta: "CT-IDENT-06",
-              rotulo: "CT-IDENT-06 · Conferir",
+              etiqueta: "formacao-integral",
+              rotulo: "formacao-integral · Conferir",
               tom: "conferir",
               ativa: true,
             },
@@ -311,8 +311,8 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
       ]),
     });
     expect(saida).toContain('data-anotacoes="k1\nk2"');
-    expect(saida).toContain(">● CT-IDENT-05</button>");
-    expect(saida).toContain(">◐ CT-IDENT-06</button>");
+    expect(saida).toContain(">● concepcao-ept</button>");
+    expect(saida).toContain(">◐ formacao-integral</button>");
   });
 
   it("em linha de tabela, insere a etiqueta dentro da última célula", () => {
@@ -329,8 +329,8 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
               id: "k3",
               linhaInicio: 3,
               linhaFim: 3,
-              etiqueta: "CT-CURR-02",
-              rotulo: "CT-CURR-02 · Corrigir",
+              etiqueta: "carga-horaria-minima",
+              rotulo: "carga-horaria-minima · Corrigir",
               tom: "corrigir",
               ativa: false,
             },
@@ -338,7 +338,9 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
         ],
       ]),
     });
-    expect(saida).toMatch(/<td>800 h <button[^>]*data-anotacao-id="k3"[^>]*>● CT-CURR-02<\/button><\/td><\/tr>/);
+    expect(saida).toMatch(
+      /<td>800 h <button[^>]*data-anotacao-id="k3"[^>]*>● carga-horaria-minima<\/button><\/td><\/tr>/,
+    );
   });
 
   it("deduplica por chave no bloco quando duas pontas da mesma transversal caem na mesma linha", () => {
@@ -351,22 +353,22 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
           1,
           [
             {
-              id: "p-CT-TRANS-12:a~0",
-              chave: "CT-TRANS-12:a",
+              id: "p-cruzamento-carga-horaria:a~0",
+              chave: "cruzamento-carga-horaria:a",
               linhaInicio: 1,
               linhaFim: 1,
-              etiqueta: "CT-TRANS-12 (1/2)",
-              rotulo: "CT-TRANS-12 (1/2) · Corrigir",
+              etiqueta: "cruzamento-carga-horaria (1/2)",
+              rotulo: "cruzamento-carga-horaria (1/2) · Corrigir",
               tom: "corrigir",
               ativa: true,
             },
             {
-              id: "p-CT-TRANS-12:a~1",
-              chave: "CT-TRANS-12:a",
+              id: "p-cruzamento-carga-horaria:a~1",
+              chave: "cruzamento-carga-horaria:a",
               linhaInicio: 1,
               linhaFim: 1,
-              etiqueta: "CT-TRANS-12 (2/2)",
-              rotulo: "CT-TRANS-12 (2/2) · Corrigir",
+              etiqueta: "cruzamento-carga-horaria (2/2)",
+              rotulo: "cruzamento-carga-horaria (2/2) · Corrigir",
               tom: "corrigir",
               ativa: true,
             },
@@ -375,10 +377,10 @@ describe("anotações clicáveis com etiqueta da ficha", () => {
       ]),
     });
     // Como as duas pontas têm a mesma chave, o bloco vira anotação única por chave, mas mantém ambos os marcadores.
-    expect(saida).toContain('data-anotacao-unica="CT-TRANS-12:a"');
+    expect(saida).toContain('data-anotacao-unica="cruzamento-carga-horaria:a"');
     expect(saida).not.toContain("data-anotacoes=");
-    expect(saida).toContain(">● CT-TRANS-12 (1/2)</button>");
-    expect(saida).toContain(">● CT-TRANS-12 (2/2)</button>");
+    expect(saida).toContain(">● cruzamento-carga-horaria (1/2)</button>");
+    expect(saida).toContain(">● cruzamento-carga-horaria (2/2)</button>");
   });
 });
 

@@ -57,7 +57,7 @@ export const linkDoPpc = (lista: string, versao: string, ancoraId?: string): str
 export const idAncoraEvidencia = (chave: string, indice: number, total: number, escopo: EscopoCriterio): string =>
   escopo === "transversal" || total > 1 ? `p-${chave}~${indice}` : `p-${chave}`;
 
-/** O link da ficha do critério `ficha` (`CT-SUP-17`) na revisão `lista`, aberta no painel. */
+/** O link da ficha do critério `ficha` (`formacao-pedagogica-docente`) na revisão `lista`, aberta no painel. */
 export const linkDoCriterio = (lista: string, ficha: string): string =>
   `ifpr://${TIPO_LINK}/${lista}/criterio/${ficha}`;
 

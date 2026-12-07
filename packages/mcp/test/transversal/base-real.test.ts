@@ -62,12 +62,12 @@ describe.skipIf(!SMOKE)("as ferramentas na base real", () => {
 
     it.effect("pacote_revisao_ppc: dentro do teto, e o mesmo PPC pela base e pelo arquivo dá o mesmo contexto", () =>
       Effect.gen(function* () {
-        for (const tarefa of ["CT-CURR-12", "estagio_tfc", "todas"]) {
+        for (const tarefa of ["progressao-formativa", "estagio_tfc", "todas"]) {
           const { texto } = yield* chamar(pacoteRevisaoPpc, { tarefa, ppc: PPC });
           expect(texto.length, tarefa).toBeLessThanOrEqual(TETO_PACOTE_REVISAO_PPC);
         }
-        const daBase = (yield* chamar(pacoteRevisaoPpc, { tarefa: "CT-CURR-12", ppc: PPC })).dados;
-        const doArquivo = (yield* chamar(pacoteRevisaoPpc, { tarefa: "CT-CURR-12", arquivo: ARQUIVO })).dados;
+        const daBase = (yield* chamar(pacoteRevisaoPpc, { tarefa: "progressao-formativa", ppc: PPC })).dados;
+        const doArquivo = (yield* chamar(pacoteRevisaoPpc, { tarefa: "progressao-formativa", arquivo: ARQUIVO })).dados;
         for (const parte of ["fichas_ids", "fichas", "normas", "marcos", "vigencia_em", "transicoes"] as const) {
           expect(doArquivo[parte], parte).toEqual(daBase[parte]);
         }

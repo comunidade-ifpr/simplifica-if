@@ -1,0 +1,83 @@
+{
+  "id": "distribuicao-semanal-aulas",
+  "titulo": "Distribuição semanal das aulas e contraturnos explicitada",
+  "dominio": "curriculo",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: CH semanal da matriz × turno; a IA confirma o contraturno no trecho."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "carga_horaria",
+      "matriz_curricular",
+      "identificacao"
+    ],
+    "estruturas": [
+      "quadro_identificacao",
+      "matriz_tsv"
+    ],
+    "tema_ui": "organizacao_matriz"
+  },
+  "ancoras_semanticas": [
+    "Distribuição semanal das aulas e contraturnos explicitada",
+    "Identificação e características da oferta",
+    "identificação do curso",
+    "características do curso",
+    "dados do curso",
+    "apresentação do curso",
+    "oferta do curso",
+    "denominação",
+    "eixo tecnológico",
+    "forma de oferta",
+    "modalidade",
+    "vagas",
+    "turno",
+    "carga horária",
+    "duração",
+    "requisitos de acesso",
+    "Matriz curricular, integralização e componentes",
+    "organização curricular",
+    "matriz curricular",
+    "estrutura curricular",
+    "itinerário formativo",
+    "integralização curricular",
+    "matriz",
+    "componentes curriculares",
+    "integralização",
+    "período",
+    "semestre",
+    "ano",
+    "atividade curricular",
+    "horário de oferta",
+    "contraturno",
+    "aulas semanais",
+    "distribuição semanal",
+    "grade semanal",
+    "organização semanal"
+  ],
+  "consultas": [
+    "horário de oferta",
+    "turno",
+    "contraturno",
+    "aulas semanais",
+    "distribuição semanal",
+    "grade semanal",
+    "organização semanal",
+    "matriz curricular"
+  ],
+  "referencias_normativas": [],
+  "pergunta": "O PPC explicita como a carga semanal de aulas da matriz será distribuída entre turno regular e contraturno?",
+  "rubrica": "Verificar se o PPC torna auditável a compatibilidade entre o horário de oferta declarado, a quantidade de aulas semanais da matriz e a organização prática da semana letiva. Não exigir grade fixa com dias e componentes definitivos, mas exigir uma descrição mínima do modelo de distribuição, como quantidade de aulas diárias no turno regular, quantidade de contraturnos semanais, quantidade de aulas por contraturno e critério institucional para definição dos dias conforme disponibilidade docente e de espaços.",
+  "atende": "Texto ou quadro que, além do horário geral de oferta e do subtotal de aulas semanais, descreve o arranjo semanal previsto, por exemplo: 5 aulas pela manhã em todos os dias letivos e 3 aulas em dois contraturnos, com dias definidos periodicamente conforme organização docente e disponibilidade de laboratórios/salas.",
+  "a_conferir": "Quando a matriz indicar carga semanal que depende de contraturno, mas o PPC não demonstrar quantos contraturnos serão usados, quantas aulas ocorrerão em cada contraturno ou qual regra organizará essa distribuição.",
+  "nao_atende": "O PPC informa apenas a janela de horário de funcionamento ou o turno/contraturno e apresenta subtotal de aulas semanais na matriz, mas não explica como essas aulas serão distribuídas ao longo da semana.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "politicas-diversidade",
+  "titulo": "Políticas transversais de atendimento e diversidade",
+  "dominio": "suporte",
+  "criticidade": "recomendado",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: NEABI, NAPNE, NUGEDIS e afins (termos)."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "atendimento_estudante",
+      "acessibilidade_inclusao"
+    ],
+    "tema_ui": "atendimento_inclusao"
+  },
+  "ancoras_semanticas": [
+    "Políticas transversais de atendimento e diversidade",
+    "AEE, acessibilidade e inclusão",
+    "atendimento educacional especializado",
+    "AEE",
+    "acessibilidade",
+    "inclusão",
+    "necessidades educacionais específicas",
+    "AICE",
+    "adaptação curricular",
+    "flexibilização",
+    "NAPNE",
+    "tecnologia assistiva",
+    "Temas transversais, cidadania e direitos humanos",
+    "temas transversais",
+    "direitos humanos",
+    "educação ambiental",
+    "relações étnico-raciais",
+    "diversidade",
+    "história e cultura afro-brasileira",
+    "história e cultura indígena",
+    "neabi",
+    "nuged",
+    "equidade"
+  ],
+  "consultas": [
+    "neabi",
+    "nuged",
+    "diversidade",
+    "equidade",
+    "direitos humanos"
+  ],
+  "referencias_normativas": [],
+  "pergunta": "O PPC registra políticas ou instâncias transversais de diversidade, equidade e direitos estudantis?",
+  "rubrica": "Identificar se o documento reconhece e articula políticas institucionais transversais relevantes para o estudante.",
+  "atende": "Menções claras a NEABI, NUGED ou políticas institucionais correlatas.",
+  "a_conferir": "Quando o tema aparecer de forma tangencial, sem indicação institucional clara.",
+  "nao_atende": "Ausência total de menção ou referências apenas decorativas.",
+  "evidencia_minima": 1,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

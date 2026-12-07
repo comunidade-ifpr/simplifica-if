@@ -1,0 +1,55 @@
+{
+  "id": "cruzamento-aee-docente-infraestrutura",
+  "titulo": "Condições de inclusão: profissional de educação especial e acessibilidade da infraestrutura",
+  "dominio": "transversal",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Cruzamento transversal de coerência: compara AEE e acessibilidade prometidos no atendimento com corpo docente/equipe e infraestrutura."
+  },
+  "escopo": {
+    "tipo": "transversal",
+    "subtipo": "coerencia",
+    "pontas": [
+      "acessibilidade_inclusao",
+      "atendimento_estudante",
+      "corpo_docente",
+      "infraestrutura"
+    ]
+  },
+  "ancoras_semanticas": [
+    "Condições de inclusão: profissional de educação especial e acessibilidade da infraestrutura",
+    "atendimento educacional especializado",
+    "AEE",
+    "professor de educação especial",
+    "docente de educação especial",
+    "profissional de AEE",
+    "intérprete de Libras",
+    "NAPNE",
+    "sala de recursos multifuncionais",
+    "tecnologia assistiva",
+    "acessibilidade",
+    "acessibilidade arquitetônica",
+    "corpo docente",
+    "equipe técnica",
+    "infraestrutura"
+  ],
+  "consultas": [
+    "educação especial",
+    "sala de recursos multifuncionais",
+    "acessibilidade"
+  ],
+  "referencias_normativas": [],
+  "pergunta": "Quando o PPC prevê AEE ou recursos de acessibilidade, ele indica quem os oferece (profissional de educação especial habilitado, no curso ou no campus) e uma infraestrutura que corresponda à acessibilidade descrita?",
+  "rubrica": "Comparar diretamente as seções de atendimento ao estudante e acessibilidade/inclusão com corpo docente/equipe e infraestrutura. Procurar lacunas ou contradições concretas e nomeadas: (1) AEE prometido no atendimento sem indicação de profissional de educação especial habilitado na equipe do curso ou do campus nem remissão clara ao setor responsável (como o NAPNE); (2) recurso concreto de acessibilidade prometido no atendimento (ex.: sala de recursos multifuncionais, tecnologia assistiva, intérprete de Libras, acessibilidade arquitetônica) ausente ou contradito na descrição da infraestrutura. Não reavaliar a suficiência isolada de cada seção (acessibilidade-arquitetonica, habilitacao-docente, aee-procedimentos, recursos-acessibilidade-permanencia, biblioteca-acessibilidade). Quando o profissional/setor responsável e os recursos prometidos encontrarem correspondência sem contradição, marcar atende — não usar a_conferir genérico. Usar nao_se_aplica apenas quando o PPC não prever AEE nem recursos de acessibilidade.",
+  "atende": "Profissional de educação especial ou setor responsável identificado na equipe do curso ou do campus, e recursos de acessibilidade descritos no atendimento que aparecem na infraestrutura.",
+  "a_conferir": "Apenas quando o PPC prometer recurso concreto de AEE ou acessibilidade remetendo genericamente à estrutura do campus sem indicar na equipe nem na infraestrutura quem o provê ou onde está instalado.",
+  "nao_atende": "AEE prometido sem nenhum profissional habilitado nem setor responsável identificado; recursos de acessibilidade afirmados no atendimento e ausentes ou contraditos na infraestrutura.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

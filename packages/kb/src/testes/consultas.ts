@@ -67,9 +67,9 @@ export const todasAsConsultas = Effect.fn("testes.todasAsConsultas")(function* (
     secao: yield* ppcs.lerSecao(`${PPC}#carga_horaria-1`),
     indiceSecoes: yield* ppcs.indiceSecoesDoPpc(PPC),
     divergencias: yield* ppcs.divergencias({ nivel: "médio" }),
-    pacote: yield* cada(["CT-CURR-12", "estagio_tfc"], (t) => pacote.montar(t, PPC)),
+    pacote: yield* cada(["progressao-formativa", "estagio_tfc"], (t) => pacote.montar(t, PPC)),
     pacoteMarkdown: yield* pacote.doMarkdown("estagio_tfc", "PPC.md", markdown),
-    fichas: (yield* pacote.fichas(["CT-CURR-12", "CT-CURR-02"])).map((f) => f.id),
+    fichas: (yield* pacote.fichas(["progressao-formativa", "carga-horaria-minima"])).map((f) => f.id),
     nomesDeCampi: yield* pacote.nomesDeCampi,
   };
 });

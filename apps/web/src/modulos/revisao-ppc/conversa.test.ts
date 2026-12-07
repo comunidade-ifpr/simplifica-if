@@ -34,7 +34,7 @@ const lista = (id: string, titulo: string): ListaPendencias =>
       {
         chave: "p1",
         pendencia: {
-          ficha: "CT-SUP-17",
+          ficha: "formacao-pedagogica-docente",
           tituloFicha: "Formação pedagógica",
           escopo: "local",
           titulo,
@@ -51,7 +51,7 @@ const lista = (id: string, titulo: string): ListaPendencias =>
 
 const ficha = (lista: string) =>
   ({
-    id: "CT-SUP-17",
+    id: "formacao-pedagogica-docente",
     titulo: "Formação pedagógica",
     criticidade: null,
     pergunta: `O que confere (${lista})`,
@@ -90,11 +90,11 @@ const conversas = { foiApagada: () => false } as unknown as GerenteConversas;
 describe("o critério na ficha da pendência", () => {
   it("lido uma vez por critério, também de outra revisão", async () => {
     const { api, leituras, liberar } = apiFalsa([]);
-    const um = carregarCriterio(api, "A", "CT-SUP-17");
-    const dois = carregarCriterio(api, "B", "CT-SUP-17");
+    const um = carregarCriterio(api, "A", "formacao-pedagogica-docente");
+    const dois = carregarCriterio(api, "B", "formacao-pedagogica-docente");
     liberar();
     expect(await um).toBe(await dois);
-    expect(await carregarCriterio(api, "C", "CT-SUP-17")).toContain("O que confere (A)");
+    expect(await carregarCriterio(api, "C", "formacao-pedagogica-docente")).toContain("O que confere (A)");
     expect(leituras).toEqual(["A"]);
     expect(await carregarCriterio(api, "A", "TRIAGEM")).toBeUndefined();
   });
@@ -109,7 +109,7 @@ describe("o critério na ficha da pendência", () => {
     expect(antes.detalhe).toContain("Critério da revisão: Formação pedagógica");
 
     liberar();
-    await carregarCriterio(api, "A", "CT-SUP-17");
+    await carregarCriterio(api, "A", "formacao-pedagogica-docente");
     await Promise.resolve();
     const depois = painel.obter().conversa.fichas.find((f) => f.chave === "pendencia:p1")!;
     expect(depois.detalhe).toContain("O que confere: O que confere (A)");
@@ -125,7 +125,7 @@ describe("o critério na ficha da pendência", () => {
     painel.conversar(pedidoDaRevisao(apoio, "p1")!, { mostrar: false });
     painel.novaConversa();
     liberar();
-    await carregarCriterio(api, "A", "CT-SUP-17");
+    await carregarCriterio(api, "A", "formacao-pedagogica-docente");
     await Promise.resolve();
     expect(painel.obter().conversa.fichas).toEqual([]);
   });

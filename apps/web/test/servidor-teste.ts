@@ -81,11 +81,11 @@ inserirExplorar(banco);
   );
   db.close();
 }
-// A ficha do critério do AEE (CT-CURR-22), que o PPC sintético não atende: a ficha do critério no Ler.
+// A ficha do critério do AEE (aee-fora-da-matriz), que o PPC sintético não atende: a ficha do critério no Ler.
 {
   const arquivo = NodePath.resolve(
     import.meta.dirname,
-    "../../../base-conhecimento/revisao-ppc/fichas/ct-curr-22.json",
+    "../../../base-conhecimento/revisao-ppc/fichas/aee-fora-da-matriz.json",
   );
   const texto = NodeFS.readFileSync(arquivo, "utf8");
   const ficha = JSON.parse(texto) as {
@@ -100,7 +100,7 @@ inserirExplorar(banco);
     ficha.id,
     ficha.titulo,
     ficha.escopo.tipo,
-    "base-conhecimento/revisao-ppc/fichas/ct-curr-22.json",
+    "base-conhecimento/revisao-ppc/fichas/aee-fora-da-matriz.json",
     JSON.stringify(ficha),
     texto,
   );

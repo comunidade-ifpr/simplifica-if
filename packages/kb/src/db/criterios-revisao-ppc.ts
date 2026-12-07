@@ -23,7 +23,7 @@ import { carregarFonteCorrespondencia, obterNorma } from "./consultas-normas.ts"
 import type { FichaPacote } from "./pacote-revisao-ppc.ts";
 import * as Sql from "./sql.ts";
 
-/** O filtro: exatamente um de `id` (`CT-SUP-17`), `topico` (`estagio`) ou `norma` (ID canônico, com dispositivo opcional). */
+/** O filtro: exatamente um de `id` (`formacao-pedagogica-docente`), `topico` (`estagio`) ou `norma` (ID canônico, com dispositivo opcional). */
 export interface FiltroCriterios {
   readonly id?: string;
   readonly topico?: string;
@@ -114,8 +114,8 @@ export const criteriosDoBanco = Effect.fn("pacoteRevisaoPpc.criterios")(function
   let topicosAtingidos: string[] | undefined;
   let arquivosDaTarefa: ArquivoDaTarefaAtingido[] | undefined;
   if (campo === "id") {
-    const pedido = valor.replace(/^ficha:/i, "").toUpperCase();
-    escolhidas = fichas.filter((f) => f.id.toUpperCase() === pedido).map((linha) => ({ linha }));
+    const pedido = valor.replace(/^ficha:/i, "").toLowerCase();
+    escolhidas = fichas.filter((f) => f.id.toLowerCase() === pedido).map((linha) => ({ linha }));
   } else if (campo === "topico") {
     const topico = fontes.topicosFichas.find((t) => t.id === valor);
     titulo = topico?.titulo ?? null;

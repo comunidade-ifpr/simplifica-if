@@ -1,6 +1,6 @@
 /**
- * Verificadores D de currículo: carga horária total (CT-CURR-02), requisito de ingresso (CT-CURR-16),
- * componentes da Formação Geral Básica no integrado (CT-CURR-18) e AEE como componente (CT-CURR-22).
+ * Verificadores D de currículo: carga horária total (carga-horaria-minima), requisito de ingresso (requisitos-ingresso-cnct),
+ * componentes da Formação Geral Básica no integrado (componentes-obrigatorios-fgb) e AEE como componente (aee-fora-da-matriz).
  */
 import {
   type Apontamento,
@@ -37,9 +37,9 @@ const ART29_PAR2 = linkNorma("br/cne-cp/res/2026/2#art29-par2");
 
 export const cargaHorariaTotal: Verificador = {
   id: "d-carga-horaria-total",
-  ficha: "CT-CURR-02",
+  ficha: "carga-horaria-minima",
   descricao:
-    "A carga horária total extraída do PPC (fato `extraido` do kb) contra o mínimo do CNCT e, no integrado (fora o PROEJA), as 3.000 h da Res. CNE/CP nº 2/2026, art. 29, § 2º; valor abaixo do mínimo ou não encontrado sai a conferir. Totais diferentes entre seções são da CT-TRANS-12, com a IA.",
+    "A carga horária total extraída do PPC (fato `extraido` do kb) contra o mínimo do CNCT e, no integrado (fora o PROEJA), as 3.000 h da Res. CNE/CP nº 2/2026, art. 29, § 2º; valor abaixo do mínimo ou não encontrado sai a conferir. Totais diferentes entre seções são da cruzamento-carga-horaria, com a IA.",
   verificar(ppc, base) {
     const { cnct, forma } = base;
     const total = ppc.fatos.find((f) => f.fato === "carga_horaria_total_h");
@@ -96,7 +96,7 @@ export const cargaHorariaTotal: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-CURR-16 */
+/* ------------------------------------------------------------------ requisitos-ingresso-cnct */
 
 type Escolaridade = "fundamental" | "medio" | "cursando_medio";
 const NOME_ESCOLARIDADE: Record<Escolaridade, string> = {
@@ -172,7 +172,7 @@ const saidaDoCurso = (texto: string) => RE_CONCLUSAO_DO_CURSO.test(texto) && !RE
 
 export const requisitoIngresso: Verificador = {
   id: "d-requisito-ingresso",
-  ficha: "CT-CURR-16",
+  ficha: "requisitos-ingresso-cnct",
   descricao:
     "A escolaridade de ingresso dita nas frases sobre ingresso (requisito, acesso, candidato, processo seletivo, público-alvo) ou na seção de requisitos de acesso contra a que o CNCT exige para a forma de oferta (sem frase por forma no CNCT, o art. 18 da Res. CNE/CP nº 2/2026). Encontrar a exigida é atender; não a encontrar sai a conferir.",
   verificar(ppc, { cnct, forma }) {
@@ -250,7 +250,7 @@ export const requisitoIngresso: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-CURR-18 */
+/* ------------------------------------------------------------------ componentes-obrigatorios-fgb */
 
 /** Componentes obrigatórios da Formação Geral Básica (LDB, art. 35-D; Res. CNE/CEB nº 2/2024, art. 17), sobre texto sem acento. */
 export const COMPONENTES_FGB: ReadonlyArray<[nome: string, padrao: RegExp]> = [
@@ -303,7 +303,7 @@ function linhasDeComponentes(ppc: PpcPreparado): number[] {
 
 export const componentesFgb: Verificador = {
   id: "d-componentes-fgb",
-  ficha: "CT-CURR-18",
+  ficha: "componentes-obrigatorios-fgb",
   descricao:
     "No integrado, os 12 componentes obrigatórios da Formação Geral Básica (LDB, art. 35-D; Res. CNE/CEB nº 2/2024, art. 17) procurados pelo nome nas linhas de tabela e nos títulos e campos “componente curricular” da matriz e do ementário. Fora do integrado, não se aplica.",
   verificar(ppc, { forma }) {
@@ -343,7 +343,7 @@ export const componentesFgb: Verificador = {
   },
 };
 
-/* ------------------------------------------------------------------ CT-CURR-22 */
+/* ------------------------------------------------------------------ aee-fora-da-matriz */
 
 const SECOES_CURRICULARES = new Set(["matriz_curricular", "organizacao_curricular", "ementas", "carga_horaria"]);
 /** Célula que é o nome do componente: "Atendimento Educacional Especializado (5)", "Componente curricular: AEE". */
@@ -352,7 +352,7 @@ const RE_CELULA_AEE =
 
 export const aeeComoComponente: Verificador = {
   id: "d-aee-componente",
-  ficha: "CT-CURR-22",
+  ficha: "aee-fora-da-matriz",
   descricao:
     "Célula de tabela das seções de matriz, organização curricular, carga horária ou ementário que é o nome “Atendimento Educacional Especializado” ou “AEE” (linha da matriz, “Componente curricular: AEE”): o AEE é serviço, não componente (NT PROENS nº 1/2025). Menção em texto de ementa ou bibliografia não conta, nem o AEE com outro nome (“Educação Especial”), que fica com a IA.",
   verificar(ppc) {

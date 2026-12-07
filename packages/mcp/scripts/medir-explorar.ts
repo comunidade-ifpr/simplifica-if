@@ -22,7 +22,7 @@ const CONSULTAS = [
   "estágio supervisionado",
   "curso",
   "abertura de curso",
-  "CT-CURR",
+  "progressao-formativa",
   "londrina",
   "agro",
   "a",

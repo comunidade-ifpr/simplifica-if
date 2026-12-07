@@ -2,7 +2,7 @@
  * `kb pacote-revisao-ppc <tarefa> <ppc>`: o contexto de uma tarefa da revisão de PPC montado pelo banco,
  * em vez do PPC inteiro mais os manifestos.
  *
- * Tarefa: uma ficha (`CT-CURR-12`), várias separadas por vírgula, um tópico de
+ * Tarefa: uma ficha (`progressao-formativa`), várias separadas por vírgula, um tópico de
  * `topicos-fichas.json` (`estagio`) ou `todas`. O PPC é um da base (`campus/curso`) ou, por
  * `abrirPpcAvulso`, um Markdown fora dela, segmentado num banco em memória (`ppc-avulso.ts`).
  *
@@ -174,7 +174,7 @@ export const fichasDaTarefa = Effect.fn("pacoteRevisaoPpc.fichasDaTarefa")(funct
     [tarefa],
   );
   if (topico.length) return topico.map((t) => t.ficha_id).filter((id) => todas.includes(id));
-  const pedidas = tarefa.split(",").map((t) => t.trim().toUpperCase());
+  const pedidas = tarefa.split(",").map((t) => t.trim().toLowerCase());
   const faltando = pedidas.filter((id) => !todas.includes(id));
   if (faltando.length) return yield* new TarefaNaoReconhecida({ fichas: faltando });
   return pedidas;

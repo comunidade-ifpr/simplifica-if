@@ -133,6 +133,9 @@ export function validarTopicosFichas(
       const tipo = textoOuVazio(escopo.tipo);
       const dominio = textoOuVazio(ficha.dominio);
       if (tipo === "local") {
+        if (fichaId.startsWith("cruzamento-")) {
+          erros.push(`${fichaId}: ficha com escopo local não pode usar prefixo "cruzamento-"`);
+        }
         if (dominio === "transversal") {
           erros.push(`${fichaId}: ficha com escopo local não pode ter dominio "transversal"`);
         }
@@ -142,6 +145,9 @@ export function validarTopicosFichas(
           erros.push(`${fichaId}: \`escopo.tema_ui\` desconhecido em topicos.json: ${temaUi}`);
         }
       } else if (tipo === "transversal") {
+        if (!fichaId.startsWith("cruzamento-")) {
+          erros.push(`${fichaId}: ficha com escopo transversal deve usar prefixo "cruzamento-"`);
+        }
         if (dominio !== "transversal") {
           erros.push(`${fichaId}: ficha com escopo transversal deve ter dominio "transversal"`);
         }
@@ -409,7 +415,11 @@ export function validarRevisaoPpc(
     erros.push(...errosDeContrato(arquivo, "ficha", lido.valor));
     const payload = ehObjeto(lido.valor) ? lido.valor : {};
     const fichaId = textoOuVazio(payload.id);
-    if (fichasPorId.has(fichaId)) erros.push(`${arquivo}: ficha duplicada: ${fichaId}`);
+    if (fichasPorId.has(fichaId)) {
+      erros.push(`${arquivo}: ficha duplicada: ${fichaId}`);
+    } else if (fichaId && NodePath.basename(arquivo) !== `${fichaId}.json`) {
+      erros.push(`${arquivo}: nome do arquivo deve ser ${fichaId}.json`);
+    }
     erros.push(...validarVocabularioTexto(fichaId || arquivo, payload));
     fichasPorId.set(fichaId, payload);
   }

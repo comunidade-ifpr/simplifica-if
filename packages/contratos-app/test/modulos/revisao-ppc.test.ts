@@ -46,7 +46,7 @@ describe("contrato da revisão de PPC", () => {
 describe("a pendência gravada", () => {
   it("decodifica pendência local e pendência transversal com múltiplas evidências", () => {
     const base = {
-      ficha: "CT-TRANS-12",
+      ficha: "cruzamento-carga-horaria",
       tituloFicha: "Fechamento aritmético entre horário, dias letivos e carga horária",
       escopo: "transversal",
       tema: "Cruzamentos entre seções",

@@ -1,0 +1,78 @@
+{
+  "id": "biblioteca-acessibilidade",
+  "titulo": "Biblioteca descrita com acessibilidade física e condições de acesso",
+  "dominio": "suporte",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Código localiza e extrai, IA confirma: biblioteca: andar, piso, acessibilidade (termos)."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "infraestrutura"
+    ],
+    "tema_ui": "equipe_infraestrutura"
+  },
+  "ancoras_semanticas": [
+    "Biblioteca descrita com acessibilidade física e condições de acesso",
+    "AEE, acessibilidade e inclusão",
+    "atendimento educacional especializado",
+    "AEE",
+    "acessibilidade",
+    "inclusão",
+    "necessidades educacionais específicas",
+    "AICE",
+    "adaptação curricular",
+    "flexibilização",
+    "NAPNE",
+    "tecnologia assistiva",
+    "Infraestrutura, laboratórios e acervo",
+    "laboratórios",
+    "biblioteca",
+    "acervo",
+    "instalações físicas",
+    "laboratório",
+    "equipamento",
+    "sala de aula",
+    "acessibilidade física",
+    "piso térreo",
+    "térreo",
+    "rampa",
+    "elevador",
+    "escada",
+    "circulação",
+    "mobiliário acessível",
+    "atendimento acessível"
+  ],
+  "consultas": [
+    "biblioteca",
+    "acessibilidade",
+    "piso térreo",
+    "térreo",
+    "rampa",
+    "elevador",
+    "escada",
+    "circulação",
+    "mobiliário acessível",
+    "atendimento acessível"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "br/lei/2015/13146",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "A seção de biblioteca informa condições físicas de acesso ao espaço, incluindo localização, piso e recursos de acessibilidade quando a biblioteca não estiver no térreo?",
+  "rubrica": "Verificar se o PPC descreve a biblioteca como espaço físico acessível e utilizável pelos estudantes. A análise deve procurar informação sobre a localização da biblioteca no campus, se está no piso térreo ou em outro pavimento, e, quando não estiver no térreo, se há rampa, elevador ou outro meio acessível de circulação vertical. Também considerar menções a circulação interna, mobiliário, atendimento, sinalização, banheiros próximos ou outras condições que tornem o uso da biblioteca acessível. Não basta a seção dizer genericamente que o campus possui acessibilidade; a biblioteca deve aparecer como espaço contemplado ou a política de acessibilidade deve ser claramente aplicável a ela.",
+  "atende": "Trechos que indicam onde a biblioteca está localizada, informam que fica no térreo ou descrevem o meio de acesso acessível quando situada em outro pavimento, e registram condições mínimas de uso acessível do espaço, como circulação, atendimento, mobiliário ou sinalização.",
+  "a_conferir": "Quando houver seção de biblioteca, mas não for possível confirmar se ela fica no térreo ou se possui acesso acessível; quando rampa/elevador/escada forem mencionados sem relação clara com a biblioteca; ou quando a acessibilidade aparecer apenas em outra seção sem permitir concluir sua aplicação ao espaço da biblioteca.",
+  "nao_atende": "A biblioteca é descrita apenas por acervo, área ou serviços, sem informação sobre localização e acessibilidade física; o PPC informa que a biblioteca fica em pavimento superior sem indicar rampa, elevador ou alternativa acessível; ou há apenas declaração genérica de acessibilidade do campus sem vinculação ao espaço da biblioteca.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

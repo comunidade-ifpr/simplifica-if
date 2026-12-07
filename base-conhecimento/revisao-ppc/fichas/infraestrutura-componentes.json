@@ -1,0 +1,72 @@
+{
+  "id": "infraestrutura-componentes",
+  "titulo": "Infraestrutura compatível com os componentes formativos",
+  "dominio": "suporte",
+  "criticidade": "obrigatorio",
+  "execucao": {
+    "modo": "ia",
+    "justificativa": "Julgamento da IA: infraestrutura × proposta."
+  },
+  "escopo": {
+    "tipo": "local",
+    "secoes": [
+      "infraestrutura"
+    ],
+    "estruturas": [
+      "matriz_tsv"
+    ],
+    "tema_ui": "equipe_infraestrutura"
+  },
+  "ancoras_semanticas": [
+    "Infraestrutura compatível com os componentes formativos",
+    "Infraestrutura, laboratórios e acervo",
+    "laboratórios",
+    "biblioteca",
+    "acervo",
+    "instalações físicas",
+    "laboratório",
+    "equipamento",
+    "sala de aula",
+    "acessibilidade física",
+    "infraestrutura mínima",
+    "espaços",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.infraestrutura_minima"
+  ],
+  "consultas": [
+    "infraestrutura",
+    "infraestrutura mínima",
+    "laboratório",
+    "biblioteca",
+    "acervo",
+    "espaços",
+    "contexto_estrutural.cnct.comparacao_catalogo.correspondencia.infraestrutura_minima"
+  ],
+  "referencias_normativas": [
+    {
+      "ref": "cnct:catalogo",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art28-xii",
+      "papel": "fundamento"
+    },
+    {
+      "ref": "br/cne-cp/res/2026/2",
+      "dispositivo": "#art28-par3",
+      "papel": "fundamento"
+    }
+  ],
+  "pergunta": "A infraestrutura descrita é compatível, em nível institucional, com a execução da proposta curricular e com os componentes práticos da matriz?",
+  "rubrica": "Avaliar se laboratórios, biblioteca, acervo e espaços de aprendizagem descritos no PPC sustentam a oferta e os componentes práticos da matriz. Quando houver atividades a distância, verificar também o ambiente virtual de aprendizagem e, se houver, a infraestrutura dos polos (Resolução CNE/CP nº 2/2026, art. 28, XII). A comparação item a item com a infraestrutura mínima do CNCT é da infraestrutura-minima-cnct: não repeti-la aqui.",
+  "atende": "Seção de infraestrutura com ambientes identificáveis, aderentes ao curso e aos componentes práticos da matriz.",
+  "a_conferir": "Quando a infraestrutura for parcialmente descrita, sem vínculo claro com componentes práticos.",
+  "nao_atende": "Infraestrutura genérica, desconectada do curso ou sem menção a laboratórios centrais para os componentes práticos.",
+  "evidencia_minima": 2,
+  "estados_permitidos": [
+    "atende",
+    "nao_atende",
+    "a_conferir",
+    "nao_se_aplica"
+  ]
+}

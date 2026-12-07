@@ -117,9 +117,9 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await expect.element(seletor).toHaveTextContent("Todos os temas");
   await expect.poll(() => app.contexto.revisao.obter().tema).toBe(null);
   await page.getByRole("banner").getByRole("button", { name: "Painel ao lado" }).click();
-  // O código do critério só aparece no link da ficha dele ("CT-CURR-22 · O que este critério confere").
-  expect(document.body.innerText.replace(/CT-[A-Z]+-\d+ · O que este critério confere/g, "")).not.toMatch(
-    /nao_atende|a_conferir|ifpr:\/\/|CT-[A-Z]+-\d/,
+  // O código do critério só aparece no link da ficha dele ("aee-fora-da-matriz · O que este critério confere").
+  expect(document.body.innerText.replace(/[a-z0-9-]+ · O que este critério confere/g, "")).not.toMatch(
+    /nao_atende|a_conferir|ifpr:\/\/|aee-fora-da-matriz|CT-[A-Z]+-\d/,
   );
   semIngles();
 

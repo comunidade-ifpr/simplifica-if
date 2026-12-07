@@ -4,7 +4,7 @@
  *
  * Convenções:
  * - IDs canônicos do plano (`br/cne-cp/res/2026/2`, `ppc:curitiba/tecnico-em-enfermagem`,
- *   `curso:curitiba/tecnico-em-enfermagem`, `cnct:tecnico-em-enfermagem`, `ficha:CT-CURR-12` sem o
+ *   `curso:curitiba/tecnico-em-enfermagem`, `cnct:tecnico-em-enfermagem`, `ficha:progressao-formativa` sem o
  *   prefixo na coluna `id` da ficha);
  * - toda linha com texto tem a proveniência: `path` (relativo à raiz do repositório, salvo onde dito)
  *   e linhas (`linha`, `linha_inicio`, `linha_fim`, desde 1, no arquivo com o front matter);

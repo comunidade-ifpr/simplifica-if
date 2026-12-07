@@ -5,7 +5,7 @@
  *   node packages/ppc/scripts/pre-conferencia.ts --base
  *     roda os verificadores D nos PPCs técnicos da base e conta, por ficha, os estados e os PPCs
  *     com apontamento (a tabela de `PRECISAO.md`);
- *   node packages/ppc/scripts/pre-conferencia.ts --base --amostra CT-SUP-24 [--estado nao_atende] [--n 8]
+ *   node packages/ppc/scripts/pre-conferencia.ts --base --amostra assistencia-estudantil-res-239 [--estado nao_atende] [--n 8]
  *     mostra uma amostra dos apontamentos da ficha, com o trecho, para conferir à mão (com
  *     `--evidencias`, os resultados `atende` e os trechos que os sustentam);
  *   node packages/ppc/scripts/pre-conferencia.ts --base --check   (--gravar para registrar)
