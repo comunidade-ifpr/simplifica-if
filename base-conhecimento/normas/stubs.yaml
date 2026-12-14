@@ -429,6 +429,16 @@ normas:
 
   # --- Alvos e origens de base-conhecimento/relacoes.yaml. Status provado pela relação
   # (status_fonte = dispositivo que opera ou evidencia). Ementas descritivas, a conferir.
+  - id: br/cne-ceb/res/2005/2
+    title: Resolução CNE/CEB nº 2/2005
+    assinada_em: "2005-04-04"
+    publicada_em: "2005-04-13"
+    datas_fonte: "Conferida em 14/12/2026: PDF do CNE (http://portal.mec.gov.br/cne/arquivos/pdf/rceb002_05.pdf, lido pela cópia de 6/12/2007 do web.archive.org): título \"RESOLUÇÃO Nº 2, DE 4 DE ABRIL DE 2005\"; notas \"Publicada no DOU de 13/4/2005, Seção I, página 7.\" e \"Republicada no DOU de 22/06/2005, Seção 1, p. 24, por ter saído com incorreção do original no DOU, de 13 de abril de 2005.\""
+    ementa: Modifica a redação do § 3º do artigo 5º da Resolução CNE/CEB nº 1/2004, até nova manifestação sobre estágio supervisionado pelo Conselho Nacional de Educação.
+    status_vigencia: a confirmar
+    observacoes: Art. 2º, vigência na publicação. Fundamentada na Indicação CNE/CP nº 3/2004 e no Parecer CNE/CEB nº 34/2004.
+    fonte_referencia: "DOU de 13/4/2005, Seção 1, p. 7; republicada no DOU de 22/6/2005, Seção 1, p. 24."
+    curadoria: conferido
   - id: br/cne-ceb/res/2025/6
     title: Resolução CNE/CEB nº 6/2025
     assinada_em: "2025-07-17"

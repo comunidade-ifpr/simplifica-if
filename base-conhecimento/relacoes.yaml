@@ -147,6 +147,15 @@ relacoes:
     confirmado_em: "2026-11-13"
     proposta: front-matter
     nota: Evidência nas notas de consolidação do arquivo; o texto da Res. CNE/CEB nº 6/2025 não está na base.
+  - tipo: altera
+    origem: br/cne-ceb/res/2005/2
+    alvo: br/cne-ceb/res/2004/1
+    alvo_dispositivo: "#art5-par3"
+    efeito_de: "2005-04-13"
+    evidencia: { em: "br/cne-ceb/res/2004/1", trecho: "O § 3º do art. 5º tem a redação dada pela Resolução CNE/CEB nº 2, de 4 de abril de 2005" }
+    confirmado_em: "2026-12-14"
+    proposta: manual
+    nota: Evidência nas notas de consolidação do arquivo (art. 1º da Res. CNE/CEB nº 2/2005, conferido no PDF do CNE); o texto da Res. CNE/CEB nº 2/2005 não está na base.
 
   # --- LDB e leis que a alteram ---
   - tipo: revoga
