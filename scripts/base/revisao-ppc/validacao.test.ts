@@ -127,10 +127,15 @@ describe("validador em casos inválidos", () => {
 
   test("referência a norma revogada, substituída por marco, a dispositivo revogado e a ID inexistente", () => {
     const c = copiaDaBase();
+    // um ato sem revogação registrada, superado só pela ordem da linha do marco
+    editarJson(c.marcos, (registro) => {
+      const eja = (registro.marcos as ObjetoJson[]).find((marco) => marco.id === "eja")!;
+      eja.linha = ["br/cne-ceb/res/2004/1", ...(eja.linha as string[])];
+    });
     editarJson(NodePath.join(c.fichas, "sistema-avaliacao.json"), (ficha) => {
       ficha.referencias_normativas = [
         { ref: "ifpr/proens/in/2021/1", papel: "fundamento" },
-        { ref: "br/cne-ceb/res/2012/2", papel: "fundamento" },
+        { ref: "br/cne-ceb/res/2004/1", papel: "fundamento" },
         // revogado pela Res. CNE/CP nº 2/2026, que aguarda publicação: ainda não conta
         { ref: "br/cne-ceb/res/2025/3", dispositivo: "#art6-iii", papel: "fundamento" },
         { ref: "br/cne-cp/res/2099/1", papel: "complementar" },
@@ -140,8 +145,8 @@ describe("validador em casos inválidos", () => {
       "sistema-avaliacao: `referencias_normativas[0]` cita norma revogada: Instrução Normativa Reitoria/PROENS/IFPR nº 1/2021 " +
         "(ifpr/proens/in/2021/1; veja `revogada_por` em base-conhecimento/normas/ifpr/instrucoes-normativas/INSTRUCAO-NORMATIVA_PROENS-IFPR_1-2021_desenvolvimento-colecoes-bibliotecas.md; " +
         "atualize a ficha e base-conhecimento/revisao-ppc/marcos-normativos.json)",
-      "sistema-avaliacao: `referencias_normativas[1]` cita norma substituída no marco dcnem: " +
-        "Resolução CNE/CEB nº 2/2012 (br/cne-ceb/res/2012/2)",
+      "sistema-avaliacao: `referencias_normativas[1]` cita norma substituída no marco eja: " +
+        "Resolução CNE/CEB nº 1/2004 (br/cne-ceb/res/2004/1)",
       "sistema-avaliacao: `referencias_normativas[3]` cita ID inexistente na base: br/cne-cp/res/2099/1 " +
         "(inclua a norma em base-conhecimento/normas/ ou registre-a em base-conhecimento/normas/stubs.yaml)",
     ]);

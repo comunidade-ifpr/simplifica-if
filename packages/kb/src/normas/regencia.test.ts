@@ -26,6 +26,7 @@ const comDcn2026Publicada = {
 const DCN_2026 = "br/cne-cp/res/2026/2";
 const DCN_2021 = "br/cne-cp/res/2021/1";
 const DCN_TECNICO_2012 = "br/cne-ceb/res/2012/6";
+const DCN_TECNICO_1999 = "br/cne-ceb/res/1999/4";
 const DCN_TECNOLOGIA_2002 = "br/cne-cp/res/2002/3";
 const ODP_2024 = "ifpr/consup/res/2024/190";
 const ODP_2011 = "ifpr/consup/res/2011/54";
@@ -53,11 +54,11 @@ const regente = (resultado: ReturnType<typeof normasQueRegemEm>, norma: string) 
   resultado.normas.find((n) => n.norma === norma);
 
 describe("normasQueRegemEm: a cadeia de revogações", () => {
-  test("técnico: a 1/2021 rege, e das duas que ela revogou só a 6/2012 é antecessora", () => {
+  test("técnico: a 1/2021 rege, e das duas que ela revogou só a 6/2012 é antecessora, com a 4/1999 antes dela", () => {
     const r = normasQueRegemEm(TECNICO, [], DATA, fonte);
     const dcn = regente(r, DCN_2021);
     expect(dcn).toMatchObject({ situacao: "vigente", alcance: { tipo: "rege" } });
-    expect(dcn?.antecessoras.map((a) => a.norma)).toEqual([DCN_TECNICO_2012]);
+    expect(dcn?.antecessoras.map((a) => a.norma)).toEqual([DCN_TECNICO_2012, DCN_TECNICO_1999]);
     expect(r.normas.some((n) => n.norma === DCN_TECNOLOGIA_2002)).toBe(false);
   });
 
@@ -90,6 +91,7 @@ describe("normasQueRegemEm: a cadeia de revogações", () => {
     expect(dcn?.antecessoras.map((a) => [a.norma, a.via])).toEqual([
       [DCN_2021, []],
       [DCN_TECNICO_2012, [DCN_2021]],
+      [DCN_TECNICO_1999, [DCN_TECNICO_2012, DCN_2021]],
     ]);
     // a transição aberta da antecessora vem da regra da sucessora direta para o curso
     expect(dcn?.antecessoras[0]?.transicoes_abertas.map((t) => t.id)).toContain("dcnept-2026-art71");

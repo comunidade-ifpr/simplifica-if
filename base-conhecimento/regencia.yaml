@@ -83,7 +83,7 @@
       condicao: o curso for de qualificação profissional, e não de livre oferta
       evidencia: { em: "br/cne-cp/res/2021/1#art4-i", trecho: "qualificação profissional, inclusive a formação inicial e a formação continuada de trabalhadores" }
 
-- norma: br/cne-ceb/res/2012/6          # revogada (stub): o alcance dela também conta
+- norma: br/cne-ceb/res/2012/6          # revogada: o alcance dela também conta
   regras:
     - alcance: { nivel: [médio] }
       confirmado_em: "2026-12-15"
@@ -91,6 +91,15 @@
         em: "br/cne-cp/res/2021/1#art62"
         trecho: "Aos estudantes matriculados em cursos de Educação Profissional Técnica de Nível Médio e em cursos de Educação Profissional Tecnológica de Graduação oferecidos anteriormente ao exercício em que a presente Resolução produzirá efeitos, fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012, e na Resolução CNE/CP nº 3, de 18 de dezembro de 2002"
       nota: O "respectivamente" liga a Res. CNE/CEB nº 6/2012 aos cursos técnicos de nível médio.
+
+- norma: br/cne-ceb/res/1999/4          # revogada (stub)
+  regras:
+    - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
+      evidencia:
+        em: "br/cne-ceb/res/2012/6#art41-par2"
+        trecho: "Fica ressalvado, aos alunos matriculados no período de transição, o direito de conclusão de cursos organizados com base na Resolução CNE/CEB nº 4/99"
+      nota: Mesmo alcance da sucessora, a Res. CNE/CEB nº 6/2012, que a revoga (art. 42).
 
 - norma: br/cne-cp/res/2002/3           # revogada (stub)
   regras:
@@ -110,13 +119,23 @@
       transicoes: [dcnem-2024-art39-par2, dcnem-2024-art42]
       evidencia: { em: "br/cne-ceb/res/2024/2#art28-par4", trecho: "o Ensino Médio pode preparar o estudante para o exercício de profissões técnicas, por integração com a Educação Profissional e Tecnológica" }
 
-- norma: br/cne-ceb/res/2018/3          # revogada (stub)
+- norma: br/cne-ceb/res/2018/3          # revogada
   regras:
     - alcance: { nivel: [médio], forma_oferta: [integrado] }
+      transicoes: [dcnem-2018-art36]
       confirmado_em: "2026-12-15"
       evidencia:
         em: "br/cne-ceb/res/2024/2#art42"
         trecho: "manutenção da organização curricular orientada pela Resolução CNE/CEB nº 3, de 21 de novembro de 2018, em regime de transição, para os estudantes matriculados no Ensino Médio"
+
+- norma: br/cne-ceb/res/2012/2          # revogada (stub)
+  regras:
+    - alcance: { nivel: [médio], forma_oferta: [integrado] }
+      confirmado_em: "2026-12-15"
+      evidencia:
+        em: "br/cne-ceb/res/2018/3#art36"
+        trecho: "É assegurado aos alunos matriculados no ensino médio em data anterior ao início da implementação das Diretrizes Curriculares Nacionais dispostas na presente Resolução, o direito de concluírem seus estudos segundo organização curricular orientada pela Resolução CNE/CEB nº 2, de 30 de janeiro de 2012"
+      nota: Mesmo alcance da sucessora, a Res. CNE/CEB nº 3/2018, que a manteve em vigor até o ano de início da implementação (art. 37).
 
 # --- IFPR: organização didático-pedagógica e componentes ---
 

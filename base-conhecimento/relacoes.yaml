@@ -115,7 +115,32 @@ relacoes:
     confirmado_em: "2026-11-13"
     proposta: regex
 
+  # --- Res. CNE/CEB nº 6/2012 (DCN da EPTNM) ---
+  - tipo: revoga
+    origem: br/cne-ceb/res/2012/6
+    operador: "#art42"
+    alvo: br/cne-ceb/res/1999/4
+    evidencia: { em: "br/cne-ceb/res/2012/6#art42", trecho: "revogadas as disposições em contrário, em especial as disposições da Resolução CNE/CEB nº 4/99" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+    nota: >-
+      O art. 42 revoga também as disposições da Res. CNE/CEB nº 1/2005, que não está na base. Direito de conclusão
+      no art. 41, § 2º (transicoes.yaml).
+
   # --- DCNEM e EJA ---
+  - tipo: revoga
+    origem: br/cne-ceb/res/2018/3
+    operador: "#art37"
+    alvo: br/cne-ceb/res/2012/2
+    efeito_de: "2022-01-01"
+    evidencia: { em: "br/cne-ceb/res/2018/3#art37", trecho: "permanecerá em vigor até o ano de início de implementação do disposto na presente Resolução" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+    nota: >-
+      A 3/2018 não diz "revoga": mantém a 2/2012 em vigor "até o ano de início de
+      implementação" (art. 37), que o art. 35 remete ao cronograma. A Portaria MEC nº 521/2021, art. 4º, III, começa a
+      implementação no 1º ano do ensino médio em 2022; a contagem de 1º/1/2022 é interpretação
+      de quem mantém esta base, em 15/12/2026.
   - tipo: revoga
     origem: br/cne-ceb/res/2024/2
     operador: "#art43"

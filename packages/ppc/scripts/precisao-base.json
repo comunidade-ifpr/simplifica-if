@@ -15,7 +15,7 @@
       "a_conferir": 91,
       "nao_se_aplica": 0,
       "apontamentos_nao_atende": 0,
-      "apontamentos_a_conferir": 231
+      "apontamentos_a_conferir": 241
     },
     "eixo-tecnologico-cnct": {
       "atende": 104,
@@ -70,8 +70,8 @@
       "nao_atende": 95,
       "a_conferir": 10,
       "nao_se_aplica": 0,
-      "apontamentos_nao_atende": 216,
-      "apontamentos_a_conferir": 232
+      "apontamentos_nao_atende": 264,
+      "apontamentos_a_conferir": 276
     },
     "referencias-institucionais": {
       "atende": 70,

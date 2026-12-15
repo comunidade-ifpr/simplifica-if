@@ -60,7 +60,7 @@ describe("stubs.yaml", () => {
   test("segue o contrato e cobre as normas citadas sem texto", () => {
     const registro = lerRegistroStubs(caminhoStubs(raiz));
     const ids = new Set([...registro.normas, ...registro.externos].map((item) => item.id));
-    for (const id of ["br/cne-ceb/res/2012/6", "br/cne-ceb/res/2018/3", "br/decreto/2004/5154", "br/lei/1968/5524"]) {
+    for (const id of ["br/cne-ceb/res/1999/4", "br/cne-ceb/res/2012/2", "br/decreto/2004/5154", "br/lei/1968/5524"]) {
       expect(ids.has(id)).toBe(true);
     }
     expect(ids.has("externo:cft/res/2019/89")).toBe(true);

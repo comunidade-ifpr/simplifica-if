@@ -92,6 +92,36 @@ transicoes:
     inicio: vigencia
     fim: sem-prazo
     evidencia: "É permitido às redes de ensino a manutenção da organização curricular orientada pela Resolução CNE/CEB nº 3, de 21 de novembro de 2018, em regime de transição"
+  - id: dcneptnm-2012-art41
+    norma: br/cne-ceb/res/2012/6
+    dispositivo: "#art41"
+    tipo: prazo-de-implantacao
+    norma_anterior: br/cne-ceb/res/1999/4
+    aplica_a: Sistemas e instituições de ensino que ofertam Educação Profissional Técnica de Nível Médio.
+    regra: As diretrizes da Res. CNE/CEB nº 6/2012 são obrigatórias a partir do início de 2013; antes disso, quem tivesse condições podia implantá-las imediatamente (§ 1º). O artigo fala em "início do ano de 2013", sem dia; aqui a transição vai até 31/12/2012.
+    inicio: vigencia
+    fim: "2012-12-31"
+    evidencia: "As Diretrizes Curriculares Nacionais para a Educação Profissional Técnica de Nível Médio são obrigatórias a partir do início do ano de 2013"
+  - id: dcneptnm-2012-art41-par2
+    norma: br/cne-ceb/res/2012/6
+    dispositivo: "#art41-par2"
+    tipo: direito-de-conclusao
+    norma_anterior: br/cne-ceb/res/1999/4
+    aplica_a: Alunos matriculados no período de transição em cursos técnicos organizados pela Res. CNE/CEB nº 4/1999.
+    regra: Têm ressalvado o direito de concluir cursos organizados com base na Res. CNE/CEB nº 4/1999, atualizada pela Res. CNE/CEB nº 1/2005, e regulamentações subsequentes.
+    inicio: vigencia
+    fim: sem-prazo
+    evidencia: "Fica ressalvado, aos alunos matriculados no período de transição, o direito de conclusão de cursos organizados com base na Resolução CNE/CEB nº 4/99"
+  - id: dcnem-2018-art36
+    norma: br/cne-ceb/res/2018/3
+    dispositivo: "#art36"
+    tipo: direito-de-conclusao
+    norma_anterior: br/cne-ceb/res/2012/2
+    aplica_a: Alunos matriculados no ensino médio antes do início da implementação das diretrizes da Res. CNE/CEB nº 3/2018.
+    regra: Podem concluir os estudos pela organização curricular da Res. CNE/CEB nº 2/2012 ou migrar para a nova, com aproveitamento integral dos estudos e sem alongar a etapa. A Res. CNE/CEB nº 2/2012 permanece em vigor até o ano de início da implementação (art. 37), que o texto não data.
+    inicio: vigencia
+    fim: sem-prazo
+    evidencia: "o direito de concluírem seus estudos segundo organização curricular orientada pela Resolução CNE/CEB nº 2, de 30 de janeiro de 2012, ou de migração para nova organização curricular"
   - id: dcnept-2021-art62
     norma: br/cne-cp/res/2021/1
     dispositivo: "#art62"

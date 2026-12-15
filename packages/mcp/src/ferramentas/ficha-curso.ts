@@ -39,7 +39,7 @@ export const SuapFichaCurso = Schema.NullOr(
   }),
 );
 
-export const TETO_FICHA_CURSO = 12900;
+export const TETO_FICHA_CURSO = 13400;
 
 /** O que o PPC cita de uma norma que rege o curso (`cita-so-antecessora`: só a norma que ela revogou). */
 export const CitacaoDaRegente = Schema.Literals(["cita", "cita-so-antecessora", "cita-as-duas", "nao-cita", "sem-ppc"]);

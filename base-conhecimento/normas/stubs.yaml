@@ -34,7 +34,8 @@ normas:
     publicada_em: "1999-12-22"
     datas_fonte: "Conferida em 25/11/2026: PDF gov.br: título \"RESOLUÇÃO CEB N.º 4, DE 8 DE DEZEMBRO DE 1999.\"; nota \"(*) CONSELHO NACIONAL DE EDUCAÇÃO. Resolução CNE/CEB 4/99. Diário Oficial da União, Brasília, 22 de dezembro de 1999. Seção 1, p. 229.\""
     ementa: Institui as Diretrizes Curriculares Nacionais para a Educação Profissional de Nível Técnico.
-    status_vigencia: a confirmar
+    status_vigencia: revogada
+    status_fonte: br/cne-ceb/res/2012/6#art42
     fonte_url: "https://www.gov.br/mec/pt-br/cne/pdf/resolucoes-do-cne/ceb/1999/rceb004_99.pdf"
     fonte_referencia: "DOU de 22/12/1999, Seção 1, p. 229"
     curadoria: rascunho
@@ -47,17 +48,6 @@ normas:
     status_vigencia: a confirmar
     fonte_url: "https://www.gov.br/mec/pt-br/cne/pdf/pareceres-do-cne/ceb/1999/pceb016_99.pdf"
     fonte_referencia: "Despacho de homologação no DOU de 26/11/1999 (seção e página não indicadas na fonte)"
-    curadoria: rascunho
-  - id: br/cne-ceb/res/2012/6
-    title: Resolução CNE/CEB nº 6/2012
-    assinada_em: "2012-09-20"
-    publicada_em: "2012-09-21"
-    datas_fonte: "Conferida em 25/11/2026: PDF gov.br: \"RESOLUÇÃO Nº 6, DE 20 DE SETEMBRO DE 2012\"; nota \"Resolução CNE/CEB 6/2012. Diário Oficial da União, Brasília, 21 de setembro de 2012, Seção 1, p. 22.\" (e \"Revogada pela Resolução CNE/CP nº 1, de 5 de janeiro de 2021.\")"
-    ementa: Define Diretrizes Curriculares Nacionais para a Educação Profissional Técnica de Nível Médio.
-    status_vigencia: revogada
-    status_fonte: br/cne-cp/res/2021/1#art64
-    fonte_url: "https://www.gov.br/mec/pt-br/cne/pdf/resolucoes-do-cne/ceb/2012/rceb006_12.pdf"
-    fonte_referencia: "DOU de 21/9/2012, Seção 1, p. 22"
     curadoria: rascunho
   - id: br/cne-ceb/parecer/2012/11
     title: Parecer CNE/CEB nº 11/2012
@@ -137,18 +127,9 @@ normas:
     publicada_em: "2012-01-31"
     datas_fonte: "Conferida em 25/11/2026: PDF oficial do CNE (portal.mec.gov.br, alias 9864-rceb002-12, lido via cópia do web.archive.org): 'RESOLUÇÃO Nº 2, DE 30 DE JANEIRO 2012 (*)' e '(*) Resolução CNE/CEB 2/2012. Diário Oficial da União, Brasília, 31 de janeiro de 2012, Seção 1, p. 20.'"
     ementa: Define Diretrizes Curriculares Nacionais para o Ensino Médio.
-    status_vigencia: a confirmar
-    fonte_referencia: "DOU de 31/1/2012, Seção 1, p. 20"
-    curadoria: rascunho
-  - id: br/cne-ceb/res/2018/3
-    title: Resolução CNE/CEB nº 3/2018
-    assinada_em: "2018-11-21"
-    publicada_em: "2018-11-22"
-    datas_fonte: "Conferida em 25/11/2026: PDF oficial do CNE (portal.mec.gov.br, alias 102481-rceb003-18, lido via web.archive.org): 'RESOLUÇÃO Nº 3, DE 21 DE NOVEMBRO DE 2018 (*)' e 'Resolução CNE/CEB 3/2018. Diário Oficial da União, Brasília, 22 de novembro de 2018, Seção 1, pp. 21-24.'"
-    ementa: Atualiza as Diretrizes Curriculares Nacionais para o Ensino Médio.
     status_vigencia: revogada
-    status_fonte: br/cne-ceb/res/2024/2#art43
-    fonte_referencia: "DOU de 22/11/2018, Seção 1, pp. 21-24"
+    status_fonte: br/cne-ceb/res/2018/3#art37
+    fonte_referencia: "DOU de 31/1/2012, Seção 1, p. 20"
     curadoria: rascunho
   - id: br/cne-ceb/res/2021/1
     title: Resolução CNE/CEB nº 1/2021
