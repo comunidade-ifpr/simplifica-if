@@ -14,7 +14,8 @@
  *   linhas e se a citação está só na bibliografia.
  *
  * Alcance: campo omitido na regra vale qualquer valor; campo exigido e vazio no cadastro dá alcance
- * `indeterminado`, com os campos que faltam, nunca "não rege". A `condicao` é mostrada, nunca avaliada.
+ * `indeterminado`, com os campos que faltam, nunca "não rege"; `eja` exige a marca no cadastro (sem ela,
+ * não rege). A `condicao` é mostrada, nunca avaliada.
  * A regra sem `confirmado_em` é rascunho. Ordem: esfera federal, depois IFPR; dentro dela, situação e ID.
  */
 import { compararTexto } from "../texto.ts";
@@ -35,6 +36,8 @@ export interface CursoParaRegencia {
   readonly nivel: string | null;
   readonly forma_oferta: string | null;
   readonly modalidade: string | null;
+  /** Curso de EJA (Proeja): `eja: true` no cadastro. */
+  readonly eja: boolean;
   /** ID do PPC vigente do curso; `null` sem PPC na base. */
   readonly ppc: string | null;
 }
@@ -145,8 +148,9 @@ export interface ResultadoRegencia {
   readonly normas: ReadonlyArray<NormaQueRege>;
 }
 
-/** Encaixe de uma regra no cadastro: `null` quando um campo preenchido a exclui. */
+/** Encaixe de uma regra no cadastro: `null` quando um campo preenchido (ou a falta da marca `eja`) a exclui. */
 function encaixe(regra: RegraRegencia, curso: CursoParaRegencia): CampoAlcance[] | null {
+  if (regra.alcance.eja !== undefined && !curso.eja) return null;
   const faltando: CampoAlcance[] = [];
   for (const campo of CAMPOS_ALCANCE) {
     const exigidos = regra.alcance[campo];

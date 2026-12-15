@@ -38,6 +38,7 @@ const curso = (cadastro: Partial<CursoParaRegencia>): CursoParaRegencia => ({
   nivel: null,
   forma_oferta: null,
   modalidade: null,
+  eja: false,
   ppc: "ppc:teste/curso/2025",
   ...cadastro,
 });
@@ -161,6 +162,34 @@ describe("normasQueRegemEm: alcance", () => {
       [EXTENSAO, "rege", true],
     ]);
   });
+
+  test("eja: rege o curso marcado; o não marcado fica de fora, nem indeterminado", () => {
+    const regras: NormaRegencia[] = [
+      {
+        norma: ODP_2024,
+        regras: [
+          {
+            alcance: { nivel: ["médio"], forma_oferta: ["integrado"], eja: "true" },
+            evidencia: { em: ODP_2024, trecho: "x" },
+            confirmado_em: "2026-12-15",
+          },
+        ],
+      },
+    ];
+    const comEja = { ...vigencia, regencia: regras };
+    const proeja = curso({ nivel: "médio", forma_oferta: "integrado", modalidade: "presencial", eja: true });
+    expect(regente(normasQueRegemEm(proeja, [], DATA, comEja), ODP_2024)?.alcance).toMatchObject({
+      tipo: "rege",
+      condicoes: [],
+      campos_faltando: [],
+    });
+    expect(regente(normasQueRegemEm(TECNICO, [], DATA, comEja), ODP_2024)).toBeUndefined();
+    // sem nível nem forma no cadastro: sem a marca, não rege (não vira indeterminado)
+    expect(regente(normasQueRegemEm(curso({}), [], DATA, comEja), ODP_2024)).toBeUndefined();
+    expect(regente(normasQueRegemEm(curso({ eja: true }), [], DATA, comEja), ODP_2024)?.alcance.tipo).toBe(
+      "indeterminado",
+    );
+  });
 });
 
 describe("normasQueRegemEm: citação no PPC e ordem", () => {
@@ -219,6 +248,18 @@ describe("validarRegencia", () => {
   test("o arquivo da base e um arquivo correto passam", () => {
     expect(validar(VALIDA)).toEqual([]);
     expect(carregarRegencia(raiz).length).toBeGreaterThan(0);
+  });
+
+  test("alcance.eja: só o texto true, e só com algum curso marcado no cadastro", () => {
+    const comEja = VALIDA.replace("nivel: [médio] }", "nivel: [médio], eja: true }");
+    expect(comEja).not.toBe(VALIDA);
+    expect(
+      validarRegencia(raiz, { cursos: [...cursos, { nivel: "médio", eja: true }], transicoes, texto: comEja }),
+    ).toEqual([]);
+    expect(validar(comEja)).toEqual([expect.stringMatching(/alcance\.eja: nenhum curso do cadastro tem eja: true/)]);
+    expect(validar(VALIDA.replace("nivel: [médio] }", "nivel: [médio], eja: false }"))).toEqual([
+      expect.stringMatching(/regencia\.yaml: 0\.regras\.0\.alcance\.eja/),
+    ]);
   });
 
   test.each([

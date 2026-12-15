@@ -8,7 +8,7 @@
  * - `regenciaConfirmada(normas)`: só as regras conferidas, o que vai para o banco;
  * - `linhasDasRegras(texto)`: a linha de cada regra no arquivo, a proveniência gravada no banco;
  * - `validarRegencia(raiz, ...)`: norma no registro e sem repetição, evidência no texto da base (a mesma
- *   conferência de `relacoes.yaml`), valores do alcance existentes no cadastro de cursos e transições
+ *   conferência de `relacoes.yaml`), valores do alcance (e a marca `eja`) existentes no cadastro de cursos e transições
  *   de `transicoes.yaml` da própria norma.
  *
  * O cálculo sobre um curso é `normasQueRegemEm` (`regencia-curso.ts`), puro.
@@ -31,8 +31,16 @@ const valoresDoCampo = Schema.optionalKey(Schema.Array(textoNaoVazio).check(Sche
 const data = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
 
 export const esquemaRegra = Schema.Struct({
-  /** Campo omitido vale qualquer valor; `{}` é todo curso. */
-  alcance: Schema.Struct({ nivel: valoresDoCampo, forma_oferta: valoresDoCampo, modalidade: valoresDoCampo }),
+  /**
+   * Campo omitido vale qualquer valor; `{}` é todo curso. `eja: true` (texto no YAML failsafe) exige o
+   * curso marcado `eja: true` no cadastro; sem a marca, o curso não é de EJA (decidível, nunca indeterminado).
+   */
+  alcance: Schema.Struct({
+    nivel: valoresDoCampo,
+    forma_oferta: valoresDoCampo,
+    modalidade: valoresDoCampo,
+    eja: Schema.optionalKey(Schema.Literal("true")),
+  }),
   /** O que o cadastro não diz: mostrado ("rege se…"), nunca avaliado. */
   condicao: Schema.optionalKey(textoNaoVazio),
   /** IDs de `transicoes.yaml`, da própria norma, que valem para este alcance. */
@@ -106,8 +114,10 @@ export function carregarRegenciaComLinhas(raiz: string): { normas: NormaRegencia
   return { normas: regenciaDoYaml(texto), linhas: linhasDasRegras(texto) };
 }
 
-/** O cadastro de um curso, nos campos do alcance (`null` ou ausente: vazio no cadastro). */
-export type CadastroAlcance = { readonly [campo in CampoAlcance]?: string | null | undefined };
+/** O cadastro de um curso, nos campos do alcance (`null` ou ausente: vazio no cadastro) e a marca `eja`. */
+export type CadastroAlcance = { readonly [campo in CampoAlcance]?: string | null | undefined } & {
+  readonly eja?: boolean | undefined;
+};
 
 /**
  * Validação semântica de `regencia.yaml` (ou de `texto`, no lugar do arquivo): a norma no registro
@@ -141,6 +151,7 @@ export function validarRegencia(
       new Set(fontes.cursos.flatMap((curso) => (curso[campo] ? [curso[campo]] : []))),
     ]),
   );
+  const algumEja = fontes.cursos.some((curso) => curso.eja === true);
   const transicoes = new Map(fontes.transicoes.map((t) => [t.id, t]));
   const erros: string[] = [];
   const vistas = new Set<string>();
@@ -158,6 +169,9 @@ export function validarRegencia(
             erros.push(`${rotuloRegra}: alcance.${campo} "${valor}" não existe no cadastro de cursos`);
           }
         }
+      }
+      if (regra.alcance.eja !== undefined && !algumEja) {
+        erros.push(`${rotuloRegra}: alcance.eja: nenhum curso do cadastro tem eja: true`);
       }
       for (const id of regra.transicoes ?? []) {
         const transicao = transicoes.get(id);

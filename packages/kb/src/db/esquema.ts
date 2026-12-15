@@ -15,7 +15,7 @@
  *   `rowid` do FTS é o da tabela de origem.
  */
 
-export const VERSAO_ESQUEMA = 16;
+export const VERSAO_ESQUEMA = 17;
 
 const TOKENIZADOR = `tokenize="unicode61 remove_diacritics 2"`;
 
@@ -103,6 +103,7 @@ CREATE TABLE cursos (
   nivel TEXT,
   forma_oferta TEXT,
   modalidade TEXT,
+  eja INTEGER NOT NULL,
   situacao TEXT,
   pagina_oficial TEXT,
   cnct_id TEXT,

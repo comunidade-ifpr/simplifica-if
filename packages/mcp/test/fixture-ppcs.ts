@@ -155,6 +155,7 @@ function povoar(db: NodeSqlite.DatabaseSync): void {
     nivel: "médio",
     forma_oferta: "integrado",
     modalidade: "presencial",
+    eja: 0,
     situacao: "ativo",
     cnct_id: "cnct:tecnico-em-informatica",
     ppc_id: `ppc:${PPC_INFORMATICA}`,
@@ -170,6 +171,7 @@ function povoar(db: NodeSqlite.DatabaseSync): void {
     nome: "Técnico em Aquicultura",
     nivel: "médio",
     forma_oferta: "subsequente",
+    eja: 0,
     situacao: "ativo",
     path: "base-conhecimento/institucional/ifpr/cursos/foz-do-iguacu/tecnico-em-aquicultura.json",
   });

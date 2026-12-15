@@ -17,7 +17,8 @@
 #   alcance: campos do cadastro do curso (nivel, forma_oferta, modalidade), cada um uma lista de
 #     valores que existem no cadastro (institucional/ifpr/cursos). Campo omitido vale qualquer valor;
 #     {} é todo curso. Campo exigido e vazio no cadastro do curso: alcance indeterminado, nunca
-#     "não rege".
+#     "não rege". eja: true exige o curso marcado eja: true no cadastro (EJA/Proeja); o curso sem a
+#     marca não é de EJA, e a regra não o alcança.
 #   condicao: o que o cadastro não diz e de que a norma depende. A consulta mostra "rege se…" e nunca
 #     a avalia.
 #   transicoes: IDs de transicoes.yaml da própria norma que valem para aquele alcance.
@@ -127,13 +128,11 @@
 
 - norma: ifpr/consup/res/2018/5
   regras:
-    - alcance: { nivel: [médio], forma_oferta: [integrado] }
+    - alcance: { nivel: [médio], forma_oferta: [integrado], eja: true }
       confirmado_em: "2026-12-15"
-      condicao: o curso for da modalidade EJA (Proeja)
       evidencia: { em: "ifpr/consup/res/2018/5#anexo1-art1", trecho: "cursos que articulam a Educação Profissional e Técnica com a modalidade Educação de Jovens e Adultos, ofertados de forma integrada ao Ensino Médio" }
-    - alcance: { nivel: [formação inicial e continuada] }
+    - alcance: { nivel: [formação inicial e continuada], eja: true }
       confirmado_em: "2026-12-15"
-      condicao: o curso for articulado à EJA
       evidencia: { em: "ifpr/consup/res/2018/5#anexo1-art4", trecho: "Os cursos EPT/EJA poderão ser articulados ao Ensino Fundamental ou ao Ensino Médio" }
 
 - norma: ifpr/consup/res/2011/55

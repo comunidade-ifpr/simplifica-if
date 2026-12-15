@@ -13,6 +13,7 @@
  */
 import { CAMINHOS } from "../caminhos.ts";
 import type { TIPOS_DISPOSITIVO, TIPOS_NOTA } from "../normas/estrutura.ts";
+import type { RegraRegencia } from "../normas/regencia.ts";
 import type { TipoRelacao } from "../normas/relacoes.ts";
 import type { STATUS_VIGENCIA } from "../normas/vigencia.ts";
 
@@ -117,7 +118,7 @@ export type LinhaRegencia = {
   readonly indice: number;
   /** Posição da norma no arquivo. */
   readonly ordem: number;
-  readonly alcance: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly alcance: RegraRegencia["alcance"];
   readonly condicao: string | null;
   /** `null` quando a regra não lista transições. */
   readonly transicoes: ReadonlyArray<string> | null;

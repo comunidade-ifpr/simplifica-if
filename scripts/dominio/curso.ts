@@ -52,6 +52,8 @@ export interface Curso {
   tipoOferta: string;
   paginaOficial: string;
   modalidade: string;
+  /** Curso de EJA (Proeja): `eja: true` no registro. */
+  eja: boolean;
   situacao: string;
   /** Habilitação do CNCT (`cnct:<slug>`), só em curso técnico. */
   cnctId: string;

@@ -90,6 +90,8 @@ export const esquemaCurso = solto({
   nivel: texto,
   forma_oferta: texto,
   modalidade: texto,
+  /** Curso de EJA (Proeja); ausente: não é. Só o literal `true`. */
+  eja: Schema.optionalKey(Schema.Literal(true)),
   situacao: texto,
   pagina_oficial: texto,
   cnct_id: texto,

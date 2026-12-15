@@ -154,6 +154,7 @@ function povoar(db: NodeSqlite.DatabaseSync): void {
       nivel,
       forma_oferta: forma,
       modalidade: nivel === "formação inicial e continuada" ? null : "presencial",
+      eja: 0,
       situacao: "ativo",
       ppc_id: ppc ? `ppc:${ppc}` : null,
       ppc_markdown_path: ppc ? `institucional/ifpr/ppcs/${ppc}.md` : null,

@@ -52,6 +52,13 @@ function auditarCnct(curso: Curso, nome: string): string[] {
   return erros;
 }
 
+/** "Proeja" ou a palavra "EJA" no nome. */
+const RE_NOME_EJA = /proeja|\beja\b/i;
+
+function auditarEja(curso: Curso, nome: string): string[] {
+  return RE_NOME_EJA.test(curso.nome) && !curso.eja ? [`${nome}: curso de EJA pelo nome sem eja: true`] : [];
+}
+
 /** As vagas do PPC têm status e data de curadoria próprios (o ano vem com evidência no front matter do PPC). */
 function auditarCuradoriaPpc(curso: Curso, nome: string): string[] {
   const erros: string[] = [];
@@ -73,7 +80,7 @@ function auditarCursos(cursos: Curso[], campusIdPorRegistro: Map<string, string>
     if (!curso.nome) erros.push(`${nome}: Nome ausente`);
     if (!curso.nivel) erros.push(`${nome}: Nível ausente`);
     if (!curso.tipoOferta) erros.push(`${nome}: Forma de oferta ausente`);
-    erros.push(...auditarCnct(curso, nome), ...auditarCuradoriaPpc(curso, nome));
+    erros.push(...auditarCnct(curso, nome), ...auditarEja(curso, nome), ...auditarCuradoriaPpc(curso, nome));
 
     const [campusRegistro] = curso.campusIds;
     if (curso.campusIds.length !== 1 || !campusRegistro) {

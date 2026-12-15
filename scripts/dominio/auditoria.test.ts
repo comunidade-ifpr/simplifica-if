@@ -24,6 +24,7 @@ function curso(parcial: Partial<Curso> = {}): Curso {
     tipoOferta: "integrado",
     paginaOficial: "",
     modalidade: "",
+    eja: false,
     situacao: "",
     cnctId: "",
     cnctAusencia: "",
@@ -84,6 +85,18 @@ describe("auditarBase", () => {
     expect(auditarBase(base({ cursos: [curso({ ...ativo, cnctId: "cnct:catalogo", cnctAusencia: "x" })] }))).toEqual([
       "Curso 'Técnico em Exemplo' (pg-curso): cnct_id e cnct_ausencia são excludentes",
     ]);
+  });
+
+  test("exige eja: true no curso com Proeja ou EJA no nome", () => {
+    const erro = (nome: string) => [`Curso '${nome}' (pg-curso): curso de EJA pelo nome sem eja: true`];
+    expect(
+      auditarBase(base({ cursos: [curso({ titulo: "Administração – PROEJA", nome: "Administração – PROEJA" })] })),
+    ).toEqual(erro("Administração – PROEJA"));
+    expect(
+      auditarBase(base({ cursos: [curso({ titulo: "Técnico em Exemplo EJA", nome: "Técnico em Exemplo EJA" })] })),
+    ).toEqual(erro("Técnico em Exemplo EJA"));
+    expect(auditarBase(base({ cursos: [curso({ nome: "Administração – PROEJA", eja: true })] }))).toEqual([]);
+    expect(auditarBase(base({ cursos: [curso({ nome: "Técnico em Cervejaria" })] }))).toEqual([]);
   });
 
   test("confere a curadoria do PPC campo a campo", () => {

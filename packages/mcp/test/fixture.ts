@@ -102,7 +102,7 @@ export function criarBancoFixture(opcoes: OpcoesFixture = {}, dir = diretorioTem
   );
 
   const inserirCurso = db.prepare(
-    "INSERT INTO cursos (id, campus_id, curso_slug, nome, nivel, path) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO cursos (id, campus_id, curso_slug, nome, nivel, eja, path) VALUES (?, ?, ?, ?, ?, 0, ?)",
   );
   inserirCurso.run(
     "curso:curitiba/tecnico-em-enfermagem",

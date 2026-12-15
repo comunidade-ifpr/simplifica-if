@@ -622,6 +622,7 @@ export function preencherBanco(db: NodeSqlite.DatabaseSync, c: ContextoPreenchim
         nivel: c.nivel,
         forma_oferta: c.forma_oferta,
         modalidade: c.modalidade,
+        eja: c.eja === true ? 1 : 0,
         situacao: c.situacao,
         pagina_oficial: c.pagina_oficial,
         cnct_id: c.cnct_id,

@@ -73,6 +73,8 @@ export const esquemaCursoLocal = Schema.Struct({
   nivel: texto,
   forma_oferta: texto,
   modalidade: texto,
+  /** Curso de EJA (Proeja); ausente: não é. Só o literal `true`. */
+  eja: Schema.optional(Schema.Literal(true)),
   situacao: texto,
   pagina_oficial: texto,
   /** Habilitação do CNCT do curso técnico. */
@@ -327,6 +329,7 @@ export function paraDominio(dados: DadosInstitucionais): {
       tipoOferta: c.forma_oferta ?? "",
       paginaOficial: c.pagina_oficial ?? "",
       modalidade: c.modalidade ?? "",
+      eja: c.eja === true,
       situacao: c.situacao ?? "",
       cnctId: c.cnct_id ?? "",
       cnctAusencia: c.cnct_ausencia ?? "",

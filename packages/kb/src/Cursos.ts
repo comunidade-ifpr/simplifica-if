@@ -71,6 +71,7 @@ const linhasCadastro = Sql.todas(
     nivel: Schema.NullOr(Schema.String),
     forma_oferta: Schema.NullOr(Schema.String),
     modalidade: Schema.NullOr(Schema.String),
+    eja: Schema.Int,
     ppc: Schema.NullOr(Schema.String),
   }),
 );
@@ -201,7 +202,7 @@ const make = Effect.gen(function* () {
   /** O cadastro dos cursos (todos, ou só `curso`) com as citações do PPC vigente às `normas`. */
   const cadastroComCitacoes = Effect.fnUntraced(function* (normas: ReadonlyArray<string>, curso?: string) {
     const cursos = yield* linhasCadastro(
-      `SELECT id, nome, nivel, forma_oferta, modalidade, ppc_id AS ppc FROM cursos${curso === undefined ? "" : " WHERE id = ?"} ORDER BY id`,
+      `SELECT id, nome, nivel, forma_oferta, modalidade, eja, ppc_id AS ppc FROM cursos${curso === undefined ? "" : " WHERE id = ?"} ORDER BY id`,
       curso === undefined ? [] : [curso],
     );
     const ppcs = cursos.flatMap((c) => (c.ppc === null ? [] : [c.ppc]));
@@ -220,7 +221,7 @@ const make = Effect.gen(function* () {
       }
     }
     return cursos.map((c): CursoComCitacoes => ({
-      curso: c,
+      curso: { ...c, eja: c.eja === 1 },
       citacoes: c.ppc === null ? null : (porPpc.get(c.ppc) ?? []),
     }));
   });

@@ -5,6 +5,7 @@
   "nivel": "médio",
   "forma_oferta": "integrado",
   "modalidade": "presencial",
+  "eja": true,
   "situacao": "ativo",
   "pagina_oficial": "https://ifpr.edu.br/uniao-da-vitoria/proeja/tecnico-em-manutencao-e-suporte-em-informatica-na-modalidade-proeja/",
   "cnct_id": "cnct:tecnico-em-manutencao-e-suporte-em-informatica",

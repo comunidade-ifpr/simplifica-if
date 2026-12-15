@@ -5,6 +5,7 @@
   "nivel": "médio",
   "forma_oferta": "integrado",
   "modalidade": "presencial",
+  "eja": true,
   "situacao": "ativo",
   "pagina_oficial": "https://ifpr.edu.br/campo-largo/nossos-cursos/cursos-ensino-medio-integrado/administracao-proeja/",
   "cnct_id": "cnct:tecnico-em-administracao",

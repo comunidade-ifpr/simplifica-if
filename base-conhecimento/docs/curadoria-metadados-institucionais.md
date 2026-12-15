@@ -66,8 +66,9 @@ Ao pesquisar cursos em páginas dos campi:
 3. Em sites WordPress do IFPR, use a REST API para localizar páginas: `https://ifpr.edu.br/<campus_id>/wp-json/wp/v2/pages?per_page=100`.
 4. Use a página oficial do curso para preencher `nome`, `nivel`, `forma_oferta`, `modalidade`, `situacao` e `pagina_oficial`.
 5. Em curso técnico (nível `médio`), registre a habilitação do CNCT em `cnct_id`, no formato `cnct:<id>` com o `id` de `catalogos/cnct/index.json` (por exemplo, `cnct:tecnico-em-enfermagem`). O casamento é pela denominação: "Administração – PROEJA" e "Técnico em Administração" são `cnct:tecnico-em-administracao`. Se o curso não tem habilitação no CNCT, como uma oferta experimental, não invente: grave `cnct_ausencia` com o motivo e a evidência (por exemplo, a seção do PPC que declara a oferta experimental). Os dois campos são excludentes. A auditoria acusa curso técnico ativo ou em oferta sem nenhum dos dois, e `validar_base.ts` acusa `cnct_id` que não existe no catálogo.
-6. Não cadastre páginas auxiliares, notícias, páginas históricas ou ofertas temporárias como cursos ativos sem evidência clara de vigência atual.
-7. Para FIC e programas institucionais, preserve a distinção entre curso regular, oferta temporária e programa.
+6. Curso de EJA (Proeja) leva `eja: true`, logo depois de `modalidade` (que continua presencial ou EaD); sem o campo, o curso não é de EJA, e `false` não se escreve. A regência usa a marca no alcance (`eja: true` em `regencia.yaml`), e `validar_base.ts` acusa curso com "Proeja" ou "EJA" no nome sem ela.
+7. Não cadastre páginas auxiliares, notícias, páginas históricas ou ofertas temporárias como cursos ativos sem evidência clara de vigência atual.
+8. Para FIC e programas institucionais, preserve a distinção entre curso regular, oferta temporária e programa.
 
 ## SUAP
 
