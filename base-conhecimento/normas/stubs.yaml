@@ -664,6 +664,33 @@ normas:
     status_vigencia: a confirmar
     fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=1739079&id_orgao_publicacao=0"
     curadoria: rascunho
+  - id: ifpr/consup/res/2017/18
+    title: Resolução CONSUP/IFPR nº 18/2017
+    assinada_em: "2017-03-24"
+    datas_fonte: "Conferida em 15/12/2026: Página ifpr.edu.br/resolucao-18/: \"RESOLUÇÃO Nº 18 DE 24 DE MARÇO DE 2017\"."
+    ementa: Aprova o Regulamento dos Cursos de Pós-Graduação Lato Sensu no âmbito do IFPR.
+    status_vigencia: revogada
+    status_fonte: ifpr/consup/res/2023/121#art116
+    fonte_url: "https://ifpr.edu.br/resolucao-18/"
+    curadoria: rascunho
+  - id: ifpr/consup/res/2021/39
+    title: Resolução CONSUP/IFPR nº 39/2021
+    assinada_em: "2021-10-04"
+    datas_fonte: "Conferida em 15/12/2026: SEI publicações id 2370167 (republicação de 29/03/2023, com a nota \"Revogada pela Resolução Consup/IFPR nº 121/2023\"): \"Resolução CONSUP/IFPR Nº 39, DE 04 DE outubro DE 2021\"."
+    ementa: Retifica a Resolução CONSUP/IFPR nº 18/2017, que aprovou o Regulamento dos Cursos de Pós-Graduação Lato Sensu no âmbito do IFPR.
+    status_vigencia: revogada
+    status_fonte: ifpr/consup/res/2023/121#art116
+    fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=2370167&id_orgao_publicacao=0"
+    curadoria: rascunho
+  - id: ifpr/consup/res/2023/143
+    title: Resolução CONSUP/IFPR nº 143/2023
+    assinada_em: "2023-09-29"
+    publicada_em: "2023-10-02"
+    datas_fonte: "Conferida em 15/12/2026: SEI publicações id 2704766: \"Boletim de Serviço Eletrônico em 02/10/2023\" / \"Resolução CONSUP/IFPR Nº 143, DE 29 DE setembro DE 2023\"; art. 2º: \"entra em vigor em 02 de outubro de 2023\"."
+    ementa: Retifica a Resolução CONSUP/IFPR nº 121/2023 (organização didático-pedagógica dos cursos de especialização).
+    status_vigencia: a confirmar
+    fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=2704766&id_orgao_publicacao=0"
+    curadoria: rascunho
   - id: ifpr/consup/res/2025/263
     title: Resolução CONSUP/IFPR nº 263/2025
     assinada_em: "2025-12-10"

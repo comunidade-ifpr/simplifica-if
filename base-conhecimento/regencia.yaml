@@ -131,6 +131,20 @@
       evidencia: { em: "ifpr/consup/res/2011/55#art5", trecho: "A Educação Superior, ofertada pelo IFPR nas modalidades presencial e a distância, compreende os Cursos de Graduação, os Cursos de Aperfeiçoamento e de Extensão, os Cursos de Pós-Graduação" }
       nota: Os cursos de especialização têm regulamento próprio desde 1º/4/2023, a Resolução CONSUP/IFPR nº 121/2023, que não revoga a 55/2011.
 
+- norma: ifpr/consup/res/2023/121
+  regras:
+    - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      confirmado_em: "2026-12-15"
+      condicao: o curso for de especialização, e não de aperfeiçoamento
+      evidencia: { em: "ifpr/consup/res/2023/121#art1", trecho: "Regulamentar a organização didático-administrativa dos cursos de Pós-Graduação lato sensu - Especialização" }
+
+- norma: ifpr/consup/res/2017/18        # revogada (stub)
+  regras:
+    - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2023/121#art116", trecho: "Esta Resolução revoga as resoluções Consup/IFPR n° 18 de 2017 e n° 39 de 2021" }
+      nota: A 18/2017 aprovava o Regulamento dos Cursos de Pós-Graduação Lato Sensu do IFPR (página oficial do ato).
+
 - norma: ifpr/consup/res/2017/50
   regras:
     - alcance: { nivel: [médio] }

@@ -532,6 +532,28 @@ relacoes:
     confirmado_em: "2026-12-15"
     proposta: manual
     nota: Conferida no texto do SEI (id 1739079), art. 1º; o efeito é o do art. 2º da Res. 70/2022.
+  - tipo: revoga
+    origem: ifpr/consup/res/2023/121
+    operador: "#art116"
+    alvo: ifpr/consup/res/2017/18
+    evidencia: { em: "ifpr/consup/res/2023/121#art116", trecho: "revoga as resoluções Consup/IFPR n° 18 de 2017" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+  - tipo: revoga
+    origem: ifpr/consup/res/2023/121
+    operador: "#art116"
+    alvo: ifpr/consup/res/2021/39
+    evidencia: { em: "ifpr/consup/res/2023/121#art116", trecho: "revoga as resoluções Consup/IFPR n° 18 de 2017 e n° 39 de 2021" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+  - tipo: altera
+    origem: ifpr/consup/res/2023/143
+    alvo: ifpr/consup/res/2023/121
+    alcance: arts. 37, 40, 68, 76, 82, 88 e 104
+    efeito_de: "2023-10-02"
+    evidencia: { em: "ifpr/consup/res/2023/121#art82", trecho: "(Redação dada pela Resolução Consup/IFPR nº 143, de 2023.)" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
   - tipo: altera
     origem: ifpr/consup/res/2025/263
     alvo: ifpr/consup/res/2025/259
