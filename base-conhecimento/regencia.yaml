@@ -118,6 +118,13 @@
       evidencia: { em: "ifpr/consup/res/2022/64", trecho: "que estabelece a organização didático-pedagógica da educação profissional técnica de nível médio e formação inicial e continuada de trabalhadores no IFPR" }
       nota: Evidência no preâmbulo da Res. CONSUP/IFPR nº 64/2022.
 
+- norma: ifpr/consup/res/2022/64
+  regras:
+    - alcance: { nivel: [médio], forma_oferta: [integrado] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2022/64#art1", trecho: "Estabelecer as diretrizes para a oferta de Educação Profissional Técnica de Nível Médio na forma de oferta integrada" }
+      nota: Inclui os integrados na modalidade EJA (art. 2º, VII).
+
 - norma: ifpr/consup/res/2011/55
   regras:
     - alcance: { nivel: [superior] }

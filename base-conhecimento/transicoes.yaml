@@ -93,3 +93,12 @@ transicoes:
     inicio: vigencia
     fim: sem-prazo
     evidencia: "fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012"
+  - id: consup-64-2022-art46
+    norma: ifpr/consup/res/2022/64
+    dispositivo: "#art46"
+    tipo: prazo-de-adequacao
+    aplica_a: PPCs de cursos técnicos integrados vigentes quando a Res. CONSUP/IFPR nº 64/2022 entrou em vigor.
+    regra: Até quatro anos para os colegiados discutirem os PPCs e os adaptarem às diretrizes. O artigo não diz de quando o prazo conta; aqui conta da vigência da Resolução (1º/4/2022).
+    inicio: vigencia
+    fim: P4Y
+    evidencia: "terão até 4 (quatro) anos para serem discutidos nos respectivos colegiados de curso para se adaptarem às orientações estabelecidas nesta resolução"
