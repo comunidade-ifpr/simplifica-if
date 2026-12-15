@@ -8,7 +8,16 @@
  * carregados do `kb.sqlite` por `montarBaseRevisao`): para cada linha normativa, a ficha
  * responsável, a única que eleva a gravidade de um fato do marco a `nao_atende`; as demais fichas
  * de base legal registram o mesmo fato como `a_conferir`.
+ *
+ * E a regência (`regencia.yaml`, só as regras conferidas, do `kb.sqlite`): as normas que regem o curso
+ * em revisão na data (`normasQueRegemEm`), sobre o curso que o documento dá (`cursoDaRevisao`).
  */
+import { type NormaRegencia, regenciaConfirmada } from "@simplifica-if/kb/normas/regencia";
+import {
+  type CursoParaRegencia,
+  normasQueRegemEm,
+  type ResultadoRegencia,
+} from "@simplifica-if/kb/normas/regencia-curso";
 import { type EntradaRegistro, Registro } from "@simplifica-if/kb/normas/registro";
 import { sucessorasDe, type Relacao } from "@simplifica-if/kb/normas/relacoes";
 import {
@@ -48,19 +57,14 @@ export type DadosVigencia = {
   consolidado: TextoConsolidado;
 };
 
-/** A consulta sobre dados já carregados, sem ler arquivo nenhum (o app empacotado não tem o checkout). */
-export function vigenciaDeDados(dados: DadosVigencia, data: string): ConsultaVigencia {
-  return consultarVigencia(
-    {
-      registro: new Registro(dados.normas),
-      datas: dados.datas,
-      relacoes: dados.relacoes,
-      transicoes: dados.transicoes,
-      consolidado: dados.consolidado,
-    },
-    data,
-  );
-}
+/** A fonte da vigência sobre dados já carregados, sem ler arquivo nenhum (o app empacotado não tem o checkout). */
+export const fonteDeDados = (dados: DadosVigencia): FonteVigencia => ({
+  registro: new Registro(dados.normas),
+  datas: dados.datas,
+  relacoes: dados.relacoes,
+  transicoes: dados.transicoes,
+  consolidado: dados.consolidado,
+});
 
 /** A consulta memorizada sobre os dados da vigência (dos arquivos do checkout ou do `kb.sqlite`). */
 export function consultarVigencia(fonte: FonteVigencia, data: string): ConsultaVigencia {
@@ -141,3 +145,48 @@ export function marcoDa(id: string, relacoes: readonly Relacao[], marcos: readon
 /** Ficha que eleva a gravidade de um fato sobre a norma: a responsável do marco; fora de marco, referencias-vigencia-atualizada (a ficha da vigência). */
 export const fichaResponsavel = (id: string, relacoes: readonly Relacao[], marcos: readonly Marco[]) =>
   marcoDa(id, relacoes, marcos)?.responsavel ?? "referencias-vigencia-atualizada";
+
+/* ------------------------------------------------------------------ regência */
+
+/** As normas que regem um curso na data da consulta (só as regras conferidas). */
+export type ConsultaRegencia = (curso: CursoParaRegencia) => ResultadoRegencia;
+
+/** A consulta memorizada da regência; a regra sem `confirmado_em` (rascunho) não conta. */
+export function consultarRegencia(
+  fonte: FonteVigencia,
+  regencia: readonly NormaRegencia[],
+  data: string,
+): ConsultaRegencia {
+  const fonteRegencia = { ...fonte, regencia: regenciaConfirmada(regencia) };
+  const cache = new Map<string, ResultadoRegencia>();
+  return (curso) => {
+    const chave = JSON.stringify([curso.nivel, curso.forma_oferta, curso.modalidade, curso.eja]);
+    let resultado = cache.get(chave);
+    if (!resultado) cache.set(chave, (resultado = normasQueRegemEm(curso, null, data, fonteRegencia)));
+    return resultado;
+  };
+}
+
+/** A forma de oferta da revisão no vocabulário do cadastro (`forma_oferta`). */
+const FORMA_NO_CADASTRO: Readonly<Record<string, string>> = {
+  integrado: "integrado",
+  subsequente: "subsequente",
+  concomitante: "concomitante",
+  // o Proeja do IFPR é integrado, com a marca de EJA
+  proeja: "integrado",
+};
+
+/**
+ * O curso em revisão como a regência o lê, com o que o documento dá: um técnico de nível médio (a
+ * revisão é de cursos técnicos) na forma declarada. Forma vazia ou desconhecida e modalidade, que a
+ * revisão não identifica, ficam vazias: a regra que as exige sai indeterminada, nunca "não rege".
+ */
+export const cursoDaRevisao = (forma: string): CursoParaRegencia => ({
+  id: "",
+  nome: "",
+  nivel: "médio",
+  forma_oferta: FORMA_NO_CADASTRO[forma] ?? null,
+  modalidade: null,
+  eja: forma === "proeja",
+  ppc: null,
+});

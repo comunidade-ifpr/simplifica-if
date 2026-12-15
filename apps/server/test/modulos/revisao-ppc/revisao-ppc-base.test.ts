@@ -5,7 +5,7 @@
  *
  * - compila a base real num diretório temporário (`Compilador`) e monta a base pela montagem única
  *   (`montarBaseRevisao`), como no app. A referência não passa por ela: o registro, as relações, as
- *   datas, as transições e a data de referência vêm dos carregadores síncronos dos arquivos
+ *   datas, as transições, as regras conferidas da regência e a data de referência vêm dos carregadores síncronos dos arquivos
  *   (`carregarRegistro`, `carregarRelacoes`…), e os tópicos, o CNCT, os títulos das fichas e os
  *   endereços oficiais, dos JSON lidos aqui. A base do banco é igual à referência, campo a campo, e a
  *   revisão prévia dos PPCs sintéticos dá o mesmo resultado com as duas;
@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Compilador from "@simplifica-if/kb/Compilador";
 import * as Layers from "@simplifica-if/kb/layers";
 import { listarNormas } from "@simplifica-if/kb/normas/estrutura";
+import { carregarRegencia, regenciaConfirmada } from "@simplifica-if/kb/normas/regencia";
 import { carregarRegistro } from "@simplifica-if/kb/normas/registro";
 import { carregarRelacoes } from "@simplifica-if/kb/normas/relacoes";
 import {
@@ -97,6 +98,7 @@ const referenciaDosArquivos = (doBanco: BaseRevisaoPrevia): BaseRevisaoPrevia =>
   relacoes: carregarRelacoes(raiz),
   datas: carregarDatas(raiz),
   transicoes: carregarTransicoes(raiz),
+  regencia: regenciaConfirmada(carregarRegencia(raiz)),
   consolidado: carregarConsolidado(raiz),
   topicos: topicosDoArquivo(),
   dataBase: dataReferencia(raiz),
@@ -118,7 +120,7 @@ const porId = <T extends { id: string }>(lista: readonly T[]) =>
 layer(layerBases, { timeout: "300 seconds", excludeTestServices: true })("base da revisão prévia", (it) => {
   describe("kb.sqlite × arquivos", () => {
     it.effect(
-      "mesmos registros, relações, datas, transições, tópicos e data; CNCT, fichas e endereços dos arquivos",
+      "mesmos registros, relações, datas, transições, regência, tópicos e data; CNCT, fichas e endereços dos arquivos",
       () =>
         Effect.gen(function* () {
           const { doBanco } = yield* Bases;
@@ -126,6 +128,7 @@ layer(layerBases, { timeout: "300 seconds", excludeTestServices: true })("base d
           expect(doBanco.relacoes).toEqual(carregarRelacoes(raiz));
           expect(new Map(doBanco.datas)).toEqual(carregarDatas(raiz));
           expect(doBanco.transicoes).toEqual(carregarTransicoes(raiz));
+          expect(doBanco.regencia).toEqual(regenciaConfirmada(carregarRegencia(raiz)));
           expect(doBanco.topicos).toEqual(topicosDoArquivo());
           expect(doBanco.dataBase).toBe(dataReferencia(raiz));
           expect(Object.fromEntries(doBanco.cncts.map((c) => [c.slug, c]))).toEqual(

@@ -3,7 +3,7 @@
  *
  * Um verificador decide uma ficha canônica só com código e a base: recebe o PPC já segmentado
  * (`PpcPreparado`, montado uma vez por `prepararPpc`) e a base (`BaseVerificacao`: CNCT, forma de
- * oferta, registro de normas e relações de revogação), e devolve um `ResultadoFicha` com o estado,
+ * oferta, registro de normas, relações de revogação, vigência e regência), e devolve um `ResultadoFicha` com o estado,
  * os trechos literais do PPC (linha e seção) e as fontes `ifpr://`.
  *
  * Regra de prudência: tudo o que depende de extração incerta (fatos `extraido`, classificação de
@@ -19,6 +19,7 @@ import { removerAcentos, type SecaoPpc, segmentarPpc } from "@simplifica-if/kb/p
 import type { MotivoEscalonamento } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { rotuloDispositivo } from "./dispositivos.ts";
 import {
+  type ConsultaRegencia,
   type ConsultaVigencia,
   fichaResponsavel,
   type Marco,
@@ -54,6 +55,11 @@ export type BaseVerificacao = {
    * (`verificacaoDaBase`, sobre o `kb.sqlite`) no app, nos testes e nos scripts.
    */
   vigencia: ConsultaVigencia;
+  /**
+   * As normas que regem um curso na mesma data, pelas regras conferidas de `regencia.yaml` (do
+   * `kb.sqlite`): os verificadores a consultam com `cursoDaRevisao(forma)`.
+   */
+  regencia: ConsultaRegencia;
   /**
    * Data do PPC (AAAA ou AAAA-MM-DD), quando conhecida (o `ano_documento` da base). Decide se uma
    * revogação sem regra de transição é posterior ao PPC (`revogacaoRecente`); sem ela, conta a idade

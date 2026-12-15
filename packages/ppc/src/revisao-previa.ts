@@ -7,6 +7,7 @@
  * num `Worker` (`apps/server/src/modulos/revisao-ppc/`), com a base montada do `kb.sqlite`; por isso
  * a base (`BaseRevisaoPrevia`) é só dado clonável, e o `Registro` é remontado aqui.
  */
+import type { NormaRegencia } from "@simplifica-if/kb/normas/regencia";
 import type { EntradaRegistro } from "@simplifica-if/kb/normas/registro";
 import { Registro } from "@simplifica-if/kb/normas/registro";
 import type { Relacao } from "@simplifica-if/kb/normas/relacoes";
@@ -30,7 +31,7 @@ import {
 } from "./verificadores/comum.ts";
 import { comoNoDocumento } from "./verificadores/curriculo.ts";
 import { rotuloDispositivo } from "./verificadores/dispositivos.ts";
-import { type Marco, vigenciaDeDados } from "./verificadores/vigencia.ts";
+import { consultarRegencia, consultarVigencia, fonteDeDados, type Marco } from "./verificadores/vigencia.ts";
 
 export { rotuloDispositivo };
 
@@ -41,6 +42,8 @@ export type BaseRevisaoPrevia = {
   relacoes: readonly Relacao[];
   /** Marcos normativos da revisão (`marcos-normativos.json`), carregados do `kb.sqlite`. */
   marcos: readonly Marco[];
+  /** As regras conferidas de `regencia.yaml` (tabela `regencia` do `kb.sqlite`). */
+  regencia: readonly NormaRegencia[];
   cncts: readonly CursoCnct[];
   /** Endereço oficial (http) da norma, quando a base o registra. */
   urls: Readonly<Record<string, string>>;
@@ -65,17 +68,19 @@ export type BaseRevisaoPrevia = {
 
 /**
  * A parte da base dos verificadores que não depende do PPC, derivada da base da revisão prévia: o
- * registro, as relações e a vigência na data (padrão: a `dataBase`).
+ * registro, as relações, a vigência e a regência na data (padrão: a `dataBase`).
  */
 export function verificacaoDaBase(
   base: BaseRevisaoPrevia,
   data: string = base.dataBase,
-): Pick<BaseVerificacao, "registro" | "relacoes" | "marcos" | "vigencia"> {
+): Pick<BaseVerificacao, "registro" | "relacoes" | "marcos" | "vigencia" | "regencia"> {
+  const fonte = fonteDeDados(base);
   return {
-    registro: new Registro(base.normas),
+    registro: fonte.registro,
     relacoes: base.relacoes,
     marcos: base.marcos,
-    vigencia: vigenciaDeDados(base, data),
+    vigencia: consultarVigencia(fonte, data),
+    regencia: consultarRegencia(fonte, base.regencia, data),
   };
 }
 

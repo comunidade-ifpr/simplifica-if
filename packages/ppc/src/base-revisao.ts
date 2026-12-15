@@ -1,7 +1,7 @@
 /**
  * A montagem única da base da revisão prévia (`BaseRevisaoPrevia`), pelos serviços do kb sobre o
- * `kb.sqlite`: o registro, as relações, as datas e as transições da vigência, os tópicos das fichas e
- * a data de referência de `FontesNormativas`; o CNCT de `Cursos`; os endereços oficiais de `Normas`; os
+ * `kb.sqlite`: o registro, as relações, as datas e as transições da vigência, as regras conferidas da
+ * regência, os tópicos das fichas e a data de referência de `FontesNormativas`; o CNCT de `Cursos`; os endereços oficiais de `Normas`; os
  * títulos das fichas de `PacoteRevisaoPpc`. Nada vem de arquivos do repositório.
  *
  * O servidor a monta do `kb.sqlite` que serve (o app empacotado não tem o checkout); os scripts e os
@@ -72,6 +72,7 @@ export const montarBaseRevisao = Effect.gen(function* () {
     })),
     relacoes: fontes.relacoes.map((relacao) => structuredClone(relacao)),
     marcos,
+    regencia: structuredClone(fontes.regencia),
     // A vigência vem do banco, como o resto: sem ela, os verificadores leriam a do checkout.
     datas: new Map(fontes.datas),
     transicoes: fontes.transicoes.map((transicao) => structuredClone(transicao)),

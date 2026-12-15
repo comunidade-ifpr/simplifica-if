@@ -3,12 +3,17 @@
  * (`extrairCitacoes`) e as relações de revogação (`relacoes.yaml`):
  *
  * - referencias-vigencia-atualizada: normas revogadas citadas em qualquer ponto (a ficha responsável pela vigência);
- * - base-legal-identidade: normas revogadas nas seções de identidade, e a DCN da EPT (e a DCNEM no integrado) citadas;
+ * - base-legal-identidade: normas revogadas nas seções de identidade, e as diretrizes que regem o curso citadas;
  * - referencias-vigencia-observavel: os marcos centrais vigentes na seção de referências, e as normas citadas no texto que
  *   faltam nela;
  * - referencias-institucionais: CNCT e marcos institucionais (PDI, PPI, Regimento) referenciados;
  * - legislacao-profissional-cnct: a legislação profissional que o CNCT indica;
  * - assistencia-estudantil-res-239: a Política de Assistência Estudantil (Res. CONSUP/IFPR nº 239/2025) e as revogadas por ela.
+ *
+ * As diretrizes cobradas (`diretrizesDoCurso`) são os marcos da ficha da vigência em
+ * `marcos-normativos.json` cuja norma vigente rege o curso pela regência (`regencia.yaml`): hoje a DCN
+ * da EPT em todo técnico e a DCNEM no integrado. Reger não é exigir citação: as outras normas que
+ * regem o curso não são cobradas aqui.
  */
 import { extrairCitacoes } from "@simplifica-if/kb/normas/resolver";
 import {
@@ -29,9 +34,8 @@ import {
   trecho,
   type Verificador,
 } from "./comum.ts";
-import { marcoDa } from "./vigencia.ts";
+import { cursoDaRevisao, type Marco, marcoDa } from "./vigencia.ts";
 
-const DCNEM = "br/cne-ceb/res/2024/2";
 const LDB = "br/lei/1996/9394";
 const LEI_14945 = "br/lei/2024/14945";
 const PAE = "ifpr/consup/res/2025/239";
@@ -45,15 +49,39 @@ function primeiraCitacao(ppc: PpcPreparado, id: string, linhas?: ReadonlySet<num
   return lista.find(citacaoSegura) ?? lista[0];
 }
 
+/** A ficha da vigência: os marcos dela são as diretrizes que o PPC cita. */
+const FICHA_DA_VIGENCIA = "referencias-vigencia-atualizada";
+
 /**
- * A norma de um marco em vigor: a mais recente da linha já vigente. A que aguarda publicação (a Res.
- * CNE/CP nº 2/2026) ainda não conta, mas citá-la junto com a vigente, ou no lugar dela, não falta.
+ * Marcos que regem o curso de EJA (Proeja) pela regência e que a revisão não cobra nele: o art. 28,
+ * § 5º da Res. CNE/CEB nº 2/2024 remete a EJA a diretrizes nacionais específicas (decisão de 15/12/2026).
  */
-function vigenteDoMarco(base: BaseVerificacao, marco: string): { id: string; aceitas: string[] } | undefined {
-  const linha = base.marcos.find((m) => m.id === marco)?.linha;
-  if (!linha || linha.length === 0) return undefined;
-  const id = [...linha].reverse().find((n) => base.vigencia(n).status !== "ainda-nao-vigente") ?? linha.at(-1)!;
-  return { id, aceitas: linha.slice(linha.indexOf(id)) };
+const MARCOS_NAO_COBRADOS_NA_EJA = new Set(["dcnem"]);
+
+/** Uma diretriz que o PPC deve citar: a norma vigente do marco e as que a substituirão. */
+type DiretrizDoCurso = { marco: Marco; id: string; aceitas: string[] };
+
+/**
+ * As diretrizes cobradas do curso: os marcos da ficha da vigência cuja norma vigente na data rege o
+ * curso pela regência, sem condição nem campo indeterminado (forma vazia não cobra a DCNEM). A que
+ * aguarda publicação (a Res. CNE/CP nº 2/2026) ainda não é a vigente, mas citá-la junto com a vigente,
+ * ou no lugar dela, não falta.
+ */
+function diretrizesDoCurso(base: BaseVerificacao): DiretrizDoCurso[] {
+  const curso = cursoDaRevisao(base.forma);
+  const { normas } = base.regencia(curso);
+  return base.marcos.flatMap((marco) => {
+    if (marco.responsavel !== FICHA_DA_VIGENCIA || (curso.eja && MARCOS_NAO_COBRADOS_NA_EJA.has(marco.id))) return [];
+    const vigente = normas.find(
+      (n) =>
+        n.situacao === "vigente" &&
+        n.alcance.tipo === "rege" &&
+        [n.norma, ...n.antecessoras.map((a) => a.norma)].some((id) => marco.linha.includes(id)),
+    );
+    if (!vigente) return [];
+    const futuras = normas.filter((n) => n.situacao === "futura" && n.substituira.includes(vigente.norma));
+    return [{ marco, id: vigente.norma, aceitas: [vigente.norma, ...futuras.map((n) => n.norma)] }];
+  });
 }
 
 /** Primeira citação da norma em vigor do marco, ou de uma mais recente da linha. */
@@ -97,25 +125,21 @@ export const normasRevogadas: Verificador = {
   id: "d-normas-revogadas",
   ficha: "referencias-vigencia-atualizada",
   descricao:
-    "Normas citadas em qualquer ponto do PPC com `status_vigencia: revogada` no registro. Pendência só sem transição em curso, sem nenhuma sucessora da cadeia citada, fora de seção de histórico e quando a norma não é de marco de outra ficha (a 11/2009 é da assistencia-estudantil-res-239); senão, a conferir. E a norma vigente dos marcos (DCN da EPT; no integrado, DCNEM) não citada, quando nenhuma norma da linha é citada: a vigente é a mais recente já em vigor (a que aguarda publicação, como a Res. CNE/CP nº 2/2026, ainda não conta).",
+    "Normas citadas em qualquer ponto do PPC com `status_vigencia: revogada` no registro. Pendência só sem transição em curso, sem nenhuma sucessora da cadeia citada, fora de seção de histórico e quando a norma não é de marco de outra ficha (a 11/2009 é da assistencia-estudantil-res-239); senão, a conferir. E a norma vigente das diretrizes que regem o curso pela regência (DCN da EPT; no integrado, DCNEM) não citada, quando nenhuma norma da linha do marco é citada: a vigente é a que está em vigor na data (a que aguarda publicação, como a Res. CNE/CP nº 2/2026, ainda não conta).",
   verificar(ppc, base) {
     const revogadas = normasRevogadasCitadas(ppc.citacoes, ppc.citacoes, base);
     const apontamentos = revogadas.map((norma) => apontamentoRevogada(ppc, base, norma, this.ficha));
-    // Marcos da forma de oferta: a vigente não citada, quando nenhuma anterior da linha é citada
+    // Diretrizes do curso: a vigente não citada, quando nenhuma norma da linha do marco é citada
     // (citada a anterior, o apontamento da revogada já trata o caso).
     const citadas = citacoesPorAto(ppc.citacoes);
-    for (const marco of base.marcos.filter(
-      (m) => m.id === "dcn_ept" || (m.id === "dcnem" && base.forma === "integrado"),
-    )) {
-      // a mais recente já em vigor: a que aguarda publicação ainda não é a norma do marco
-      const vigente = vigenteDoMarco(base, marco.id)?.id;
-      if (!vigente || marco.linha.some((n) => citadas.has(n))) continue;
+    for (const { marco, id } of diretrizesDoCurso(base)) {
+      if (marco.linha.some((n) => citadas.has(n))) continue;
       apontamentos.push(
         ausenciaDoMarco(
           base,
-          vigente,
+          id,
           this.ficha,
-          `O PPC não cita ${titulo(base, vigente)}, ${NOME_DO_MARCO[marco.id] ?? "a norma mais recente desta matéria"}.`,
+          `O PPC não cita ${titulo(base, id)}, ${NOME_DO_MARCO[marco.id] ?? "a norma mais recente desta matéria"}.`,
         ),
       );
     }
@@ -144,18 +168,17 @@ export const baseLegalIdentidade: Verificador = {
   id: "d-base-legal-identidade",
   ficha: "base-legal-identidade",
   descricao:
-    "Nas seções de identidade (identificação, justificativa, objetivos, concepção, perfil, legislação), as normas revogadas citadas; e, em todo o PPC, a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; citar a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024) citadas. É ficha de base legal dos marcos: registra os fatos como a conferir, e a pendência fica com a ficha responsável (referencias-vigencia-atualizada).",
+    "Nas seções de identidade (identificação, justificativa, objetivos, concepção, perfil, legislação), as normas revogadas citadas; e, em todo o PPC, as diretrizes que regem o curso pela regência citadas: a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; citar a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024). É ficha de base legal dos marcos: registra os fatos como a conferir, e a pendência fica com a ficha responsável (referencias-vigencia-atualizada).",
   verificar(ppc, base) {
     const linhas = new Set(linhasDasSecoes(ppc, SECOES_IDENTIDADE));
     const naIdentidade = ppc.citacoes.filter((c) => linhas.has(c.linha));
     const apontamentos: Apontamento[] = normasRevogadasCitadas(naIdentidade, ppc.citacoes, base).map((norma) =>
       apontamentoRevogada(ppc, base, norma, this.ficha),
     );
-    const dcnEpt = vigenteDoMarco(base, "dcn_ept");
-    const exigidas = [...(dcnEpt ? [dcnEpt.id] : []), ...(base.forma === "integrado" ? [DCNEM] : [])];
+    const diretrizes = diretrizesDoCurso(base);
     const evidencias: Trecho[] = [];
-    for (const id of exigidas) {
-      const citacao = dcnEpt && id === dcnEpt.id ? citacaoDoMarco(ppc, dcnEpt.aceitas) : primeiraCitacao(ppc, id);
+    for (const { marco, id, aceitas } of diretrizes) {
+      const citacao = citacaoDoMarco(ppc, aceitas);
       if (citacao) evidencias.push(...evidenciaDe(ppc, citacao));
       else
         apontamentos.push(
@@ -163,7 +186,7 @@ export const baseLegalIdentidade: Verificador = {
             base,
             id,
             this.ficha,
-            `O PPC não cita ${titulo(base, id)}, ${dcnEpt && id === dcnEpt.id ? NOME_DO_MARCO["dcn_ept"] : NOME_DO_MARCO["dcnem"]}.`,
+            `O PPC não cita ${titulo(base, id)}, ${NOME_DO_MARCO[marco.id] ?? "a norma mais recente desta matéria"}.`,
           ),
         );
     }
@@ -178,7 +201,7 @@ export const baseLegalIdentidade: Verificador = {
       estado: "atende",
       mensagem: "A fundamentação cita as diretrizes vigentes, e as seções de identidade não citam norma revogada.",
       evidencias,
-      fontes: exigidas.map(linkNorma),
+      fontes: diretrizes.map((d) => linkNorma(d.id)),
     });
   },
 };
@@ -189,11 +212,12 @@ export const marcosNasReferencias: Verificador = {
   id: "d-marcos-nas-referencias",
   ficha: "referencias-vigencia-observavel",
   descricao:
-    "Na seção de referências, a DCN da EPT vigente (a Res. CNE/CP nº 1/2021, enquanto a nº 2/2026 aguarda publicação; a mais recente também vale) e, no integrado, a DCNEM (Res. CNE/CEB nº 2/2024), a LDB e a Lei nº 14.945/2024. Ausente em todo o PPC é pendência para a LDB; as DCN são marcos de referencias-vigencia-atualizada (aqui, a conferir) e a Lei nº 14.945/2024, “quando pertinente”, também fica a conferir; citada só fora das referências, a conferir. As demais normas citadas com segurança no texto e ausentes das referências vão num apontamento só, a conferir. As normas revogadas ficam com referencias-vigencia-atualizada.",
+    "Na seção de referências, as diretrizes que regem o curso pela regência (a DCN da EPT vigente, a Res. CNE/CP nº 1/2021 enquanto a nº 2/2026 aguarda publicação, e a mais recente também vale; no integrado, a DCNEM, Res. CNE/CEB nº 2/2024) e, no integrado, a LDB e a Lei nº 14.945/2024. Ausente em todo o PPC é pendência para a LDB; as DCN são marcos de referencias-vigencia-atualizada (aqui, a conferir) e a Lei nº 14.945/2024, “quando pertinente”, também fica a conferir; citada só fora das referências, a conferir. As demais normas citadas com segurança no texto e ausentes das referências vão num apontamento só, a conferir. As normas revogadas ficam com referencias-vigencia-atualizada.",
   verificar(ppc, base) {
     const linhas = new Set(linhasDasSecoes(ppc, new Set(["referencias"])));
-    const dcnEpt = vigenteDoMarco(base, "dcn_ept");
-    const exigidas = [...(dcnEpt ? [dcnEpt.id] : []), ...(base.forma === "integrado" ? [DCNEM, LDB, LEI_14945] : [])];
+    const diretrizes = diretrizesDoCurso(base);
+    // A LDB e a Lei nº 14.945/2024 são leis gerais, fora da regência: no integrado, fixas.
+    const exigidas = [...diretrizes.map((d) => d.id), ...(base.forma === "integrado" ? [LDB, LEI_14945] : [])];
     const fontes = exigidas.map(linkNorma);
     if (!linhas.size)
       return resultado(
@@ -211,7 +235,8 @@ export const marcosNasReferencias: Verificador = {
     const apontamentos: Apontamento[] = [];
     const evidencias: Trecho[] = [];
     for (const id of exigidas) {
-      const aceitas = dcnEpt && id === dcnEpt.id ? dcnEpt.aceitas : [id];
+      const diretriz = diretrizes.find((d) => d.id === id);
+      const aceitas = diretriz?.aceitas ?? [id];
       const nasReferencias = citacaoDoMarco(ppc, aceitas, linhas);
       if (nasReferencias) {
         evidencias.push(...evidenciaDe(ppc, nasReferencias));
@@ -226,7 +251,7 @@ export const marcosNasReferencias: Verificador = {
               trechos: evidenciaDe(ppc, noTexto),
               fontes: [linkNorma(id)],
             }
-          : (dcnEpt && id === dcnEpt.id) || id === DCNEM
+          : diretriz
             ? ausenciaDoMarco(base, id, this.ficha, `A seção de referências não traz ${titulo(base, id)}.`)
             : {
                 estado: id === LEI_14945 ? "a_conferir" : "nao_atende",
@@ -236,7 +261,12 @@ export const marcosNasReferencias: Verificador = {
               },
       );
     }
-    const faltantes = normasForaDasReferencias(ppc, base, linhas, new Set([...exigidas, ...(dcnEpt?.aceitas ?? [])]));
+    const faltantes = normasForaDasReferencias(
+      ppc,
+      base,
+      linhas,
+      new Set([...exigidas, ...diretrizes.flatMap((d) => d.aceitas)]),
+    );
     if (faltantes) apontamentos.push(faltantes);
     return resultado(this, apontamentos, {
       estado: "atende",

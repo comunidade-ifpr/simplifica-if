@@ -11,7 +11,13 @@ import type { BaseVerificacao, CursoCnct, EstadoVerificacao } from "../src/verif
 import { escolaridadeExigida } from "../src/verificadores/curriculo.ts";
 import { FICHAS_D, VERIFICADOR_POR_FICHA, VERIFICADORES } from "../src/verificadores/registro.ts";
 import { carregarFonteVigencia } from "@simplifica-if/kb/normas/vigencia";
-import { type ConsultaVigencia, consultarVigencia } from "../src/verificadores/vigencia.ts";
+import {
+  type ConsultaRegencia,
+  type ConsultaVigencia,
+  consultarRegencia,
+  consultarVigencia,
+  cursoDaRevisao,
+} from "../src/verificadores/vigencia.ts";
 import { verificacaoDaBase } from "../src/revisao-previa.ts";
 import { carregarBaseRevisao } from "../scripts/base-tecnica.ts";
 
@@ -27,34 +33,32 @@ const CNCT: CursoCnct = {
     "Para ingresso no curso técnico integrado ao ensino médio, o estudante deverá ter concluído o ensino fundamental.",
 };
 
-const {
-  registro,
-  relacoes,
-  marcos,
-  vigencia: daBase,
-} = verificacaoDaBase(await carregarBaseRevisao(raizRepositorio()));
-/** Vigência da base: a Res. CNE/CP nº 2/2026 aguarda publicação, e a 1/2021 é a DCN da EPT vigente. */
-const vigencia: ConsultaVigencia = daBase;
+const baseRevisao = await carregarBaseRevisao(raizRepositorio());
+const { registro, relacoes, marcos, vigencia, regencia } = verificacaoDaBase(baseRevisao);
+type Consultas = { vigencia: ConsultaVigencia; regencia: ConsultaRegencia };
+/** Vigência e regência da base: a Res. CNE/CP nº 2/2026 aguarda publicação, e a 1/2021 é a DCN da EPT vigente. */
+const daBase: Consultas = { vigencia, regencia };
 /** A mesma base com a Res. CNE/CP nº 2/2026 publicada em 12/11/2026: a 1/2021 revogada, com a transição. */
 const fonte = carregarFonteVigencia(raizRepositorio());
-const comDcn2026Publicada = consultarVigencia(
-  {
-    ...fonte,
-    datas: new Map(fonte.datas).set("br/cne-cp/res/2026/2", {
-      assinada_em: "2026-11-11",
-      publicada_em: "2026-11-12",
-      vigente_de: "2026-11-12",
-    }),
-  },
-  "2026-11-24",
-);
-const base = (forma: string, cnct: CursoCnct | null = CNCT, consulta = vigencia): BaseVerificacao => ({
+const fontePublicada = {
+  ...fonte,
+  datas: new Map(fonte.datas).set("br/cne-cp/res/2026/2", {
+    assinada_em: "2026-11-11",
+    publicada_em: "2026-11-12",
+    vigente_de: "2026-11-12",
+  }),
+};
+const comDcn2026Publicada: Consultas = {
+  vigencia: consultarVigencia(fontePublicada, "2026-11-24"),
+  regencia: consultarRegencia(fontePublicada, baseRevisao.regencia, "2026-11-24"),
+};
+const base = (forma: string, cnct: CursoCnct | null = CNCT, consultas = daBase): BaseVerificacao => ({
   cnct,
   forma,
   registro,
   relacoes,
   marcos,
-  vigencia: consulta,
+  ...consultas,
 });
 
 const FGB = [
@@ -437,5 +441,62 @@ describe("regras de prudência", () => {
     expect(escolaridadeExigida(radiologia, "integrado")).toBe("medio");
     expect(escolaridadeExigida(null, "subsequente")).toBe("medio");
     expect(escolaridadeExigida(null, "outra")).toBeNull();
+  });
+});
+
+describe("diretrizes cobradas pela regência", () => {
+  const SEM_NORMAS = "# PPC\n\n## 1 IDENTIFICAÇÃO\n\nCurso técnico.\n\n## 9 REFERÊNCIAS\n\nNenhuma.\n";
+  const EPT_2021 = "ifpr://norma/br/cne-cp/res/2021/1";
+  const EPT_2026 = "ifpr://norma/br/cne-cp/res/2026/2";
+  const DCNEM = "ifpr://norma/br/cne-ceb/res/2024/2";
+  const LDB = "ifpr://norma/br/lei/1996/9394";
+  /** As normas cobradas como ausentes pela ficha da vigência, e as exigidas nas referências. */
+  const cobradas = (forma: string, consultas = daBase) => {
+    const resultado = preConferir(SEM_NORMAS, base(forma, CNCT, consultas));
+    return {
+      vigencia: da(resultado, "referencias-vigencia-atualizada")
+        .apontamentos.filter((a) => a.trechos.length === 0)
+        .flatMap((a) => a.fontes),
+      referencias: da(resultado, "referencias-vigencia-observavel").fontes,
+    };
+  };
+
+  test("integrado: a DCN da EPT vigente e a DCNEM; nas referências, também a LDB", () => {
+    const { vigencia, referencias } = cobradas("integrado");
+    expect(vigencia).toEqual([EPT_2021, DCNEM]);
+    expect(referencias).toEqual(expect.arrayContaining([EPT_2021, DCNEM, LDB]));
+  });
+
+  test("subsequente: só a DCN da EPT", () => {
+    expect(cobradas("subsequente")).toEqual({ vigencia: [EPT_2021], referencias: [EPT_2021] });
+  });
+
+  test("forma vazia: a DCNEM fica indeterminada e não é cobrada", () => {
+    expect(cursoDaRevisao("")).toMatchObject({ nivel: "médio", forma_oferta: null, eja: false });
+    const dcnem = regencia(cursoDaRevisao("")).normas.find((n) => n.norma === "br/cne-ceb/res/2024/2");
+    expect(dcnem?.alcance).toMatchObject({ tipo: "indeterminado", campos_faltando: ["forma_oferta"] });
+    expect(cobradas("")).toEqual({ vigencia: [EPT_2021], referencias: [EPT_2021] });
+  });
+
+  test("proeja: integrado com EJA; a DCNEM rege, mas não é cobrada na EJA", () => {
+    expect(cursoDaRevisao("proeja")).toMatchObject({ forma_oferta: "integrado", eja: true });
+    const regem = regencia(cursoDaRevisao("proeja")).normas.map((n) => n.norma);
+    expect(regem).toEqual(expect.arrayContaining(["br/cne-ceb/res/2024/2", "ifpr/consup/res/2018/5"]));
+    expect(cobradas("proeja")).toEqual({ vigencia: [EPT_2021], referencias: [EPT_2021] });
+  });
+
+  test("publicada a 2/2026, a vigente da DCN da EPT passa a ser ela", () => {
+    expect(cobradas("integrado", comDcn2026Publicada).vigencia).toEqual([EPT_2026, DCNEM]);
+    expect(cobradas("subsequente", comDcn2026Publicada).vigencia).toEqual([EPT_2026]);
+  });
+
+  test("regra em rascunho (sem confirmado_em) não conta: sem regra conferida, a DCNEM não é cobrada", () => {
+    const rascunho = baseRevisao.regencia.map((n) =>
+      n.norma === "br/cne-ceb/res/2024/2"
+        ? { ...n, regras: n.regras.map(({ confirmado_em: _, ...regra }) => regra) }
+        : n,
+    );
+    const consultas = { vigencia, regencia: consultarRegencia(fonte, rascunho, "2026-11-24") };
+    expect(cobradas("integrado", consultas).vigencia).toEqual([EPT_2021]);
   });
 });
