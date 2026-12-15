@@ -13,7 +13,7 @@
  * `--json`, a `Resposta`. Elas rodam sobre o `tmp/kb.sqlite` do checkout, recompilado quando está
  * mais velho que as fontes (`KB_SQLITE` muda o caminho; `KB_RECOMPILAR=nunca|sempre`); o `arquivo`
  * do `pacote-revisao-ppc` se lê do diretório atual. A curadoria (`compilar`, `propor-relacoes`,
- * `avaliar-resolvedor`, `avaliar-busca`, `fatos-a-revisar`) fica em `@simplifica-if/kb/cli`.
+ * `avaliar-resolvedor`, `avaliar-busca`, `fatos-a-revisar`, `regencia`) fica em `@simplifica-if/kb/cli`.
  *
  * Erros: pelo ponto de entrada comum, longe do stdout. Entrada inválida, ID fora da base e falha do
  * banco saem como `kb: <mensagem>` no stderr, com código 1.
@@ -26,6 +26,7 @@ import {
   avaliarResolvedorCmd,
   fatosARevisarCmd,
   proporRelacoesCmd,
+  regenciaCmd,
 } from "@simplifica-if/kb/cli/curadoria";
 import * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
 import * as Layers from "@simplifica-if/kb/layers";
@@ -57,6 +58,7 @@ const kb = Command.make("kb").pipe(
     avaliarResolvedorCmd,
     avaliarBuscaCmd,
     fatosARevisarCmd,
+    regenciaCmd,
   ]),
 );
 

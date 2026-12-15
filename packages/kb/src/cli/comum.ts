@@ -1,6 +1,6 @@
 /**
  * Peças comuns aos comandos de curadoria da CLI `kb` (`compilar`, `propor-relacoes`,
- * `avaliar-resolvedor`, `avaliar-busca`): erros da casca, flags repetidas, saída e a layer do
+ * `avaliar-resolvedor`, `avaliar-busca`, `regencia`): erros da casca, flags repetidas, saída e a layer do
  * checkout.
  *
  * Cada comando recebe a layer dentro do próprio handler (`Effect.provide(camadaRepositorio)`), e
@@ -14,13 +14,25 @@ import * as Schema from "effect/Schema";
 import * as Flag from "effect/cli/Flag";
 import * as Layers from "../layers.ts";
 
-/** Falha num comando de curadoria que lê os arquivos direto (`avaliar-resolvedor`, `propor-relacoes`). */
+/** Falha num comando de curadoria que lê os arquivos direto (`avaliar-resolvedor`, `propor-relacoes`, `regencia`). */
 export class FalhaNaCuradoria extends Schema.TaggedError<FalhaNaCuradoria>()("FalhaNaCuradoria", {
-  comando: Schema.Literals(["avaliar-resolvedor", "propor-relacoes"]),
+  comando: Schema.Literals(["avaliar-resolvedor", "propor-relacoes", "regencia"]),
   cause: Schema.Defect(),
 }) {
   override get message(): string {
     return `${this.comando}: não foi possível ler as fontes da curadoria`;
+  }
+}
+
+/** Entrada recusada por um comando de curadoria: o curso fora do cadastro, a data fora do formato. */
+export class EntradaDaCuradoriaInvalida extends Schema.TaggedError<EntradaDaCuradoriaInvalida>()(
+  "EntradaDaCuradoriaInvalida",
+  { campo: Schema.Literals(["curso", "em"]), valor: Schema.String },
+) {
+  override get message(): string {
+    return this.campo === "curso"
+      ? `curso fora do cadastro: ${this.valor} (use campus/curso ou curso:campus/curso)`
+      : `data fora do formato AAAA-MM-DD: ${this.valor}`;
   }
 }
 

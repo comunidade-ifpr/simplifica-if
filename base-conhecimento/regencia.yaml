@@ -1,0 +1,111 @@
+# Regência: quais normas regem cada classe de cursos. PROVA EM ANDAMENTO (issue 1, "Primeiro passo").
+#
+# Contrato: esquemaRegencia em packages/kb/src/normas/regencia.ts (Effect Schema; chave desconhecida é
+# erro), conferido por node scripts/validar_base.ts. A consulta é só de curadoria:
+# `pnpm kb regencia <curso> [--em AAAA-MM-DD]` e `pnpm kb regencia [--nivel …] [--forma …]` (todos os cursos).
+# Este arquivo não entra no kb.sqlite, no MCP nem no app.
+#
+# Cada item é uma norma (ID do registro: norma da base ou stub; sem repetição) com as suas regras:
+#   alcance: campos do cadastro do curso (nivel, forma_oferta, modalidade), cada um uma lista de
+#     valores que existem no cadastro (institucional/ifpr/cursos). Campo omitido vale qualquer valor;
+#     {} é todo curso. Campo exigido e vazio no cadastro do curso: alcance indeterminado, nunca
+#     "não rege".
+#   condicao: o que o cadastro não diz e de que a norma depende. A consulta mostra "rege se…" e nunca
+#     a avalia.
+#   transicoes: IDs de transicoes.yaml da própria norma que valem para aquele alcance.
+#   evidencia: { em: ID (com dispositivo opcional) do texto da base que prova o alcance, trecho: texto
+#     literal contido nele }; conferida como a de relacoes.yaml. A norma sem texto na base (stub) tem a
+#     evidência em outra norma.
+#   confirmado_em: data da conferência humana da regra no texto. Sem ele, a regra é rascunho e a
+#     consulta a marca assim.
+#   nota: observação.
+#
+# Antecessora e sucessora não se escrevem aqui: saem de relacoes.yaml (revogação no todo) somada ao
+# alcance das duas normas.
+
+# --- Diretrizes Curriculares Nacionais da educação profissional e tecnológica ---
+
+- norma: br/cne-cp/res/2026/2
+  regras:
+    - alcance: { nivel: [médio] }
+      transicoes: [dcnept-2026-art70, dcnept-2026-art71, dcnept-2026-art71-parunico]
+      evidencia: { em: "br/cne-cp/res/2026/2#art7-ii-al-a", trecho: "cursos técnicos" }
+    - alcance: { nivel: [superior], forma_oferta: [graduação tecnológica] }
+      transicoes: [dcnept-2026-art70, dcnept-2026-art71, dcnept-2026-art71-parunico]
+      evidencia: { em: "br/cne-cp/res/2026/2#art7-iii-al-a", trecho: "cursos superiores de tecnologia" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      condicao: o curso for de especialização profissional tecnológica
+      evidencia: { em: "br/cne-cp/res/2026/2#art7-iii-al-c", trecho: "cursos de especialização profissional tecnológica – pós-graduação lato sensu" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [mestrado] }
+      condicao: o programa for de mestrado profissional
+      evidencia: { em: "br/cne-cp/res/2026/2#art7-iii-al-d", trecho: "programas de mestrado profissional" }
+    - alcance: { nivel: [formação inicial e continuada] }
+      condicao: o curso for de qualificação profissional, e não de livre oferta
+      evidencia: { em: "br/cne-cp/res/2026/2#art7-i", trecho: "a qualificação profissional" }
+      nota: O art. 66 exclui os cursos de livre oferta, e o cadastro não separa o FIC de qualificação profissional do curso livre.
+
+- norma: br/cne-cp/res/2021/1
+  regras:
+    - alcance: { nivel: [médio] }
+      transicoes: [dcnept-2021-art62]
+      evidencia: { em: "br/cne-cp/res/2021/1#art4-ii", trecho: "Educação Profissional Técnica de Nível Médio, incluindo saídas intermediárias de qualificação profissional técnica e cursos de especialização profissional técnica" }
+    - alcance: { nivel: [superior], forma_oferta: [graduação tecnológica] }
+      transicoes: [dcnept-2021-art62, dcnept-2021-art63]
+      evidencia: { em: "br/cne-cp/res/2021/1#art4-iii", trecho: "Educação Profissional Tecnológica, de graduação e de pós-graduação" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      condicao: o curso for de especialização profissional tecnológica
+      evidencia: { em: "br/cne-cp/res/2021/1#art4-iii", trecho: "cursos de especialização profissional tecnológica" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [mestrado] }
+      condicao: o programa for de mestrado profissional
+      evidencia: { em: "br/cne-cp/res/2021/1#art4-iii", trecho: "programas de Mestrado e Doutorado profissional" }
+    - alcance: { nivel: [formação inicial e continuada] }
+      condicao: o curso for de qualificação profissional, e não de livre oferta
+      evidencia: { em: "br/cne-cp/res/2021/1#art4-i", trecho: "qualificação profissional, inclusive a formação inicial e a formação continuada de trabalhadores" }
+
+- norma: br/cne-ceb/res/2012/6          # revogada (stub): o alcance dela também conta
+  regras:
+    - alcance: { nivel: [médio] }
+      evidencia:
+        em: "br/cne-cp/res/2021/1#art62"
+        trecho: "Aos estudantes matriculados em cursos de Educação Profissional Técnica de Nível Médio e em cursos de Educação Profissional Tecnológica de Graduação oferecidos anteriormente ao exercício em que a presente Resolução produzirá efeitos, fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012, e na Resolução CNE/CP nº 3, de 18 de dezembro de 2002"
+      nota: O "respectivamente" liga a Res. CNE/CEB nº 6/2012 aos cursos técnicos de nível médio.
+
+- norma: br/cne-cp/res/2002/3           # revogada (stub)
+  regras:
+    - alcance: { nivel: [superior], forma_oferta: [graduação tecnológica] }
+      evidencia:
+        em: "br/cne-cp/res/2021/1#art62"
+        trecho: "Aos estudantes matriculados em cursos de Educação Profissional Técnica de Nível Médio e em cursos de Educação Profissional Tecnológica de Graduação oferecidos anteriormente ao exercício em que a presente Resolução produzirá efeitos, fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012, e na Resolução CNE/CP nº 3, de 18 de dezembro de 2002"
+      nota: O "respectivamente" liga a Res. CNE/CP nº 3/2002 aos cursos de graduação tecnológica.
+
+# --- IFPR: organização didático-pedagógica e componentes ---
+
+- norma: ifpr/consup/res/2024/190
+  regras:
+    - alcance: { nivel: [médio] }
+      evidencia: { em: "ifpr/consup/res/2024/190#art4", trecho: "Os cursos técnicos de nível médio serão desenvolvidos nas formas de oferta integrada, concomitante ou subsequente ao Ensino Médio" }
+      nota: Alcança também os técnicos a distância. A ementa diz "na modalidade presencial", mas o art. 5º, § 2º admite o subsequente a distância (decisão do mantenedor em 15/12/2026).
+
+- norma: ifpr/consup/res/2011/54        # revogada (stub)
+  regras:
+    - alcance: { nivel: [médio, formação inicial e continuada] }
+      evidencia: { em: "ifpr/consup/res/2022/64", trecho: "que estabelece a organização didático-pedagógica da educação profissional técnica de nível médio e formação inicial e continuada de trabalhadores no IFPR" }
+      nota: Evidência no preâmbulo da Res. CONSUP/IFPR nº 64/2022.
+
+- norma: ifpr/consup/res/2017/50
+  regras:
+    - alcance: { nivel: [médio] }
+      evidencia: { em: "ifpr/consup/res/2017/50#art16-i", trecho: "da carga horária total no período letivo dos cursos técnicos de nível médio" }
+    - alcance: { nivel: [superior, pós-graduação, formação inicial e continuada] }
+      evidencia: { em: "ifpr/consup/res/2017/50#art16-ii", trecho: "dos cursos de graduação, de pós-graduação e de qualificação profissional" }
+
+- norma: ifpr/reitoria/in/2021/1
+  regras:
+    - alcance: { nivel: [superior] }
+      evidencia: { em: "ifpr/reitoria/in/2021/1#art7", trecho: "se aplica, obrigatoriamente, a todos os cursos de graduação do IFPR (licenciaturas, bacharelados e tecnologias)" }
+    - alcance: { nivel: [médio] }
+      condicao: o PPC incluir atividades de extensão no currículo obrigatório
+      evidencia: { em: "ifpr/reitoria/in/2021/1#art7-parunico", trecho: "Fica facultativo a inclusão de atividades de Extensão no currículo obrigatório dos Cursos Técnicos de Nível Médio e de Pós-graduação Lato sensu" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      condicao: o PPC incluir atividades de extensão no currículo obrigatório
+      evidencia: { em: "ifpr/reitoria/in/2021/1#art7-parunico", trecho: "Fica facultativo a inclusão de atividades de Extensão no currículo obrigatório dos Cursos Técnicos de Nível Médio e de Pós-graduação Lato sensu" }

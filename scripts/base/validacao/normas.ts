@@ -17,6 +17,7 @@ import { representar, textoDe } from "@simplifica-if/kb/json";
 import { analisarNorma, indiceDispositivos } from "@simplifica-if/kb/normas/estrutura";
 import { artigosInexistentes } from "@simplifica-if/kb/normas/pontos-chave";
 import { validarCorrespondencias } from "@simplifica-if/kb/normas/correspondencia";
+import { validarRegencia } from "@simplifica-if/kb/normas/regencia";
 import { carregarRelacoes, validarRelacoes } from "@simplifica-if/kb/normas/relacoes";
 import {
   caminhoConfigVigencia,
@@ -262,8 +263,8 @@ export function validarEstruturaNorma(ctx: Contexto, caminho: string): string[] 
 }
 
 /**
- * Relações, transições, correspondências e vigência: contrato e evidências de
- * `relacoes.yaml`, `transicoes.yaml` e `correspondencias/*.yaml` e status dos stubs atingidos por
+ * Relações, transições, regência, correspondências e vigência: contrato e evidências de
+ * `relacoes.yaml`, `transicoes.yaml`, `regencia.yaml` e `correspondencias/*.yaml` e status dos stubs atingidos por
  * relações igual ao calculado na `data_referencia`. Os campos gerados do front matter em dia são do
  * `validar_base.ts` (com os outros arquivos gerados).
  */
@@ -295,6 +296,19 @@ export function validarRelacoesEVigencia(ctx: Contexto): string[] {
   } catch (erro) {
     if (Schema.isSchemaError(erro)) erros.push(...linhasDoErro("transicoes.yaml", erro));
     else erros.push(`transicoes.yaml: ${(erro as Error).message.split("\n")[0]}`);
+  }
+
+  try {
+    erros.push(
+      ...validarRegencia(raiz, {
+        cursos: ctx.dadosInstitucionais().dados.cursos,
+        transicoes: carregarTransicoes(raiz),
+        registro,
+      }),
+    );
+  } catch (erro) {
+    // `transicoes.yaml` fora do contrato: o erro já foi relatado acima
+    if (!Schema.isSchemaError(erro)) throw erro;
   }
 
   if (!NodeFS.existsSync(caminhoConfigVigencia(raiz))) {

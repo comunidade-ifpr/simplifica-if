@@ -2,7 +2,8 @@
  * `Cursos`: cursos de `base-conhecimento/institucional/ifpr/` com CNCT e ofertas (`kb listar-cursos`, ferramenta
  * `listar_cursos`) e a adequação dos cursos técnicos em oferta ao art. 71 da Res. CNE/CP nº 2/2026
  * (`kb adequacao-art71`). A regra da adequação é `adequacaoArt71Em`, pura; a fonte dela (cursos e
- * citações dos PPCs) é carregada do banco antes.
+ * citações dos PPCs) é carregada do banco antes. E, para a curadoria da regência (`kb regencia`), o
+ * cadastro de cada curso com as citações do PPC vigente (`cadastroParaRegencia`).
  */
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -30,6 +31,7 @@ import {
   type ResultadoCurso,
 } from "./db/consultas-cursos.ts";
 import * as Sql from "./db/sql.ts";
+import type { CitacaoDoPpc, CursoParaRegencia } from "./normas/regencia-curso.ts";
 
 export type { CampusDaBase, FiltrosCursos, ProcessoSeletivo, ResultadoCurso } from "./db/consultas-cursos.ts";
 
@@ -53,6 +55,26 @@ const LinhaCitacao = Schema.Struct({
 });
 const linhasCitacoes = Sql.todas(LinhaCitacao);
 const linhasPpcs = Sql.todas(Schema.Struct({ path: Schema.String }));
+
+const linhasCadastro = Sql.todas(
+  Schema.Struct({
+    id: Schema.String,
+    nome: Schema.String,
+    nivel: Schema.NullOr(Schema.String),
+    forma_oferta: Schema.NullOr(Schema.String),
+    modalidade: Schema.NullOr(Schema.String),
+    ppc: Schema.NullOr(Schema.String),
+  }),
+);
+const linhasCitacoesRegencia = Sql.todas(
+  Schema.Struct({ ppc: Schema.String, norma: Schema.String, linha: Schema.Int, papel: Schema.String }),
+);
+
+/** Um curso do cadastro com as citações do PPC vigente (`null` sem PPC). */
+export interface CursoComCitacoes {
+  readonly curso: CursoParaRegencia;
+  readonly citacoes: ReadonlyArray<CitacaoDoPpc> | null;
+}
 
 const LinhaCnct = Schema.Struct({
   id: Schema.String,
@@ -90,6 +112,13 @@ export class Cursos extends Context.Service<
     readonly niveis: Effect.Effect<ReadonlyArray<string>, Sql.FalhaNaConsulta>;
     /** A página oficial de cada curso, pelo ID (`curso:campus/curso`). */
     readonly paginasOficiais: Effect.Effect<ReadonlyMap<string, string | null>, Sql.FalhaNaConsulta>;
+    /**
+     * Todos os cursos, em ordem de ID, com o cadastro (nível, forma de oferta, modalidade) e as citações
+     * do PPC vigente às `normas` dadas, na ordem do resolvedor.
+     */
+    readonly cadastroParaRegencia: (
+      normas: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyArray<CursoComCitacoes>, Sql.FalhaNaConsulta>;
     readonly adequacaoArt71: (opcoes?: {
       readonly incluirTecnologia?: boolean;
     }) => Effect.Effect<RelatorioAdequacao, Sql.FalhaNaConsulta>;
@@ -152,6 +181,28 @@ const make = Effect.gen(function* () {
     );
   }, prover);
 
+  const cadastroParaRegencia = Effect.fn("Cursos.cadastroParaRegencia")(function* (normas: ReadonlyArray<string>) {
+    const cursos = yield* linhasCadastro(
+      "SELECT id, nome, nivel, forma_oferta, modalidade, ppc_id AS ppc FROM cursos ORDER BY id",
+    );
+    const porPpc = new Map<string, CitacaoDoPpc[]>();
+    if (normas.length > 0) {
+      for (const c of yield* linhasCitacoesRegencia(
+        `SELECT ppc_id AS ppc, norma_id AS norma, linha, papel FROM citacoes
+          WHERE norma_id IN (${normas.map(() => "?").join(", ")}) ORDER BY ppc_id, ordem`,
+        normas,
+      )) {
+        const lista = porPpc.get(c.ppc) ?? [];
+        lista.push({ norma: c.norma, linha: c.linha, papel: c.papel });
+        porPpc.set(c.ppc, lista);
+      }
+    }
+    return cursos.map((curso): CursoComCitacoes => ({
+      curso,
+      citacoes: curso.ppc === null ? null : (porPpc.get(curso.ppc) ?? []),
+    }));
+  }, prover);
+
   const cnct = Effect.fn("Cursos.cnct")(function* (id: string) {
     const linha = yield* primeiroCnct(`SELECT ${COLUNAS_CNCT} FROM cnct WHERE id = ?`, [idCnct(id)]);
     return linha ?? null;
@@ -164,6 +215,7 @@ const make = Effect.gen(function* () {
 
   return Cursos.of({
     listar,
+    cadastroParaRegencia,
     adequacaoArt71,
     cnct,
     catalogoCnct,

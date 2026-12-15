@@ -40,9 +40,19 @@ const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
 /** Texto que satisfaz `predicado`, com a mensagem dada quando não satisfaz. */
 const textoQue = (predicado: (valor: string) => boolean, mensagem: string) =>
   Schema.String.check(Schema.makeFilter((valor: string) => predicado(valor), { message: mensagem }));
-const textoNaoVazio = Schema.String.check(Schema.isMinLength(1));
-const idAto = textoQue(ehIdNorma, "ID de ato fora do formato canônico");
+export const textoNaoVazio = Schema.String.check(Schema.isMinLength(1));
+export const idAto = textoQue(ehIdNorma, "ID de ato fora do formato canônico");
 const dispositivo = textoQue(ehIdDispositivo, "dispositivo fora do formato (#art28-xvi)");
+
+/** Trecho literal (`trecho`) contido no texto da base indicado (`em`: ID de ato, com dispositivo opcional). */
+export const esquemaEvidencia = Schema.Struct({
+  em: textoQue((valor) => {
+    const [ato, disp] = valor.split("#");
+    return ehIdNorma(ato!) && (disp === undefined || ehIdDispositivo(`#${disp}`));
+  }, "evidencia.em deve ser ID de ato com dispositivo opcional"),
+  trecho: textoNaoVazio,
+});
+export type Evidencia = typeof esquemaEvidencia.Type;
 
 export const esquemaRelacao = Schema.Struct({
   tipo: Schema.Literals(TIPOS_RELACAO),
@@ -54,13 +64,7 @@ export const esquemaRelacao = Schema.Struct({
   efeito_de: Schema.Union([Schema.Literal("vigencia-da-origem"), Schema.String.check(Schema.isPattern(RE_DATA))]).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("vigencia-da-origem")),
   ),
-  evidencia: Schema.Struct({
-    em: textoQue((valor) => {
-      const [ato, disp] = valor.split("#");
-      return ehIdNorma(ato!) && (disp === undefined || ehIdDispositivo(`#${disp}`));
-    }, "evidencia.em deve ser ID de ato com dispositivo opcional"),
-    trecho: textoNaoVazio,
-  }),
+  evidencia: esquemaEvidencia,
   confirmado_em: Schema.String.check(Schema.isPattern(RE_DATA)),
   proposta: Schema.Literals(["front-matter", "regex", "manual"]),
   nota: Schema.optionalKey(Schema.String),
@@ -159,6 +163,23 @@ function textoDaEvidencia(em: string, raiz: string, indice: Map<string, Disposit
 }
 
 /**
+ * A evidência no texto da base (`textoDaEvidencia`), com as palavras normalizadas: `null` quando o
+ * trecho está lá, senão o problema. A conferência de `relacoes.yaml` e de `regencia.yaml`.
+ */
+export function problemaDaEvidencia(
+  evidencia: Evidencia,
+  raiz: string,
+  indice: Map<string, Dispositivo> = indiceDispositivos(raiz),
+): string | null {
+  const texto = textoDaEvidencia(evidencia.em, raiz, indice);
+  if (texto === null) return `evidencia.em ${evidencia.em} não está no texto da base`;
+  if (!palavrasNormalizadas(texto).includes(palavrasNormalizadas(evidencia.trecho))) {
+    return `trecho da evidência não está em ${evidencia.em}`;
+  }
+  return null;
+}
+
+/**
  * Validação semântica de `relacoes.yaml` (ou de `texto`, no lugar do arquivo): IDs no registro,
  * operador e alvo no texto, evidência literal no texto indicado, unicidade e descartes. Devolve
  * mensagens de erro.
@@ -204,11 +225,8 @@ export function validarRelacoes(raiz: string, registro: Registro = carregarRegis
         erros.push(`${rotulo}: alvo_dispositivo ${relacao.alvo_dispositivo} não existe no texto do alvo`);
       }
     }
-    const texto = textoDaEvidencia(relacao.evidencia.em, raiz, indice);
-    if (texto === null) erros.push(`${rotulo}: evidencia.em ${relacao.evidencia.em} não está no texto da base`);
-    else if (!palavrasNormalizadas(texto).includes(palavrasNormalizadas(relacao.evidencia.trecho))) {
-      erros.push(`${rotulo}: trecho da evidência não está em ${relacao.evidencia.em}`);
-    }
+    const evidencia = problemaDaEvidencia(relacao.evidencia, raiz, indice);
+    if (evidencia !== null) erros.push(`${rotulo}: ${evidencia}`);
     const chave = `${relacao.tipo}|${relacao.origem}|${relacao.operador ?? ""}|${relacao.alvo}|${relacao.alvo_dispositivo ?? relacao.alcance ?? ""}`;
     if (vistas.has(chave)) erros.push(`${rotulo}: relação repetida`);
     vistas.add(chave);

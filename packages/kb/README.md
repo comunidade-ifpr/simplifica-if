@@ -62,6 +62,7 @@ Erros tipados: `Sql.FalhaNaConsulta` (`db/sql.ts`: o banco não corresponde ao e
 | `normas/pontos-chave.ts` | os artigos que um item de `pontos_chave` cita no parêntese final, para o `validar_base` conferir que a norma os tem |
 | `normas/alteracoes-anotadas.ts` | as alterações que o texto consolidado anota ("Redação dada pela Lei nº ..."), agrupadas pelo ato que as fez, com os dispositivos atingidos; derivadas das notas dos dispositivos na leitura (`Normas.alteracoesAnotadas`), sem relação em `relacoes.yaml` nem efeito na vigência |
 | `normas/relacoes.ts` | `base-conhecimento/relacoes.yaml` (Effect Schema), validação por evidência literal, campos de relação do front matter e propostas por regex |
+| `normas/regencia.ts`, `normas/regencia-curso.ts` | prova em andamento (issue 1): `base-conhecimento/regencia.yaml` (Effect Schema, validação pela mesma evidência literal) e o cálculo puro das normas que regem um curso numa data (`normasQueRegemEm`), só para a curadoria (`kb regencia`); fora do banco, do MCP e do app |
 | `normas/vigencia.ts` | datas das normas, a `FonteVigencia` (registro, datas, relações, transições e o piso do texto consolidado, `TextoConsolidado`: norma com nota de redação ou dispositivo revogado é `alterada` ou `parcialmente revogada` da `data_referencia` em diante, mesmo sem relação registrada; `carregarFonteVigencia(raiz)` a lê dos arquivos), status numa data (`statusEm`) e em intervalos datados (`intervalosVigencia`), `data_referencia` de `config/vigencia.yaml`, regras de transição (`transicoes.yaml`, com `datasTransicao` e `situacaoNaData`) e linhas normativas dos marcos (`derivarLinha`) |
 | `normas/gerado.ts` | campos gerados do front matter (relações e status) e reescrita do front matter, usados por `scripts/gerar_base.ts` |
 | `normas/correspondencia.ts` | tabelas de correspondência entre normas sucessoras (`correspondencias/*.yaml`), com herança pelo ancestral (`correspondenciaEm` sobre a `FonteCorrespondencia` que `db/consultas-normas.ts` carrega do banco: os dispositivos das duas normas, em ordem, com tipo, rótulo e pai) e o alinhamento do modo Comparar do app (`alinhamentoEm`: uma linha por dispositivo da origem, o artigo sem detalhe só pelo caput, 1→N empilhado, N→1 com as outras origens, os artigos novos do destino no fim; `Normas.alinhamento`) |
@@ -89,7 +90,7 @@ Erros tipados: `Sql.FalhaNaConsulta` (`db/sql.ts`: o banco não corresponde ao e
 | `db/sql.ts`, `db/nodeSqliteClient.ts`, `db/conexao.ts` | consultas pelo `SqlClient` com as linhas decodificadas por Effect Schema (`Sql.todas`, `Sql.primeira`) e o ambiente que cada serviço captura na construção e dá aos métodos (`Sql.ambienteDoServico`); o cliente do `node:sqlite` copiado do T3 (MIT); um `SqlClient` sobre um `DatabaseSync` já aberto |
 | `db/consultas-normas.ts`, `db/consultas-secoes.ts`, `db/consultas-fatos.ts`, `db/consultas-cursos.ts`, `db/citacoes.ts`, `db/pacote-revisao-ppc.ts`, `db/criterios-revisao-ppc.ts` | as consultas de cada serviço (`Normas`; `Ppcs`, seções, fatos e citações; `Cursos`; `PacoteRevisaoPpc`), Effects sobre o `SqlClient` do ambiente, privadas ao serviço dono: quem está fora do `kb` chama o serviço e importa dele os tipos; `db/chaves.ts` completa os prefixos `ppc:` e `cnct:` |
 | `ppcs/indice.ts` | o decodificador único de `ppcs/index.json`, da compilação e das citações dos arquivos |
-| `cli/*.ts` | os comandos de curadoria da CLI `kb`, em `effect/cli`: `compilar` (`cli/compilar.ts`), `relacoes --propor`, `avaliar-resolvedor`, `avaliar-busca` e `fatos-a-revisar` (`cli/curadoria.ts`), sobre `layerRepositorio`; o ponto de entrada e as consultas estão em `packages/mcp/src/kb.ts`, e `cli/compilar-principal.ts` roda só o `compilar`, sem o `packages/mcp` (é o que a fábrica roda na árvore do commit) |
+| `cli/*.ts` | os comandos de curadoria da CLI `kb`, em `effect/cli`: `compilar` (`cli/compilar.ts`), `relacoes --propor`, `avaliar-resolvedor`, `avaliar-busca`, `fatos-a-revisar` e `regencia` (`cli/curadoria.ts`), sobre `layerRepositorio`; o ponto de entrada e as consultas estão em `packages/mcp/src/kb.ts`, e `cli/compilar-principal.ts` roda só o `compilar`, sem o `packages/mcp` (é o que a fábrica roda na árvore do commit) |
 | `normas/citacoes-normas.ts` | citações resolvidas no texto das normas da base (dispositivos e preâmbulo), para o `impacto` e a tabela `normas_citacoes` |
 
 ## CLI
@@ -104,11 +105,15 @@ pnpm kb relacoes --propor [--json]                 # propostas do regex ainda n�
 pnpm kb avaliar-resolvedor [--json]                # precisão e recall do resolvedor (avaliacao/resolvedor/)
 pnpm kb avaliar-busca [--json]                     # recall@10 da busca de seções (avaliacao/busca-secoes/)
 pnpm kb fatos-a-revisar [--limite N] [--json]      # fila de revisão humana dos fatos de PPC (fatos-ppc.yaml)
+pnpm kb regencia <campus/curso> [--em AAAA-MM-DD] [--json]   # normas que regem o curso (regencia.yaml, prova em andamento)
+pnpm kb regencia [--nivel médio] [--forma integrado]       # sem curso: uma linha por curso, para a conferência
 ```
 
 `relacoes --propor` roda o regex sobre o parser das normas; `avaliar-busca` mede os três modos da busca (`simples`, `radicais`, `completo`), que a ferramenta `buscar_secoes` não expõe (ela usa o completo). O `impacto` percorre as fichas, os marcos e a taxonomia da revisão de PPC gravados no banco; os textos das skills (as do app, em `catalogo/skills`, e as de `.agents/skills`) não entram.
 
-As saídas não dependem do relógio e têm ordem estável. As regras do resolvedor e suas confianças estão no comentário de `normas/resolver.ts`; uma citação que não identifica o ato volta com `id: null` e a regra que explica por quê.
+`regencia` lê as regras direto de `base-conhecimento/regencia.yaml` e os cursos, as citações e a vigência do `kb.sqlite`, e marca `[rascunho]` toda regra sem `confirmado_em`.
+
+As saídas têm ordem estável e não dependem do relógio, salvo a data padrão de `regencia` (hoje; `--em` a fixa). As regras do resolvedor e suas confianças estão no comentário de `normas/resolver.ts`; uma citação que não identifica o ato volta com `id: null` e a regra que explica por quê.
 
 ## API para o banco compilado
 
