@@ -202,6 +202,9 @@ const RE_NUCLEO = new RegExp(
   "g",
 );
 
+/** "resolucao_pdi.pdf. Acesso em: 5 maio 2018": o número é o dia do acesso, não o do ato. */
+const RE_DATA_DE_ACESSO = /\bacess(?:o|ado)\s+(?:em|no\s+dia)\s*:?\s*$/;
+
 interface Nucleo {
   inicio: number;
   fim: number;
@@ -776,6 +779,7 @@ function achadosEstruturais(t: string, registro: Registro): Achado[] {
     if (!nucleo) continue;
     const inicioJanela = Math.max(limite, nucleo.inicio - JANELA_ANTES);
     const janela = t.slice(inicioJanela, nucleo.inicio);
+    if (RE_DATA_DE_ACESSO.test(janela)) continue;
 
     // Tipo mais próximo do número, sem dígito nem ";" no meio.
     let tipo: string | null = null;

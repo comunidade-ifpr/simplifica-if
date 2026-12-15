@@ -175,6 +175,14 @@ describe("extrairCitacoes", () => {
     // A IN de 19/08/2021 é outro ato (Reitoria/PROENS), e não a da Reitoria de 26/07/2021.
     expect(ids.at(-1)).toEqual(["ifpr/proens/in/2021/1", "data-registro"]);
   });
+
+  test("data de acesso não é número de ato", () => {
+    const texto =
+      "Resolução nº 50, de 14 de julho de 2017. Disponível em: http://x.br/resolucao_pdi.pdf. Acesso em: 5 maio 2018.";
+    expect(extrairCitacoes(texto, registroCheckout).map((c) => c.trecho)).toEqual([
+      "Resolução nº 50, de 14 de julho de 2017",
+    ]);
+  });
 });
 
 describe("revisão do motor normativo", () => {
