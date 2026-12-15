@@ -22,6 +22,7 @@ import * as BuscarSecoes from "../ferramentas/buscar-secoes.ts";
 import * as CitacoesDaNorma from "../ferramentas/citacoes-da-norma.ts";
 import * as FatosPpcFerramenta from "../ferramentas/fatos-ppc.ts";
 import type * as FichaCurso from "../ferramentas/ficha-curso.ts";
+import type * as RegenciaCurso from "@simplifica-if/kb/normas/regencia-curso";
 import * as ImpactoDaNorma from "../ferramentas/impacto-da-norma.ts";
 import * as LerSecao from "../ferramentas/ler-secao.ts";
 import * as ListarCursos from "../ferramentas/listar-cursos.ts";
@@ -71,6 +72,39 @@ const idDaSecao = Effect.fn("Leitura.idDaSecao")(function* (valor: string) {
   }
   return id;
 });
+
+/** Uma norma que rege o curso (`Cursos.regencia`) no formato de `ficha_curso`. */
+function paraNormaQueRege(n: RegenciaCurso.NormaQueRege): FichaCurso.NormaQueRege {
+  return {
+    id: n.norma,
+    titulo: n.titulo,
+    esfera: n.esfera,
+    situacao: n.situacao,
+    status_vigencia: n.status,
+    aguardando_publicacao: n.aguardando_publicacao,
+    condicoes: n.alcance.tipo === "rege-se" ? n.alcance.condicoes : [],
+    alcance_indeterminado: n.alcance.tipo === "indeterminado" ? n.alcance.campos_faltando : [],
+    ppc: n.citacao.eixo,
+    antecessoras_citadas: n.antecessoras
+      .filter((a) => a.citacao !== null)
+      .map((a) => ({ id: a.norma, titulo: a.titulo, status_vigencia: a.status, link: linkNorma(a.norma) })),
+    transicoes: n.transicoes.map((t) => ({
+      id: t.id,
+      regra: t.regra,
+      situacao_na_data: t.situacao,
+      link: linkNorma(t.norma, t.dispositivo.slice(1)),
+    })),
+    regras: n.alcance.regras.map((r) => {
+      const [ato = n.norma, dispositivo] = r.evidencia.em.split("#");
+      return {
+        condicao: r.condicao,
+        evidencia: { em: r.evidencia.em, trecho: r.evidencia.trecho, link: linkNorma(ato, dispositivo) },
+        nota: r.nota,
+      };
+    }),
+    link: linkNorma(n.norma),
+  };
+}
 
 /** Um curso do kb no formato de `listar_cursos` (também a lista de cursos dos recursos `ifpr://`). */
 export function paraCurso(c: ResultadoCurso): ListarCursos.Curso {
@@ -410,9 +444,20 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
     const citadas = ppcId ? ((yield* ppcs.normasCitadas(ppcId)) ?? []) : [];
     const fatos = ppcId ? ((yield* ppcs.fatos({ ppc: ppcId }))[0] ?? null) : null;
     const adequacao = (yield* adequacaoArt71({ curso: chave, incluir_tecnologia: false, limite: 50 })).dados.cursos[0];
+    const regencia = yield* cursos.regencia(id);
+    const regentes = regencia?.normas ?? [];
+    // Da norma citada que tem regra na regência, só as transições que a regência dá para este curso
+    // (as das regras que o alcançam, da norma vigente e das revogadas); da que não tem, todas.
+    const comRegra = new Set(fontes.regencia.map((n) => n.norma));
+    const doCurso = new Set(
+      regentes
+        .flatMap((n) => [n.alcance, ...n.antecessoras.map((a) => a.alcance)])
+        .flatMap((a) => a.regras.flatMap((r) => r.transicoes)),
+    );
     const transicoes = new Map<string, TransicaoResumo>();
     for (const n of citadas) {
       for (const t of (yield* normas.vigencia(n.id)).transicoes) {
+        if (comRegra.has(n.id) && !doCurso.has(t.id)) continue;
         if (!transicoes.has(t.id)) transicoes.set(t.id, transicaoResumo(t));
       }
     }
@@ -490,6 +535,10 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
           })),
         ),
         fatos: fatos ? paraFatosPpc(fatos) : null,
+        normas_que_regem: {
+          em: regencia?.data ?? (yield* fontes.diaDaVigencia),
+          normas: regentes.map(paraNormaQueRege),
+        },
         normas_citadas: normasCitadas,
         adequacao_art71: adequacao ? { indicador: adequacao.indicador } : null,
         transicoes_aplicaveis: [...transicoes.values()],

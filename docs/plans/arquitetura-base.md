@@ -50,6 +50,8 @@ O que ficou de medição: os conjuntos de `avaliacao/` para o resolvedor e a bus
 
 No `kb`, as consultas usam o `SqlClient` do `effect/sql` sobre `node:sqlite` (`packages/kb/src/db/nodeSqliteClient.ts`); a compilação do banco escreve com o `DatabaseSync` direto.
 
+**Normas que regem cada curso** (dezembro de 2026, issue 1): a regra é dado curado, por classe de curso (nível, tipo, modalidade), em `base-conhecimento/regencia.yaml`, com a evidência literal e a data de conferência humana (`confirmado_em`); não é inferida das citações do PPC. Só a regra conferida entra no `kb.sqlite` (tabela `regencia`); o rascunho fica no arquivo e aparece só em `pnpm kb regencia`. A ficha do curso (`ficha_curso`, leitor do app) mostra as normas que regem o curso na data, separadas das que o PPC cita, e as `transicoes_aplicaveis` deixam de fora a transição que a regra não leva ao curso. Reger não quer dizer que o PPC tenha de citar: o que o PPC precisa citar continua nas fichas da revisão de PPC.
+
 ## Em aberto
 
 Pendências humanas, todas marcadas como rascunho nos arquivos:

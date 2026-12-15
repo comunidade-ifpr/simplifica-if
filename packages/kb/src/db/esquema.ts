@@ -15,7 +15,7 @@
  *   `rowid` do FTS é o da tabela de origem.
  */
 
-export const VERSAO_ESQUEMA = 15;
+export const VERSAO_ESQUEMA = 16;
 
 const TOKENIZADOR = `tokenize="unicode61 remove_diacritics 2"`;
 
@@ -535,6 +535,25 @@ CREATE TABLE transicoes (
   path TEXT NOT NULL
 );
 CREATE INDEX transicoes_norma ON transicoes(norma_id);
+
+-- Regência (regencia.yaml): as regras conferidas (com confirmado_em), uma por linha; a regra sem
+-- conferência é rascunho e fica fora. ordem: posição da norma no arquivo; indice: da regra na norma.
+-- alcance_json: o objeto do arquivo; transicoes_json: a lista, ou null quando a regra não a tem.
+CREATE TABLE regencia (
+  norma_id TEXT NOT NULL,
+  indice INTEGER NOT NULL,
+  ordem INTEGER NOT NULL,
+  alcance_json TEXT NOT NULL,
+  condicao TEXT,
+  transicoes_json TEXT,
+  evidencia_em TEXT NOT NULL,
+  evidencia_trecho TEXT NOT NULL,
+  confirmado_em TEXT NOT NULL,
+  nota TEXT,
+  path TEXT NOT NULL,
+  linha INTEGER NOT NULL,
+  PRIMARY KEY (norma_id, indice)
+) WITHOUT ROWID;
 
 -- Citações resolvidas no texto das normas da base (dispositivos e preâmbulo), uma por citação com
 -- ID, para o impacto sem reprocessar os Markdown (normas/citacoes-normas.ts). Ordem: normas por

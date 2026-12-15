@@ -1,9 +1,11 @@
 /**
  * Ferramenta 12, `ficha_curso`: tudo sobre um curso, composto das consultas do kb que as outras
  * ferramentas usam. Dados do curso, CNCT e ofertas vêm de `Cursos.listar` (`listar_cursos`); os fatos,
- * de `Ppcs.fatos` (`fatos_ppc`); as normas citadas, de `Ppcs.normasCitadas`, cujas contagens
+ * de `Ppcs.fatos` (`fatos_ppc`); as normas que regem o curso, de `Cursos.regencia` (as regras
+ * conferidas de `regencia.yaml`); as normas citadas, de `Ppcs.normasCitadas`, cujas contagens
  * são as de `citacoes_da_norma` para o PPC; a adequação, da própria `adequacao_art71`; as transições,
- * das normas citadas. É também o conteúdo do link `ifpr://curso/…` no app.
+ * das normas citadas, menos as que a regência diz não alcançarem o curso. É também o conteúdo do link
+ * `ifpr://curso/…` no app.
  */
 import * as Schema from "effect/Schema";
 import type { Indicador } from "@simplifica-if/kb/adequacao/art71";
@@ -38,6 +40,88 @@ export const SuapFichaCurso = Schema.NullOr(
 );
 
 export const TETO_FICHA_CURSO = 12000;
+
+/** O que o PPC cita de uma norma que rege o curso (`cita-so-antecessora`: só a norma que ela revogou). */
+export const CitacaoDaRegente = Schema.Literals(["cita", "cita-so-antecessora", "cita-as-duas", "nao-cita", "sem-ppc"]);
+export type CitacaoDaRegente = typeof CitacaoDaRegente.Type;
+
+/** Uma norma que rege o curso (`regencia.yaml`, só as regras conferidas), na data da consulta. */
+export const NormaQueRege = Schema.Struct({
+  id: Schema.String,
+  titulo: Schema.String,
+  /** `federal` (ID `br/…`) ou `ifpr`; `outra` fora delas. A lista vem da federal ao IFPR. */
+  esfera: Schema.Literals(["federal", "ifpr", "outra"]),
+  /**
+   * Na data: `vigente`; `futura` (ainda não em vigor, como a que aguarda publicação); ou
+   * `revogada-sem-sucessora` (revogada, e nenhuma norma que a revogou se aplica a este curso).
+   */
+  situacao: Schema.Literals(["vigente", "futura", "revogada-sem-sucessora"]),
+  /** O status de vigência na data (`vigente`, `alterada`, `ainda-nao-vigente`, `revogada`…). */
+  status_vigencia: Schema.String,
+  aguardando_publicacao: Schema.Boolean,
+  /**
+   * Do que depende a norma valer para o curso, quando o cadastro não o diz ("o PPC incluir atividades de
+   * extensão…"): mostrado, nunca avaliado. Vazio quando vale sem condição.
+   */
+  condicoes: Schema.Array(Schema.String),
+  /** Os campos do cadastro (nível, forma de oferta, modalidade) que a regra exige e o curso não tem. */
+  alcance_indeterminado: Schema.Array(Schema.String),
+  /** O que o PPC vigente cita: esta norma, só a que ela revogou, as duas, nenhuma, ou o curso não tem PPC. */
+  ppc: CitacaoDaRegente,
+  /** As normas revogadas por esta, que valiam para o curso e que o PPC cita. */
+  antecessoras_citadas: Schema.Array(
+    Schema.Struct({ id: Schema.String, titulo: Schema.String, status_vigencia: Schema.String, link: EsquemaLink }),
+  ),
+  /** As regras de transição que a regência dá para este tipo de curso, com a situação na data. */
+  transicoes: Schema.Array(TransicaoResumo),
+  /**
+   * Por que a norma vale para o curso: o dispositivo e o trecho da evidência e a nota da curadoria (que
+   * pode registrar uma decisão do mantenedor, e não o texto da norma).
+   */
+  regras: Schema.Array(
+    Schema.Struct({
+      condicao: Schema.NullOr(Schema.String),
+      evidencia: Schema.Struct({ em: Schema.String, trecho: Schema.String, link: EsquemaLink }),
+      nota: Schema.NullOr(Schema.String),
+    }),
+  ),
+  link: EsquemaLink,
+});
+export type NormaQueRege = typeof NormaQueRege.Type;
+
+const ROTULOS_SITUACAO: Readonly<Record<NormaQueRege["situacao"], string>> = {
+  vigente: "vigente",
+  futura: "ainda não está em vigor",
+  "revogada-sem-sucessora": "revogada, sem norma que a substitua para este curso",
+};
+
+/** Uma norma que rege o curso numa linha de Markdown, para a IA. */
+export function linhaNormaQueRege(n: NormaQueRege): string {
+  const situacao =
+    n.situacao === "futura" && n.aguardando_publicacao
+      ? "ainda não está em vigor (aguardando publicação)"
+      : ROTULOS_SITUACAO[n.situacao];
+  const partes = [`- ${comLink(n.titulo, n.link)} (${n.esfera}): ${situacao}`];
+  if (n.condicoes.length > 0) partes.push(`vale se ${n.condicoes.join("; ou ")}`);
+  if (n.alcance_indeterminado.length > 0) {
+    partes.push(`pode valer: o cadastro do curso não tem ${n.alcance_indeterminado.join(", ")}`);
+  }
+  const anteriores = n.antecessoras_citadas.map((a) => comLink(a.titulo, a.link)).join(", ");
+  partes.push(
+    {
+      cita: "o PPC cita",
+      "cita-so-antecessora": `o PPC cita só a anterior, ${anteriores}`,
+      "cita-as-duas": `o PPC cita esta e a anterior, ${anteriores}`,
+      "nao-cita": "o PPC não cita",
+      "sem-ppc": "sem PPC na base",
+    }[n.ppc],
+  );
+  if (n.transicoes.length > 0)
+    partes.push(`transições: ${n.transicoes.map((t) => `${t.id} (${t.situacao_na_data})`).join(", ")}`);
+  const evidencias = n.regras.map((r) => `\`${r.evidencia.em}\`${r.nota ? ` (nota: ${r.nota})` : ""}`);
+  partes.push(`evidência: ${evidencias.join("; ")}`);
+  return `${partes.join("; ")}.`;
+}
 
 /**
  * Os rótulos dos indicadores de adequação ao art. 71, os mesmos do `ROTULOS_INDICADOR` do kb (o teste
@@ -117,6 +201,13 @@ export const Dados = Schema.Struct({
     }),
   ),
   fatos: Schema.NullOr(FatosPpc),
+  /**
+   * As normas que regem o curso (diretrizes nacionais, organização didático-pedagógica do IFPR e os
+   * regulamentos de componente), pelas regras conferidas de `regencia.yaml`, na data `em` (o dia da
+   * consulta). Reger não quer dizer que o PPC tenha de citar: `ppc: nao-cita` não é desconformidade.
+   */
+  normas_que_regem: Schema.Struct({ em: Schema.String, normas: Schema.Array(NormaQueRege) }),
+  /** Todas as normas que o PPC vigente cita, com as que regem o curso. */
   normas_citadas: Schema.Array(
     Schema.Struct({
       id: Schema.String,
@@ -128,7 +219,10 @@ export const Dados = Schema.Struct({
   ),
   /** `null` quando o curso não é alcançado pelo art. 71 (não é técnico em oferta). */
   adequacao_art71: Schema.NullOr(Schema.Struct({ indicador: Schema.String })),
-  /** Regras de transição das normas que o PPC cita (ou que preservam efeitos delas). */
+  /**
+   * Regras de transição das normas que o PPC cita (ou que preservam efeitos delas). Da norma que tem
+   * regra em `regencia.yaml`, só as que a regência dá para este tipo de curso.
+   */
   transicoes_aplicaveis: Schema.Array(TransicaoResumo),
 });
 
@@ -136,7 +230,7 @@ export const fichaCurso = definirFerramenta({
   nome: "ficha_curso",
   titulo: "Ficha do curso",
   descricao:
-    "Tudo sobre um curso do IFPR: dados institucionais, PPC vigente, CNCT, ofertas, fatos do PPC cruzados com o SUAP (divergências), normas que o PPC cita e prazos de adequação. Use quando a pergunta for sobre um curso específico.",
+    "Tudo sobre um curso do IFPR: dados institucionais, PPC vigente, CNCT, ofertas, fatos do PPC cruzados com o SUAP (divergências), as normas que regem o curso (diretrizes nacionais e normas do IFPR para aquele tipo de curso, com o que o PPC cita delas), as outras normas que o PPC cita e prazos de adequação. Reger não quer dizer que o PPC tenha de citar a norma. Use quando a pergunta for sobre um curso específico.",
   entrada: Entrada,
   dados: Dados,
   texto({ dados: d }) {
@@ -159,6 +253,7 @@ export const fichaCurso = definirFerramenta({
           ].join("\n")
         : "Ofertas: nenhuma registrada.",
     );
+    partes.push(textoNormasQueRegem(d.normas_que_regem));
     if (d.adequacao_art71) {
       partes.push(
         `Adequação ao ${comLink("art. 71 da Res. CNE/CP nº 2/2026", linkNorma("br/cne-cp/res/2026/2", "art71"))} (prazo de adequação): **${ROTULOS_INDICADOR[d.adequacao_art71.indicador as Indicador] ?? d.adequacao_art71.indicador}**.`,
@@ -180,20 +275,25 @@ export const fichaCurso = definirFerramenta({
         );
       }
       if (d.fatos) partes.push(textoFatosPpc(d.fatos, { cabecalho: false }));
+      const jaDitas = idsDasRegentes(d.normas_que_regem.normas);
+      const outras = d.normas_citadas.filter((n) => !jaDitas.has(n.id));
+      const rotulo = jaDitas.size > 0 ? "Outras normas que o PPC cita" : "Normas que o PPC cita";
       partes.push(
-        d.normas_citadas.length
+        outras.length
           ? [
-              "Normas que o PPC cita (ocorrências; detalhes em `citacoes_da_norma` com `ppc`):",
+              `${rotulo} (ocorrências; detalhes em \`citacoes_da_norma\` com \`ppc\`; a lista inteira, com as que regem o curso, em \`normas_citadas\` no JSON):`,
               ...linhasNoOrcamento(
-                d.normas_citadas.map(
+                outras.map(
                   (n) =>
                     `- ${comLink(n.titulo, n.link)}${n.titulo === n.id ? "" : ` \`${n.id}\``} (${n.status_vigencia ?? "sem status"}): ${n.ocorrencias}`,
                 ),
-                2500,
+                2000,
                 "normas (lista completa no JSON)",
               ),
             ].join("\n")
-          : "Normas que o PPC cita: nenhuma citação identificada.",
+          : d.normas_citadas.length
+            ? `${rotulo}: nenhuma além das que regem o curso.`
+            : "Normas que o PPC cita: nenhuma citação identificada.",
       );
       partes.push(
         [
@@ -211,3 +311,16 @@ export const fichaCurso = definirFerramenta({
     return partes.join("\n\n");
   },
 });
+
+/** As normas da seção "que regem" (as regentes e as anteriores que o PPC cita), para a lista das outras citadas. */
+export function idsDasRegentes(normas: ReadonlyArray<NormaQueRege>): ReadonlySet<string> {
+  return new Set(normas.flatMap((n) => [n.id, ...n.antecessoras_citadas.map((a) => a.id)]));
+}
+
+function textoNormasQueRegem(r: (typeof Dados.Type)["normas_que_regem"]): string {
+  if (r.normas.length === 0) return "Normas que regem o curso: nenhuma registrada na base para este tipo de curso.";
+  return [
+    `Normas que regem o curso em ${r.em}, por tipo de curso (reger não obriga o PPC a citar, e "não cita" não é desconformidade; o que o PPC precisa citar está nos critérios da revisão de PPC):`,
+    ...linhasNoOrcamento(r.normas.map(linhaNormaQueRege), 2000, "normas (lista completa no JSON)"),
+  ].join("\n");
+}

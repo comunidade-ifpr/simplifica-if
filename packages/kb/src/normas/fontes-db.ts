@@ -8,6 +8,8 @@
  *   cada ato da base e dos stubs;
  * - `transicoes`: `carregarTransicoes` com `datasTransicao` (a situação numa data sai de
  *   `situacaoNaData`, na consulta);
+ * - `regencia`: as regras conferidas de `carregarRegenciaComLinhas` (`regenciaConfirmada`), com a
+ *   posição no arquivo;
  * - `tabelasCorrespondencia` e `correspondencias`: `carregarCorrespondencias`, um item por linha.
  *
  * Ordem estável: arquivos por caminho, itens na ordem do arquivo, atos por ID (code point).
@@ -15,6 +17,7 @@
 import type {
   LinhaCorrespondencia,
   LinhaDispositivo,
+  LinhaRegencia,
   LinhaRelacao,
   LinhaTabelaCorrespondencia,
   LinhaTransicao,
@@ -24,6 +27,7 @@ import { CAMINHOS } from "../caminhos.ts";
 import { compararTexto } from "../texto.ts";
 import { carregarCorrespondencias } from "./correspondencia.ts";
 import { carregarEstruturas } from "./estrutura.ts";
+import { carregarRegenciaComLinhas } from "./regencia.ts";
 import { carregarRegistro } from "./registro.ts";
 import { carregarRelacoes } from "./relacoes.ts";
 import {
@@ -128,6 +132,30 @@ export function* linhasTransicoes(raiz: string): Generator<LinhaTransicao> {
       evidencia: t.evidencia,
       path: caminho,
     };
+  }
+}
+
+/** As regras conferidas de `regencia.yaml`; a sem `confirmado_em` é rascunho e não entra. */
+export function* linhasRegencia(raiz: string): Generator<LinhaRegencia> {
+  const { normas, linhas } = carregarRegenciaComLinhas(raiz);
+  for (const [ordem, norma] of normas.entries()) {
+    for (const [indice, regra] of norma.regras.entries()) {
+      if (regra.confirmado_em === undefined) continue;
+      yield {
+        norma_id: norma.norma,
+        indice,
+        ordem,
+        alcance: regra.alcance,
+        condicao: regra.condicao ?? null,
+        transicoes: regra.transicoes ?? null,
+        evidencia_em: regra.evidencia.em,
+        evidencia_trecho: regra.evidencia.trecho,
+        confirmado_em: regra.confirmado_em,
+        nota: regra.nota ?? null,
+        path: CAMINHOS.regencia,
+        linha: linhas[ordem]?.[indice] ?? 1,
+      };
+    }
   }
 }
 

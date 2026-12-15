@@ -2,8 +2,10 @@
  * `Cursos`: cursos de `base-conhecimento/institucional/ifpr/` com CNCT e ofertas (`kb listar-cursos`, ferramenta
  * `listar_cursos`) e a adequação dos cursos técnicos em oferta ao art. 71 da Res. CNE/CP nº 2/2026
  * (`kb adequacao-art71`). A regra da adequação é `adequacaoArt71Em`, pura; a fonte dela (cursos e
- * citações dos PPCs) é carregada do banco antes. E, para a curadoria da regência (`kb regencia`), o
- * cadastro de cada curso com as citações do PPC vigente (`cadastroParaRegencia`).
+ * citações dos PPCs) é carregada do banco antes. E a regência: as normas que regem um curso numa data
+ * (`regencia`, a ficha do curso), pela regra pura `normasQueRegemEm` sobre as regras conferidas do banco
+ * (`FontesNormativas.regencia`); e, para a curadoria (`kb regencia`, que lê o `regencia.yaml` com o
+ * rascunho), o cadastro de cada curso com as citações do PPC vigente (`cadastroParaRegencia`).
  */
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -31,7 +33,13 @@ import {
   type ResultadoCurso,
 } from "./db/consultas-cursos.ts";
 import * as Sql from "./db/sql.ts";
-import type { CitacaoDoPpc, CursoParaRegencia } from "./normas/regencia-curso.ts";
+import * as FontesNormativas from "./FontesNormativas.ts";
+import {
+  type CitacaoDoPpc,
+  type CursoParaRegencia,
+  normasQueRegemEm,
+  type ResultadoRegencia,
+} from "./normas/regencia-curso.ts";
 
 export type { CampusDaBase, FiltrosCursos, ProcessoSeletivo, ResultadoCurso } from "./db/consultas-cursos.ts";
 
@@ -119,6 +127,14 @@ export class Cursos extends Context.Service<
     readonly cadastroParaRegencia: (
       normas: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlyArray<CursoComCitacoes>, Sql.FalhaNaConsulta>;
+    /**
+     * As normas que regem o curso (`curso:campus/curso`) na data `em` (padrão: o dia da vigência das
+     * `FontesNormativas`), pelas regras conferidas do banco; `null` se o curso não está no cadastro.
+     */
+    readonly regencia: (
+      curso: string,
+      opcoes?: { readonly em?: string },
+    ) => Effect.Effect<ResultadoRegencia | null, Sql.FalhaNaConsulta>;
     readonly adequacaoArt71: (opcoes?: {
       readonly incluirTecnologia?: boolean;
     }) => Effect.Effect<RelatorioAdequacao, Sql.FalhaNaConsulta>;
@@ -166,6 +182,7 @@ const carregarFonteAdequacao = Effect.fn("Cursos.carregarFonteAdequacao")(functi
 
 const make = Effect.gen(function* () {
   const prover = yield* Sql.ambienteDoServico(SqlClient.SqlClient);
+  const fontes = yield* FontesNormativas.FontesNormativas;
 
   const listar = Effect.fn("Cursos.listar")(function* (filtros: FiltrosCursos = {}) {
     return yield* listarCursos(filtros);
@@ -181,26 +198,44 @@ const make = Effect.gen(function* () {
     );
   }, prover);
 
-  const cadastroParaRegencia = Effect.fn("Cursos.cadastroParaRegencia")(function* (normas: ReadonlyArray<string>) {
+  /** O cadastro dos cursos (todos, ou só `curso`) com as citações do PPC vigente às `normas`. */
+  const cadastroComCitacoes = Effect.fnUntraced(function* (normas: ReadonlyArray<string>, curso?: string) {
     const cursos = yield* linhasCadastro(
-      "SELECT id, nome, nivel, forma_oferta, modalidade, ppc_id AS ppc FROM cursos ORDER BY id",
+      `SELECT id, nome, nivel, forma_oferta, modalidade, ppc_id AS ppc FROM cursos${curso === undefined ? "" : " WHERE id = ?"} ORDER BY id`,
+      curso === undefined ? [] : [curso],
     );
+    const ppcs = cursos.flatMap((c) => (c.ppc === null ? [] : [c.ppc]));
     const porPpc = new Map<string, CitacaoDoPpc[]>();
-    if (normas.length > 0) {
+    if (normas.length > 0 && ppcs.length > 0) {
+      const marcas = (lista: ReadonlyArray<string>) => lista.map(() => "?").join(", ");
       for (const c of yield* linhasCitacoesRegencia(
         `SELECT ppc_id AS ppc, norma_id AS norma, linha, papel FROM citacoes
-          WHERE norma_id IN (${normas.map(() => "?").join(", ")}) ORDER BY ppc_id, ordem`,
-        normas,
+          WHERE norma_id IN (${marcas(normas)})${curso === undefined ? "" : ` AND ppc_id IN (${marcas(ppcs)})`}
+          ORDER BY ppc_id, ordem`,
+        curso === undefined ? normas : [...normas, ...ppcs],
       )) {
         const lista = porPpc.get(c.ppc) ?? [];
         lista.push({ norma: c.norma, linha: c.linha, papel: c.papel });
         porPpc.set(c.ppc, lista);
       }
     }
-    return cursos.map((curso): CursoComCitacoes => ({
-      curso,
-      citacoes: curso.ppc === null ? null : (porPpc.get(curso.ppc) ?? []),
+    return cursos.map((c): CursoComCitacoes => ({
+      curso: c,
+      citacoes: c.ppc === null ? null : (porPpc.get(c.ppc) ?? []),
     }));
+  });
+
+  const cadastroParaRegencia = Effect.fn("Cursos.cadastroParaRegencia")(function* (normas: ReadonlyArray<string>) {
+    return yield* cadastroComCitacoes(normas);
+  }, prover);
+
+  const regencia = Effect.fn("Cursos.regencia")(function* (curso: string, opcoes: { readonly em?: string } = {}) {
+    const data = opcoes.em ?? (yield* fontes.diaDaVigencia);
+    const [encontrado] = yield* cadastroComCitacoes(
+      fontes.regencia.map((n) => n.norma),
+      curso,
+    );
+    return encontrado === undefined ? null : normasQueRegemEm(encontrado.curso, encontrado.citacoes, data, fontes);
   }, prover);
 
   const cnct = Effect.fn("Cursos.cnct")(function* (id: string) {
@@ -216,6 +251,7 @@ const make = Effect.gen(function* () {
   return Cursos.of({
     listar,
     cadastroParaRegencia,
+    regencia,
     adequacaoArt71,
     cnct,
     catalogoCnct,

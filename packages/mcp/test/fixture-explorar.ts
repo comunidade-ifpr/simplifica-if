@@ -259,3 +259,132 @@ export function inserirExplorar(caminho: string): void {
   });
   db.close();
 }
+
+export const ODP_2024 = "ifpr/consup/res/2024/190";
+export const ODP_2011 = "ifpr/consup/res/2011/54";
+export const EXTENSAO = "ifpr/reitoria/in/2021/1";
+export const ESTAGIO = "br/lei/2008/11788";
+
+/**
+ * A regência no banco do Explorar (`servidor-teste.ts --regencia`): as normas que regem o Técnico em
+ * Enfermagem (as diretrizes da fixture, a 190/2024 do IFPR, que revogou a 54/2011, e a instrução de
+ * extensão, com condição), as regras conferidas e as citações do PPC: a 1/2021 e a 54/2011, anteriores
+ * das que regem, e a lei de estágio, que não está na regência. Os textos são inventados.
+ */
+export function inserirRegencia(caminho: string): void {
+  const db = new NodeSqlite.DatabaseSync(caminho);
+  const inserir = (tabela: string, linha: Record<string, string | number | null>) => {
+    const colunas = Object.keys(linha);
+    db.prepare(`INSERT INTO ${tabela} (${colunas.join(", ")}) VALUES (${colunas.map(() => "?").join(", ")})`).run(
+      ...Object.values(linha),
+    );
+  };
+  emTransacao(db, () => {
+    for (const [id, titulo, data, status] of [
+      [ODP_2011, "Resolução CONSUP/IFPR nº 54/2011", "2011-12-21", "revogada"],
+      [ODP_2024, "Resolução CONSUP/IFPR nº 190/2024", "2024-04-30", "vigente"],
+      [EXTENSAO, "Instrução Normativa Reitoria/IFPR nº 1/2021", "2021-05-10", "vigente"],
+      [ESTAGIO, "Lei nº 11.788/2008", "2008-09-25", "vigente"],
+    ] as const) {
+      inserir("normas", {
+        id,
+        situacao: "base",
+        titulo,
+        assinada_em: data,
+        publicada_em: data,
+        status_vigencia: status,
+        ementa: `Ementa de ${titulo}.`,
+        path: `base-conhecimento/normas/${id.replaceAll("/", "_")}.md`,
+        aliases_json: JSON.stringify([titulo]),
+        keywords_json: "[]",
+        front_matter_json: JSON.stringify({ id, assinada_em: data, publicada_em: data, vigente_de: data }),
+      });
+    }
+    inserir("relacoes", {
+      ordem: 10,
+      tipo: "revoga",
+      origem: ODP_2024,
+      operador: "#art74",
+      alvo: ODP_2011,
+      efeito_de: "vigencia-da-origem",
+      efeito_em: "2024-04-30",
+      evidencia_em: `${ODP_2024}#art74`,
+      evidencia_trecho: "Ficam revogadas a Resolução IFPR nº 54, de 21 de dezembro de 2011",
+      confirmado_em: "2026-11-13",
+      proposta: "manual",
+      path: "base-conhecimento/relacoes.yaml",
+    });
+    const medio = JSON.stringify({ nivel: ["médio"] });
+    for (const [ordem, norma, condicao, transicoes, em, trecho, nota] of [
+      [0, "br/cne-cp/res/2026/2", null, '["dcnept-2026-art71"]', "#art7-ii-al-a", "cursos técnicos", null],
+      [1, "br/cne-cp/res/2021/1", null, null, "#art4-ii", "Educação Profissional Técnica de Nível Médio", null],
+      [2, "br/cne-ceb/res/2012/6", null, null, "", "cursos técnicos de nível médio", null],
+      [
+        3,
+        ODP_2024,
+        null,
+        null,
+        "#art4",
+        "Os cursos técnicos de nível médio serão desenvolvidos nas formas de oferta integrada, concomitante ou subsequente",
+        "Alcança também os técnicos a distância, por decisão do mantenedor.",
+      ],
+      [
+        4,
+        ODP_2011,
+        null,
+        null,
+        "",
+        "organização didático-pedagógica da educação profissional técnica de nível médio",
+        null,
+      ],
+      [
+        5,
+        EXTENSAO,
+        "o PPC incluir atividades de extensão no currículo obrigatório",
+        null,
+        "#art7-parunico",
+        "Fica facultativo a inclusão de atividades de Extensão no currículo obrigatório dos Cursos Técnicos",
+        null,
+      ],
+    ] as const) {
+      inserir("regencia", {
+        norma_id: norma,
+        indice: 0,
+        ordem,
+        alcance_json: medio,
+        condicao,
+        transicoes_json: transicoes,
+        // a norma revogada sem texto na base tem a evidência em outra norma
+        evidencia_em:
+          em === "" ? (norma === ODP_2011 ? "ifpr/consup/res/2022/64" : "br/cne-cp/res/2021/1#art62") : `${norma}${em}`,
+        evidencia_trecho: trecho,
+        confirmado_em: "2026-12-15",
+        nota,
+        path: "base-conhecimento/regencia.yaml",
+        linha: 30 + ordem * 5,
+      });
+    }
+    let ordem = 0;
+    for (const [linha, trecho, norma] of [
+      [40, "Resolução CNE/CP nº 1/2021", "br/cne-cp/res/2021/1"],
+      [52, "Resolução IFPR nº 54/2011", ODP_2011],
+      [80, "Lei nº 11.788/2008", ESTAGIO],
+      [95, "Lei nº 11.788, de 25 de setembro de 2008", ESTAGIO],
+    ] as const) {
+      inserir("citacoes", {
+        ppc_id: `ppc:${PPC_ENFERMAGEM}`,
+        ordem: (ordem += 1),
+        linha,
+        trecho,
+        norma_id: norma,
+        dispositivos_json: "[]",
+        regra: "estrutural",
+        confianca: 0.98,
+        situacao: "base",
+        papel: "fundamentacao",
+        path: MD_ENFERMAGEM,
+      });
+    }
+  });
+  db.close();
+}

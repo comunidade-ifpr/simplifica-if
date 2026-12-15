@@ -1,6 +1,6 @@
 /**
  * Tipos das linhas normativas gravadas no `kb.sqlite`: dispositivos, relações entre normas,
- * vigência em intervalos datados, regras de transição e tabelas de correspondência.
+ * vigência em intervalos datados, regras de transição, regência e tabelas de correspondência.
  *
  * As linhas são geradas em `normas/fontes-db.ts` pela API de `normas/` (parser de dispositivos,
  * `relacoes.yaml`, `statusEm`, `transicoes.yaml`, `correspondencias/`), já validadas na leitura
@@ -110,6 +110,25 @@ export type LinhaTransicao = {
   readonly path: string;
 };
 
+/** Uma regra conferida de `regencia.yaml` (a sem `confirmado_em` não entra). */
+export type LinhaRegencia = {
+  readonly norma_id: string;
+  /** Posição da regra na norma, no arquivo (0, 1, 2…). */
+  readonly indice: number;
+  /** Posição da norma no arquivo. */
+  readonly ordem: number;
+  readonly alcance: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly condicao: string | null;
+  /** `null` quando a regra não lista transições. */
+  readonly transicoes: ReadonlyArray<string> | null;
+  readonly evidencia_em: string;
+  readonly evidencia_trecho: string;
+  readonly confirmado_em: string;
+  readonly nota: string | null;
+  readonly path: string;
+  readonly linha: number;
+};
+
 /** Tabela de correspondência entre normas sucessivas (`correspondencias/*.yaml`). */
 export type LinhaTabelaCorrespondencia = {
   /** Arquivo, relativo à raiz do repositório. */
@@ -145,4 +164,5 @@ export const ARQUIVOS_FONTES_NORMATIVAS: readonly string[] = [
   CAMINHOS.stubs,
   CAMINHOS.relacoes,
   CAMINHOS.transicoes,
+  CAMINHOS.regencia,
 ];

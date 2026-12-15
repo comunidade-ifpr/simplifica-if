@@ -62,6 +62,10 @@ export interface OpcoesServidorTeste {
   readonly curadoria?: string;
   /** No lugar das tarefas do checkout, as de teste do `servidor-teste.ts` (link, módulo e duas de conversa). */
   readonly tarefasDeTeste?: boolean;
+  /** As normas que regem o Técnico em Enfermagem, na fixture (`inserirRegencia`). */
+  readonly regencia?: boolean;
+  /** Uma cópia deste `kb.sqlite` no lugar da fixture: a base real, para as capturas da revisão visual. */
+  readonly banco?: string;
 }
 
 /**
@@ -86,6 +90,8 @@ function iniciarServidorTeste(origem: string, opcoes: OpcoesServidorTeste) {
       ...(opcoes.claudeAusente === true ? ["--claude-ausente"] : []),
       ...(opcoes.curadoria === undefined ? [] : ["--curadoria", opcoes.curadoria]),
       ...(opcoes.tarefasDeTeste === true ? ["--tarefas-de-teste"] : []),
+      ...(opcoes.regencia === true ? ["--regencia"] : []),
+      ...(opcoes.banco === undefined ? [] : ["--banco", opcoes.banco]),
     ],
     { stdio: ["pipe", "pipe", "inherit"] },
   );

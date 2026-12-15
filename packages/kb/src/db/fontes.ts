@@ -5,7 +5,8 @@
  * Fontes = os arquivos do git de onde o banco sai (normas, stubs, PPCs e índice de seções, revisão
  * dos fatos de PPC (`fatos-ppc.yaml`), CNCT,
  * registros institucionais, fichas, tópicos e marcos da revisão de PPC, léxico de sinônimos, e os
- * arquivos normativos: `relacoes.yaml`, `transicoes.yaml`, `correspondencias/`, `config/vigencia.yaml`)
+ * arquivos normativos: `relacoes.yaml`, `transicoes.yaml`, `regencia.yaml`, `correspondencias/`,
+ * `config/vigencia.yaml`)
  * mais o
  * código que compila (`packages/kb/src/` menos testes, CLI e consultas). Mudou qualquer um, o banco
  * fica velho.
@@ -54,7 +55,8 @@ const CODIGO_FORA = [
   /^packages\/kb\/src\/db\/(consultas-[a-z]+|pacote-revisao-ppc|criterios-revisao-ppc|sql|conexao|nodeSqliteClient)\.ts$/,
   // serviços Effect e layers: consultam o banco, não o compilam
   /^packages\/kb\/src\/([A-Z][A-Za-z]*|layers)\.ts$/,
-  /^packages\/kb\/src\/normas\/(impacto|regencia|regencia-curso)\.ts$/,
+  // regras da consulta, não da compilação
+  /^packages\/kb\/src\/normas\/(impacto|regencia-curso)\.ts$/,
 ];
 
 function listar(raiz: string, relativo: string, extensoes: readonly string[]): string[] {

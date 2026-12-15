@@ -1,5 +1,5 @@
 /**
- * Regência (`regencia.yaml`, prova em andamento): o contrato e a validação (`validarRegencia`) e o
+ * Regência (`regencia.yaml`): o contrato e a validação (`validarRegencia`) e o
  * cálculo puro `normasQueRegemEm` sobre a base do checkout (as regras, as relações e as datas reais),
  * com a data e, quando preciso, a publicação da Res. CNE/CP nº 2/2026 injetadas. Nada aqui conta
  * cursos ou normas da base: a curadoria muda esses números.

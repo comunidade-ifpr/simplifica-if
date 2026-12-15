@@ -3,8 +3,8 @@
  * painel ao lado da conversa e nas páginas do Explorar. Tudo vem da base pelo `GrupoLeitura`, sem IA:
  *
  * - **curso:** `fichaCurso` (dados institucionais, CNCT, PPC, fatos e o cruzamento com o SUAP, ofertas,
- *   adequação ao art. 71, normas que o PPC cita) e o índice do Explorar (página oficial, processos,
- *   itens do Consepe);
+ *   as normas que regem o curso, adequação ao art. 71, as outras normas que o PPC cita) e o índice do
+ *   Explorar (página oficial, processos, itens do Consepe);
  * - **campus:** `lerCampus` (cursos) e o índice (site, calendário, horários de aula, Consepe);
  * - **cnct:** `lerCnct` (o curso no catálogo e os cursos do IFPR que o ofertam).
  *
@@ -16,6 +16,7 @@
 import {
   type CursoDoIndice,
   type ItemDePauta,
+  type LinkLido,
   ROTULOS_INDICADOR,
   type ReuniaoDoIndice,
 } from "@simplifica-if/contratos-app";
@@ -40,7 +41,7 @@ import {
 import { ICONES_TIPO } from "../explorar/icones.ts";
 import { useIndiceExplorar } from "../explorar/indice.ts";
 import { useCarga } from "./carga.ts";
-import { BotaoCodigoSuap, BotaoLink, Cabecalho, ComCarga, Fatos, LinkExterno, Secao } from "./pecas.tsx";
+import { BotaoCodigoSuap, BotaoLink, Cabecalho, ComCarga, Fatos, LinkExterno, Resumo, Secao } from "./pecas.tsx";
 import { dataCurta } from "../lib/formato.ts";
 import { situacaoDaTransicao } from "./textos.ts";
 import type { AoAbrirLink } from "../painel/abrirLink.ts";
@@ -122,6 +123,203 @@ function SeloRessalva({ ressalva }: { readonly ressalva: string }) {
         {dicaDaRessalva(ressalva)}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/* ================================================================== normas que regem o curso */
+
+type DadosFichaCurso = Extract<LinkLido, { tipo: "curso" }>["resposta"]["dados"];
+type NormaQueRege = DadosFichaCurso["normas_que_regem"]["normas"][number];
+
+const ESFERAS: ReadonlyArray<readonly [NormaQueRege["esfera"], string]> = [
+  ["federal", "Federais"],
+  ["ifpr", "Do IFPR"],
+  ["outra", "Outras"],
+];
+
+/** O que o cadastro do curso não informa, quando a norma depende disso. */
+const CAMPOS_DO_CADASTRO: Readonly<Record<string, string>> = {
+  nivel: "o nível",
+  forma_oferta: "a forma de oferta",
+  modalidade: "a modalidade",
+};
+
+/** A situação da norma no dia, em palavras: a que ainda não vigora diz isso, e não só "aguardando". */
+function situacaoDaRegente(n: NormaQueRege): string {
+  if (n.situacao === "futura") return "Ainda não está em vigor";
+  return nomeVigencia(n.status_vigencia);
+}
+
+/** "Resolução X (revogada)", com o link, para cada norma anterior que o PPC cita. */
+function Anteriores({ norma: n, aoAbrirLink }: { readonly norma: NormaQueRege; readonly aoAbrirLink: AoAbrirLink }) {
+  return n.antecessoras_citadas.map((a, i) => (
+    <span key={a.id}>
+      {i > 0 ? ", " : null}
+      <BotaoLink link={a.link} aoAbrirLink={aoAbrirLink}>
+        {a.titulo}
+      </BotaoLink>{" "}
+      ({nomeVigencia(a.status_vigencia).toLocaleLowerCase("pt-BR")})
+    </span>
+  ));
+}
+
+/** O que o PPC cita da norma, numa frase que informa e não cobra; sem PPC, nada. */
+function FrasePpc({ norma: n, aoAbrirLink }: { readonly norma: NormaQueRege; readonly aoAbrirLink: AoAbrirLink }) {
+  switch (n.ppc) {
+    case "cita":
+      return <>O PPC cita.</>;
+    case "nao-cita":
+      return <>O PPC não cita.</>;
+    case "cita-so-antecessora":
+      return (
+        <>
+          O PPC cita só a anterior: <Anteriores norma={n} aoAbrirLink={aoAbrirLink} />.
+        </>
+      );
+    case "cita-as-duas":
+      return (
+        <>
+          O PPC cita esta e a anterior: <Anteriores norma={n} aoAbrirLink={aoAbrirLink} />.
+        </>
+      );
+    case "sem-ppc":
+      return null;
+  }
+}
+
+/** Uma norma que rege o curso: o link, a situação, a condição, o que o PPC cita e, recolhido, o porquê. */
+function ItemRegente({ norma: n, aoAbrirLink }: { readonly norma: NormaQueRege; readonly aoAbrirLink: AoAbrirLink }) {
+  const frase = n.ppc === "sem-ppc" ? null : <FrasePpc norma={n} aoAbrirLink={aoAbrirLink} />;
+  return (
+    <li className="space-y-0.5">
+      <p>
+        <BotaoLink link={n.link} aoAbrirLink={aoAbrirLink}>
+          {n.titulo}
+        </BotaoLink>
+        <span className="text-muted-foreground"> · {situacaoDaRegente(n)}</span>
+      </p>
+      {n.condicoes.length > 0 ? (
+        <p className="text-muted-foreground text-small">Vale se {n.condicoes.join(", ou se ")}.</p>
+      ) : null}
+      {n.alcance_indeterminado.length > 0 ? (
+        <p className="text-muted-foreground text-small">
+          Pode valer para este curso: o cadastro não informa{" "}
+          {n.alcance_indeterminado.map((c) => CAMPOS_DO_CADASTRO[c] ?? c).join(" nem ")}.
+        </p>
+      ) : null}
+      {frase === null ? null : <p className="text-small">{frase}</p>}
+      <details className="group/recolhivel text-micro">
+        <Resumo className="w-fit rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+          Por que vale para este curso
+        </Resumo>
+        <ul className="mt-1 space-y-1.5 border-border border-l-2 pl-3">
+          {n.regras.map((r) => (
+            <li key={r.evidencia.em + (r.condicao ?? "")} className="space-y-0.5">
+              <p className="text-small">
+                <span className="font-serif text-muted-foreground" data-conteudo>
+                  “{r.evidencia.trecho}”
+                </span>{" "}
+                <BotaoLink link={r.evidencia.link} aoAbrirLink={aoAbrirLink}>
+                  Ver na norma
+                </BotaoLink>
+              </p>
+              {r.nota ? (
+                <p className="text-small" data-conteudo>
+                  {r.nota}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
+}
+
+/**
+ * "Normas que regem este curso": as que valem para cursos deste tipo, das federais às do IFPR. Diz o que o PPC
+ * cita de cada uma sem tratar o "não cita" como falta: reger não quer dizer que o PPC tenha de citar.
+ */
+function NormasQueRegem({
+  normas,
+  aoAbrirLink,
+}: {
+  readonly normas: ReadonlyArray<NormaQueRege>;
+  readonly aoAbrirLink: AoAbrirLink;
+}) {
+  return (
+    <Secao titulo="Normas que regem este curso">
+      {normas.length === 0 ? (
+        <p className="text-muted-foreground text-sm">A base ainda não registra as normas para este tipo de curso.</p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-muted-foreground text-small">
+            As normas que valem para cursos deste tipo. Uma norma pode valer para o curso sem que o PPC a cite.
+          </p>
+          {ESFERAS.map(([esfera, titulo]) => {
+            const daEsfera = normas.filter((n) => n.esfera === esfera);
+            if (daEsfera.length === 0) return null;
+            return (
+              <div key={esfera}>
+                <h4 className="font-semibold text-sm">{titulo}</h4>
+                <ul className="mt-1.5 space-y-3 text-sm">
+                  {daEsfera.map((n) => (
+                    <ItemRegente key={n.id} norma={n} aoAbrirLink={aoAbrirLink} />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Secao>
+  );
+}
+
+/**
+ * As normas que o PPC cita, menos as que já apareceram em "Normas que regem este curso" (e as anteriores delas),
+ * recolhidas, com a contagem no título.
+ */
+function OutrasCitadas({
+  ficha: d,
+  aoAbrirLink,
+}: {
+  readonly ficha: DadosFichaCurso;
+  readonly aoAbrirLink: AoAbrirLink;
+}) {
+  const regentes = d.normas_que_regem.normas;
+  const jaDitas = new Set(regentes.flatMap((n) => [n.id, ...n.antecessoras_citadas.map((a) => a.id)]));
+  const outras = d.normas_citadas.filter((n) => !jaDitas.has(n.id));
+  const titulo = regentes.length > 0 ? "Outras normas que o PPC cita" : "Normas que o PPC cita";
+  if (d.normas_citadas.length === 0) {
+    return (
+      <Secao titulo={titulo}>
+        <p className="text-muted-foreground text-sm">Nenhuma citação de norma identificada no PPC.</p>
+      </Secao>
+    );
+  }
+  if (outras.length === 0) return null;
+  return (
+    <section aria-label={titulo}>
+      <details className="group/recolhivel rounded-md border border-border p-2 text-sm">
+        <Resumo className="font-semibold">
+          {titulo} ({outras.length})
+        </Resumo>
+        <ul className="mt-2 space-y-1 px-1 pb-1">
+          {outras.map((n) => (
+            <li key={n.id}>
+              <BotaoLink link={n.link} aoAbrirLink={aoAbrirLink}>
+                {n.titulo}
+              </BotaoLink>
+              <span className="text-muted-foreground">
+                {" "}
+                · {nomeVigencia(n.status_vigencia)} · {n.ocorrencias === 1 ? "1 citação" : `${n.ocorrencias} citações`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
   );
 }
 
@@ -452,6 +650,8 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
               )}
             </Secao>
 
+            <NormasQueRegem normas={d.normas_que_regem.normas} aoAbrirLink={aoAbrirLink} />
+
             {d.adequacao_art71 || d.transicoes_aplicaveis.length > 0 ? (
               <Secao titulo="Adequação à nova DCN da EPT">
                 {d.adequacao_art71 ? (
@@ -485,28 +685,7 @@ export function FichaCurso({ id, aoAbrirLink }: { readonly id: string; readonly 
               </Secao>
             ) : null}
 
-            {d.ppc ? (
-              <Secao titulo="Normas que o PPC cita">
-                {d.normas_citadas.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">Nenhuma citação de norma identificada no PPC.</p>
-                ) : (
-                  <ul className="space-y-1 text-sm">
-                    {d.normas_citadas.map((n) => (
-                      <li key={n.id}>
-                        <BotaoLink link={n.link} aoAbrirLink={aoAbrirLink}>
-                          {n.titulo}
-                        </BotaoLink>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {nomeVigencia(n.status_vigencia)} ·{" "}
-                          {n.ocorrencias === 1 ? "1 citação" : `${n.ocorrencias} citações`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Secao>
-            ) : null}
+            {d.ppc ? <OutrasCitadas ficha={d} aoAbrirLink={aoAbrirLink} /> : null}
 
             <ListaConsepe itens={consepe} />
           </article>

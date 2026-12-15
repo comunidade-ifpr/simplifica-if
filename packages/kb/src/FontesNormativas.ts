@@ -1,10 +1,10 @@
 /**
  * `FontesNormativas`: os dados que as regras puras do kb recebem prontos — registro de normas,
- * datas dos atos, relações, regras de transição, data de referência, léxico da busca de seções e
- * tópicos da revisão de PPC — e o conteúdo da revisão de PPC (as fichas e os outros arquivos), que a
+ * datas dos atos, relações, regras de transição, regência (as regras conferidas), data de referência,
+ * léxico da busca de seções e tópicos da revisão de PPC — e o conteúdo da revisão de PPC (as fichas e os outros arquivos), que a
  * base da revisão com IA lê.
  *
- * Remonta tudo das tabelas do `kb.sqlite` (`normas`, `relacoes`, `transicoes`, `meta`,
+ * Remonta tudo das tabelas do `kb.sqlite` (`normas`, `relacoes`, `transicoes`, `regencia`, `meta`,
  * `sinonimos_*` e as `revisao_ppc_*` da revisão de PPC). Exige só o
  * `SqlClient`: o tipo garante que ela não lê arquivo, e é o que deixa o servidor MCP e o app rodarem
  * sem o repositório. A CLI do checkout usa a mesma, depois de recompilar o banco velho; que o banco
@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { type Sinonimos, sinonimosDeObjeto } from "./busca/sinonimos.ts";
 import * as Sql from "./db/sql.ts";
+import { esquemaRegencia, type NormaRegencia } from "./normas/regencia.ts";
 import { type EntradaRegistro, Registro } from "./normas/registro.ts";
 import type { Relacao } from "./normas/relacoes.ts";
 import {
@@ -76,6 +77,11 @@ export class FontesNormativas extends Context.Service<
     readonly datas: ReadonlyMap<string, DatasNorma>;
     readonly relacoes: ReadonlyArray<Relacao>;
     readonly transicoes: ReadonlyArray<Transicao>;
+    /**
+     * As regras conferidas de `regencia.yaml`, na ordem do arquivo (a sem `confirmado_em` não chega ao
+     * banco): com as anteriores, o serviço é a `FonteRegencia` de `normasQueRegemEm`.
+     */
+    readonly regencia: ReadonlyArray<NormaRegencia>;
     /** O que os textos consolidados mostram na `data_referencia` (piso do status). */
     readonly consolidado: TextoConsolidado;
     /**
@@ -147,6 +153,20 @@ const linhasTransicoes = Sql.todas(LinhaTransicao);
 const decodificarTransicoes = Schema.decodeUnknownEffect(Schema.Array(esquemaTransicao), {
   onExcessProperty: "error",
 });
+
+const linhasRegencia = Sql.todas(
+  Schema.Struct({
+    norma_id: Schema.String,
+    alcance_json: Schema.fromJsonString(Schema.Unknown),
+    condicao: TextoNulo,
+    transicoes_json: Schema.NullOr(Schema.fromJsonString(Schema.Unknown)),
+    evidencia_em: Schema.String,
+    evidencia_trecho: Schema.String,
+    confirmado_em: Schema.String,
+    nota: TextoNulo,
+  }),
+);
+const decodificarRegencia = Schema.decodeUnknownEffect(esquemaRegencia, { onExcessProperty: "error" });
 
 const LinhaValor = Schema.Struct({ valor: Schema.String });
 const valorMeta = Sql.primeira(LinhaValor);
@@ -238,6 +258,27 @@ const make = Effect.gen(function* () {
     })),
   ).pipe(Effect.mapError(falhaDaTabela("transicoes")));
 
+  // as regras na ordem do arquivo, agrupadas pela norma (cada norma ocupa um trecho contíguo de `ordem`)
+  const regrasPorNorma = new Map<string, unknown[]>();
+  for (const r of yield* linhasRegencia(
+    "SELECT norma_id, alcance_json, condicao, transicoes_json, evidencia_em, evidencia_trecho, confirmado_em, nota " +
+      "FROM regencia ORDER BY ordem, indice",
+  )) {
+    const lista = regrasPorNorma.get(r.norma_id) ?? [];
+    lista.push({
+      alcance: r.alcance_json,
+      ...(r.condicao !== null ? { condicao: r.condicao } : {}),
+      ...(r.transicoes_json !== null ? { transicoes: r.transicoes_json } : {}),
+      evidencia: { em: r.evidencia_em, trecho: r.evidencia_trecho },
+      confirmado_em: r.confirmado_em,
+      ...(r.nota !== null ? { nota: r.nota } : {}),
+    });
+    regrasPorNorma.set(r.norma_id, lista);
+  }
+  const regencia = yield* decodificarRegencia([...regrasPorNorma].map(([norma, regras]) => ({ norma, regras }))).pipe(
+    Effect.mapError(falhaDaTabela("regencia")),
+  );
+
   const referencia = yield* valorMeta("SELECT valor FROM meta WHERE chave = 'data_referencia'");
   if (referencia === undefined) {
     return yield* new Sql.FalhaNaConsulta({ consulta: "meta.data_referencia", cause: "ausente" });
@@ -304,6 +345,7 @@ const make = Effect.gen(function* () {
     datas,
     relacoes,
     transicoes,
+    regencia,
     consolidado,
     dataReferencia: referencia.valor,
     diaDaVigencia: (yield* VigenciaNoDia) === "hoje" ? hojeLocal : Effect.succeed(referencia.valor),

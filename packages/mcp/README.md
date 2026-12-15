@@ -17,7 +17,7 @@ Especificação original: o plano do M0.1 (`docs/plans/m0-simplifica-mcp.md`, no
 | 9 | `buscar_secoes` | busca trechos de PPCs |
 | 10 | `ler_secao` | lê uma seção de PPC pelo ID |
 | 11 | `listar_cursos` | cursos com CNCT, eixo, ofertas e turno |
-| 12 | `ficha_curso` | tudo sobre um curso |
+| 12 | `ficha_curso` | tudo sobre um curso, com as normas que o regem |
 | 13 | `fatos_ppc` | fatos do PPC cruzados com o SUAP |
 | 14 | `pacote_revisao_ppc` | contexto de uma tarefa da revisão de PPC para um PPC da base ou um `.md` da pasta de trabalho |
 | — | `criterios_revisao_ppc` | os critérios da tarefa "Revisar um PPC" (as fichas) por `id`, `topico` ou `norma` (os que ela atinge), rotulados como critérios da tarefa, não fonte normativa |

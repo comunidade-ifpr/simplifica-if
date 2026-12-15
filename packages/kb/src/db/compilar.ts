@@ -46,6 +46,7 @@ import { arquivosFonte, hashConteudo, hashLista } from "./fontes.ts";
 import {
   linhasCorrespondencias,
   linhasDispositivos,
+  linhasRegencia,
   linhasRelacoes,
   linhasTabelasCorrespondencia,
   linhasTransicoes,
@@ -968,7 +969,7 @@ export function preencherBanco(db: NodeSqlite.DatabaseSync, c: ContextoPreenchim
       }
     }
 
-    /* ---------- dispositivos (com FTS), relações, vigências, transições, correspondências */
+    /* ---------- dispositivos (com FTS), relações, vigências, transições, regência, correspondências */
     const insFtsDispositivo = db.prepare("INSERT INTO dispositivos_fts (rowid, texto, radicais) VALUES (?, ?, ?)");
     for (const { caput, estrutura, notas, ...d } of linhasDispositivos(raiz)) {
       const rowid = ins.inserir("dispositivos", {
@@ -982,6 +983,13 @@ export function preencherBanco(db: NodeSqlite.DatabaseSync, c: ContextoPreenchim
     for (const linha of linhasRelacoes(raiz)) ins.inserir("relacoes", linha);
     for (const linha of linhasVigencias(raiz)) ins.inserir("vigencias", linha);
     for (const linha of linhasTransicoes(raiz)) ins.inserir("transicoes", linha);
+    for (const { alcance, transicoes, ...linha } of linhasRegencia(raiz)) {
+      ins.inserir("regencia", {
+        ...linha,
+        alcance_json: json(alcance),
+        transicoes_json: transicoes === null ? null : json(transicoes),
+      });
+    }
     for (const linha of linhasTabelasCorrespondencia(raiz)) {
       ins.inserir("correspondencias_tabelas", linha);
     }

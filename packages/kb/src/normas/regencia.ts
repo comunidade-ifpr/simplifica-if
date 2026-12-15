@@ -1,10 +1,12 @@
-// @effect-diagnostics nodeBuiltinImport:off -- carregador síncrono de regencia.yaml, usado pela validação da base e pela curadoria
+// @effect-diagnostics nodeBuiltinImport:off -- carregador síncrono de regencia.yaml, usado pela compilação do banco, pela validação da base e pela curadoria
 /**
  * Regência (`base-conhecimento/regencia.yaml`): quais normas regem cada classe de cursos, com a regra
- * ancorada na norma. Prova em andamento (issue 1, "Primeiro passo"): só a curadoria lê este arquivo
- * (`kb regencia`); ele não entra no `kb.sqlite`, no MCP nem no app.
+ * ancorada na norma. As regras conferidas (`confirmado_em`) entram no `kb.sqlite` (tabela `regencia`);
+ * a sem conferência é rascunho, que só a curadoria vê (`kb regencia`, que lê este arquivo).
  *
  * - `regenciaDoYaml(texto)` / `carregarRegencia(raiz)`: o contrato (Effect Schema, chave desconhecida é erro);
+ * - `regenciaConfirmada(normas)`: só as regras conferidas, o que vai para o banco;
+ * - `linhasDasRegras(texto)`: a linha de cada regra no arquivo, a proveniência gravada no banco;
  * - `validarRegencia(raiz, ...)`: norma no registro e sem repetição, evidência no texto da base (a mesma
  *   conferência de `relacoes.yaml`), valores do alcance existentes no cadastro de cursos e transições
  *   de `transicoes.yaml` da própria norma.
@@ -13,7 +15,7 @@
  */
 import * as Schema from "effect/Schema";
 import * as NodeFS from "node:fs";
-import { parse } from "yaml";
+import { isMap, isSeq, LineCounter, parse, parseDocument } from "yaml";
 import { CAMINHOS, noCheckout } from "../caminhos.ts";
 import { caminhoTexto, problemas } from "../esquema/mensagens.ts";
 import { indiceDispositivos } from "./estrutura.ts";
@@ -67,6 +69,41 @@ export function regenciaDoYaml(texto: string): NormaRegencia[] {
 export function carregarRegencia(raiz: string): NormaRegencia[] {
   const arquivo = caminhoRegencia(raiz);
   return NodeFS.existsSync(arquivo) ? regenciaDoYaml(NodeFS.readFileSync(arquivo, "utf-8")) : [];
+}
+
+/** Só as regras conferidas (`confirmado_em`), na ordem do arquivo; a norma que fica sem regra sai. */
+export function regenciaConfirmada(normas: ReadonlyArray<NormaRegencia>): NormaRegencia[] {
+  return normas.flatMap((norma) => {
+    const regras = norma.regras.filter((regra) => regra.confirmado_em !== undefined);
+    return regras.length === 0 ? [] : [{ ...norma, regras }];
+  });
+}
+
+/**
+ * A linha (desde 1) de cada regra de `regencia.yaml`, por norma e regra, na ordem do arquivo. O texto
+ * já passou pelo contrato (`regenciaDoYaml`).
+ */
+export function linhasDasRegras(texto: string): number[][] {
+  const contador = new LineCounter();
+  const documento = parseDocument(texto, { schema: "failsafe", lineCounter: contador });
+  const normas = documento.contents;
+  if (!isSeq(normas)) return [];
+  return normas.items.map((norma) => {
+    const regras = isMap(norma) ? norma.get("regras", true) : undefined;
+    if (!isSeq(regras)) return [];
+    return regras.items.map((regra) => {
+      const inicio = (regra as { range?: readonly number[] | null }).range?.[0] ?? 0;
+      return contador.linePos(inicio).line;
+    });
+  });
+}
+
+/** Lê `regencia.yaml` com a linha de cada regra (`linhasDasRegras`); sem o arquivo, nada. */
+export function carregarRegenciaComLinhas(raiz: string): { normas: NormaRegencia[]; linhas: number[][] } {
+  const arquivo = caminhoRegencia(raiz);
+  if (!NodeFS.existsSync(arquivo)) return { normas: [], linhas: [] };
+  const texto = NodeFS.readFileSync(arquivo, "utf-8");
+  return { normas: regenciaDoYaml(texto), linhas: linhasDasRegras(texto) };
 }
 
 /** O cadastro de um curso, nos campos do alcance (`null` ou ausente: vazio no cadastro). */

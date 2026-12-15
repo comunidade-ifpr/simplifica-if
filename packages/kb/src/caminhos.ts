@@ -21,7 +21,7 @@ export const CAMINHOS = {
   stubs: `${BASE}/normas/stubs.yaml`,
   relacoes: `${BASE}/relacoes.yaml`,
   transicoes: `${BASE}/transicoes.yaml`,
-  /** Quais normas regem cada classe de cursos (`normas/regencia.ts`); só a curadoria o lê, fora do banco. */
+  /** Quais normas regem cada classe de cursos (`normas/regencia.ts`); as regras conferidas entram no banco. */
   regencia: `${BASE}/regencia.yaml`,
   /** Revisão humana dos fatos de PPC (`fatos/revisoes.ts`). */
   fatosPpc: `${BASE}/fatos-ppc.yaml`,

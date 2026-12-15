@@ -5,6 +5,11 @@
  *
  *   node apps/web/test/servidor-teste.ts [--porta 0] [--origem http://localhost:5190]… [--atraso-login 2000]
  *     [--passo 60] [--primeiro-uso] [--claude-ausente] [--curadoria dono/repo] [--tarefas-de-teste]
+ *     [--regencia] [--banco tmp/kb.sqlite]
+ *
+ * `--regencia` acrescenta à fixture as normas que regem o Técnico em Enfermagem (`inserirRegencia`);
+ * `--banco` usa, no lugar da fixture, uma cópia do `kb.sqlite` dado, sem acréscimos: para ver as telas com
+ * a base real (as capturas da revisão visual).
  *
  * Pronto o servidor, imprime uma linha JSON com `porta`, `urlServidor`, `token` (o de
  * `SIMPLIFICA_SERVIDOR_TOKEN` ou um aleatório), `pasta`, uma pasta de trabalho temporária, `ppc`, um
@@ -28,7 +33,7 @@ import * as Logger from "effect/Logger";
 import * as Redacted from "effect/Redacted";
 import * as Servidor from "@simplifica-if/server";
 import { criarBancoFixture, diretorioTemporario, limparTemporarios } from "../../../packages/mcp/test/fixture.ts";
-import { inserirExplorar } from "../../../packages/mcp/test/fixture-explorar.ts";
+import { inserirExplorar, inserirRegencia } from "../../../packages/mcp/test/fixture-explorar.ts";
 import { inserirNormas } from "../../../packages/mcp/test/fixture-normas.ts";
 import { par } from "../../../packages/docx/src/testes/sintetico.ts";
 import { ppcSintetico } from "../../../packages/ppc/src/testes/revisao-previa.ts";
@@ -49,6 +54,10 @@ const { values: opcoes } = NodeUtil.parseArgs({
     curadoria: { type: "string" },
     // No lugar das tarefas do checkout, as de teste (`tarefasDeTeste`): uma de link, uma de módulo e duas de conversa.
     "tarefas-de-teste": { type: "boolean", default: false },
+    // As normas que regem o Técnico em Enfermagem, na fixture.
+    regencia: { type: "boolean", default: false },
+    // Uma cópia deste kb.sqlite no lugar da fixture (a base real, para as capturas).
+    banco: { type: "string" },
   },
 });
 
@@ -60,53 +69,69 @@ if (!process.stdin.isTTY) {
   process.stdin.on("close", () => process.kill(process.pid, "SIGTERM"));
 }
 
-const banco = criarBancoFixture();
 /** Uma pasta de trabalho que existe, para as conversas dos testes de navegador. */
 const pasta = diretorioTemporario("simplifica-web-pasta-");
-inserirNormas(banco);
-// O que o Explorar mostra além das normas: CNCT, ofertas, horários de campus, Consepe, ficha e fatos do PPC.
-inserirExplorar(banco);
-// A taxonomia de tópicos das fichas da revisão de PPC, para a revisão prévia agrupar por tema.
-{
-  const arquivo = NodePath.resolve(import.meta.dirname, "../../../base-conhecimento/revisao-ppc/topicos.json");
-  const { topicos } = JSON.parse(NodeFS.readFileSync(arquivo, "utf8")) as {
-    topicos: Array<{ id: string; titulo: string }>;
-  };
-  const db = new NodeSqlite.DatabaseSync(banco);
-  const inserir = db.prepare(
-    "INSERT INTO revisao_ppc_topicos (id, ordem, titulo, termos_json, path, dados_json) VALUES (?, ?, ?, '[]', ?, ?)",
-  );
-  topicos.forEach((topico, ordem) =>
-    inserir.run(topico.id, ordem, topico.titulo, "base-conhecimento/revisao-ppc/topicos.json", JSON.stringify(topico)),
-  );
-  db.close();
-}
-// A ficha do critério do AEE (aee-fora-da-matriz), que o PPC sintético não atende: a ficha do critério no Ler.
-{
-  const arquivo = NodePath.resolve(
-    import.meta.dirname,
-    "../../../base-conhecimento/revisao-ppc/fichas/aee-fora-da-matriz.json",
-  );
-  const texto = NodeFS.readFileSync(arquivo, "utf8");
-  const ficha = JSON.parse(texto) as {
-    id: string;
-    titulo: string;
-    escopo: { tipo: "local"; tema_ui: string } | { tipo: "transversal" };
-  };
-  const db = new NodeSqlite.DatabaseSync(banco);
-  db.prepare(
-    "INSERT INTO revisao_ppc_fichas (id, titulo, tipo_escopo, path, dados_json, arquivo_json) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(
-    ficha.id,
-    ficha.titulo,
-    ficha.escopo.tipo,
-    "base-conhecimento/revisao-ppc/fichas/aee-fora-da-matriz.json",
-    JSON.stringify(ficha),
-    texto,
-  );
-  const topico = ficha.escopo.tipo === "local" ? ficha.escopo.tema_ui : "cruzamentos";
-  db.prepare("INSERT INTO revisao_ppc_fichas_topicos (ficha_id, topico_id) VALUES (?, ?)").run(ficha.id, topico);
-  db.close();
+const banco =
+  opcoes.banco === undefined
+    ? criarBancoFixture()
+    : NodePath.join(diretorioTemporario("simplifica-web-kb-"), "kb.sqlite");
+if (opcoes.banco !== undefined) NodeFS.copyFileSync(NodePath.resolve(opcoes.banco), banco);
+else prepararFixture(banco);
+
+/** A fixture do MCP com o que as telas mostram. */
+function prepararFixture(banco: string): void {
+  inserirNormas(banco);
+  // O que o Explorar mostra além das normas: CNCT, ofertas, horários de campus, Consepe, ficha e fatos do PPC.
+  inserirExplorar(banco);
+  // A taxonomia de tópicos das fichas da revisão de PPC, para a revisão prévia agrupar por tema.
+  {
+    const arquivo = NodePath.resolve(import.meta.dirname, "../../../base-conhecimento/revisao-ppc/topicos.json");
+    const { topicos } = JSON.parse(NodeFS.readFileSync(arquivo, "utf8")) as {
+      topicos: Array<{ id: string; titulo: string }>;
+    };
+    const db = new NodeSqlite.DatabaseSync(banco);
+    const inserir = db.prepare(
+      "INSERT INTO revisao_ppc_topicos (id, ordem, titulo, termos_json, path, dados_json) VALUES (?, ?, ?, '[]', ?, ?)",
+    );
+    topicos.forEach((topico, ordem) =>
+      inserir.run(
+        topico.id,
+        ordem,
+        topico.titulo,
+        "base-conhecimento/revisao-ppc/topicos.json",
+        JSON.stringify(topico),
+      ),
+    );
+    db.close();
+  }
+  // A ficha do critério do AEE (aee-fora-da-matriz), que o PPC sintético não atende: a ficha do critério no Ler.
+  {
+    const arquivo = NodePath.resolve(
+      import.meta.dirname,
+      "../../../base-conhecimento/revisao-ppc/fichas/aee-fora-da-matriz.json",
+    );
+    const texto = NodeFS.readFileSync(arquivo, "utf8");
+    const ficha = JSON.parse(texto) as {
+      id: string;
+      titulo: string;
+      escopo: { tipo: "local"; tema_ui: string } | { tipo: "transversal" };
+    };
+    const db = new NodeSqlite.DatabaseSync(banco);
+    db.prepare(
+      "INSERT INTO revisao_ppc_fichas (id, titulo, tipo_escopo, path, dados_json, arquivo_json) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(
+      ficha.id,
+      ficha.titulo,
+      ficha.escopo.tipo,
+      "base-conhecimento/revisao-ppc/fichas/aee-fora-da-matriz.json",
+      JSON.stringify(ficha),
+      texto,
+    );
+    const topico = ficha.escopo.tipo === "local" ? ficha.escopo.tema_ui : "cruzamentos";
+    db.prepare("INSERT INTO revisao_ppc_fichas_topicos (ficha_id, topico_id) VALUES (?, ?)").run(ficha.id, topico);
+    db.close();
+  }
+  if (opcoes.regencia) inserirRegencia(banco);
 }
 /** Um PPC sintético (fictício) na pasta, para a revisão prévia. */
 const ppc = NodePath.join(pasta, "PPC de teste.docx");

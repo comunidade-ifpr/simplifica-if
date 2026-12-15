@@ -1,7 +1,8 @@
 /**
  * As normas que regem um curso numa data, pelas regras de `regencia.yaml` (`regencia.ts`): função pura,
- * sobre fontes já carregadas (o cadastro do curso, as citações do PPC, as regras, a vigência). Prova em
- * andamento: só a curadoria a usa (`kb regencia`).
+ * sobre fontes já carregadas (o cadastro do curso, as citações do PPC, as regras, a vigência). Usam-na
+ * `Cursos.regencia` (a ficha do curso, sobre as regras conferidas do banco) e a curadoria (`kb regencia`,
+ * sobre o `regencia.yaml`, com o rascunho).
  *
  * Dois eixos separados, por norma:
  * - situação na data: `vigente` (rege), `futura` (ainda não em vigor; a que aguarda publicação também)
@@ -89,7 +90,17 @@ export type EixoCitacao = "cita" | "cita-so-antecessora" | "cita-as-duas" | "nao
 
 export type TransicaoNoCurso = Pick<
   SituacaoTransicao,
-  "id" | "norma" | "dispositivo" | "tipo" | "norma_anterior" | "aplica_a" | "fim" | "inicio_em" | "fim_em" | "situacao"
+  | "id"
+  | "norma"
+  | "dispositivo"
+  | "tipo"
+  | "norma_anterior"
+  | "aplica_a"
+  | "regra"
+  | "fim"
+  | "inicio_em"
+  | "fim_em"
+  | "situacao"
 >;
 
 export interface Antecessora {
@@ -250,6 +261,7 @@ export function normasQueRegemEm(
           tipo: s.tipo,
           ...(s.norma_anterior !== undefined ? { norma_anterior: s.norma_anterior } : {}),
           aplica_a: s.aplica_a,
+          regra: s.regra,
           fim: s.fim,
           inicio_em: s.inicio_em,
           fim_em: s.fim_em,

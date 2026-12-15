@@ -155,7 +155,7 @@ export const fatosARevisarCmd = Command.make(
 );
 
 // ---------------------------------------------------------------------------------------------
-// Regência (prova em andamento: base-conhecimento/regencia.yaml)
+// Regência: a conferência de base-conhecimento/regencia.yaml, com o rascunho (o banco só tem as conferidas)
 
 const SITUACAO: Record<NormaQueRege["situacao"], string> = {
   vigente: "vigente",
@@ -307,7 +307,7 @@ export const regenciaCmd = Command.make(
       const resultados = escolhidos.map((c) => normasQueRegemEm(c.curso, c.citacoes, data, fonte));
       if (json) return yield* Console.log(paraJson(Option.isSome(curso) ? resultados[0] : resultados));
       const cabecalho = [
-        `Regência em ${data} (base-conhecimento/regencia.yaml, prova em andamento). [rascunho]: regra sem confirmado_em.`,
+        `Regência em ${data} (base-conhecimento/regencia.yaml). [rascunho]: regra sem confirmado_em, fora do banco e da ficha do curso.`,
       ];
       if (Option.isSome(curso)) return yield* imprimir([...cabecalho, "", ...linhasDoCurso(resultados[0]!)]);
       yield* imprimir([...cabecalho, `${resultados.length} cursos.`, "", ...resultados.map(linhaResumo)]);
@@ -316,6 +316,6 @@ export const regenciaCmd = Command.make(
   ),
 ).pipe(
   Command.withDescription(
-    "Curadoria da regência (regencia.yaml, prova em andamento): as normas que regem um curso numa data, a antecessora e a citação no PPC; sem curso, uma linha por curso.",
+    "Curadoria da regência (lê o regencia.yaml, com as regras em rascunho): as normas que regem um curso numa data, a antecessora e a citação no PPC; sem curso, uma linha por curso. A ficha do curso mostra o mesmo, só com as regras conferidas.",
   ),
 );

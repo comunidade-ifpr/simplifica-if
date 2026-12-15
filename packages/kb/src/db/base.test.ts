@@ -3,7 +3,7 @@
  * O `kb.sqlite` compilado da base real (num diretório temporário, pelo `Compilador`): determinismo,
  * recall da busca de seções, coerência com os gabaritos da avaliação, literalidade das respostas e
  * igualdade entre o banco e a API de arquivos (dispositivos, correspondência, relações,
- * marcos, vigência e transições).
+ * marcos, vigência, transições e regência: o rascunho fica fora do banco).
  *
  * As fontes normativas remontadas das tabelas (`FontesNormativas.layer`) e o que os serviços tiram
  * delas são conferidos contra os carregadores síncronos dos arquivos (os da compilação) e contra o
@@ -49,6 +49,8 @@ import { raizRepositorio } from "../caminhos.ts";
 import { analisarFrontMatter } from "../normas/front-matter.ts";
 import { metadadosDoIdNorma } from "../normas/ids.ts";
 import { caminhoStubs, carregarRegistro, lerRegistroStubs } from "../normas/registro.ts";
+import { carregarRegencia, regenciaConfirmada } from "../normas/regencia.ts";
+import { normasQueRegemEm } from "../normas/regencia-curso.ts";
 import { carregarRelacoes, sucessorasDe } from "../normas/relacoes.ts";
 import {
   carregarFonteVigencia,
@@ -85,6 +87,27 @@ const doCheckout = () => ({ registro: carregarRegistro(raiz), sinonimos: lerSino
 const INSTANTE = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-13T12:00:00Z"));
 const FICHAS_DA_ANALISE = "base-conhecimento/revisao-ppc/fichas/";
 
+/**
+ * A regência do checkout mínimo: uma regra conferida e uma em rascunho na mesma norma, e uma norma só
+ * com rascunho. Só a conferida chega ao banco.
+ */
+const REGENCIA_MINIMA = `- norma: br/lei/2020/1
+  regras:
+    - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
+      transicoes: [teste-art1]
+      evidencia: { em: "br/lei/2020/1#art1", trecho: "teste mínimo" }
+    - alcance: { nivel: [superior] }
+      condicao: o curso for de teste
+      evidencia: { em: "br/lei/2020/1#art1", trecho: "teste mínimo" }
+
+- norma: br/lei/2020/2
+  regras:
+    - alcance: {}
+      evidencia: { em: "br/lei/2020/1#art1", trecho: "teste mínimo" }
+      nota: Só rascunho.
+`;
+
 /* ------------------------------------------------------------------ layers */
 
 /** O banco compilado da base real (`a`) e bancos mínimos para determinismo/meta (`sa`, `sb`, `sc`). */
@@ -102,6 +125,7 @@ const layerCompilados = Layer.effect(
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "kb-base-" });
     const minimo = path.join(dir, "minimo");
     yield* criarCheckoutMinimo(minimo);
+    yield* fs.writeFileString(path.join(minimo, "base-conhecimento/regencia.yaml"), REGENCIA_MINIMA);
     const [a, sa, sb, sc] = ["a", "sa", "sb", "sc"].map((nome) => path.join(dir, `${nome}.sqlite`)) as [
       string,
       string,
@@ -169,6 +193,17 @@ const linhasCitacoes = Sql.todas(
     regra: Texto,
     secao_tipo: Schema.NullOr(Texto),
     papel: Texto,
+  }),
+);
+const linhasRegenciaBanco = Sql.todas(
+  Schema.Struct({
+    norma_id: Texto,
+    indice: Schema.Number,
+    ordem: Schema.Number,
+    alcance_json: Texto,
+    transicoes_json: Schema.NullOr(Texto),
+    confirmado_em: Texto,
+    linha: Schema.Number,
   }),
 );
 const primeiroMarco = Sql.primeira(Schema.Struct({ vigente: Texto, normas_json: Texto }));
@@ -668,6 +703,7 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
         mesmoJson(ordenado(banco.datas), ordenado(vigenciaArquivos.datas));
         mesmoJson(banco.relacoes, vigenciaArquivos.relacoes);
         mesmoJson(banco.transicoes, vigenciaArquivos.transicoes);
+        expect(banco.regencia).toEqual(regenciaConfirmada(carregarRegencia(raiz)));
         mesmoJson(banco.consolidado, vigenciaArquivos.consolidado);
         expect(banco.dataReferencia).toBe(dataReferencia(raiz));
         const { meta } = yield* BaseKb.BaseKb;
@@ -865,6 +901,23 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
       }),
     );
 
+    it.effect("regência de cada curso: o banco (Cursos.regencia) dá o mesmo que o regencia.yaml sem o rascunho", () =>
+      Effect.gen(function* () {
+        const { cursos } = yield* servicos;
+        // sem rascunho no arquivo, os dois caminhos leem as mesmas regras; com ele, o banco não o tem
+        const regencia = regenciaConfirmada(carregarRegencia(raiz));
+        const fonte = { ...vigenciaArquivos, regencia };
+        const cadastro = yield* cursos.cadastroParaRegencia(regencia.map((n) => n.norma));
+        expect(cadastro.length).toBeGreaterThan(0);
+        for (const em of [dataReferencia(raiz), "2029-01-01"]) {
+          for (const { curso, citacoes } of cadastro) {
+            mesmoJson(yield* cursos.regencia(curso.id, { em }), normasQueRegemEm(curso, citacoes, em, fonte));
+          }
+        }
+        expect(yield* cursos.regencia("curso:nao/existe")).toBeNull();
+      }),
+    );
+
     it.effect("normas citadas por um PPC (ficha_curso): iguais às dos arquivos e às contagens de citacoes", () =>
       Effect.gen(function* () {
         const { ppcs } = yield* servicos;
@@ -951,6 +1004,26 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
         expect(divergencias.ppcs.every((p) => p.ppc.startsWith("ppc:curitiba/") && p.nivel === "médio")).toBe(true);
         // sem campus, igual ao comando da CLI
         mesmoJson(yield* ppcs.divergencias({}), yield* ppcs.divergencias());
+      }),
+    );
+
+    it.effect("regência: só a regra conferida entra no banco, com a posição e a linha no arquivo", () =>
+      Effect.gen(function* () {
+        const { sa } = yield* Compilados;
+        const linhas = yield* linhasRegenciaBanco(
+          "SELECT norma_id, indice, ordem, alcance_json, transicoes_json, confirmado_em, linha FROM regencia ORDER BY ordem, indice",
+        ).pipe(Effect.provide(Layer.fresh(BaseKb.layerSqlite({ caminho: sa }))));
+        expect(linhas).toEqual([
+          {
+            norma_id: "br/lei/2020/1",
+            indice: 0,
+            ordem: 0,
+            alcance_json: '{"nivel":["médio"]}',
+            transicoes_json: '["teste-art1"]',
+            confirmado_em: "2026-12-15",
+            linha: 3,
+          },
+        ]);
       }),
     );
 
