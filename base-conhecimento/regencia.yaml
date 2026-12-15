@@ -10,8 +10,9 @@
 # Entra a norma com evidência na base de que se aplica a uma classe de cursos e que seja diretriz
 # curricular nacional, organização didático-pedagógica ou diretriz de oferta do IFPR, ou regulamento de
 # um componente que elas preveem (avaliação, estágio, extensão); mais as antecessoras diretas dessas
-# normas. Entra também a lei que trata só de um desses componentes (Lei do Estágio). Ficam de fora leis
-# gerais (LDB), temas transversais, gestão, pessoal e atos anuais.
+# normas. Entram também a lei que trata só de um desses componentes (Lei do Estágio) e a política de
+# assistência estudantil do IFPR (permanência e conclusão do curso). Ficam de fora leis gerais (LDB),
+# temas transversais, o resto da gestão, pessoal e atos anuais.
 #
 # Cada item é uma norma (ID do registro: norma da base ou stub; sem repetição) com as suas regras:
 #   alcance: campos do cadastro do curso (nivel, forma_oferta, modalidade), cada um uma lista de
@@ -184,6 +185,23 @@
     - alcance: {}
       confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/consup/res/2023/148#art2", trecho: "a flexibilização curricular para os estudantes com necessidades educacionais específicas do IFPR" }
+
+- norma: ifpr/consup/res/2025/239
+  regras:
+    - alcance: { nivel: [médio, superior], modalidade: [presencial] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2025/239#art5", trecho: "estudantes regularmente matriculados em cursos superiores presenciais de graduação e em cursos presenciais de educação profissional técnica de nível médio" }
+    - alcance: { nivel: [pós-graduação, formação inicial e continuada], modalidade: [presencial] }
+      confirmado_em: "2026-12-15"
+      condicao: houver disponibilidade de recursos orçamentários
+      evidencia: { em: "ifpr/consup/res/2025/239#art6", trecho: "poderá atender estudantes matriculados em programas presenciais de pós graduação, Lato e Stricto Sensu, e estudantes dos cursos de Formação Inicial Continuada (FIC)" }
+
+- norma: ifpr/consup/res/2009/11        # revogada (stub)
+  regras:
+    - alcance: {}
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2025/239#art1", trecho: "Revogar a Resolução nº 11, de 21 de dezembro de 2009" }
+      nota: O art. 4º da 11/2009 beneficiava os estudantes "em todos os níveis educacionais" (página oficial do ato).
 
 - norma: ifpr/consup/res/2017/50
   regras:
