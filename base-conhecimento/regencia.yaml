@@ -118,6 +118,19 @@
       evidencia: { em: "ifpr/consup/res/2022/64", trecho: "que estabelece a organização didático-pedagógica da educação profissional técnica de nível médio e formação inicial e continuada de trabalhadores no IFPR" }
       nota: Evidência no preâmbulo da Res. CONSUP/IFPR nº 64/2022.
 
+- norma: ifpr/consup/res/2011/55
+  regras:
+    - alcance: { nivel: [superior] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2011/55#art7", trecho: "compreendem as Licenciaturas, os Bacharelados, além dos Cursos Superiores de Tecnologia" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [mestrado] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2011/55#art5", trecho: "A Educação Superior, ofertada pelo IFPR nas modalidades presencial e a distância, compreende os Cursos de Graduação, os Cursos de Aperfeiçoamento e de Extensão, os Cursos de Pós-Graduação" }
+    - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2011/55#art5", trecho: "A Educação Superior, ofertada pelo IFPR nas modalidades presencial e a distância, compreende os Cursos de Graduação, os Cursos de Aperfeiçoamento e de Extensão, os Cursos de Pós-Graduação" }
+      nota: Os cursos de especialização têm regulamento próprio desde 1º/4/2023, a Resolução CONSUP/IFPR nº 121/2023, que não revoga a 55/2011.
+
 - norma: ifpr/consup/res/2017/50
   regras:
     - alcance: { nivel: [médio] }

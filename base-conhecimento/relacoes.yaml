@@ -524,6 +524,15 @@ relacoes:
     proposta: manual
     nota: "Evidência no próprio texto da Res. 55/2011 (dispositivo tachado com a nota). Efeito na data do ato (23/01/2017): publicação não localizada."
   - tipo: altera
+    origem: ifpr/consup/res/2022/70
+    alvo: ifpr/consup/res/2011/55
+    alvo_dispositivo: "#art60A"
+    efeito_de: "2022-04-01"
+    evidencia: { em: "ifpr/consup/res/2011/55#art60A", trecho: "(Incluído pela Resolução nº 70/2022)" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+    nota: Conferida no texto do SEI (id 1739079), art. 1º; o efeito é o do art. 2º da Res. 70/2022.
+  - tipo: altera
     origem: ifpr/consup/res/2025/263
     alvo: ifpr/consup/res/2025/259
     alcance: datas de junho, prazo de envio do calendário à Proens (art. 10, § 1º) e art. 12

@@ -655,6 +655,15 @@ normas:
     status_vigencia: a confirmar
     fonte_url: "https://ifpr.edu.br/resolucao-022017/"
     curadoria: rascunho
+  - id: ifpr/consup/res/2022/70
+    title: Resolução CONSUP/IFPR nº 70/2022
+    assinada_em: "2022-03-23"
+    publicada_em: "2022-03-25"
+    datas_fonte: "Conferida em 15/12/2026: SEI publicações id 1739079: \"Boletim de Serviço Eletrônico em 25/03/2022\" / \"Resolução CONSUP/IFPR Nº 70, DE 23 DE março DE 2022\"; art. 2º: \"entra em vigor em 1º de abril de 2022\"."
+    ementa: Altera a Resolução CONSUP/IFPR nº 55/2011 (inclui o art. 60-A, sobre vagas remanescentes da graduação no ano letivo de 2022).
+    status_vigencia: a confirmar
+    fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=1739079&id_orgao_publicacao=0"
+    curadoria: rascunho
   - id: ifpr/consup/res/2025/263
     title: Resolução CONSUP/IFPR nº 263/2025
     assinada_em: "2025-12-10"

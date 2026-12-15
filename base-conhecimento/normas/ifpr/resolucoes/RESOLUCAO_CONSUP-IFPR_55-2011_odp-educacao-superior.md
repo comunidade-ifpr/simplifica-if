@@ -27,7 +27,9 @@ revogada_por:
 alterada_por:
   - "Resolução CONSUP/IFPR nº 14/2014 — art. 113"
   - "Resolução CONSUP/IFPR nº 2/2017 — art. 102, parágrafo único"
+  - "Resolução CONSUP/IFPR nº 70/2022 — art. 60-A"
 notas_da_fonte:
+  - "O art. 60-A foi incluído pela Resolução CONSUP/IFPR nº 70, de 23 de março de 2022 (SEI nº 1661729, Boletim de Serviço Eletrônico em 25/03/2022), em vigor desde 1º/4/2022 e restrito ao ano letivo de 2022. A página oficial da Res. 55/2011 não o traz; a consolidação é da base, conferida em 15/12/2026 com o ato publicado no SEI."
   - "A página oficial traz, abaixo do título, as anotações \"Retificada pela Resolução nº 14/2014.\" e \"Retificada pela Resolução nº 02/2017.\"; as retificações estão anotadas nos dispositivos."
   - "Texto conferido e corrigido pela fonte oficial em 23/11/2026: o art. 113 estava com parágrafos de versão anterior e o texto terminava no § 9º do art. 113, sem os arts. 114 a 123."
 ---
@@ -490,6 +492,12 @@ O aluno que ingressar mediante processo seletivo, tendo efetuado seu registro ac
 #### Art. 60.
 
 As vagas inicialmente destinadas ao processo seletivo que remanescerem em decorrência da não efetivação do registro acadêmico ou do cancelamento de registro acadêmico deverão ser preenchidas através de chamada(s) complementar(es), utilizando-se da chamada de candidatos suplentes por ordem de classificação do mesmo ano e curso, até o prazo limite que possibilite a matrícula do estudante antes de decorridos quinze por cento (15%) do período letivo corrente previsto para o curso no Calendário Acadêmico.
+
+#### Art. 60-A.
+
+Excepcionalmente no ano letivo de 2022 as vagas remanescentes do processo seletivo de ingresso nos cursos de graduação, decorrentes da não efetivação do registro acadêmico ou de seu cancelamento, poderão ser preenchidas por meio de chamadas complementares de candidatos classificados em lista de espera ou por meio de sorteio público de vagas remanescentes, se esgotada a lista de espera, até que não tenham decorrido 25% (vinte e cinco por cento) da implementação da carga horária do primeiro período letivo do curso, conforme seu projeto pedagógico de curso (PPC) e o calendário acadêmico do campus aprovado pela Proens. *(Incluído pela Resolução nº 70/2022)*
+
+**Parágrafo único.** A carga horária e os conteúdos anteriores ao ingresso no curso dos estudantes convocados em chamadas complementares deverão ser cumpridos mediante plano individual de estudos a ser elaborado pelo docente de cada disciplina e aprovado no colegiado do respectivo curso. *(Incluído pela Resolução nº 70/2022)*
 
 ### CAPÍTULO II – DA MATRÍCULA
 
