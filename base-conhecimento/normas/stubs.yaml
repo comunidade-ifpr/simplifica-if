@@ -655,6 +655,15 @@ normas:
     status_vigencia: a confirmar
     fonte_url: "https://ifpr.edu.br/resolucao-022017/"
     curadoria: rascunho
+  - id: ifpr/consup/res/2024/210
+    title: Resolução CONSUP/IFPR nº 210/2024
+    assinada_em: "2024-10-04"
+    publicada_em: "2024-10-07"
+    datas_fonte: "Conferida em 15/12/2026: SEI publicações id 3348691: \"Boletim de Serviço Eletrônico em 07/10/2024\" / \"Resolução CONSUP/IFPR Nº 210, DE 04 DE outubro DE 2024\"; art. 2º: \"entra em vigor na data de sua publicação\"."
+    ementa: Altera o art. 3º da Resolução CONSUP/IFPR nº 148/2023 (quem são os estudantes com necessidade educacional específica).
+    status_vigencia: a confirmar
+    fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=3348691&id_orgao_publicacao=0"
+    curadoria: rascunho
   - id: ifpr/consup/res/2022/70
     title: Resolução CONSUP/IFPR nº 70/2022
     assinada_em: "2022-03-23"

@@ -73,6 +73,15 @@ transicoes:
     inicio: vigencia
     fim: sem-prazo
     evidencia: "podem ser, sem prejudicar a continuidade do processo, por solicitação da instituição, adequados a esta Resolução"
+  - id: dcnem-2024-art39-par2
+    norma: br/cne-ceb/res/2024/2
+    dispositivo: "#art39-par2"
+    tipo: prazo-de-implantacao
+    aplica_a: Estudantes que ingressam no Ensino Médio a partir do ano letivo de 2026.
+    regra: Devem ser matriculados com organização curricular plenamente atualizada à luz da Res. CNE/CEB nº 2/2024. O parágrafo fala em "ano letivo de 2026", sem dia; aqui conta de 1º/1/2026.
+    inicio: "2026-01-01"
+    fim: sem-prazo
+    evidencia: "Os estudantes que ingressarem no ano letivo de 2026 deverão ser matriculados no Ensino Médio com organização curricular plenamente atualizada à luz desta Resolução"
   - id: dcnem-2024-art42
     norma: br/cne-ceb/res/2024/2
     dispositivo: "#art42"

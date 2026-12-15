@@ -7,11 +7,11 @@ ano: 2023
 assinada_em: "2023-10-11"
 publicada_em: "2023-10-16"
 vigente_de: "2023-10-16"
-datas_fonte: "Art. 14: vigência na publicação (Boletim de Serviço Eletrônico em 16/10/2023, no SEI)."
+datas_fonte: "Art. 14: vigência na publicação (Boletim de Serviço Eletrônico em 16/10/2023, no SEI, id 2730182)."
 orgao: CONSUP/IFPR
 jurisdicao: IFPR
 ementa: "Dispõe sobre adaptação de materiais e atividades e flexibilização curricular para estudantes com necessidades educacionais específicas."
-status_vigencia: "vigente"
+status_vigencia: "alterada"
 keywords:
   - "adaptação curricular"
   - "flexibilização curricular"
@@ -21,9 +21,11 @@ keywords:
 aliases:
   - "Resolução CONSUP/IFPR nº 148/2023"
   - "Resolução IFPR 148/2023"
-fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=2730182&id_orgao_publicacao=0"
+fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=3350511&id_orgao_publicacao=0"
+alterada_por:
+  - "Resolução CONSUP/IFPR nº 210/2024 — art. 3º"
 pontos_chave:
-  - "Público-alvo: estudantes com TEA, transtornos de aprendizagem, altas habilidades/superdotação, transtornos psicológicos/psiquiátricos e deficiências (art. 3º)."
+  - "Público-alvo: estudantes com deficiência, TEA, altas habilidades/superdotação, transtorno de aprendizagem e os que apresentam comprometimento de aprendizagem significativo, expressivo e relevante, permanente, progressivo e/ou transitório (art. 3º, na redação da Res. 210/2024)."
   - "Hierarquia: as adaptações sempre precedem a flexibilização curricular, que só ocorre quando as adaptações não contemplam as dificuldades (art. 4º, § 1º)."
   - "Adaptações: modificações didático-estruturais (materiais, atividades, linguagens, tecnologias, metodologias) implementadas pelos docentes; é recomendável registrá-las no PTE (Plano de Trabalho do Estudante, Anexo II), sem abrir processo no SEI (art. 5º)."
   - "Flexibilização curricular: alterações pedagógicas significativas, registradas no PFC (Plano de Flexibilização Curricular, Anexo I); o processo é aberto como restrito na unidade CNAPNE do SEI (arts. 6º e 8º)."
@@ -35,6 +37,7 @@ pontos_chave:
   - "Reavaliação a cada bimestre ou semestre (art. 11)."
   - "A resolução exclui a terminalidade específica (art. 13)."
 notas_da_fonte:
+  - "Art. 3º na redação da Resolução CONSUP/IFPR nº 210/2024, conferida em 15/12/2026 com o texto consolidado publicado no SEI (nº 3213185, Boletim de Serviço Eletrônico em 09/10/2024), que não traz outra alteração."
   - "Texto conferido pela fonte oficial (SEI nº 2616102) em 23/11/2026: corrigido o art. 8º, inciso I, e incluídos a ementa, o preâmbulo, os considerandos, a assinatura e os Anexos I a III, que faltavam."
   - "No art. 7º, inciso VI, o ato publicado diz \"a comissão será por:\", sem o verbo; a base reproduz o texto como publicado."
 ---
@@ -71,9 +74,17 @@ Dispõe sobre as adaptações de materiais e atividades e a flexibilização cur
 
 **Parágrafo único:** As ações que trata o caput serão realizadas em consonância com a Resolução nº 50, de 14 de julho de 2017 do IFPR e com a concepção de adaptações razoáveis, previstas no Art. 3º, inciso VI, da Lei nº 13.146, de 06 de julho de 2015, Lei nº 9.394, de 20 de dezembro de 1996.
 
+<!-- redacao-nao-vigente -->
+
 #### Art. 3º
 
 São estudantes com NEE aqueles com Transtorno do Espectro Autista (TEA), Transtornos de Aprendizagem (dislalia, discalculia, dislexia e disgrafia), Altas Habilidades/Superdotação (AH/SD), Transtornos Psicológicos e Psiquiátricos, e Deficiências.
+
+<!-- /redacao-nao-vigente -->
+
+#### Art. 3º
+
+Serão considerados estudantes com Necessidade Educacional Específica (NEE) aqueles com Deficiência, com Transtorno do Espectro Autista (TEA), com Altas Habilidades e Superdotação (AH/SD), com Transtorno de Aprendizagem e os que apresentam significativo, expressivo e relevante comprometimento de aprendizagem, de caráter permanente, progressivo e/ou transitório. (Redação dada pela Resolução CONSUP/IFPR Nº 210, de 04 de outubro de 2024)
 
 #### Art. 4º
 

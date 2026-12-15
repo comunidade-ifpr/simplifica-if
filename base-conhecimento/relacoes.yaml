@@ -532,6 +532,15 @@ relacoes:
     confirmado_em: "2026-12-15"
     proposta: manual
     nota: Conferida no texto do SEI (id 1739079), art. 1º; o efeito é o do art. 2º da Res. 70/2022.
+  - tipo: altera
+    origem: ifpr/consup/res/2024/210
+    alvo: ifpr/consup/res/2023/148
+    alvo_dispositivo: "#art3"
+    efeito_de: "2024-10-07"
+    evidencia: { em: "ifpr/consup/res/2023/148#art3", trecho: "(Redação dada pela Resolução CONSUP/IFPR Nº 210, de 04 de outubro de 2024)" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+    nota: Conferida no texto do SEI (id 3348691), art. 1º; o efeito é o do art. 2º da Res. 210/2024 (publicação).
   - tipo: revoga
     origem: ifpr/consup/res/2023/121
     operador: "#art116"

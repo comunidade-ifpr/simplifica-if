@@ -330,7 +330,7 @@ function textoNormasQueRegem(
     `Normas que regem o curso em ${r.em}, por tipo de curso (reger não obriga o PPC a citar, e "não cita" não é desconformidade; o que o PPC precisa citar está nos critérios da revisão de PPC):`,
     ...linhasNoOrcamento(
       r.normas.map((n) => linhaNormaQueRege(n, transicoesListadas)),
-      2800,
+      3000,
       "normas (lista completa no JSON)",
     ),
   ].join("\n");

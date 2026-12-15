@@ -99,6 +99,23 @@
         trecho: "Aos estudantes matriculados em cursos de Educação Profissional Técnica de Nível Médio e em cursos de Educação Profissional Tecnológica de Graduação oferecidos anteriormente ao exercício em que a presente Resolução produzirá efeitos, fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012, e na Resolução CNE/CP nº 3, de 18 de dezembro de 2002"
       nota: O "respectivamente" liga a Res. CNE/CP nº 3/2002 aos cursos de graduação tecnológica.
 
+# --- Diretrizes Curriculares Nacionais do ensino médio ---
+
+- norma: br/cne-ceb/res/2024/2
+  regras:
+    - alcance: { nivel: [médio], forma_oferta: [integrado] }
+      confirmado_em: "2026-12-15"
+      transicoes: [dcnem-2024-art39-par2, dcnem-2024-art42]
+      evidencia: { em: "br/cne-ceb/res/2024/2#art28-par4", trecho: "o Ensino Médio pode preparar o estudante para o exercício de profissões técnicas, por integração com a Educação Profissional e Tecnológica" }
+
+- norma: br/cne-ceb/res/2018/3          # revogada (stub)
+  regras:
+    - alcance: { nivel: [médio], forma_oferta: [integrado] }
+      confirmado_em: "2026-12-15"
+      evidencia:
+        em: "br/cne-ceb/res/2024/2#art42"
+        trecho: "manutenção da organização curricular orientada pela Resolução CNE/CEB nº 3, de 21 de novembro de 2018, em regime de transição, para os estudantes matriculados no Ensino Médio"
+
 # --- IFPR: organização didático-pedagógica e componentes ---
 
 - norma: ifpr/consup/res/2024/190
@@ -161,6 +178,12 @@
       confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/consup/res/2023/121#art116", trecho: "Esta Resolução revoga as resoluções Consup/IFPR n° 18 de 2017 e n° 39 de 2021" }
       nota: A 18/2017 aprovava o Regulamento dos Cursos de Pós-Graduação Lato Sensu do IFPR (página oficial do ato).
+
+- norma: ifpr/consup/res/2023/148
+  regras:
+    - alcance: {}
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2023/148#art2", trecho: "a flexibilização curricular para os estudantes com necessidades educacionais específicas do IFPR" }
 
 - norma: ifpr/consup/res/2017/50
   regras:
