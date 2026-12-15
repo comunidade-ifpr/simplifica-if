@@ -302,7 +302,7 @@ export const AMOSTRAS: { readonly [N in NomeFerramenta]: Amostras } = {
     ],
     reais: [
       { tarefa: "progressao-formativa", ppc: PPC_REAL },
-      { tarefa: "estagio", ppc: PPC_REAL },
+      { tarefa: "estagio_tfc", ppc: PPC_REAL },
       { tarefa: "todas", ppc: PPC_REAL },
     ],
     invalidas: [
@@ -319,8 +319,8 @@ export const AMOSTRAS: { readonly [N in NomeFerramenta]: Amostras } = {
     validas: [{ id: "progressao-formativa" }, { norma: "br/cne-cp/res/2021/1" }, { norma: "br/lei/1996/9394" }],
     reais: [
       { id: "formacao-pedagogica-docente" },
-      { topico: "estagio" },
-      { topico: "matriz_curricular" },
+      { topico: "estagio_tfc" },
+      { topico: "organizacao_matriz" },
       { norma: NORMA_REAL },
       { norma: `${NORMA_REAL}#art20` },
     ],
