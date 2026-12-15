@@ -28,18 +28,23 @@
 - norma: br/cne-cp/res/2026/2
   regras:
     - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
       transicoes: [dcnept-2026-art70, dcnept-2026-art71, dcnept-2026-art71-parunico]
       evidencia: { em: "br/cne-cp/res/2026/2#art7-ii-al-a", trecho: "cursos técnicos" }
     - alcance: { nivel: [superior], forma_oferta: [graduação tecnológica] }
+      confirmado_em: "2026-12-15"
       transicoes: [dcnept-2026-art70, dcnept-2026-art71, dcnept-2026-art71-parunico]
       evidencia: { em: "br/cne-cp/res/2026/2#art7-iii-al-a", trecho: "cursos superiores de tecnologia" }
     - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      confirmado_em: "2026-12-15"
       condicao: o curso for de especialização profissional tecnológica
       evidencia: { em: "br/cne-cp/res/2026/2#art7-iii-al-c", trecho: "cursos de especialização profissional tecnológica – pós-graduação lato sensu" }
     - alcance: { nivel: [pós-graduação], forma_oferta: [mestrado] }
+      confirmado_em: "2026-12-15"
       condicao: o programa for de mestrado profissional
       evidencia: { em: "br/cne-cp/res/2026/2#art7-iii-al-d", trecho: "programas de mestrado profissional" }
     - alcance: { nivel: [formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
       condicao: o curso for de qualificação profissional, e não de livre oferta
       evidencia: { em: "br/cne-cp/res/2026/2#art7-i", trecho: "a qualificação profissional" }
       nota: O art. 66 exclui os cursos de livre oferta, e o cadastro não separa o FIC de qualificação profissional do curso livre.
@@ -47,24 +52,30 @@
 - norma: br/cne-cp/res/2021/1
   regras:
     - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
       transicoes: [dcnept-2021-art62]
       evidencia: { em: "br/cne-cp/res/2021/1#art4-ii", trecho: "Educação Profissional Técnica de Nível Médio, incluindo saídas intermediárias de qualificação profissional técnica e cursos de especialização profissional técnica" }
     - alcance: { nivel: [superior], forma_oferta: [graduação tecnológica] }
+      confirmado_em: "2026-12-15"
       transicoes: [dcnept-2021-art62, dcnept-2021-art63]
       evidencia: { em: "br/cne-cp/res/2021/1#art4-iii", trecho: "Educação Profissional Tecnológica, de graduação e de pós-graduação" }
     - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      confirmado_em: "2026-12-15"
       condicao: o curso for de especialização profissional tecnológica
       evidencia: { em: "br/cne-cp/res/2021/1#art4-iii", trecho: "cursos de especialização profissional tecnológica" }
     - alcance: { nivel: [pós-graduação], forma_oferta: [mestrado] }
+      confirmado_em: "2026-12-15"
       condicao: o programa for de mestrado profissional
       evidencia: { em: "br/cne-cp/res/2021/1#art4-iii", trecho: "programas de Mestrado e Doutorado profissional" }
     - alcance: { nivel: [formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
       condicao: o curso for de qualificação profissional, e não de livre oferta
       evidencia: { em: "br/cne-cp/res/2021/1#art4-i", trecho: "qualificação profissional, inclusive a formação inicial e a formação continuada de trabalhadores" }
 
 - norma: br/cne-ceb/res/2012/6          # revogada (stub): o alcance dela também conta
   regras:
     - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
       evidencia:
         em: "br/cne-cp/res/2021/1#art62"
         trecho: "Aos estudantes matriculados em cursos de Educação Profissional Técnica de Nível Médio e em cursos de Educação Profissional Tecnológica de Graduação oferecidos anteriormente ao exercício em que a presente Resolução produzirá efeitos, fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012, e na Resolução CNE/CP nº 3, de 18 de dezembro de 2002"
@@ -73,6 +84,7 @@
 - norma: br/cne-cp/res/2002/3           # revogada (stub)
   regras:
     - alcance: { nivel: [superior], forma_oferta: [graduação tecnológica] }
+      confirmado_em: "2026-12-15"
       evidencia:
         em: "br/cne-cp/res/2021/1#art62"
         trecho: "Aos estudantes matriculados em cursos de Educação Profissional Técnica de Nível Médio e em cursos de Educação Profissional Tecnológica de Graduação oferecidos anteriormente ao exercício em que a presente Resolução produzirá efeitos, fica assegurado o direito de conclusão de seus cursos organizados, respectivamente, com base na Resolução CNE/CEB nº 6, de 20 de setembro de 2012, e na Resolução CNE/CP nº 3, de 18 de dezembro de 2002"
@@ -83,29 +95,40 @@
 - norma: ifpr/consup/res/2024/190
   regras:
     - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/consup/res/2024/190#art4", trecho: "Os cursos técnicos de nível médio serão desenvolvidos nas formas de oferta integrada, concomitante ou subsequente ao Ensino Médio" }
       nota: Alcança também os técnicos a distância. A ementa diz "na modalidade presencial", mas o art. 5º, § 2º admite o subsequente a distância (decisão do mantenedor em 15/12/2026).
+    - alcance: { nivel: [formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "ifpr/consup/res/2024/190#art74", trecho: "Ficam revogadas a Resolução IFPR nº 54, de 21 de dezembro de 2011 e suas alterações" }
+      nota: O texto da 190 só fala dos cursos técnicos. Ela revoga a 54/2011, que regia também o FIC, e o IFPR não tem outra norma para esses cursos; que a 190 vale para eles é decisão do mantenedor em 15/12/2026.
 
 - norma: ifpr/consup/res/2011/54        # revogada (stub)
   regras:
     - alcance: { nivel: [médio, formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/consup/res/2022/64", trecho: "que estabelece a organização didático-pedagógica da educação profissional técnica de nível médio e formação inicial e continuada de trabalhadores no IFPR" }
       nota: Evidência no preâmbulo da Res. CONSUP/IFPR nº 64/2022.
 
 - norma: ifpr/consup/res/2017/50
   regras:
     - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/consup/res/2017/50#art16-i", trecho: "da carga horária total no período letivo dos cursos técnicos de nível médio" }
     - alcance: { nivel: [superior, pós-graduação, formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/consup/res/2017/50#art16-ii", trecho: "dos cursos de graduação, de pós-graduação e de qualificação profissional" }
 
 - norma: ifpr/reitoria/in/2021/1
   regras:
     - alcance: { nivel: [superior] }
+      confirmado_em: "2026-12-15"
       evidencia: { em: "ifpr/reitoria/in/2021/1#art7", trecho: "se aplica, obrigatoriamente, a todos os cursos de graduação do IFPR (licenciaturas, bacharelados e tecnologias)" }
     - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
       condicao: o PPC incluir atividades de extensão no currículo obrigatório
       evidencia: { em: "ifpr/reitoria/in/2021/1#art7-parunico", trecho: "Fica facultativo a inclusão de atividades de Extensão no currículo obrigatório dos Cursos Técnicos de Nível Médio e de Pós-graduação Lato sensu" }
     - alcance: { nivel: [pós-graduação], forma_oferta: [especialização] }
+      confirmado_em: "2026-12-15"
       condicao: o PPC incluir atividades de extensão no currículo obrigatório
       evidencia: { em: "ifpr/reitoria/in/2021/1#art7-parunico", trecho: "Fica facultativo a inclusão de atividades de Extensão no currículo obrigatório dos Cursos Técnicos de Nível Médio e de Pós-graduação Lato sensu" }

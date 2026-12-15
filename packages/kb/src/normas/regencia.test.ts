@@ -104,8 +104,21 @@ describe("normasQueRegemEm: alcance", () => {
     expect(ids(TECNOLOGIA)).toEqual(["dcnept-2021-art62", "dcnept-2021-art63"]);
   });
 
-  test("lacuna: no FIC, a 54/2011 revogada sai sem sucessora (a 190/2024 não alcança FIC), e não some", () => {
+  test("FIC: a 190/2024 rege e a 54/2011 é a antecessora", () => {
     const r = normasQueRegemEm(FIC, [citacao(ODP_2011)], DATA, fonte);
+    expect(regente(r, ODP_2024)).toMatchObject({
+      situacao: "vigente",
+      antecessoras: [{ norma: ODP_2011 }],
+      citacao: { eixo: "cita-so-antecessora" },
+    });
+    expect(regente(r, ODP_2011)).toBeUndefined();
+  });
+
+  test("lacuna: a revogada cuja sucessora não alcança o curso sai sem sucessora, e não some", () => {
+    const soTecnico = fonte.regencia.map((n) =>
+      n.norma === ODP_2024 ? { ...n, regras: n.regras.filter((r) => r.alcance.nivel?.includes("médio")) } : n,
+    );
+    const r = normasQueRegemEm(FIC, [citacao(ODP_2011)], DATA, { ...fonte, regencia: soTecnico });
     expect(regente(r, ODP_2011)).toMatchObject({
       situacao: "revogada-sem-sucessora",
       revogada_por: [ODP_2024],
