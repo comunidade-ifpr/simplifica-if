@@ -17,6 +17,7 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { CAMINHOS, noCheckout } from "@simplifica-if/kb/caminhos";
 import * as Layers from "@simplifica-if/kb/layers";
 import { analisarPpc } from "@simplifica-if/kb/ppcs/front-matter";
 import { montarBaseRevisao } from "../src/base-revisao.ts";
@@ -42,7 +43,7 @@ export function carregarBaseRevisao(raiz: string): Promise<BaseRevisaoPrevia> {
 }
 
 export function ppcsTecnicos(raiz: string, cncts: readonly CursoCnct[]): PpcDaBase[] {
-  const dirCursos = NodePath.join(raiz, "base-conhecimento/institucional/ifpr/cursos");
+  const dirCursos = noCheckout(raiz, `${CAMINHOS.institucional}/cursos`);
   const porSlug = new Map(cncts.map((c) => [c.slug, c]));
   const saida: PpcDaBase[] = [];
   const campi = NodeFS.readdirSync(dirCursos).filter((nome) =>
