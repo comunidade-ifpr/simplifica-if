@@ -10,7 +10,8 @@
 # Entra a norma com evidência na base de que se aplica a uma classe de cursos e que seja diretriz
 # curricular nacional, organização didático-pedagógica ou diretriz de oferta do IFPR, ou regulamento de
 # um componente que elas preveem (avaliação, estágio, extensão); mais as antecessoras diretas dessas
-# normas. Ficam de fora leis gerais (LDB), temas transversais, gestão, pessoal e atos anuais.
+# normas. Entra também a lei que trata só de um desses componentes (Lei do Estágio). Ficam de fora leis
+# gerais (LDB), temas transversais, gestão, pessoal e atos anuais.
 #
 # Cada item é uma norma (ID do registro: norma da base ou stub; sem repetição) com as suas regras:
 #   alcance: campos do cadastro do curso (nivel, forma_oferta, modalidade), cada um uma lista de
@@ -139,3 +140,63 @@
       confirmado_em: "2026-12-15"
       condicao: o PPC incluir atividades de extensão no currículo obrigatório
       evidencia: { em: "ifpr/reitoria/in/2021/1#art7-parunico", trecho: "Fica facultativo a inclusão de atividades de Extensão no currículo obrigatório dos Cursos Técnicos de Nível Médio e de Pós-graduação Lato sensu" }
+
+# --- Estágio ---
+
+- norma: br/lei/2008/11788
+  regras:
+    - alcance: { nivel: [médio, superior, pós-graduação] }
+      confirmado_em: "2026-12-15"
+      condicao: o curso tiver estágio, obrigatório ou não
+      evidencia: { em: "br/lei/2008/11788#art1", trecho: "educandos que estejam frequentando o ensino regular em instituições de educação superior, de educação profissional, de ensino médio" }
+    - alcance: { nivel: [formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
+      condicao: o curso tiver estágio, obrigatório ou não
+      evidencia: { em: "br/lei/2008/11788#art1", trecho: "educandos que estejam frequentando o ensino regular em instituições de educação superior, de educação profissional" }
+      nota: A Lei fala em "ensino regular" e não cita o FIC; que ela vale para esses cursos é interpretação de quem mantém esta base, em 15/12/2026.
+
+- norma: br/cne-ceb/res/2004/1
+  regras:
+    - alcance: { nivel: [médio] }
+      confirmado_em: "2026-12-15"
+      condicao: o curso tiver estágio, obrigatório ou não
+      evidencia: { em: "br/cne-ceb/res/2004/1#art1", trecho: "define diretrizes para a organização e a realização de estágio de alunos da educação profissional e do ensino médio" }
+      nota: É anterior à Lei do Estágio (Lei nº 11.788/2008); a base não tem ato que a revogue.
+    - alcance: { nivel: [formação inicial e continuada] }
+      confirmado_em: "2026-12-15"
+      condicao: o curso for de qualificação profissional com pelo menos 150 horas e o plano de curso incluir estágio
+      evidencia: { em: "br/cne-ceb/res/2004/1#art1-par3", trecho: "O estágio referente a programas de qualificação profissional com carga horária mínima de 150 horas, pode ser incluído no respectivo plano de curso" }
+      nota: É anterior à Lei do Estágio (Lei nº 11.788/2008); a base não tem ato que a revogue.
+
+- norma: ifpr/consup/res/2022/82
+  regras:
+    - alcance: {}
+      confirmado_em: "2026-12-15"
+      condicao: o curso tiver estágio, obrigatório ou não
+      evidencia: { em: "ifpr/consup/res/2022/82#art2", trecho: "estudantes que estejam frequentando os cursos do IFPR" }
+
+- norma: ifpr/consup/res/2019/36         # revogada
+  regras:
+    - alcance: {}
+      confirmado_em: "2026-12-15"
+      condicao: o curso tiver estágio, obrigatório ou não
+      evidencia: { em: "ifpr/consup/res/2019/36#art1", trecho: "normatizar os estágios dos cursos do Instituto Federal do Paraná (IFPR), em todos os níveis e modalidades" }
+
+- norma: ifpr/consup/res/2013/2          # revogada
+  regras:
+    - alcance: { nivel: [médio, superior, pós-graduação] }
+      confirmado_em: "2026-12-15"
+      condicao: o curso tiver estágio, obrigatório ou não
+      evidencia: { em: "ifpr/consup/res/2013/2#anexo1-art1", trecho: "educandos que estejam frequentando os cursos de ensino regular no Instituto Federal do Paraná" }
+
+# --- Extensão (a IN Reitoria/IFPR nº 1/2021 está acima) ---
+
+- norma: br/cne-ces/res/2018/7
+  regras:
+    - alcance: { nivel: [superior] }
+      confirmado_em: "2026-12-15"
+      evidencia: { em: "br/cne-ces/res/2018/7#art2", trecho: "regulamentam as atividades acadêmicas de extensão dos cursos de graduação" }
+    - alcance: { nivel: [pós-graduação] }
+      confirmado_em: "2026-12-15"
+      condicao: o PPC incluir atividades de extensão no currículo obrigatório
+      evidencia: { em: "br/cne-ces/res/2018/7#art2-parunico", trecho: "também podem ser direcionadas aos cursos superiores de pós-graduação" }

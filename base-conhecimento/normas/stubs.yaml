@@ -201,16 +201,6 @@ normas:
     fonte_url: "https://www.gov.br/mec/pt-br/cne/pdf/resolucoes-do-cne/cp/2012/rcp002_12.pdf"
     fonte_referencia: "DOU de 18/6/2012, Seção 1, p. 70"
     curadoria: rascunho
-  - id: br/cne-ces/res/2018/7
-    title: Resolução CNE/CES nº 7/2018
-    assinada_em: "2018-12-18"
-    publicada_em: "2018-12-19"
-    datas_fonte: "Conferida em 25/11/2026: PDF do CNE (gov.br): \"RESOLUÇÃO Nº 7, DE 18 DE DEZEMBRO DE 2018\" e \"Resolução CNE/CES 7/2018. Diário Oficial da União, Brasília, 19 de dezembro de 2018, Seção 1, pp. 49 e 50.\" Conferido no fac-símile do DOU (pesquisa.in.gov.br, jornal=515, p. 49, 19/12/2018): \"Nº 243, quarta-feira, 19 de dezembro de 2018\" / \"RESOLUÇÃO Nº 7, DE 18 DE DEZEMBRO DE 2018\"."
-    ementa: Estabelece as Diretrizes para a Extensão na Educação Superior Brasileira.
-    status_vigencia: a confirmar
-    fonte_url: "https://www.gov.br/mec/pt-br/cne/pdf/resolucoes-do-cne/ces/2018/rces007_18.pdf"
-    fonte_referencia: "DOU de 19/12/2018, Seção 1, pp. 49-50; retificação no DOU de 18/2/2019, Seção 1, p. 28"
-    curadoria: rascunho
   - id: br/cne-cp/res/2015/2
     title: Resolução CNE/CP nº 2/2015
     assinada_em: "2015-07-01"
@@ -630,16 +620,6 @@ normas:
     status_vigencia: revogada
     status_fonte: ifpr/consup/res/2026/271#art7-x
     fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=779963&id_orgao_publicacao=0"
-    curadoria: rascunho
-  - id: ifpr/consup/res/2019/36
-    title: Resolução CONSUP/IFPR nº 36/2019
-    assinada_em: "2019-10-01"
-    publicada_em: "2019-10-02"
-    datas_fonte: "Conferida em 25/11/2026: SEI publicações id 483264: \"Boletim de Serviço Eletrônico em 02/10/2019\" / \"Resolução Nº 36, DE 01 DE outubro DE 2019\"; assinada \"em 01/10/2019, às 16:17\". Republicação com a nota \"Revogada pela Resolução Consup/IFPR nº 82/2022\": id 1863177, BSE em 06/06/2022 (link da página Deliberações 2019)."
-    ementa: Política de estágios do IFPR anterior à Resolução CONSUP/IFPR nº 82/2022.
-    status_vigencia: revogada
-    status_fonte: ifpr/consup/res/2022/82#art63
-    fonte_url: "https://sei.ifpr.edu.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=483264&id_orgao_publicacao=0"
     curadoria: rascunho
   - id: ifpr/consup/res/2010/8
     title: Resolução CONSUP/IFPR nº 8/2010

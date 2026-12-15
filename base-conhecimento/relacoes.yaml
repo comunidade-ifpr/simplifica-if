@@ -435,6 +435,14 @@ relacoes:
     evidencia: { em: "ifpr/consup/res/2022/82#art63", trecho: "Fica revogada a Resolução Consup/IFPR nº 36, de 01 de outubro de 2019" }
     confirmado_em: "2026-11-13"
     proposta: front-matter
+  - tipo: revoga
+    origem: ifpr/consup/res/2019/36
+    operador: "#art61"
+    alvo: ifpr/consup/res/2013/2
+    evidencia: { em: "ifpr/consup/res/2019/36#art61", trecho: "revogando-se a Resolução 02/2013 e demais disposições em contrário" }
+    confirmado_em: "2026-12-15"
+    proposta: manual
+    nota: A página oficial da Res. 2/2013 traz "Revogada pela Resolução nº 36/2019."
   - tipo: fundamenta-se-em
     origem: ifpr/consup/res/2022/82
     alvo: br/lei/2008/11788

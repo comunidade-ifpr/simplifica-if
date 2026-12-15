@@ -95,8 +95,11 @@ const ROTULOS_SITUACAO: Readonly<Record<NormaQueRege["situacao"], string>> = {
   "revogada-sem-sucessora": "revogada, sem norma que a substitua para este curso",
 };
 
-/** Uma norma que rege o curso numa linha de Markdown, para a IA. */
-export function linhaNormaQueRege(n: NormaQueRege): string {
+/**
+ * Uma norma que rege o curso numa linha de Markdown, para a IA. As transições de `jaListadas` (as que a
+ * ficha traz adiante, com a regra) não se repetem aqui.
+ */
+export function linhaNormaQueRege(n: NormaQueRege, jaListadas: ReadonlySet<string> = new Set()): string {
   const situacao =
     n.situacao === "futura" && n.aguardando_publicacao
       ? "ainda não está em vigor (aguardando publicação)"
@@ -116,8 +119,9 @@ export function linhaNormaQueRege(n: NormaQueRege): string {
       "sem-ppc": "sem PPC na base",
     }[n.ppc],
   );
-  if (n.transicoes.length > 0)
-    partes.push(`transições: ${n.transicoes.map((t) => `${t.id} (${t.situacao_na_data})`).join(", ")}`);
+  const transicoes = n.transicoes.filter((t) => !jaListadas.has(t.id));
+  if (transicoes.length > 0)
+    partes.push(`transições: ${transicoes.map((t) => `${t.id} (${t.situacao_na_data})`).join(", ")}`);
   const evidencias = n.regras.map((r) => `\`${r.evidencia.em}\`${r.nota ? ` (nota: ${r.nota})` : ""}`);
   partes.push(`evidência: ${evidencias.join("; ")}`);
   return `${partes.join("; ")}.`;
@@ -253,7 +257,7 @@ export const fichaCurso = definirFerramenta({
           ].join("\n")
         : "Ofertas: nenhuma registrada.",
     );
-    partes.push(textoNormasQueRegem(d.normas_que_regem));
+    partes.push(textoNormasQueRegem(d.normas_que_regem, new Set(d.transicoes_aplicaveis.map((t) => t.id))));
     if (d.adequacao_art71) {
       partes.push(
         `Adequação ao ${comLink("art. 71 da Res. CNE/CP nº 2/2026", linkNorma("br/cne-cp/res/2026/2", "art71"))} (prazo de adequação): **${ROTULOS_INDICADOR[d.adequacao_art71.indicador as Indicador] ?? d.adequacao_art71.indicador}**.`,
@@ -317,10 +321,17 @@ export function idsDasRegentes(normas: ReadonlyArray<NormaQueRege>): ReadonlySet
   return new Set(normas.flatMap((n) => [n.id, ...n.antecessoras_citadas.map((a) => a.id)]));
 }
 
-function textoNormasQueRegem(r: (typeof Dados.Type)["normas_que_regem"]): string {
+function textoNormasQueRegem(
+  r: (typeof Dados.Type)["normas_que_regem"],
+  transicoesListadas: ReadonlySet<string>,
+): string {
   if (r.normas.length === 0) return "Normas que regem o curso: nenhuma registrada na base para este tipo de curso.";
   return [
     `Normas que regem o curso em ${r.em}, por tipo de curso (reger não obriga o PPC a citar, e "não cita" não é desconformidade; o que o PPC precisa citar está nos critérios da revisão de PPC):`,
-    ...linhasNoOrcamento(r.normas.map(linhaNormaQueRege), 2000, "normas (lista completa no JSON)"),
+    ...linhasNoOrcamento(
+      r.normas.map((n) => linhaNormaQueRege(n, transicoesListadas)),
+      2400,
+      "normas (lista completa no JSON)",
+    ),
   ].join("\n");
 }
