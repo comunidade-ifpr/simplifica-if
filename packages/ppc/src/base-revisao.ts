@@ -65,7 +65,11 @@ export const montarBaseRevisao = Effect.gen(function* () {
     : [];
   const base: BaseRevisaoPrevia = {
     // Cópias planas: o `postMessage` não clona protótipos nem readonly profundos.
-    normas: fontes.registro.entradas.map((entrada) => ({ ...entrada, aliases: [...entrada.aliases] })),
+    normas: fontes.registro.entradas.map((entrada) => ({
+      ...entrada,
+      aliases: [...entrada.aliases],
+      ...(entrada.keywords ? { keywords: [...entrada.keywords] } : {}),
+    })),
     relacoes: fontes.relacoes.map((relacao) => structuredClone(relacao)),
     marcos,
     // A vigência vem do banco, como o resto: sem ela, os verificadores leriam a do checkout.

@@ -27,6 +27,8 @@ export interface EntradaRegistro {
   /** Stub com status provado na base: ID (com dispositivo) do ato que o determina. */
   status_fonte?: string | undefined;
   aliases: string[];
+  /** Assunto do ato (`keywords` do front matter; só normas da base): o resolvedor decide entre homônimos por ele. */
+  keywords?: string[] | undefined;
   /** Caminho do Markdown, relativo a `base-conhecimento/` (só normas da base). */
   path?: string | undefined;
 }
@@ -233,6 +235,7 @@ export function montarRegistro(normas: readonly NormaDaBase[], stubsYaml: string
     const assinada = campoTexto(meta, "assinada_em");
     const publicada = campoTexto(meta, "publicada_em");
     const aliases = meta["aliases"];
+    const keywords = meta["keywords"];
     return {
       id: String(meta["id"]),
       title: campoTexto(meta, "title") ?? String(meta["id"]),
@@ -241,6 +244,7 @@ export function montarRegistro(normas: readonly NormaDaBase[], stubsYaml: string
       publicada_em: publicada && RE_DATA.test(publicada) ? publicada : undefined,
       status_vigencia: campoTexto(meta, "status_vigencia"),
       aliases: Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === "string") : [],
+      keywords: Array.isArray(keywords) ? keywords.filter((termo): termo is string => typeof termo === "string") : [],
       path,
     };
   });

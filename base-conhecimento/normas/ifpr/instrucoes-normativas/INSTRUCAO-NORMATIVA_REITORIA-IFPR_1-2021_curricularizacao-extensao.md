@@ -15,6 +15,7 @@ status_vigencia: "vigente"
 keywords:
   - "curricularização da extensão"
   - extensão
+  - extensionista
   - "creditação da extensão"
   - "atividades curriculares de extensão"
   - "componente curricular de extensão"

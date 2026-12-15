@@ -108,6 +108,7 @@ const LinhaNorma = Schema.Struct({
   status_fonte: TextoNulo,
   path: TextoNulo,
   aliases_json: Schema.fromJsonString(Schema.Array(Schema.String)),
+  keywords_json: Schema.fromJsonString(Schema.Array(Schema.String)),
   front_matter_json: Schema.NullOr(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))),
 });
 const linhasNormas = Sql.todas(LinhaNorma);
@@ -173,7 +174,7 @@ const falhaDaTabela = (tabela: string) => (cause: unknown) =>
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const normas = yield* linhasNormas(
-    "SELECT id, situacao, titulo, assinada_em, publicada_em, status_vigencia, status_fonte, path, aliases_json, front_matter_json " +
+    "SELECT id, situacao, titulo, assinada_em, publicada_em, status_vigencia, status_fonte, path, aliases_json, keywords_json, front_matter_json " +
       "FROM normas ORDER BY id",
   );
   const registro = new Registro(
@@ -190,6 +191,7 @@ const make = Effect.gen(function* () {
         ...(n.status_vigencia !== null ? { status_vigencia: n.status_vigencia } : {}),
         ...(n.status_fonte !== null ? { status_fonte: n.status_fonte } : {}),
         aliases: [...n.aliases_json],
+        ...(n.situacao === "base" ? { keywords: [...n.keywords_json] } : {}),
         ...(n.path !== null ? { path: n.path.replace(/^base-conhecimento\//, "") } : {}),
       };
     }),

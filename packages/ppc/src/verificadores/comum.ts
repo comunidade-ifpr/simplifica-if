@@ -200,7 +200,12 @@ export function linhasDasSecoes(ppc: PpcPreparado, tipos: ReadonlySet<string>): 
  * Regras de resolução de citação com confiança menor (AGENTS.md): completam ou corrigem citações
  * incompletas, e o que depende delas sai a conferir.
  */
-const REGRAS_INCERTAS = new Set(["dcnept-2021-orgao-trocado", "orgao-ausente-registro", "orgao-no-documento"]);
+const REGRAS_INCERTAS = new Set([
+  "dcnept-2021-orgao-trocado",
+  "orgao-ausente-registro",
+  "orgao-no-documento",
+  "assunto-homonimo",
+]);
 export const citacaoSegura = (citacao: Citacao) => citacao.confianca >= 0.85 && !REGRAS_INCERTAS.has(citacao.regra);
 
 /** Citações por ID de ato (só as resolvidas), na ordem do texto. */

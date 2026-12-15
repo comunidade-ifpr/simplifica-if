@@ -29,19 +29,29 @@
  *   nº 01/2021, que define as Diretrizes...";
  * - `orgao-no-documento` (0,85) e `ano-no-documento` (0,8): citação incompleta completada pelo ato
  *   que o mesmo documento cita por inteiro ("Resolução nº 54/2011" e, noutra linha, "Resolução
- *   CONSUP/IFPR nº 54/2011"), com órgão compatível e se a data não divergir;
+ *   CONSUP/IFPR nº 54/2011"), com órgão compatível e se a data não divergir; ato com homônimo no
+ *   registro só completa se o documento o identifica sem inferência e não cita também o homônimo;
+ * - `assunto-homonimo` (0,8): citação incompleta que cabe em mais de um ato do registro com o mesmo
+ *   tipo, número e ano (as IN do IFPR nº 1/2021: Reitoria, curricularização da extensão, e
+ *   Reitoria/PROENS, bibliotecas), decidida pelo assunto citado junto: as `keywords` de cada homônimo
+ *   (menos as comuns e as que nomeiam órgão) nos 200 caracteres que seguem a citação, sem passar da
+ *   citação seguinte nem do parágrafo, e, sem nenhuma ali, nos 150 que a precedem, sem passar da
+ *   anterior. Só decide quando um único homônimo tem evidência e todos têm assunto registrado
+ *   (stub sem `keywords` não é decidido assim). Vale também para citação sem ano num documento que
+ *   cita os homônimos;
  * - `orgao-contexto-ifpr` (0,75): "no IFPR, pela Resolução nº 56/2012", sem ato no registro;
  * - `orgao-ausente-registro` (0,7): "Resolução nº 50/2017", sem órgão, com um único ato no registro
  *   (não decide, `orgao-conflitante`, se o texto fala do IFPR e o registro aponta ato federal).
  * - `orgao-implicito-ifpr` e `orgao-contexto-ifpr` conferem a data citada: com data, vale o ato do IFPR
  *   registrado nessa data; se o ato do órgão implícito tem outra data registrada e há homônimo no
- *   registro (as duas IN nº 1/2021), não decide (`data-divergente`).
- * Sem ID (`id: null`): `orgao-ausente`, `orgao-ambiguo`, `orgao-conflitante`, `data-divergente`, `sem-ano`,
- * `ato-nao-federal`, `ato-local` (portaria de campus), `nao-reconhecida`.
+ *   registro (as duas IN nº 1/2021), não decide (`data-divergente`). Sem data, o órgão implícito não
+ *   escolhe entre homônimos do IFPR: decide o assunto, ou o documento, ou nada (`homonimo-ambiguo`).
+ * Sem ID (`id: null`): `orgao-ausente`, `orgao-ambiguo`, `orgao-conflitante`, `data-divergente`,
+ * `homonimo-ambiguo`, `sem-ano`, `ato-nao-federal`, `ato-local` (portaria de campus), `nao-reconhecida`.
  */
 import { analisarDispositivos, dispositivoAntes, dispositivoDepois } from "./dispositivos.ts";
 import { ehIdExterno, montarIdNorma, partesIdNorma } from "./ids.ts";
-import { datasDoAto, type Registro, type Situacao } from "./registro.ts";
+import { datasDoAto, type EntradaRegistro, type Registro, type Situacao } from "./registro.ts";
 import { normalizarComMapa, normalizarCitacao } from "./texto-citacao.ts";
 
 export interface Resolucao {
@@ -355,6 +365,7 @@ const CONFIANCA: Readonly<Record<string, number>> = {
   "orgao-contexto-ifpr": 0.75,
   "orgao-no-documento": 0.85,
   "ano-no-documento": 0.8,
+  "assunto-homonimo": 0.8,
 };
 
 /** Órgão implícito quando só "IFPR" aparece, por tipo de ato. */
@@ -379,6 +390,13 @@ interface Ato {
   contextoIfpr?: boolean;
 }
 
+/** Resolução sem ID que fica à espera do assunto: os homônimos do registro entre os quais decidir. */
+type Pendente = Resolucao & { homonimos?: string[] };
+
+function pendente(regra: string, homonimos: readonly EntradaRegistro[], registro: Registro): Pendente {
+  return { ...resultado(null, regra, registro), homonimos: homonimos.map((entrada) => entrada.id) };
+}
+
 function resultado(id: string | null, regra: string, registro: Registro): Resolucao {
   const situacao: Resolucao["situacao"] =
     id === null ? "nao-resolvida" : id.startsWith("cnct:") ? "externo" : registro.situacao(id);
@@ -398,7 +416,7 @@ function dataDiverge(id: string, data: string | null, registro: Registro): boole
 }
 
 /** Resolve um ato já decomposto. `depois` é o texto que segue a citação, para as regras de contexto. */
-function resolverAto(ato: Ato, depois: string, registro: Registro, regraBase = "estrutural"): Resolucao {
+function resolverAto(ato: Ato, depois: string, registro: Registro, regraBase = "estrutural"): Pendente {
   const { tipo, orgao, numero, ano, data } = ato;
   if (orgao?.jurisdicao === "nao-federal") return resultado(null, "ato-nao-federal", registro);
   if (orgao?.jurisdicao === "local") return resultado(null, "ato-local", registro);
@@ -461,6 +479,10 @@ function resolverAto(ato: Ato, depois: string, registro: Registro, regraBase = "
         return resultado(null, "orgao-conflitante", registro);
       return resultado(porChave[0]!.id, "orgao-ausente-registro", registro);
     }
+    // Homônimos no registro: o assunto citado junto decide, ou o documento (`completarPeloDocumento`).
+    const doIfpr = porChave.filter((entrada) => entrada.id.startsWith("ifpr/"));
+    if (ato.contextoIfpr && implicito && doIfpr.length > 1) return pendente("homonimo-ambiguo", doIfpr, registro);
+    if (!ato.contextoIfpr && porChave.length > 1) return pendente("orgao-ausente", porChave, registro);
     if (ato.contextoIfpr && implicito) {
       const id = montarIdNorma({ jurisdicao: "ifpr", orgao: implicito, tipo, ano, numero });
       if (!dataDiverge(id, data, registro)) return resultado(id, "orgao-contexto-ifpr", registro);
@@ -480,6 +502,7 @@ function resolverAto(ato: Ato, depois: string, registro: Registro, regraBase = "
     const porData = data ? candidatos.filter((entrada) => datasDoAto(entrada).includes(data)) : [];
     if (porData.length === 1) return resultado(porData[0]!.id, "orgao-incompleto-registro", registro);
     if (candidatos.length === 1) return resultado(candidatos[0]!.id, "orgao-incompleto-registro", registro);
+    if (candidatos.length > 1 && !data) return pendente("orgao-ambiguo", candidatos, registro);
     return resultado(null, "orgao-ambiguo", registro);
   }
 
@@ -493,6 +516,9 @@ function resolverAto(ato: Ato, depois: string, registro: Registro, regraBase = "
     }
     const implicito = ORGAO_IFPR_POR_TIPO[tipo];
     if (!implicito) return resultado(null, "orgao-ambiguo", registro);
+    // Sem data, o órgão implícito não escolhe entre homônimos do IFPR (as duas IN nº 1/2021).
+    const homonimos = registro.normasPorChave(tipo, ano, numero, "ifpr");
+    if (!data && homonimos.length > 1) return pendente("homonimo-ambiguo", homonimos, registro);
     const id = montarIdNorma({ jurisdicao: "ifpr", orgao: implicito, tipo, ano, numero });
     if (dataDiverge(id, data, registro)) return resultado(null, "data-divergente", registro);
     return resultado(id, "orgao-implicito-ifpr", registro);
@@ -521,6 +547,10 @@ interface OpcoesExtracao {
 interface Achado extends Resolucao {
   inicioN: number;
   fimN: number;
+  /** Homônimos do registro entre os quais a citação sem ID ainda pode ser decidida pelo assunto. */
+  homonimos?: string[];
+  /** Texto antes e depois da citação sem ID, onde se procura o assunto (`decidirHomonimos`). */
+  janelas?: { antes: string; depois: string };
   /** Ato decomposto, guardado para completar citações sem ID pelo restante do documento. */
   ato?: Ato;
   /** Trechos de dispositivo em volta da citação, reaplicados quando o ID é completado depois. */
@@ -536,23 +566,115 @@ function orgaoCompativel(partes: NonNullable<ReturnType<typeof partesIdNorma>>, 
   return partes.orgao === orgao.orgao;
 }
 
+/* ------------------------------------------------------------------ homônimos */
+
+/** Texto lido em volta da citação, à procura do assunto do ato: depois dela, e, sem nada ali, antes. */
+const JANELA_ASSUNTO_DEPOIS = 200;
+const JANELA_ASSUNTO_ANTES = 150;
+const PREPOSICOES = new Set(["de", "da", "do", "das", "dos"]);
+
+/** Termo de assunto como expressão: plural opcional e preposição variável ("desenvolvimento das coleções"). */
+function padraoDoTermo(termo: string): RegExp {
+  const palavras = termo
+    .split(/\s+/)
+    .map((palavra) => (PREPOSICOES.has(palavra) ? "d(?:e|a|o|as|os)" : `${escaparRegex(palavra)}(?:s|es)?`));
+  return new RegExp(`(?<![a-z0-9])${palavras.join("\\s+")}(?![a-z0-9])`);
+}
+
+const cacheAssunto = new WeakMap<Registro, Map<string, RegExp[][]>>();
+
+/**
+ * Termos que distinguem cada homônimo: as `keywords` do registro, menos as que nomeiam órgão (IFPR,
+ * PROENS) e as que dois homônimos têm em comum. Lista vazia: o ato não tem assunto registrado.
+ */
+function termosDistintivos(ids: readonly string[], registro: Registro): RegExp[][] {
+  const chave = ids.join(" ");
+  let porRegistro = cacheAssunto.get(registro);
+  if (!porRegistro) cacheAssunto.set(registro, (porRegistro = new Map()));
+  const emCache = porRegistro.get(chave);
+  if (emCache) return emCache;
+  const termos = ids.map(
+    (id) =>
+      new Set(
+        (registro.obter(id)?.keywords ?? [])
+          .map((termo) => normalizarCitacao(termo).trim().replace(/\s+/g, " "))
+          .filter((termo) => termo.length >= 3 && orgaoEm(termo) === null),
+      ),
+  );
+  const distintivos = termos.map((proprios, i) =>
+    [...proprios].filter((termo) => termos.every((outros, j) => j === i || !outros.has(termo))).map(padraoDoTermo),
+  );
+  porRegistro.set(chave, distintivos);
+  return distintivos;
+}
+
+/**
+ * O homônimo cujo assunto aparece junto da citação: no texto que a segue (até a citação seguinte) ou,
+ * sem assunto nenhum ali, no que a precede (desde a anterior). Decide só quando um único homônimo tem
+ * evidência; os dois com evidência, ou um deles sem assunto registrado, não decide.
+ */
+function homonimoPeloAssunto(ids: readonly string[], antes: string, depois: string, registro: Registro): string | null {
+  const termos = termosDistintivos(ids, registro);
+  if (termos.some((lista) => lista.length === 0)) return null;
+  for (const janela of [depois, antes]) {
+    const comEvidencia = ids.filter((_, i) => termos[i]!.some((padrao) => padrao.test(janela)));
+    if (comEvidencia.length === 1) return comEvidencia[0]!;
+    if (comEvidencia.length > 1) return null;
+  }
+  return null;
+}
+
+/**
+ * Guarda as janelas de assunto das citações sem ID e decide pelo assunto (`assunto-homonimo`) as que
+ * ficaram entre homônimos do registro.
+ */
+function decidirHomonimos(achados: Achado[], texto: string, registro: Registro): void {
+  const ordem = [...achados].sort((a, b) => a.inicioN - b.inicioN || a.fimN - b.fimN);
+  ordem.forEach((achado, i) => {
+    if (achado.id !== null) return;
+    const anterior = ordem[i - 1]?.fimN ?? 0;
+    const seguinte = ordem[i + 1]?.inicioN ?? texto.length;
+    const depois = texto
+      .slice(achado.fimN, Math.min(seguinte, achado.fimN + JANELA_ASSUNTO_DEPOIS))
+      .split(/\n\s*\n/)[0]!;
+    const antes = texto
+      .slice(Math.max(anterior, achado.inicioN - JANELA_ASSUNTO_ANTES), achado.inicioN)
+      .split(/\n\s*\n/)
+      .at(-1)!;
+    achado.janelas = { antes, depois };
+    if (!achado.homonimos) return;
+    const id = homonimoPeloAssunto(achado.homonimos, antes, depois, registro);
+    if (id)
+      Object.assign(achado, comDispositivos(resultado(id, "assunto-homonimo", registro), achado.fragmentos ?? []));
+  });
+}
+
+/**
+ * Regras que tiram o ato do resto do documento ou do assunto: não identificam por inteiro um ato com
+ * homônimo para completar outras citações.
+ */
+const REGRAS_INFERIDAS = new Set(["orgao-no-documento", "ano-no-documento", "assunto-homonimo"]);
+
 /**
  * Completa, pelo próprio documento, citações que ficaram sem ID: "Resolução nº 54/2011" sem órgão
  * vira o único ato (res, 54, 2011) que o documento cita com órgão (`orgao-no-documento`); "Lei nº
  * 10.741" sem ano, o único ato (lei, 10741) de órgão compatível citado com ano (`ano-no-documento`:
  * "Resolução CNE nº 2" não vira a CONSUP nº 2/2017, nem "Resolução nº 2 do IFPR" a CNE/CP nº 2/2017).
  * Citação com data não é completada quando a data do ato (no documento ou no registro: `assinada_em`
- * ou publicação) diverge.
+ * ou publicação) diverge. Ato com homônimo no registro só completa se o documento o identifica por
+ * inteiro (regra fora de `REGRAS_INFERIDAS`) e não cita também o homônimo.
  */
 function completarPeloDocumento(achados: Achado[], registro: Registro): void {
   const resolvidos = new Map<string, NonNullable<ReturnType<typeof partesIdNorma>>>();
   const datas = new Map<string, Set<string>>();
+  const porInteiro = new Set<string>();
   for (const achado of achados) {
     if (achado.id === null) continue;
     const id = achado.id;
     const partes = partesIdNorma(id);
     if (!partes) continue;
     resolvidos.set(id, partes);
+    if (!REGRAS_INFERIDAS.has(achado.regra)) porInteiro.add(id);
     if (achado.ato?.data) datas.set(id, (datas.get(id) ?? new Set<string>()).add(achado.ato.data));
   }
   for (const achado of achados) {
@@ -563,6 +685,9 @@ function completarPeloDocumento(achados: Achado[], registro: Registro): void {
     if (achado.regra === "orgao-ausente" && ano !== null) {
       regra = "orgao-no-documento";
       filtro = (partes) => partes.ano === ano;
+    } else if (achado.regra === "homonimo-ambiguo" && ano !== null) {
+      regra = "orgao-no-documento";
+      filtro = (partes) => partes.ano === ano && orgaoCompativel(partes, orgao);
     } else if (achado.regra === "sem-ano") {
       regra = "ano-no-documento";
       filtro = (partes) => orgaoCompativel(partes, orgao);
@@ -571,8 +696,27 @@ function completarPeloDocumento(achados: Achado[], registro: Registro): void {
     const candidatos = [...resolvidos].filter(
       ([, partes]) => partes.tipo === tipo && partes.numero === numero && filtro(partes),
     );
+    if (candidatos.length > 1 && achado.janelas) {
+      // O documento cita homônimos ("Instrução Normativa nº 1 do IFPR", sem ano, e as duas IN nº 1/2021).
+      const [, primeiro] = candidatos[0]!;
+      const saoHomonimos = candidatos.every(
+        ([, partes]) =>
+          partes.ano === primeiro.ano && partes.tipo === primeiro.tipo && partes.numero === primeiro.numero,
+      );
+      const { antes, depois } = achado.janelas;
+      const id = saoHomonimos
+        ? homonimoPeloAssunto(candidatos.map(([id]) => id).sort(), antes, depois, registro)
+        : null;
+      if (id)
+        Object.assign(achado, comDispositivos(resultado(id, "assunto-homonimo", registro), achado.fragmentos ?? []));
+      continue;
+    }
     if (candidatos.length !== 1) continue;
-    const id = candidatos[0]![0];
+    const [id, partes] = candidatos[0]!;
+    const homonimos = registro
+      .normasPorChave(partes.tipo, partes.ano, partes.numero)
+      .filter((entrada) => entrada.id !== id && orgaoCompativel(partesIdNorma(entrada.id)!, orgao));
+    if (homonimos.length > 0 && !porInteiro.has(id)) continue;
     if (data) {
       const conhecidas = new Set([...(datas.get(id) ?? []), ...datasDoAto(registro.obter(id))]);
       if (conhecidas.size > 0 && !conhecidas.has(data)) continue;
@@ -602,7 +746,7 @@ const JANELA_MEIO = 60;
 /** Alcance de um tipo no plural ("as Leis nº 10.048, ..., e 10.098") sobre números sem tipo. */
 const JANELA_PLURAL = 320;
 
-function comDispositivos(r: Resolucao, fragmentos: (string | null)[]): Resolucao {
+function comDispositivos<R extends Resolucao>(r: R, fragmentos: (string | null)[]): R {
   if (r.id === null) return r;
   const dispositivos = analisarFragmentos(fragmentos);
   if (dispositivos.length === 0) return r;
@@ -772,6 +916,7 @@ export function extrairCitacoes(original: string, registro: Registro, opcoes: Op
 
   const estruturais = achadosEstruturais(mascarado, registro);
   achados.push(...estruturais);
+  decidirHomonimos(achados, mascarado, registro);
   completarPeloDocumento(achados, registro);
 
   if (opcoes.aliases ?? true) {
@@ -795,18 +940,20 @@ export function extrairCitacoes(original: string, registro: Registro, opcoes: Op
   achados.sort((a, b) => a.inicioN - b.inicioN || a.fimN - b.fimN);
   const inicioLinhas = [0];
   for (let i = original.indexOf("\n"); i !== -1; i = original.indexOf("\n", i + 1)) inicioLinhas.push(i + 1);
-  return achados.map(({ inicioN, fimN, ato: _ato, fragmentos: _fragmentos, ...r }) => {
-    const inicio = origem[inicioN]!;
-    const fim = origem[fimN]!;
-    let baixo = 0;
-    let alto = inicioLinhas.length - 1;
-    while (baixo < alto) {
-      const meio = (baixo + alto + 1) >> 1;
-      if (inicioLinhas[meio]! <= inicio) baixo = meio;
-      else alto = meio - 1;
-    }
-    return { ...r, inicio, fim, linha: baixo + 1, trecho: original.slice(inicio, fim) };
-  });
+  return achados.map(
+    ({ inicioN, fimN, ato: _ato, fragmentos: _fragmentos, homonimos: _homonimos, janelas: _janelas, ...r }) => {
+      const inicio = origem[inicioN]!;
+      const fim = origem[fimN]!;
+      let baixo = 0;
+      let alto = inicioLinhas.length - 1;
+      while (baixo < alto) {
+        const meio = (baixo + alto + 1) >> 1;
+        if (inicioLinhas[meio]! <= inicio) baixo = meio;
+        else alto = meio - 1;
+      }
+      return { ...r, inicio, fim, linha: baixo + 1, trecho: original.slice(inicio, fim) };
+    },
+  );
 }
 
 /**

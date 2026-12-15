@@ -203,6 +203,109 @@ describe("revisão do motor normativo", () => {
     expect(extrairCitacoes(texto, registroCheckout).map((c) => c.id)).toEqual([IN_EXTENSAO, IN_BIBLIOTECAS]);
   });
 
+  describe("homônimos (as duas IN do IFPR nº 1/2021): o assunto citado junto decide", () => {
+    const resolvidas = (texto: string) => extrairCitacoes(texto, registroCheckout).map((c) => [c.id, c.regra]);
+
+    test.each([
+      // irati/tecnico-em-informatica/2025, L2054-2056: o assunto vem depois da IN.
+      [
+        "1. Portaria nº 25/2021: Política de Formação e Desenvolvimento de Coleções das Bibliotecas do Instituto Federal de Educação, Ciência e Tecnologia do Paraná (IFPR).\n\n2. IN nº 1/2021: Estabelece normas para execução da Política de Formação e Desenvolvimento de Coleções das bibliotecas do Instituto Federal de Educação, Ciência e Tecnologia do Paraná (IFPR).",
+      ],
+      // curitiba/tecnico-em-soldagem-subsequente/2025, L1517: "acervos", plural da keyword "acervo".
+      [
+        "INSTITUTO FEDERAL DO PARANÁ (IFPR). Instrução Normativa nº 1/2021. Estabelece diretrizes para formação de acervos. Curitiba: IFPR, 2021.",
+      ],
+      // capanema/tecnologia-em-sistemas-para-internet/2025, L3144.
+      [
+        "As referências (básicas e complementares) dos componentes curriculares dos Cursos estão de acordo com a IN nº 01/2021, que estabelece normas para execução da política de formação e desenvolvimento de coleções das bibliotecas do Instituto Federal de Educação, Ciência e Tecnologia do Paraná (IFPR)",
+      ],
+    ])("bibliotecas, sem data: %s", (texto) => {
+      expect(resolvidas(texto).at(-1)).toEqual([IN_BIBLIOTECAS, "assunto-homonimo"]);
+    });
+
+    test("assunto antes da IN, sem passar da citação anterior", () => {
+      // assis-chateaubriand/tecnico-em-mecatronica-integrado-ao-ensino-medio/2025, L1655.
+      const texto =
+        "Operando em conformidade com o Regulamento Geral das Bibliotecas do IFPR, a Política de Formação e Desenvolvimento de Coleções (Instrução Normativa nº 1/2021), a normatização de inventário de acervos (Instrução Normativa Conjunta PROAD/PROENS/PROPLAN nº 01/2022)";
+      expect(resolvidas(texto)[0]).toEqual([IN_BIBLIOTECAS, "assunto-homonimo"]);
+    });
+
+    test.each([
+      // capanema/tecnologia-em-sistemas-para-internet/2025, L862.
+      "o IFPR estruturou sua política institucional para a Extensão por meio da Resolução CONSUP/IFPR nº 11/2018 e da Instrução Normativa nº 01/2021, que orientam princípios, diretrizes, procedimentos e formas de integralização da Extensão em seus cursos superiores.",
+      // irati/licenciatura-em-quimica/2025, L203.
+      "a Instrução Normativa IFPR n. 1/2021 que institui a regulamentação para a implementação da Curricularização da Extensão no âmbito do IFPR.",
+    ])("extensão, sem data: %s", (texto) => {
+      const r = extrairCitacoes(texto, registroCheckout).at(-1)!;
+      expect([r.id, r.regra, r.confianca]).toEqual([IN_EXTENSAO, "assunto-homonimo", 0.8]);
+    });
+
+    test("sem assunto e sem o documento, não decide entre os homônimos", () => {
+      const r = resolverCitacao("Instrução Normativa IFPR nº 1/2021", registroCheckout);
+      expect([r.id, r.regra, r.confianca]).toEqual([null, "homonimo-ambiguo", 0]);
+      // irati/bacharelado-em-agronomia/2023, L2041.
+      expect(
+        resolvidas("Atendem ao disposto na Resolução CES/CNE Nº 02/2007 e Instrução normativa n. 1/2021.").at(-1),
+      ).toEqual([null, "orgao-ausente"]);
+    });
+
+    test("assunto antes da IN, com outra citação logo depois: extensionista", () => {
+      // curitiba/licenciatura-em-educacao-do-campo/2023, L860.
+      const texto =
+        "Do ponto de vista legal, as práticas extensionistas dos educandos deverão considerar a Instrução Normativa IFPR nº01/2021 (IFPR,2021), a Resolução IFPR nº11/2018 (IFPR, 2018), o Documento Síntese do Fórum Nacional de Educação Superior (Brasil, 2009)";
+      expect(resolvidas(texto)[0]).toEqual([IN_EXTENSAO, "assunto-homonimo"]);
+    });
+
+    test("documento que cita as duas: o assunto decide; sem ele, não completa", () => {
+      // capanema/tecnologia-em-sistemas-para-internet/2025, L262, L264, L870 e L3144.
+      const texto = [
+        "a) Instrução Normativa nº 01, de 26 de julho de 2021 (Reitoria/IFPR) - Institui a regulamentação para a implementação da Curricularização da Extensão no âmbito do IFPR;",
+        "b) Instrução Normativa nº 01, de 19 de agosto de 2021 (Reitoria/PROENS/IFPR) - Estabelece normas para execução da Política de Formação e Desenvolvimento de Coleções das bibliotecas do Instituto Federal de Educação, Ciência e Tecnologia do Paraná (IFPR);",
+        "Os princípios que orientam a Extensão no IFPR, conforme Resolução CONSUP/IFPR nº 11/2018 e Instrução Normativa nº 01/2021, são:",
+        "As referências (básicas e complementares) dos componentes curriculares dos Cursos estão de acordo com a IN nº 01/2021, que estabelece normas para execução da política de formação e desenvolvimento de coleções das bibliotecas",
+      ].join("\n\n");
+      expect(resolvidas(texto).filter(([id]) => id !== "ifpr/consup/res/2018/11")).toEqual([
+        [IN_EXTENSAO, "estrutural"],
+        [IN_BIBLIOTECAS, "estrutural"],
+        [null, "orgao-ausente"],
+        [IN_BIBLIOTECAS, "assunto-homonimo"],
+      ]);
+    });
+
+    test("documento que identifica só uma por inteiro continua completando", () => {
+      // foz-do-iguacu/engenharia-de-aquicultura/2022, L254 e L3520.
+      const texto =
+        "de 10% da carga horária, destinada a componentes de Curricularização da Extensão (Resolução CNE/CES n. 7/2018 e IN 01/2021 do IFPR). O Curso superior de Engenharia de Aquicultura\n\nIFPR. Instrução Normativa Reitoria/IFPR nº 1, de 26 de julho de 2021. Institui a regulamentação da Curricularização da Extensão no âmbito do IFPR. Curitiba, 2021.";
+      expect(resolvidas(texto).filter(([id]) => id !== "br/cne-ces/res/2018/7")).toEqual([
+        [IN_EXTENSAO, "orgao-no-documento"],
+        [IN_EXTENSAO, "estrutural"],
+      ]);
+    });
+
+    test("o assunto não identifica o ato por inteiro para completar outra citação", () => {
+      const texto =
+        "Os livros seguem a IN nº 1/2021, que estabelece normas para as bibliotecas.\n\nConforme a Instrução Normativa IFPR nº 1/2021 (IFPR, 2021).";
+      expect(resolvidas(texto)).toEqual([
+        [IN_BIBLIOTECAS, "assunto-homonimo"],
+        [null, "homonimo-ambiguo"],
+      ]);
+    });
+
+    test("homônimo de outra esfera continua completado pelo documento (Res. CONSUP/IFPR nº 2/2015)", () => {
+      // cascavel/tecnologia-em-analise-e-desenvolvimento-de-sistemas/2022, L1774 e L2068; o registro
+      // tem também a Res. CNE/CP nº 2/2015.
+      const texto =
+        "definidas no Estatuto do IFPR (Conselho Superior Do Instituto Federal Do Paraná retificado pela Resolução nº 02/2015) e seu funcionamento definido pelo seu regimento interno.\n\nconsolidada pela Resolução nº 13/2011, com o anexo I retificado pela Resolução 39/2012 , pela Resolução 02/2014 e pela Resolução nº 02/2015. Disponível em: http://reitoria.ifpr.edu.br/resolucao-012009-2/";
+      const doisDeQuinze = resolvidas(texto).filter(
+        ([id, regra]) => id === "ifpr/consup/res/2015/2" || regra === "orgao-ausente",
+      );
+      expect(doisDeQuinze).toEqual([
+        ["ifpr/consup/res/2015/2", "orgao-contexto-ifpr"],
+        ["ifpr/consup/res/2015/2", "orgao-no-documento"],
+      ]);
+    });
+  });
+
   test("órgão implícito sem homônimo tolera data com erro de digitação", () => {
     expect(resolverCitacao("Resolução IFPR nº 64, de 23 de julho de 2022", registroCheckout).id).toBe(
       "ifpr/consup/res/2022/64",

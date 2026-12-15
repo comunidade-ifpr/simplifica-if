@@ -79,6 +79,7 @@ export const REGRAS_BAIXA_CONFIANCA: ReadonlySet<string> = new Set([
   "dcnept-2021-orgao-trocado",
   "orgao-ausente-registro",
   "orgao-no-documento",
+  "assunto-homonimo",
 ]);
 
 /** Uma linha de trecho legível: espaços colapsados. */
