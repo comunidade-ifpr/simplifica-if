@@ -39,7 +39,7 @@ export const SuapFichaCurso = Schema.NullOr(
   }),
 );
 
-export const TETO_FICHA_CURSO = 12000;
+export const TETO_FICHA_CURSO = 12400;
 
 /** O que o PPC cita de uma norma que rege o curso (`cita-so-antecessora`: só a norma que ela revogou). */
 export const CitacaoDaRegente = Schema.Literals(["cita", "cita-so-antecessora", "cita-as-duas", "nao-cita", "sem-ppc"]);
@@ -330,7 +330,7 @@ function textoNormasQueRegem(
     `Normas que regem o curso em ${r.em}, por tipo de curso (reger não obriga o PPC a citar, e "não cita" não é desconformidade; o que o PPC precisa citar está nos critérios da revisão de PPC):`,
     ...linhasNoOrcamento(
       r.normas.map((n) => linhaNormaQueRege(n, transicoesListadas)),
-      2400,
+      2800,
       "normas (lista completa no JSON)",
     ),
   ].join("\n");
