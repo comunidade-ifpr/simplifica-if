@@ -75,7 +75,7 @@ Erros tipados: `Sql.FalhaNaConsulta` (`db/sql.ts`: o banco não corresponde ao e
 | `ppcs/front-matter.ts` | front matter de proveniência dos PPCs (`ppc:<campus>/<curso>/<versao>`, URL, hash, data, conversor) e leitura com o front matter em branco |
 | `ppcs/topicos.ts` | tópicos da revisão de PPC: tipos de seção por tópico (`dados/topicos-secoes.yaml`) e a taxonomia das fichas (`topicos-fichas.json`) |
 | `ppcs/secoes.ts` | títulos, segmentação com linhas, taxonomias de seção por nível (técnico, ligada ao art. 28 da Res. CNE/CP nº 2/2026, e geral), preview e `textoDaSecao`; `secoesIndexadas` (o recorte do índice publicado, com a chave `<tipo>-<n>` do ID) e `secoesComChave` (todas as seções, as de fora do índice com `<tipo>-x<n>`) |
-| `adequacao/art71.ts` | cursos técnicos sujeitos ao art. 71 da Res. CNE/CP nº 2/2026 e a DCN que cada PPC cita |
+| `adequacao/art71.ts` | cursos sujeitos ao art. 71 da Res. CNE/CP nº 2/2026 pela regência (`regencia.yaml`), a cadeia de DCN da EPT de cada um (a 2/2026 e as revogadas por ela, em cadeia, que também regem o curso) e a mais recente que o PPC cita |
 | `avaliacao/resolvedor.ts` | precisão e recall do resolvedor em `avaliacao/resolvedor/citacoes-anotadas.yaml` |
 | `avaliacao/busca-secoes.ts` | recall@10 da busca de seções em `avaliacao/busca-secoes/consultas.yaml`, com e sem stemmer e sinônimos |
 | `busca/stemmer.ts`, `busca/tokens.ts` | stemmer Snowball de português (porte próprio, conferido contra `snowball-stemmers`, e a variante `radicalSemAcento`, com os sufixos sem acentos) e termos da busca, iguais na indexação e na consulta e iguais com ou sem acento |

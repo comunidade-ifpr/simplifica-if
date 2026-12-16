@@ -199,7 +199,7 @@ export const AMOSTRAS: { readonly [N in NomeFerramenta]: Amostras } = {
   adequacao_art71: {
     fixture: "ppcs",
     validas: [{}, { campus: "curitiba" }, { indicador: "sem-ppc-convertido" }, { campus: "irati" }],
-    reais: [{}, { campus: "curitiba", limite: 10 }, { indicador: "cita-cne-cp-1-2021" }],
+    reais: [{}, { campus: "curitiba", limite: 10 }, { indicador: "cita-so-antecessora" }, { nivel: "superior" }],
     invalidas: [
       [{ indicador: "cita-qualquer" }, "indicador: "],
       [{ limite: 0 }, "limite: "],

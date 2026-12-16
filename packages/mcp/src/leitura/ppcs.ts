@@ -6,7 +6,7 @@
  * Os tipos de seção válidos e a lista dos PPCs são lidos uma vez, na construção: o banco é só de
  * leitura.
  */
-import { INDICADORES } from "@simplifica-if/kb/adequacao/art71";
+import { totaisPorDcn, totaisPorIndicador } from "@simplifica-if/kb/adequacao/art71";
 import * as Cursos from "@simplifica-if/kb/Cursos";
 import type { ResultadoCurso } from "@simplifica-if/kb/Cursos";
 import * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
@@ -246,11 +246,12 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
   });
 
   const adequacaoArt71 = Effect.fn("Leitura.adequacaoArt71")(function* (e: AdequacaoArt71.Entrada) {
-    const relatorio = yield* cursos.adequacaoArt71({ incluirTecnologia: e.incluir_tecnologia });
+    const relatorio = yield* cursos.adequacaoArt71;
     const curso = yield* opcionalmente(e.curso, (valor) =>
       valor.includes("/") || valor.includes(":") ? chaveCurso(valor) : Effect.succeed(valor),
     );
-    const filtrado = e.campus !== undefined || curso !== undefined || e.indicador !== undefined;
+    const filtrado =
+      e.campus !== undefined || curso !== undefined || e.nivel !== undefined || e.indicador !== undefined;
     const lista: AdequacaoArt71.Curso[] = relatorio.cursos
       .map((c) => {
         const [campus, slug] = c.curso.replace(/^curso:/, "").split("/") as [string, string];
@@ -260,31 +261,36 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
         ({ c, campus, slug }) =>
           (e.campus === undefined || campus === e.campus) &&
           (curso === undefined || (curso.includes("/") ? `${campus}/${slug}` === curso : slug === curso)) &&
+          (e.nivel === undefined || c.nivel === e.nivel) &&
           (e.indicador === undefined || c.indicador === e.indicador),
       )
       .map(({ c, campus }) => ({
         curso: c.curso,
         nome: c.nome,
         campus,
+        nivel: c.nivel,
         forma_oferta: c.forma_oferta,
         ppc_ano: c.ppc_ano,
+        alcance: c.alcance,
+        cadeia: c.cadeia,
         indicador: c.indicador,
-        dcn_citadas: c.dcn_citadas.map((d) => ({ id: d.id, linhas: d.linhas, regras: d.regras })),
+        dcn_mais_recente: c.dcn_mais_recente,
+        dcn_citadas: c.dcn_citadas.map((d) => ({ id: d.id, titulo: d.titulo, linhas: d.linhas, regras: d.regras })),
         link: linkCurso(c.curso),
       }));
-    const totais = Object.fromEntries(INDICADORES.map((i) => [i, 0])) as Record<string, number>;
-    for (const c of lista) totais[c.indicador] = (totais[c.indicador] ?? 0) + 1;
+    const totais = totaisPorIndicador(lista);
+    const porDcn = totaisPorDcn(lista);
     const avisos: Aviso[] = [];
     if (!filtrado) {
-      return responder(base, { criterio: relatorio.criterio, totais, cursos: [] }, { avisos });
+      return responder(base, { criterio: relatorio.criterio, totais, por_dcn: porDcn, cursos: [] }, { avisos });
     }
     const consulta = {
       ferramenta: "adequacao_art71",
       base: base.versao,
       campus: e.campus,
       curso,
+      nivel: e.nivel,
       indicador: e.indicador,
-      incluir_tecnologia: e.incluir_tecnologia,
     };
     const { itens, pagina } = yield* paginarNoTeto(lista, {
       limite: e.limite,
@@ -297,7 +303,11 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
     if (lista.length === 0) {
       avisos.push({ tipo: "nao-encontrado", mensagem: "nenhum curso alcançado pelo art. 71 com esses filtros" });
     }
-    return responder(base, { criterio: relatorio.criterio, totais, cursos: itens }, { avisos, pagina });
+    return responder(
+      base,
+      { criterio: relatorio.criterio, totais, por_dcn: porDcn, cursos: itens },
+      { avisos, pagina },
+    );
   });
 
   const buscarSecoes = Effect.fn("Leitura.buscarSecoes")(function* (e: typeof BuscarSecoes.Entrada.Type) {
@@ -443,7 +453,9 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
     const ppcId = curso.ppc?.id ?? null;
     const citadas = ppcId ? ((yield* ppcs.normasCitadas(ppcId)) ?? []) : [];
     const fatos = ppcId ? ((yield* ppcs.fatos({ ppc: ppcId }))[0] ?? null) : null;
-    const adequacao = (yield* adequacaoArt71({ curso: chave, incluir_tecnologia: false, limite: 50 })).dados.cursos[0];
+    const adequacao = (yield* adequacaoArt71({ curso: chave, limite: 50 })).dados.cursos[0];
+    const citada = adequacao?.dcn_citadas.find((d) => d.id === adequacao.dcn_mais_recente);
+    const dcnMaisRecente = citada ? { id: citada.id, titulo: citada.titulo } : null;
     const regencia = yield* cursos.regencia(id);
     const regentes = regencia?.normas ?? [];
     // Da norma citada que tem regra na regência, só as transições que a regência dá para este curso
@@ -540,7 +552,7 @@ export const makePpcs = Effect.fn("Leitura.makePpcs")(function* (base: Base) {
           normas: regentes.map(paraNormaQueRege),
         },
         normas_citadas: normasCitadas,
-        adequacao_art71: adequacao ? { indicador: adequacao.indicador } : null,
+        adequacao_art71: adequacao ? { indicador: adequacao.indicador, dcn_mais_recente: dcnMaisRecente } : null,
         transicoes_aplicaveis: [...transicoes.values()],
       },
       { avisos },

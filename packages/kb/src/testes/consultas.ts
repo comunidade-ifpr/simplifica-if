@@ -56,7 +56,7 @@ export const todasAsConsultas = Effect.fn("testes.todasAsConsultas")(function* (
     dataReferencia: yield* normas.dataReferencia,
     enderecosOficiais: yield* normas.enderecosOficiais,
     impacto: yield* cada(NORMAS, (id) => impacto.daNorma(id)),
-    adequacao: yield* cursos.adequacaoArt71({ incluirTecnologia: true }),
+    adequacao: yield* cursos.adequacaoArt71,
     catalogoCnct: yield* cursos.catalogoCnct,
     buscarSecoes: yield* ppcs.buscarSecoes("acompanhamento de egressos", { cnct: "tecnico-em-informatica" }),
     secoesDoPpc: yield* ppcs.secoesDoPpc(PPC, ["estagio", "matriz_curricular"]),
@@ -86,7 +86,7 @@ export const consultasDoExecutavel = Effect.gen(function* () {
     citacoes: yield* Effect.forEach(NORMAS, (id) => ppcs.relatorioCitacoes(id)),
     vigencia: yield* Effect.forEach(NORMAS, (id) => normas.vigencia(id)),
     impacto: yield* Effect.forEach(NORMAS, (id) => impacto.daNorma(id, { incluirPpcs: false })),
-    adequacao: yield* cursos.adequacaoArt71(),
+    adequacao: yield* cursos.adequacaoArt71,
     secoes: yield* ppcs.buscarSecoes("acompanhamento de egressos"),
     pacote: yield* pacote.montar("estagio_tfc", PPC),
   };

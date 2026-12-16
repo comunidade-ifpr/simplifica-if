@@ -24,6 +24,7 @@ import {
   saidaValida,
 } from "./apoio.ts";
 import { limparTemporarios } from "./fixture.ts";
+import { CURSO_TECNOLOGIA, criarBancoFixtureRegencia, DCN_2021, DCN_TECNOLOGIA_2002 } from "./fixture-regencia.ts";
 import {
   criarBancoFixturePpcs,
   CURSO_ENFERMAGEM,
@@ -352,44 +353,85 @@ describe("impacto_da_norma", () => {
 });
 
 describe("adequacao_art71", () => {
-  it.effect("sem filtros: só os totais", () =>
+  // o alcance do art. 71 e a cadeia de DCN vêm da regência: a fixture dos PPCs com ela
+  const comRegencia = () => criarBancoFixtureRegencia();
+
+  it.effect("sem filtros: só os totais, por indicador e pela DCN mais recente citada", () =>
     Effect.gen(function* () {
-      const { resposta, texto } = yield* chamar(adequacaoArt71, {}, contexto(), TETO_ADEQUACAO);
+      const { resposta, texto } = yield* chamar(adequacaoArt71, {}, comRegencia(), TETO_ADEQUACAO);
       expect(resposta.dados.cursos).toEqual([]);
       expect(resposta.dados.totais).toEqual({
         "cita-cne-cp-2-2026": 0,
-        "cita-cne-cp-1-2021": 2,
-        "cita-cne-ceb-6-2012": 0,
-        "cita-cne-ceb-4-1999": 0,
+        "cita-so-antecessora": 3,
         "nao-cita-dcn": 0,
         "sem-ppc-convertido": 1,
       });
+      expect(resposta.dados.por_dcn).toEqual([
+        { id: DCN_2021, titulo: "Resolução CNE/CP nº 1/2021", cursos: 2 },
+        { id: DCN_TECNOLOGIA_2002, titulo: "Resolução CNE/CP nº 3/2002", cursos: 1 },
+      ]);
       expect(resposta.pagina).toBeUndefined();
-      expect(texto).toContain("filtre por `campus`, `curso` ou `indicador`");
+      expect(texto).toContain("filtre por `campus`, `curso`, `nivel` ou `indicador`");
+      expect(texto).toContain(
+        "Pela DCN mais recente citada:\n- [Resolução CNE/CP nº 1/2021](ifpr://norma/br/cne-cp/res/2021/1): 2",
+      );
     }),
   );
 
-  it.effect("filtros por campus, curso (ID ou slug) e indicador", () =>
+  it.effect("sem regência, o art. 71 não alcança curso nenhum", () =>
     Effect.gen(function* () {
-      const ctx = contexto();
+      const { resposta } = yield* chamar(adequacaoArt71, { campus: "curitiba" }, contexto(), TETO_ADEQUACAO);
+      expect(resposta.dados.cursos).toEqual([]);
+      expect(resposta.avisos.map((a) => a.tipo)).toEqual(["nao-encontrado"]);
+    }),
+  );
+
+  it.effect("filtros por campus, curso (ID ou slug), nível e indicador", () =>
+    Effect.gen(function* () {
+      const ctx = comRegencia();
       const curitiba = (yield* resp(adequacaoArt71, { campus: "curitiba" }, ctx)).resposta.dados;
-      expect(curitiba.cursos.map((c) => c.curso)).toEqual([`curso:${CURSO_ENFERMAGEM}`, `curso:${CURSO_INFORMATICA}`]);
+      expect(curitiba.cursos.map((c) => c.curso)).toEqual([
+        `curso:${CURSO_ENFERMAGEM}`,
+        `curso:${CURSO_INFORMATICA}`,
+        `curso:${CURSO_TECNOLOGIA}`,
+      ]);
       expect(curitiba.cursos[0]).toEqual({
         curso: `curso:${CURSO_ENFERMAGEM}`,
         nome: "Técnico em Enfermagem",
         campus: "curitiba",
+        nivel: "médio",
         forma_oferta: "subsequente",
         ppc_ano: 2023,
-        indicador: "cita-cne-cp-1-2021",
-        dcn_citadas: [{ id: "br/cne-cp/res/2021/1", linhas: [213, 661], regras: ["estrutural", "orgao-no-documento"] }],
+        alcance: { tipo: "rege", condicoes: [], campos_faltando: [] },
+        cadeia: ["br/cne-cp/res/2026/2", DCN_2021],
+        indicador: "cita-so-antecessora",
+        dcn_mais_recente: DCN_2021,
+        dcn_citadas: [
+          {
+            id: DCN_2021,
+            titulo: "Resolução CNE/CP nº 1/2021",
+            linhas: [213, 661],
+            regras: ["estrutural", "orgao-no-documento"],
+          },
+        ],
         link: `ifpr://curso/${CURSO_ENFERMAGEM}`,
       });
-      expect(curitiba.totais["cita-cne-cp-1-2021"]).toBe(2);
+      // a tecnologia segue a cadeia dela: a 3/2002, que a 1/2021 revogou
+      expect(curitiba.cursos[2]).toMatchObject({
+        nivel: "superior",
+        cadeia: ["br/cne-cp/res/2026/2", DCN_2021, DCN_TECNOLOGIA_2002],
+        indicador: "cita-so-antecessora",
+        dcn_mais_recente: DCN_TECNOLOGIA_2002,
+      });
+      expect(curitiba.totais["cita-so-antecessora"]).toBe(3);
       for (const curso of [CURSO_INFORMATICA, `curso:${CURSO_INFORMATICA}`, "tecnico-em-informatica"]) {
         expect((yield* resp(adequacaoArt71, { curso }, ctx)).resposta.dados.cursos.map((c) => c.curso)).toEqual([
           `curso:${CURSO_INFORMATICA}`,
         ]);
       }
+      const superior = (yield* resp(adequacaoArt71, { nivel: "superior" }, ctx)).resposta.dados;
+      expect(superior.cursos.map((c) => c.curso)).toEqual([`curso:${CURSO_TECNOLOGIA}`]);
+      expect(superior.por_dcn).toEqual([{ id: DCN_TECNOLOGIA_2002, titulo: "Resolução CNE/CP nº 3/2002", cursos: 1 }]);
       const semPpc = (yield* resp(adequacaoArt71, { indicador: "sem-ppc-convertido" }, ctx)).resposta.dados;
       expect(semPpc.cursos.map((c) => c.curso)).toEqual(["curso:foz-do-iguacu/tecnico-em-aquicultura"]);
       const nada = (yield* resp(adequacaoArt71, { campus: "irati" }, ctx)).resposta;
@@ -401,8 +443,8 @@ describe("adequacao_art71", () => {
     Effect.gen(function* () {
       const paginas = yield* todasAsPaginas(
         adequacaoArt71,
-        { indicador: "cita-cne-cp-1-2021", limite: 1 },
-        contexto(),
+        { nivel: "médio", indicador: "cita-so-antecessora", limite: 1 },
+        criarBancoFixtureRegencia(),
         TETO_ADEQUACAO,
         (d) => d.cursos.map((c) => c.curso),
       );
@@ -697,7 +739,7 @@ describe("fatos_ppc", () => {
 describe("ficha_curso", () => {
   it.effect("composta: as mesmas respostas de listar_cursos, fatos_ppc, citacoes_da_norma e adequacao_art71", () =>
     Effect.gen(function* () {
-      const ctx = contexto();
+      const ctx = criarBancoFixtureRegencia();
       const { resposta, texto } = yield* chamar(
         fichaCurso,
         { curso: `curso:${CURSO_ENFERMAGEM}` },
@@ -763,9 +805,13 @@ describe("ficha_curso", () => {
         expect(c.total_ocorrencias).toBe(n.ocorrencias);
         expect(n.status_vigencia).toBe(c.norma.status_vigencia);
       }
-      // adequação: o indicador de adequacao_art71
+      // adequação: o indicador de adequacao_art71, com a DCN mais recente citada
+      expect((yield* resp(adequacaoArt71, { curso: CURSO_ENFERMAGEM }, ctx)).resposta.dados.cursos[0]!.indicador).toBe(
+        "cita-so-antecessora",
+      );
       expect(d.adequacao_art71).toEqual({
-        indicador: (yield* resp(adequacaoArt71, { curso: CURSO_ENFERMAGEM }, ctx)).resposta.dados.cursos[0]!.indicador,
+        indicador: "cita-so-antecessora",
+        dcn_mais_recente: { id: DCN_2021, titulo: "Resolução CNE/CP nº 1/2021" },
       });
       expect(d.transicoes_aplicaveis.map((t) => t.id)).toEqual(["dcnept-2026-art71"]);
       expect(resposta.avisos.map((a) => a.tipo)).toEqual(["fato-extraido", "citacao-baixa-confianca"]);
@@ -777,18 +823,27 @@ describe("ficha_curso", () => {
 
   it.effect("curso sem PPC convertido e curso superior (fora do art. 71)", () =>
     Effect.gen(function* () {
-      const ctx = contexto();
+      const ctx = criarBancoFixtureRegencia();
       const semPpc = (yield* resp(fichaCurso, { curso: "ifpr://curso/foz-do-iguacu/tecnico-em-aquicultura" }, ctx))
         .resposta;
       expect(semPpc.dados).toMatchObject({
         ppc: null,
         fatos: null,
         normas_citadas: [],
-        adequacao_art71: { indicador: "sem-ppc-convertido" },
+        adequacao_art71: { indicador: "sem-ppc-convertido", dcn_mais_recente: null },
       });
       expect(semPpc.avisos).toEqual([]);
       const fisica = (yield* resp(fichaCurso, { curso: CURSO_FISICA }, ctx)).resposta.dados;
       expect(fisica.adequacao_art71).toBeNull();
+      // a tecnologia também tem o prazo do art. 71, com a DCN da cadeia dela
+      const tecnologia = yield* resp(fichaCurso, { curso: CURSO_TECNOLOGIA }, ctx);
+      expect(tecnologia.resposta.dados.adequacao_art71).toEqual({
+        indicador: "cita-so-antecessora",
+        dcn_mais_recente: { id: DCN_TECNOLOGIA_2002, titulo: "Resolução CNE/CP nº 3/2002" },
+      });
+      expect(tecnologia.texto).toContain(
+        "**cita só DCN anterior à Res. CNE/CP nº 2/2026** (a mais recente citada: [Resolução CNE/CP nº 3/2002](ifpr://norma/br/cne-cp/res/2002/3)).",
+      );
       expect(fisica.cnct).toBeNull();
       expect(fisica.suap).toBeNull();
       expect(fisica.fatos?.suap).toEqual({

@@ -135,9 +135,7 @@ export function linhaNormaQueRege(n: NormaQueRege, jaListadas: ReadonlySet<strin
  */
 export const ROTULOS_INDICADOR: Readonly<Record<Indicador, string>> = {
   "cita-cne-cp-2-2026": "cita a Res. CNE/CP nº 2/2026",
-  "cita-cne-cp-1-2021": "cita a Res. CNE/CP nº 1/2021",
-  "cita-cne-ceb-6-2012": "cita a Res. CNE/CEB nº 6/2012",
-  "cita-cne-ceb-4-1999": "cita só a Res. CNE/CEB nº 4/1999",
+  "cita-so-antecessora": "cita só DCN anterior à Res. CNE/CP nº 2/2026",
   "nao-cita-dcn": "não cita DCN da EPT",
   "sem-ppc-convertido": "sem PPC convertido na base",
 };
@@ -221,8 +219,16 @@ export const Dados = Schema.Struct({
       link: EsquemaLink,
     }),
   ),
-  /** `null` quando o curso não é alcançado pelo art. 71 (não é técnico em oferta). */
-  adequacao_art71: Schema.NullOr(Schema.Struct({ indicador: Schema.String })),
+  /**
+   * `null` quando o art. 71 não alcança o curso pela regência (não é técnico nem de tecnologia em
+   * oferta). `dcn_mais_recente`: a DCN mais recente que o PPC cita entre as que regem o curso.
+   */
+  adequacao_art71: Schema.NullOr(
+    Schema.Struct({
+      indicador: Schema.String,
+      dcn_mais_recente: Schema.NullOr(Schema.Struct({ id: Schema.String, titulo: Schema.String })),
+    }),
+  ),
   /**
    * Regras de transição das normas que o PPC cita (ou que preservam efeitos delas). Da norma que tem
    * regra em `regencia.yaml`, só as que a regência dá para este tipo de curso.
@@ -259,8 +265,9 @@ export const fichaCurso = definirFerramenta({
     );
     partes.push(textoNormasQueRegem(d.normas_que_regem, new Set(d.transicoes_aplicaveis.map((t) => t.id))));
     if (d.adequacao_art71) {
+      const dcn = d.adequacao_art71.dcn_mais_recente;
       partes.push(
-        `Adequação ao ${comLink("art. 71 da Res. CNE/CP nº 2/2026", linkNorma("br/cne-cp/res/2026/2", "art71"))} (prazo de adequação): **${ROTULOS_INDICADOR[d.adequacao_art71.indicador as Indicador] ?? d.adequacao_art71.indicador}**.`,
+        `Adequação ao ${comLink("art. 71 da Res. CNE/CP nº 2/2026", linkNorma("br/cne-cp/res/2026/2", "art71"))} (prazo de adequação): **${ROTULOS_INDICADOR[d.adequacao_art71.indicador as Indicador] ?? d.adequacao_art71.indicador}**${dcn && d.adequacao_art71.indicador !== "cita-cne-cp-2-2026" ? ` (a mais recente citada: ${comLink(dcn.titulo, linkNorma(dcn.id))})` : ""}.`,
       );
     }
     if (d.transicoes_aplicaveis.length) {

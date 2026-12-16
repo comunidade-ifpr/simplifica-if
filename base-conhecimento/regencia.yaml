@@ -3,8 +3,9 @@
 # Contrato: esquemaRegencia em packages/kb/src/normas/regencia.ts (Effect Schema; chave desconhecida é
 # erro), conferido por node scripts/validar_base.ts. As regras com confirmado_em entram no kb.sqlite
 # (tabela regencia) e daí na ficha do curso (ferramenta ficha_curso, CLI e app: "Normas que regem este
-# curso") e nos verificadores da revisão de PPC (quais diretrizes regem o curso); a regra sem
-# confirmado_em é rascunho e fica fora do banco. A conferência de curadoria lê este
+# curso"), nos verificadores da revisão de PPC (quais diretrizes regem o curso) e na adequação ao
+# art. 71 da Res. CNE/CP nº 2/2026 (adequacao_art71: os cursos alcançados e a cadeia de DCN de cada
+# um); a regra sem confirmado_em é rascunho e fica fora do banco. A conferência de curadoria lê este
 # arquivo, com o rascunho: `pnpm kb regencia <curso> [--em AAAA-MM-DD]` e
 # `pnpm kb regencia [--nivel …] [--forma …]` (todos os cursos).
 #

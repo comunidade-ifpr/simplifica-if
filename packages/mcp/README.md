@@ -13,7 +13,7 @@ Especificação original: o plano do M0.1 (`docs/plans/m0-simplifica-mcp.md`, no
 | 5 | `resolver_citacoes` | citações em texto livre → ID canônico, regra e confiança |
 | 6 | `citacoes_da_norma` | PPCs que citam uma norma ou dispositivo |
 | 7 | `impacto_da_norma` | o que uma norma atinge na base (normas, relações, transições, PPCs; sem os critérios da revisão de PPC) |
-| 8 | `adequacao_art71` | cursos técnicos alcançados pelo art. 71 da Res. CNE/CP nº 2/2026 |
+| 8 | `adequacao_art71` | cursos técnicos e de tecnologia alcançados pelo art. 71 da Res. CNE/CP nº 2/2026 (pela regência), com a DCN da EPT mais recente que cada PPC cita |
 | 9 | `buscar_secoes` | busca trechos de PPCs |
 | 10 | `ler_secao` | lê uma seção de PPC pelo ID |
 | 11 | `listar_cursos` | cursos com CNCT, eixo, ofertas e turno |

@@ -163,7 +163,7 @@ function encaixe(regra: RegraRegencia, curso: CursoParaRegencia): CampoAlcance[]
 }
 
 /** As regras da norma que alcançam o curso; `null` quando nenhuma alcança. */
-function alcanceNoCurso(norma: NormaRegencia | undefined, curso: CursoParaRegencia): AlcanceNoCurso | null {
+export function alcanceNoCurso(norma: NormaRegencia | undefined, curso: CursoParaRegencia): AlcanceNoCurso | null {
   if (!norma) return null;
   const regras: RegraAplicada[] = [];
   norma.regras.forEach((regra, indice) => {

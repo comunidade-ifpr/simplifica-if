@@ -43,7 +43,7 @@ const CONSULTAS: ReadonlyArray<readonly [string, Effect.Effect<unknown, Erro, La
   ["buscar-norma (citação)", Normas.Normas.use((n) => n.buscar("Resolução CNE/CP nº 2/2026, art. 28"))],
   ["cursos --campus curitiba", Cursos.Cursos.use((c) => c.listar({ campus: "curitiba" }))],
   ["cursos (todos)", Cursos.Cursos.use((c) => c.listar())],
-  ["adequacao-art71", Cursos.Cursos.use((c) => c.adequacaoArt71())],
+  ["adequacao-art71", Cursos.Cursos.use((c) => c.adequacaoArt71)],
   ["ppc-fatos --divergencias", Ppcs.Ppcs.use((p) => p.divergencias({ nivel: "médio" }))],
   ["citacoes br/cne-cp/res/2021/1", Ppcs.Ppcs.use((p) => p.relatorioCitacoes("br/cne-cp/res/2021/1"))],
   ["impacto br/cne-cp/res/2021/1", Impacto.Impacto.use((i) => i.daNorma("br/cne-cp/res/2021/1"))],

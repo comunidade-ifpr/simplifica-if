@@ -23,7 +23,7 @@ import { layerLeituraComPasta } from "../../src/servidor.ts";
 import { camadaFerramentas, type FerramentaTestada, mensagemDeErro, responder } from "../apoio.ts";
 import { criarBancoFixture, diretorioTemporario } from "../fixture.ts";
 import { inserirNormas } from "../fixture-normas.ts";
-import { criarBancoFixturePpcs } from "../fixture-ppcs.ts";
+import { criarBancoFixtureRegencia } from "../fixture-regencia.ts";
 import { AMOSTRAS, type Args, type Fixture, type NomeFerramenta } from "./amostras.ts";
 
 export const RAIZ = NodePath.resolve(import.meta.dirname, "../../../..");
@@ -46,7 +46,8 @@ export function ferramenta(nome: string): FerramentaTestada {
 export function bancosFixture(): Record<Fixture, string> {
   const normas = criarBancoFixture();
   inserirNormas(normas);
-  return { normas, ppcs: criarBancoFixturePpcs() };
+  // a dos PPCs com a regência, de que dependem a ficha do curso e a adequação ao art. 71
+  return { normas, ppcs: criarBancoFixtureRegencia() };
 }
 
 /** Uma chamada de amostra: a ferramenta, os argumentos e se a entrada é válida. */

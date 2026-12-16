@@ -883,21 +883,29 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
 
     it.effect("adequacao-art71: todo curso alcançado tem um indicador, e as citações chegam aos PPCs", () =>
       Effect.gen(function* () {
-        for (const incluirTecnologia of [undefined, true]) {
-          const opcoes = incluirTecnologia === undefined ? {} : { incluirTecnologia };
-          const relatorio = yield* Effect.flatMap(servicos, (s) => s.cursos.adequacaoArt71(opcoes));
-          const soma = INDICADORES.reduce((total, indicador) => total + relatorio.totais[indicador], 0);
-          expect(soma).toBe(relatorio.total);
-          expect(relatorio.cursos.every((c) => c.situacao === "ativo" || c.situacao === "em_oferta")).toBe(true);
-          // se as citações não casassem com o `markdown_path` dos cursos, todo curso ficaria sem PPC
-          expect(relatorio.totais["sem-ppc-convertido"]).toBeLessThan(relatorio.total);
-          const enfermagem = relatorio.cursos.find((c) => c.curso === "curso:curitiba/tecnico-em-enfermagem");
-          expect(enfermagem).toMatchObject({
-            ppc: "institucional/ifpr/ppcs/curitiba/tecnico-em-enfermagem/2023.md",
-            indicador: "cita-cne-cp-1-2021",
-          });
-          expect(enfermagem!.dcn_citadas.map((d) => d.id)).toContain("br/cne-cp/res/2021/1");
-        }
+        const relatorio = yield* Effect.flatMap(servicos, (s) => s.cursos.adequacaoArt71);
+        const soma = INDICADORES.reduce((total, indicador) => total + relatorio.totais[indicador], 0);
+        expect(soma).toBe(relatorio.total);
+        expect(relatorio.cursos.every((c) => c.situacao === "ativo" || c.situacao === "em_oferta")).toBe(true);
+        // se as citações não casassem com o `markdown_path` dos cursos, todo curso ficaria sem PPC
+        expect(relatorio.totais["sem-ppc-convertido"]).toBeLessThan(relatorio.total);
+        const enfermagem = relatorio.cursos.find((c) => c.curso === "curso:curitiba/tecnico-em-enfermagem");
+        expect(enfermagem).toMatchObject({
+          ppc: "institucional/ifpr/ppcs/curitiba/tecnico-em-enfermagem/2023.md",
+          indicador: "cita-so-antecessora",
+          dcn_mais_recente: "br/cne-cp/res/2021/1",
+          alcance: { tipo: "rege" },
+        });
+        expect(enfermagem!.dcn_citadas.map((d) => d.id)).toContain("br/cne-cp/res/2021/1");
+        // a cadeia vem da regência: a do técnico passa pela 6/2012, a da tecnologia pela 3/2002
+        const cadeias = new Set(relatorio.cursos.map((c) => `${c.nivel}: ${c.cadeia.join(" > ")}`));
+        expect([...cadeias].sort()).toEqual([
+          "médio: br/cne-cp/res/2026/2 > br/cne-cp/res/2021/1 > br/cne-ceb/res/2012/6 > br/cne-ceb/res/1999/4",
+          "superior: br/cne-cp/res/2026/2 > br/cne-cp/res/2021/1 > br/cne-cp/res/2002/3",
+        ]);
+        expect(relatorio.por_dcn.reduce((total, d) => total + d.cursos, 0)).toBe(
+          relatorio.totais["cita-cne-cp-2-2026"] + relatorio.totais["cita-so-antecessora"],
+        );
       }),
     );
 
