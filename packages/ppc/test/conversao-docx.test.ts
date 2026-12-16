@@ -60,6 +60,15 @@ function bytesConvertidos(nome: string): Record<string, Buffer> {
   };
 }
 
+/** O tempo de `fazer`, em ms (só para os testes de custo, que comparam dois tempos medidos juntos). */
+function cronometrar(fazer: () => void): number {
+  // oxlint-disable-next-line simplifica-if/no-wall-clock-in-tests -- mede o custo da conversão pura, sem Effect
+  const inicio = performance.now();
+  fazer();
+  // oxlint-disable-next-line simplifica-if/no-wall-clock-in-tests -- mede o custo da conversão pura, sem Effect
+  return performance.now() - inicio;
+}
+
 // ---------------------------------------------------------------- leitor OOXML
 
 describe("leitor OOXML", () => {
@@ -816,32 +825,36 @@ describe("regras da conversão", () => {
     expect(markdownBruto.split("\n").filter((item) => item.startsWith("| palavra palavra"))).toHaveLength(501);
   });
 
-  test(
-    "orçamento do documento: tabelas que, cada uma, passam pelo teto por tabela são recusadas depressa",
-    { timeout: 5_000 },
-    () => {
-      // O caso da re-verificação: 60 tabelas num ZIP de 18 KB; cerca de 2 s por tabela e
-      // `Invalid string length` aos 119 s.
-      const tabelaMesclada = (texto: string) =>
-        tabela([
-          linha([celula(texto, { vertical: "inicio" }), celula("a")]),
-          ...Array.from({ length: 100 }, () => linha([celula("", { vertical: "continua" }), celula("b")])),
-        ]);
-      // Células de 40 mil caracteres (abaixo do teto por bloco), repetidas 101 vezes: 4 milhões por tabela.
-      const corpo = par("x") + Array.from({ length: 60 }, (_, i) => tabelaMesclada(i + "a ".repeat(20_000))).join("");
-      const docx = montarDocx({ corpo, validar: false });
-      expect(docx.length).toBeLessThan(64 * 1024);
+  test("orçamento do documento: tabelas que, cada uma, passam pelo teto por tabela são recusadas depressa", () => {
+    // O caso da re-verificação: 60 tabelas num ZIP de 18 KB; cerca de 2 s por tabela e
+    // `Invalid string length` aos 119 s.
+    const tabelaMesclada = (texto: string) =>
+      tabela([
+        linha([celula(texto, { vertical: "inicio" }), celula("a")]),
+        ...Array.from({ length: 100 }, () => linha([celula("", { vertical: "continua" }), celula("b")])),
+      ]);
+    // Células de 40 mil caracteres (abaixo do teto por bloco), repetidas 101 vezes: 4 milhões por tabela.
+    const corpo = par("x") + Array.from({ length: 60 }, (_, i) => tabelaMesclada(i + "a ".repeat(20_000))).join("");
+    const docx = montarDocx({ corpo, validar: false });
+    expect(docx.length).toBeLessThan(64 * 1024);
+    const recusa = cronometrar(() =>
       expect(() => converterPpc(docx, "x.docx")).toThrow(
         /texto demais para ser convertido \(mais de 8 milhões de caracteres/,
-      );
-      // Com as células de 160 mil caracteres do caso original, a recusa vem antes, no teto por bloco.
-      const maior = montarDocx({ corpo: par("x") + tabelaMesclada("a ".repeat(80_000)) });
-      expect(() => converterPpc(maior, "x.docx")).toThrow(/uma célula de tabela com mais de 50 mil caracteres/);
-      // Uma tabela dessas cabe.
-      const uma = montarDocx({ corpo: par("x") + tabelaMesclada("a ".repeat(20_000)), validar: false });
-      expect(converterPpc(uma, "x.docx").elementos).toHaveLength(2);
-    },
-  );
+      ),
+    );
+    // Com as células de 160 mil caracteres do caso original, a recusa vem antes, no teto por bloco.
+    const maior = montarDocx({ corpo: par("x") + tabelaMesclada("a ".repeat(80_000)) });
+    expect(() => converterPpc(maior, "x.docx")).toThrow(/uma célula de tabela com mais de 50 mil caracteres/);
+    // Uma tabela dessas cabe.
+    const uma = montarDocx({ corpo: par("x") + tabelaMesclada("a ".repeat(20_000)), validar: false });
+    const convertida = cronometrar(() => expect(converterPpc(uma, "x.docx").elementos).toHaveLength(2));
+    // "Depressa" em relação ao custo de uma tabela, medido na mesma hora: a carga da máquina pesa nos
+    // dois tempos, e a razão fica. O orçamento acaba na terceira tabela, e a recusa custa pouco mais que
+    // converter uma (16/12/2026: 0,40 s e 0,36 s, razão 1,1; com a máquina carregada, 4 a 9 s no teste
+    // inteiro, que estourava o prazo de 5 s de antes). Sem o orçamento por tabela, a recusa passa pelas
+    // 60 (20 s): razão 59. O limite de 8 fica longe dos dois lados.
+    expect(recusa / convertida).toBeLessThan(8);
+  });
 
   test("80 mil tabulações ou espaços seguidos num parágrafo: recusado em milissegundos", { timeout: 10_000 }, () => {
     // ZIP de 3 KB; antes, 89 s (tabulações) e 17 s (espaços) no aparo por expressão regular.

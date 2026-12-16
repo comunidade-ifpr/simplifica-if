@@ -31,21 +31,41 @@ describe("analisarDispositivos", () => {
   });
 });
 
+/**
+ * O menor tempo de `vezes` execuções de uma função pura, em ms. O tempo dela é o menor; o que passa
+ * disso é a máquina (o coletor de lixo, outro processo), e o mínimo tira esse ruído da medida.
+ */
+function menorTempo(fazer: () => void, vezes = 5): number {
+  let menor = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < vezes; i += 1) {
+    // oxlint-disable-next-line simplifica-if/no-wall-clock-in-tests -- mede o tempo da regra pura, sem Effect
+    const inicio = performance.now();
+    fazer();
+    // oxlint-disable-next-line simplifica-if/no-wall-clock-in-tests -- mede o tempo da regra pura, sem Effect
+    menor = Math.min(menor, performance.now() - inicio);
+  }
+  return menor;
+}
+
 describe("dispositivoAntes em tempo linear", () => {
+  // Regressão do retrocesso exponencial de `^(?:token)*$`. Medido em 16/12/2026 (Mac M, Node 26): a
+  // varredura linear leva até 0,5 ms em cada caso; o regex antigo, na mesma janela de 160 caracteres,
+  // 67 ms com os tokens repetidos e o prefixo grande, 320 ms com 6 `<br>` e 1,3 s com 26 espaços (o
+  // tempo quadruplica a cada dois espaços: com os 60 de antes, não terminava, e o teste travava em vez
+  // de falhar). O limite de 10 ms fica 20 vezes acima de um lado e quase 7 vezes abaixo do outro, e o
+  // menor de cinco tempos não sofre com a máquina carregada. A citação inteira (`resolverCitacao`, que
+  // também chama `dispositivoAntes`) leva até 2,5 ms, no prefixo grande; o limite dela é o de antes.
   test.each([
-    ["<br> repetido", `Art. 5º${"<br>".repeat(12)}! da Lei nº 9.394/1996`],
-    ["espaços", `Art. 5º${" ".repeat(60)}! da Lei nº 9.394/1996`],
+    ["<br> repetido", `Art. 5º${"<br>".repeat(6)}! da Lei nº 9.394/1996`],
+    ["espaços", `Art. 5º${" ".repeat(26)}! da Lei nº 9.394/1996`],
     ["tokens repetidos", `${"art. 5, ".repeat(40)}! da Lei nº 9.394/1996`],
     ["prefixo grande", `${"art 1 , ".repeat(2000)}x! da Lei nº 9.394/1996`],
   ])("%s", (_nome, texto) => {
-    // o teste é de tempo de execução (regressão de backtracking quadrático): mede de propósito
-    // oxlint-disable-next-line simplifica-if/no-wall-clock-in-tests -- mede o tempo da regra pura, sem Effect
-    const inicio = performance.now();
-    expect(resolverCitacao(texto, registro).id).toBe("br/lei/1996/9394");
     const prefixo = normalizarCitacao(texto.slice(0, texto.indexOf(" da Lei") + 3));
+    expect(menorTempo(() => dispositivoAntes(prefixo))).toBeLessThan(10);
     expect(dispositivoAntes(prefixo)).toBeNull();
-    // oxlint-disable-next-line simplifica-if/no-wall-clock-in-tests -- mede o tempo da regra pura, sem Effect
-    expect(performance.now() - inicio).toBeLessThan(50);
+    expect(resolverCitacao(texto, registro).id).toBe("br/lei/1996/9394");
+    expect(menorTempo(() => resolverCitacao(texto, registro))).toBeLessThan(50);
   });
 
   test("continua achando a cadeia antes da citação", () => {
