@@ -18,6 +18,7 @@ import { abrirFora } from "../components/Markdown.tsx";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
 import { Button, buttonVariants } from "../components/ui/button.tsx";
 import { Spinner } from "../components/ui/spinner.tsx";
+import { rolarSuaveAte } from "../lib/rolagemSuave.ts";
 import { cn } from "../lib/utils.ts";
 import { nomeCurtoLink } from "../tarefas/textos.ts";
 import type { Carga } from "./carga.ts";
@@ -323,9 +324,10 @@ export function FaixaTrecho({ rotulo, alvo }: { readonly rotulo: string; readonl
       <Button
         size="sm"
         variant="ghost"
-        onClick={(evento) =>
-          instancia.elemento(evento.currentTarget, alvo)?.scrollIntoView({ block: "start", behavior: "smooth" })
-        }
+        onClick={(evento) => {
+          const elemento = instancia.elemento(evento.currentTarget, alvo);
+          if (elemento !== null) rolarSuaveAte(elemento);
+        }}
       >
         <LocateFixedIcon /> Ir ao trecho
       </Button>

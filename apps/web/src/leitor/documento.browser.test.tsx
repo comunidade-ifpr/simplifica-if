@@ -144,6 +144,25 @@ it("links: âncora interna rola, mailto e relativo viram texto, e o link web rec
   expect(rejeicoes).toEqual([]);
 });
 
+it("âncora interna para um bloco longe: a rolagem suave chega ao alvo, mesmo com os blocos do caminho se desenhando", async () => {
+  // Os blocos fora da vista (`content-visibility: auto`) ocupam o tamanho estimado e ganham o de verdade
+  // quando a rolagem passa por eles; a rolagem suave, calculada no começo, parava milhares de pixels antes.
+  const longo = documentoLongo();
+  const documento: DadosDocumento = {
+    ...longo,
+    markdown: `[Ir à seção 60](#secao-60)\n\n${longo.markdown}`,
+    ancoras: longo.ancoras.map((a) => ({ ...a, linha_inicio: a.linha_inicio + 2, linha_fim: a.linha_fim + 2 })),
+  };
+  const conteiner = montar(<Documento documento={documento} alvo={null} aoAbrirLink={() => {}} rotulo="Texto" />);
+  // o prazo maior: os blocos se montam no tempo ocioso do navegador, que falta com os arquivos rodando juntos
+  await expect.poll(() => document.getElementById("secao-60"), { timeout: 10_000 }).toBeTruthy();
+  expect(conteiner.querySelectorAll(".espaco-reservado")).toHaveLength(0);
+  await page.getByRole("link", { name: "Ir à seção 60" }).click();
+  const distancia = () =>
+    document.getElementById("secao-60")!.getBoundingClientRect().top - conteiner.getBoundingClientRect().top;
+  await expect.poll(() => Math.abs(distancia())).toBeLessThan(40);
+});
+
 function Leitura({ memoria }: { readonly memoria: MemoriaLeitor }) {
   return (
     <ContextoMemoria value={memoria}>

@@ -8,6 +8,7 @@ import { type ComponentProps, createContext, type MouseEvent, use } from "react"
 import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { type InstanciaLeitor, useInstanciaLeitor } from "../leitor/instancia.ts";
+import { rolarSuaveAte } from "../lib/rolagemSuave.ts";
 import { abrirExterno } from "../ponte-desktop.ts";
 import { nomeCurtoLink } from "../tarefas/textos.ts";
 import { remarkLinksIfpr } from "./linksIfpr.ts";
@@ -44,7 +45,7 @@ function irParaAncora(evento: MouseEvent<HTMLAnchorElement>, href: string, insta
   }
   const origem = evento.currentTarget;
   const alvo = instancia.elemento(origem, id) ?? instancia.elemento(origem, `user-content-${id}`);
-  alvo?.scrollIntoView({ block: "start", behavior: "smooth" });
+  if (alvo !== null) rolarSuaveAte(alvo);
 }
 
 /** Quem abre os links `ifpr://` do texto (o painel de leitura). */

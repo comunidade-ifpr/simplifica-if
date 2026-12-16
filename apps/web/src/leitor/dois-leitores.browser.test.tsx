@@ -177,11 +177,12 @@ it("âncoras do texto com dois leitores: o link `#…` e a nota de rodapé rolam
     const noAlto = (rolagem: HTMLElement, id: string) =>
       Math.abs(document.getElementById(id)!.getBoundingClientRect().top - rolagem.getBoundingClientRect().top);
     // a chamada da nota, no painel: só ele rola, até a nota dele (o `href` já traz o prefixo); a rolagem
-    // é suave: espera ela terminar
+    // é suave: espera ela terminar. O bloco do texto (`content-visibility: auto`) pode ganhar a altura de
+    // verdade no caminho, e o fim da rolagem pode chegar antes do acerto do leitor (`rolagemSuave.ts`).
     const parou = new Promise((pronto) => painel.addEventListener("scrollend", pronto, { once: true }));
     painel.querySelector<HTMLAnchorElement>("sup a")!.click();
     await parou;
-    expect(noAlto(painel, "painel-user-content-fn-1")).toBeLessThan(40);
+    await expect.poll(() => noAlto(painel, "painel-user-content-fn-1")).toBeLessThan(40);
     expect(tela.scrollTop).toBe(0);
     // o link `#secao-final`, na tela: só ela rola
     const doPainel = painel.scrollTop;
