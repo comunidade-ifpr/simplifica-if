@@ -3,7 +3,8 @@
  * (a mesma norma na tela e no painel), cada leitor fala só com o seu:
  *
  * - os pedidos ao `Documento` (ir a um item do índice, `irPara`; montar todos os blocos para buscar,
- *   `montarTudo`) vão só a quem ouve a instância, não pela janela;
+ *   `montarTudo`; o link `#…` cujo alvo está num bloco ainda não montado, `irParaAncora`) vão só a quem
+ *   ouve a instância, não pela janela;
  * - os `id` dos dispositivos e seções levam o prefixo da instância (`painel-art28`), e quem procura um
  *   deles procura dentro da raiz do leitor (`data-leitor`), com o prefixo.
  *
@@ -18,6 +19,7 @@ export const ATRIBUTO_RAIZ = "data-leitor";
 export class InstanciaLeitor {
   private readonly ouvintesIrPara = new Set<(destino: Destino) => void>();
   private readonly ouvintesMontarTudo = new Set<() => void>();
+  private readonly ouvintesIrParaAncora = new Set<(origem: Element, id: string) => void>();
   /** O que vai antes de cada `id` do texto. */
   readonly prefixo: string;
 
@@ -38,6 +40,14 @@ export class InstanciaLeitor {
     for (const fazer of this.ouvintesMontarTudo) fazer();
   };
 
+  /**
+   * Pede ao `Documento` em que `origem` está o bloco da âncora `id`, ainda não montado, e a rolagem suave
+   * até ela (o link `#…` do texto). A âncora que não está no documento não faz nada.
+   */
+  readonly irParaAncora = (origem: Element, id: string): void => {
+    for (const fazer of this.ouvintesIrParaAncora) fazer(origem, id);
+  };
+
   readonly aoIrPara = (fazer: (destino: Destino) => void): (() => void) => {
     this.ouvintesIrPara.add(fazer);
     return () => this.ouvintesIrPara.delete(fazer);
@@ -46,6 +56,11 @@ export class InstanciaLeitor {
   readonly aoMontarTudo = (fazer: () => void): (() => void) => {
     this.ouvintesMontarTudo.add(fazer);
     return () => this.ouvintesMontarTudo.delete(fazer);
+  };
+
+  readonly aoIrParaAncora = (fazer: (origem: Element, id: string) => void): (() => void) => {
+    this.ouvintesIrParaAncora.add(fazer);
+    return () => this.ouvintesIrParaAncora.delete(fazer);
   };
 
   /**

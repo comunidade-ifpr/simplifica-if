@@ -13,6 +13,7 @@ import "../index.css";
 import { ContextoMemoria, MemoriaLeitor, useCarga } from "./carga.ts";
 import { Documento } from "./Documento.tsx";
 import { IndiceSecoes } from "./IndiceSecoes.tsx";
+import { ContextoInstancia, InstanciaLeitor } from "./instancia.ts";
 import { Corpo } from "./pecas.tsx";
 import { Sumario } from "./Sumario.tsx";
 import { indexarBusca, ocorrencias, visivel } from "./busca.ts";
@@ -154,13 +155,80 @@ it("âncora interna para um bloco longe: a rolagem suave chega ao alvo, mesmo co
     ancoras: longo.ancoras.map((a) => ({ ...a, linha_inicio: a.linha_inicio + 2, linha_fim: a.linha_fim + 2 })),
   };
   const conteiner = montar(<Documento documento={documento} alvo={null} aoAbrirLink={() => {}} rotulo="Texto" />);
-  // o prazo maior: os blocos se montam no tempo ocioso do navegador, que falta com os arquivos rodando juntos
+  // Todos os blocos montados antes do clique: é o caso deste teste (o do bloco ainda não montado vem
+  // abaixo). O prazo maior: os blocos se montam no tempo ocioso, que falta com os arquivos rodando juntos.
   await expect.poll(() => document.getElementById("secao-60"), { timeout: 10_000 }).toBeTruthy();
   expect(conteiner.querySelectorAll(".espaco-reservado")).toHaveLength(0);
   await page.getByRole("link", { name: "Ir à seção 60" }).click();
   const distancia = () =>
     document.getElementById("secao-60")!.getBoundingClientRect().top - conteiner.getBoundingClientRect().top;
   await expect.poll(() => Math.abs(distancia())).toBeLessThan(40);
+});
+
+/**
+ * Os blocos que se montam no tempo ocioso ficam parados até o fim do teste: só o primeiro se monta, e o
+ * clique chega antes do bloco do alvo, sempre.
+ */
+function semTempoOcioso() {
+  const pedir = window.requestIdleCallback;
+  const cancelar = window.cancelIdleCallback;
+  window.requestIdleCallback = () => 0;
+  window.cancelIdleCallback = () => {};
+  montados.push(() => {
+    window.requestIdleCallback = pedir;
+    window.cancelIdleCallback = cancelar;
+  });
+}
+
+/** O documento longo com dois links no começo: à seção 60 (no último bloco) e a uma âncora que não existe. */
+function documentoComLinks(): DadosDocumento {
+  const longo = documentoLongo();
+  return {
+    ...longo,
+    markdown: `[Ir à seção 60](#secao-60) · [Ir a lugar nenhum](#nao-existe)\n\n${longo.markdown}`,
+    ancoras: longo.ancoras.map((a) => ({ ...a, linha_inicio: a.linha_inicio + 2, linha_fim: a.linha_fim + 2 })),
+  };
+}
+
+it("âncora interna para um bloco ainda não montado: o bloco se monta, e a rolagem chega ao alvo só no leitor do clique", async () => {
+  semTempoOcioso();
+  const documento = documentoComLinks();
+  const leitor = (prefixo: string) => (
+    <div data-leitor="">
+      <ContextoInstancia value={new InstanciaLeitor(prefixo)}>
+        <Documento documento={documento} alvo={null} aoAbrirLink={() => {}} rotulo={`Texto ${prefixo}`} />
+      </ContextoInstancia>
+    </div>
+  );
+  const tela = montar(leitor("tela-"));
+  const painel = montar(leitor("painel-"));
+  await expect.element(page.getByRole("document", { name: "Texto painel-" })).toBeInTheDocument();
+  expect(document.getElementById("painel-secao-60")).toBeNull();
+  const reservadosNaTela = tela.querySelectorAll(".espaco-reservado").length;
+  expect(reservadosNaTela).toBeGreaterThan(0);
+
+  await page.getByRole("document", { name: "Texto painel-" }).getByRole("link", { name: "Ir à seção 60" }).click();
+  const distancia = () =>
+    document.getElementById("painel-secao-60")!.getBoundingClientRect().top - painel.getBoundingClientRect().top;
+  await expect.poll(() => document.getElementById("painel-secao-60")).toBeTruthy();
+  await expect.poll(() => Math.abs(distancia())).toBeLessThan(40);
+  // o outro leitor não se mexe nem monta nada
+  expect(tela.scrollTop).toBe(0);
+  expect(document.getElementById("tela-secao-60")).toBeNull();
+  expect(tela.querySelectorAll(".espaco-reservado")).toHaveLength(reservadosNaTela);
+});
+
+it("âncora interna que não está no documento: nada acontece, nem rolagem nem bloco montado", async () => {
+  semTempoOcioso();
+  const conteiner = montar(
+    <Documento documento={documentoComLinks()} alvo={null} aoAbrirLink={() => {}} rotulo="Texto" />,
+  );
+  await expect.element(page.getByRole("link", { name: "Ir a lugar nenhum" })).toBeInTheDocument();
+  const reservados = conteiner.querySelectorAll(".espaco-reservado").length;
+  await page.getByRole("link", { name: "Ir a lugar nenhum" }).click();
+  // o clique já se resolveu: o tratador do link é síncrono
+  expect(conteiner.scrollTop).toBe(0);
+  expect(conteiner.querySelectorAll(".espaco-reservado")).toHaveLength(reservados);
 });
 
 function Leitura({ memoria }: { readonly memoria: MemoriaLeitor }) {

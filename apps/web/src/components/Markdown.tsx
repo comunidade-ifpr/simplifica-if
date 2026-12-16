@@ -33,7 +33,8 @@ export function abrirFora(url: string): void {
 
 /**
  * Um link `#âncora` do próprio documento: rola até o elemento, se ele existe, dentro do leitor em que o
- * link está (com o prefixo de `id` dele) ou, fora de um leitor, na tela.
+ * link está (com o prefixo de `id` dele) ou, fora de um leitor, na tela. O alvo num bloco do leitor ainda
+ * não montado fica a cargo do `Documento` do link (`irParaAncora` da instância).
  */
 function irParaAncora(evento: MouseEvent<HTMLAnchorElement>, href: string, instancia: InstanciaLeitor) {
   evento.preventDefault();
@@ -46,6 +47,7 @@ function irParaAncora(evento: MouseEvent<HTMLAnchorElement>, href: string, insta
   const origem = evento.currentTarget;
   const alvo = instancia.elemento(origem, id) ?? instancia.elemento(origem, `user-content-${id}`);
   if (alvo !== null) rolarSuaveAte(alvo);
+  else instancia.irParaAncora(origem, id);
 }
 
 /** Quem abre os links `ifpr://` do texto (o painel de leitura). */

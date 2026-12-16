@@ -16,8 +16,10 @@
  *
  * O índice da norma (`Sumario.tsx`) pede a rolagem até um item ou um artigo (o `irPara` da instância): o
  * bloco do destino se monta na hora, e o texto rola até o elemento. Os cabeçalhos do sumário ganham um
- * `id` (`sumario-<linha>`) e os de divisão, a classe `divisao`. Todo `id` leva o prefixo da instância do
- * leitor, para a mesma norma poder estar aberta na tela e no painel.
+ * `id` (`sumario-<linha>`) e os de divisão, a classe `divisao`. O link `#…` do texto cujo alvo está num
+ * bloco ainda não montado (o `irParaAncora` da instância) segue o mesmo caminho, pela linha da âncora, com
+ * a rolagem suave; as notas de rodapé não precisam, porque a chamada e a nota ficam no mesmo bloco. Todo
+ * `id` leva o prefixo da instância do leitor, para a mesma norma poder estar aberta na tela e no painel.
  *
  * Na norma, o começo do texto que repete o cabeçalho da página (o título e a ementa iguais aos de lá) não
  * aparece (`remarkSemRepetir`, `remarkLeitor.ts`); o resto do texto, as linhas e as âncoras ficam como estão.
@@ -27,7 +29,7 @@
  */
 import type { Ancora, DadosDocumento } from "@simplifica-if/contratos-app";
 import { ImageOffIcon } from "lucide-react";
-import { type ComponentProps, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -36,6 +38,7 @@ import { BarraSelecao } from "./BarraSelecao.tsx";
 import { type Bloco, blocoDaLinha, dividirEmBlocos, ordemDeMontagem } from "./blocos.ts";
 import { pintar } from "./destaques.ts";
 import { useInstanciaLeitor } from "./instancia.ts";
+import { rolarSuaveAte } from "../lib/rolagemSuave.ts";
 import { faixasDoRealce, NOME_REALCE, rolarAte, textosDe } from "./realce.ts";
 import { type AnotacaoLinha, ancorasPorLinha, linhasDoTrecho, rehypeDispositivos } from "./rehypeDispositivos.ts";
 import { type NoCabecalho, remarkMarcadores, remarkQuebras, remarkSemRepetir } from "./remarkLeitor.ts";
@@ -205,10 +208,11 @@ export function Documento({
 }) {
   const instancia = useInstanciaLeitor();
   const blocos = useMemo(() => dividirEmBlocos(documento.markdown), [documento.markdown]);
-  const ancoras = useMemo(
-    () => ancorasPorLinha([...documento.ancoras, ...ancorasDoSumario(documento.sumario ?? [])]),
+  const todasAncoras = useMemo(
+    () => [...documento.ancoras, ...ancorasDoSumario(documento.sumario ?? [])],
     [documento.ancoras, documento.sumario],
   );
+  const ancoras = useMemo(() => ancorasPorLinha(todasAncoras), [todasAncoras]);
   const anotacoesPorLinha = useMemo(() => {
     if (anotacoes === undefined || anotacoes.length === 0) return undefined;
     const mapa = new Map<number, AnotacaoLinha[]>();
@@ -263,15 +267,24 @@ export function Documento({
     return instancia.aoMontarTudo(montarTudo);
   }, [blocos, instancia]);
 
+  // O bloco da linha, montado já (só de um tratador de evento), e o elemento de `id` nele.
+  const montarAte = useCallback(
+    (id: string, linha: number): HTMLElement | null => {
+      const indice = blocoDaLinha(blocos, linha);
+      flushSync(() => setMontados((atuais) => (atuais.has(indice) ? atuais : new Set(atuais).add(indice))));
+      const elemento = conteiner.current?.querySelector(`[id="${CSS.escape(instancia.id(id))}"]`);
+      return elemento instanceof HTMLElement ? elemento : null;
+    },
+    [blocos, instancia],
+  );
+
   // O índice pede um item ou um artigo: o bloco dele se monta já, e o texto rola até o elemento. Os
   // blocos de cima ainda podem mudar de altura ao se desenhar; dois quadros depois, a rolagem se acerta.
   useEffect(() => {
     let quadro = 0;
     const pararDeOuvir = instancia.aoIrPara(({ id, linha }) => {
-      const indice = blocoDaLinha(blocos, linha);
-      flushSync(() => setMontados((atuais) => (atuais.has(indice) ? atuais : new Set(atuais).add(indice))));
-      const elemento = conteiner.current?.querySelector(`[id="${CSS.escape(instancia.id(id))}"]`);
-      if (!(elemento instanceof HTMLElement)) return;
+      const elemento = montarAte(id, linha);
+      if (elemento === null) return;
       cancelAnimationFrame(quadro);
       let acertos = 2;
       const rolar = () => {
@@ -285,7 +298,20 @@ export function Documento({
       pararDeOuvir();
       cancelAnimationFrame(quadro);
     };
-  }, [blocos, instancia]);
+  }, [montarAte, instancia]);
+
+  // O link `#…` deste texto cujo alvo ainda não se montou: o bloco da âncora se monta já, e a rolagem
+  // suave vai até ela. A âncora que não está no documento não faz nada.
+  useEffect(
+    () =>
+      instancia.aoIrParaAncora((origem, id) => {
+        if (conteiner.current?.contains(origem) !== true) return;
+        const ancora = todasAncoras.find((a) => a.id === id);
+        const elemento = ancora === undefined ? null : montarAte(id, ancora.linha_inicio);
+        if (elemento !== null) rolarSuaveAte(elemento);
+      }),
+    [todasAncoras, montarAte, instancia],
+  );
 
   // Rola até o trecho pedido, uma vez por alvo.
   const rolado = useRef<string | null>(null);
