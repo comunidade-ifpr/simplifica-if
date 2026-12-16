@@ -85,8 +85,9 @@ export function detalheFalha(motivo: MotivoFalha): string {
 const decodificarIngresso = HttpClientResponse.schemaBodyJson(Ingresso);
 
 /**
- * Quanto a compra do ingresso pode levar. O servidor abre a porta antes de registrar o handler HTTP: um
- * pedido que chega nesse intervalo (o servidor reiniciando na mesma porta) é aceito e nunca respondido.
+ * Quanto a compra do ingresso pode levar. O servidor só abre a porta com o handler HTTP pronto
+ * (`apps/server/src/servidor.ts`), então um servidor que sobe não segura o pedido; o prazo protege do que
+ * aceita a conexão e não responde (o processo travado, outro programa na porta).
  */
 export const PRAZO_INGRESSO = Duration.seconds(5);
 

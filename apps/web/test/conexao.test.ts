@@ -193,8 +193,7 @@ describe("reconexão", () => {
       const caiu = yield* esperarFase(conexao, "reconectando");
       assert.isTrue(caiu._tag === "Some");
 
-      // Volta na mesma porta: a conexão se refaz sozinha, com outro ingresso (o primeiro já foi gasto). A
-      // tentativa que chega enquanto o servidor sobe (porta aberta, handler ainda não) espera o `PRAZO_INGRESSO`.
+      // Volta na mesma porta: a conexão se refaz sozinha, com outro ingresso (o primeiro já foi gasto).
       yield* subirServidor(porta);
       yield* esperarFase(conexao, "conectada");
       const segundo = yield* conexao.cliente;

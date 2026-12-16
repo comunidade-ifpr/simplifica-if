@@ -25,8 +25,8 @@
  * - **Leitura** (`GrupoLeitura`) sobre o `kb.sqlite`, só leitura: o mesmo serviço `Leitura` (uma
  *   conexão só ao banco) atende o RPC e o MCP HTTP (`McpHttp.layerSobreLeitura`).
  *
- * Tudo vive no escopo da layer: fechá-lo derruba o RPC, encerra as conversas (o processo de cada
- * provider morre) e fecha o servidor MCP.
+ * Tudo vive no escopo da layer: fechá-lo derruba o RPC e fecha a porta, encerra as conversas (o processo
+ * de cada provider morre) e fecha o servidor MCP. A porta do RPC só abre com o resto pronto (ver `layer`).
  */
 import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
@@ -455,14 +455,19 @@ export const layer = (opcoes: Opcoes) => {
       disablePreemptiveShutdown: true,
     }).pipe(Effect.mapError((erro) => new ServidorNaoAbriu({ porta, cause: erro }))),
   );
+  // As layers se constroem de baixo para cima e fecham na ordem inversa. A porta (`node`) só abre depois
+  // do núcleo e dos handlers: o Node aceita conexões desde o `listen`, e um pedido que chegasse antes do
+  // `server.on("request")` ficaria sem resposta. Do `listen` ao registro do handler (a autenticação, que
+  // lê a porta, e as rotas) não há volta do event loop, então nenhum pedido é lido no intervalo. Ao
+  // fechar, a porta fecha antes do núcleo: as conversas e o MCP só se encerram com o RPC já fora do ar.
   return Layer.effect(ServidorApp, makeServidorApp).pipe(
     Layer.provide(servir),
     Layer.provide(
       Autenticacao.layer({ token: opcoes.token, origens: opcoes.origens ?? [], tokenDesktop: opcoes.tokenDesktop }),
     ),
+    Layer.provide(node),
     Layer.provide(Layer.mergeAll(handlers, RpcSerialization.layerJson)),
     Layer.provide(nucleo),
-    Layer.provide(node),
     Layer.provide(
       Layer.mergeAll(NodeHttpServer.layerHttpServices, NodeCrypto.layerDigest, NodeCrypto.layerSecureRandom),
     ),
