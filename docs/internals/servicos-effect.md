@@ -6,7 +6,7 @@ Para a biblioteca, leia [`.repos/effect/LLMS.md`](../../.repos/effect/LLMS.md) e
 
 **Origem.** Adaptado do T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), commit `a6d91409729be6ba854b3f16adedc08847e3b24c`: `docs/internals/effect-services.md`, o checklist `.macroscope/check-run-agents/effect-service-conventions.md`, `docs/internals/testing.md` e as seções "Verifying" e "Taste" do `AGENTS.md`. A parte está registrada em [`docs/upstream-t3.md`](../upstream-t3.md).
 
-**Língua.** Identificadores, mensagens de erro e comentários em português, como manda a seção "Tecnologia e língua do código" de [`docs/plans/app-simplifica-if.md`](../plans/app-simplifica-if.md#tecnologia-e-língua-do-código). A API do Effect é o que é. O código copiado do T3 (`packages/motor/src/t3`, `apps/server/src/t3`, `packages/effect-acp`, `packages/effect-codex-app-server`) fica como veio, em inglês.
+**Língua.** Identificadores, mensagens de erro e comentários em português. A API do Effect é o que é. O código copiado do T3 (`packages/motor/src/t3`, `apps/server/src/t3`, `packages/effect-acp`, `packages/effect-codex-app-server`) fica como veio, em inglês.
 
 ## Onde mora uma capacidade
 

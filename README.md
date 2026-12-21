@@ -31,7 +31,7 @@ O app trabalha com dado público. Não anexe dados pessoais nem documentos de ac
 
 ## Em que pé está
 
-O Simplifica IF está em desenvolvimento, a caminho de um piloto com um grupo pequeno de servidores. Ainda não há instalador público; por enquanto, quem quer experimentar roda o app a partir do código ([`CONTRIBUTING.md`](CONTRIBUTING.md#ambiente)). O que já está pronto e o que falta estão em [`docs/plans/`](docs/plans/README.md).
+O Simplifica IF está em desenvolvimento, a caminho de um piloto com um grupo pequeno de servidores. Ainda não há instalador público; por enquanto, quem quer experimentar roda o app a partir do código ([`CONTRIBUTING.md`](CONTRIBUTING.md#ambiente)). O que está em andamento e o que falta acompanham-se pelas [issues do GitHub](https://github.com/comunidade-ifpr/simplifica-if/issues).
 
 ## O Simplifica IF é do IFPR?
 

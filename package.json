@@ -21,7 +21,8 @@
     "typecheck": "effect-tsgo tsrs --noEmit && pnpm -r --filter '!./packages/effect-acp' --filter '!./packages/effect-codex-app-server' typecheck",
     "lint": "vp lint",
     "fmt": "vp fmt",
-    "fmt:check": "vp fmt --check"
+    "fmt:check": "vp fmt --check",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm kb:compilar && pnpm test && pnpm test:base && pnpm test:browser && pnpm mcp:smoke && node scripts/validar_base.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

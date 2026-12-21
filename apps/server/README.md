@@ -8,7 +8,7 @@ O servidor local do app desktop (M1.1): um processo Node, sem interface, que o d
 - a **API RPC** por WebSocket em `127.0.0.1`, com os contratos em [`packages/contratos-app`](../../packages/contratos-app/src/contratos.ts);
 - a **revisão de PPC** (`src/modulos/revisao-ppc/`), as **pastas de trabalho** com "Desfazer", os **relatos de erro** e a **atualização** da base e das skills, descritos abaixo.
 
-O servidor foi desenhado para dado público (o `kb.sqlite` e os arquivos que a pessoa escolhe, que ele não confere). Não acessa sistemas com login (decisão 6 e "Fora do escopo até o Marco 2" no [plano do app](../../docs/plans/app-simplifica-if.md)).
+O servidor foi desenhado para dado público (o `kb.sqlite` e os arquivos que a pessoa escolhe, que ele não confere). Não acessa sistemas com login.
 
 ## Como rodar
 
@@ -294,7 +294,7 @@ A segunda fase age sobre a lista mais recente do `conversas.sqlite` da pasta de 
 
 ## Módulos
 
-O código de um módulo do app (o fluxo de uma tarefa com tela própria; ver o [plano das tarefas](../../docs/plans/tarefas.md#o-módulo-a-revisar-um-ppc)) mora em `src/modulos/<nome>/`, com os testes em `test/modulos/<nome>/` e os scripts em `scripts/modulos/<nome>/`. Hoje há um, `revisao-ppc`. O núcleo não importa de `modulos/`; só os arquivos de composição o citam, com imports nomeados, em poucas linhas: `src/servidor.ts` (as layers do módulo sobre o banco das conversas, `RevisaoPpc.layer(banco, opcoes.revisaoIa)`, e as fontes de ocupação), `src/handlers.ts` (os handlers do grupo) `src/persistencia/migracoes/0001_Inicial.ts` (as tabelas `revisao_ppc_*`, num bloco à parte, sem migrador próprio) e as migrações seguintes que mexem nelas (`0002_ProblemasDasTentativas.ts`), cada uma chamando uma função do módulo. A lista única dos arquivos de composição fica em `ferramentas/oxlint-plugin/modulos.ts`, que a regra `simplifica-if/fronteira-modulos` do lint confere. O que o módulo usa do núcleo está no plano.
+O código de um módulo do app (o fluxo de uma tarefa com tela própria) mora em `src/modulos/<nome>/`, com os testes em `test/modulos/<nome>/` e os scripts em `scripts/modulos/<nome>/`. Hoje há um, `revisao-ppc`. O núcleo não importa de `modulos/`; só os arquivos de composição o citam, com imports nomeados, em poucas linhas: `src/servidor.ts` (as layers do módulo sobre o banco das conversas, `RevisaoPpc.layer(banco, opcoes.revisaoIa)`, e as fontes de ocupação), `src/handlers.ts` (os handlers do grupo) `src/persistencia/migracoes/0001_Inicial.ts` (as tabelas `revisao_ppc_*`, num bloco à parte, sem migrador próprio) e as migrações seguintes que mexem nelas (`0002_ProblemasDasTentativas.ts`), cada uma chamando uma função do módulo. A lista única dos arquivos de composição fica em `ferramentas/oxlint-plugin/modulos.ts`, que a regra `simplifica-if/fronteira-modulos` do lint confere.
 
 ## Estrutura
 

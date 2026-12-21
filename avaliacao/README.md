@@ -18,7 +18,7 @@ Os três arquivos de `ppcs-ouro/` (Enfermagem subsequente de Curitiba, Agropecu�
 
 ## Skills do app
 
-Mede se uma skill do app melhora o resultado em relação a só o MCP `ifpr` (M0.5 e M1.11 do [plano do app](../docs/plans/app-simplifica-if.md)). Cada caso fica em `skills/<skill>/caso.yaml`, com documentos sintéticos curtos em `documentos/` e, por documento, as alegações com erro plantado ou corretas: o trecho literal do documento, a fonte na base (arquivo e trecho, conferidos pelo teste), os status aceitos e as regex de conferência. O contrato e a pontuação ficam em `scripts/avaliacao/skills.ts`; o runner é `scripts/avaliar_skill.ts`.
+Mede se uma skill do app melhora o resultado em relação a só o MCP `ifpr`. Cada caso fica em `skills/<skill>/caso.yaml`, com documentos sintéticos curtos em `documentos/` e, por documento, as alegações com erro plantado ou corretas: o trecho literal do documento, a fonte na base (arquivo e trecho, conferidos pelo teste), os status aceitos e as regex de conferência. O contrato e a pontuação ficam em `scripts/avaliacao/skills.ts`; o runner é `scripts/avaliar_skill.ts`.
 
 O runner usa o motor do app (`@simplifica-if/motor`), como o app usa: cada documento vai para uma pasta de trabalho temporária e vazia, com o MCP `ifpr` deste checkout por HTTP local, sem as configurações, skills e MCP do usuário, e com o mesmo pedido em cada condição:
 

@@ -21,7 +21,7 @@ pnpm app:dev       # o app em desenvolvimento (veja apps/desktop/README.md)
 
 ## O que há no repositório
 
-O repositório traz o app, a base que o alimenta e as skills e os scripts que agentes de IA usam para curar a base. A consulta da base pela CLI `kb`, as regras de curadoria e as convenções do código estão no [`AGENTS.md`](AGENTS.md); o desenvolvimento das skills, em [`base-conhecimento/docs/desenvolvimento-skills.md`](base-conhecimento/docs/desenvolvimento-skills.md); os planos, em [`docs/plans/`](docs/plans/README.md).
+O repositório traz o app, a base que o alimenta e as skills e os scripts que agentes de IA usam para curar a base. O fluxo de trabalho, as convenções do código e os guias de consulta e curadoria da base partem do [`AGENTS.md`](AGENTS.md); o desenvolvimento das skills e tarefas está em [`base-conhecimento/docs/desenvolvimento-skills.md`](base-conhecimento/docs/desenvolvimento-skills.md); e o planejamento e pendências vivem nas [issues do GitHub](https://github.com/comunidade-ifpr/simplifica-if/issues).
 
 | Parte | O quê |
 |---|---|
@@ -54,11 +54,9 @@ A base é pública. Não inclua CPF, RG, celular, matrícula, SIAPE nem e-mail p
 
 ## Licença das contribuições
 
-Ao enviar uma contribuição, você concorda que ela entra sob a licença da parte em que entra:
+Ao abrir um pull request, você concorda que a contribuição entra sob a licença da parte em que entra (modelo *inbound = outbound*):
 
 - código, scripts e skills: MIT ([`LICENSE`](LICENSE));
 - conteúdo curatorial da base: CC BY 4.0 ([`LICENSE-DADOS`](LICENSE-DADOS)); texto oficial e documento institucional reproduzidos mantêm o regime de origem.
-
-Assine cada commit com `git commit -s`. A linha `Signed-off-by: Nome <e-mail>` que ele acrescenta é a sua declaração do [Developer Certificate of Origin 1.1](https://developercertificate.org/): você atesta que tem o direito de enviar a contribuição sob a licença do projeto. Use o mesmo e-mail do commit; o e-mail `noreply` do GitHub serve.
 
 Trecho copiado de outro projeto entra com a origem e a licença dele, como o código do T3 Code em [`docs/upstream-t3.md`](docs/upstream-t3.md). Não copie de fonte com licença incompatível com a MIT nem de fonte sem licença.
