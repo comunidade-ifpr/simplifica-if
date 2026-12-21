@@ -24,6 +24,7 @@ it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, 
   await page.getByRole("link", { name: /^Revisar um PPC/ }).click();
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC" })).toBeVisible();
   await expect.element(page.getByText("Confira seu PPC contra as normas antes de enviar à PROENS.")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Gustavo Rahal" })).toBeVisible();
   // A volta ao Catálogo de tarefas, como na página de uma tarefa de conversa.
   await expect.element(page.getByRole("link", { name: "Catálogo de tarefas" })).toBeVisible();
   await page.getByRole("button", { name: "Escolher o PPC" }).click();

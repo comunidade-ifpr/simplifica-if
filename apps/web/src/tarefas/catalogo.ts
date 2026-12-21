@@ -66,12 +66,20 @@ export function tituloDaTarefa(
   );
 }
 
+/** A tarefa do catálogo que abre o módulo do app `modulo`. */
+export function tarefaDoModulo(
+  catalogo: { readonly tarefas: ReadonlyArray<Tarefa> },
+  modulo: string,
+): Tarefa | undefined {
+  return catalogo.tarefas.find((tarefa) => tarefa.abre.tipo === "modulo" && tarefa.abre.modulo === modulo);
+}
+
 /** O título da tarefa que abre o módulo do app `modulo` (o subtítulo dos trabalhos dele na lista). */
 export function tituloDaTarefaDoModulo(
   catalogo: { readonly tarefas: ReadonlyArray<Tarefa> },
   modulo: string,
 ): string | undefined {
-  return catalogo.tarefas.find((tarefa) => tarefa.abre.tipo === "modulo" && tarefa.abre.modulo === modulo)?.titulo;
+  return tarefaDoModulo(catalogo, modulo)?.titulo;
 }
 
 export type Catalogo =

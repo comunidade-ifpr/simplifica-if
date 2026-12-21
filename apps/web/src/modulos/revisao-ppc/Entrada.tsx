@@ -25,6 +25,8 @@ import { ContextoMemoria } from "../../leitor/carga.ts";
 import { registrarErro, textoDoErro } from "../../diagnostico.ts";
 import { dataHora } from "../../lib/formato.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
+import { tarefaDoModulo, useCatalogo } from "../../tarefas/catalogo.ts";
+import { CreditosDaTarefa } from "../../tarefas/Contribuidor.tsx";
 import { obterArquivo } from "./arquivo.ts";
 import { nomeIa } from "./FaixaIa.tsx";
 import { leiturasPorTerminar } from "./ia.ts";
@@ -56,6 +58,8 @@ export function Entrada({
 }) {
   const app = useApp();
   const { api } = app;
+  const catalogo = useCatalogo();
+  const tarefa = catalogo.fase === "pronto" ? tarefaDoModulo(catalogo, "revisao-ppc") : undefined;
   const memoria = use(ContextoMemoria);
   const ponte = ponteDesktop();
   const [falha, setFalha] = useState<MensagemErro | undefined>(undefined);
@@ -125,6 +129,7 @@ export function Entrada({
         <VoltaAoCatalogo />
         <h1 className="text-display">Revisar um PPC</h1>
         <p className="text-body text-muted-foreground">Confira seu PPC contra as normas antes de enviar à PROENS.</p>
+        {tarefa === undefined ? null : <CreditosDaTarefa tarefa={tarefa} className="pt-1" />}
       </header>
       {ponte === undefined ? (
         <CaminhoDigitado aoEscolher={aoEscolher} />
