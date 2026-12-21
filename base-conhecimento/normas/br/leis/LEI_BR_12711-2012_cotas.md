@@ -27,6 +27,9 @@ alterada_por:
   - "Lei nº 14.945/2024 (art. 8º) — art. 1º"
   - "Lei nº 14.723/2023 — parágrafo único do art. 1º, arts. 3º a 7º e inclusão dos arts. 7º-A a 7º-C"
   - "Lei nº 13.409/2016 — arts. 3º, 5º e 7º (redação depois substituída pela Lei nº 14.723/2023)"
+regulamentada_por:
+  - "Decreto nº 7.824/2012 (art. 1º)"
+  - "Portaria Normativa MEC nº 18/2012 (art. 1º)"
 pontos_chave:
   - "As instituições federais de educação superior vinculadas ao MEC reservam, em cada concurso seletivo, por curso e turno, no mínimo 50% das vagas a estudantes que cursaram integralmente o ensino médio em escolas públicas ou em escolas comunitárias do campo conveniadas com o poder público (art. 1º)."
   - "Das vagas reservadas, 50% vão para estudantes de famílias com renda igual ou inferior a 1 salário mínimo per capita (art. 1º, parágrafo único)."

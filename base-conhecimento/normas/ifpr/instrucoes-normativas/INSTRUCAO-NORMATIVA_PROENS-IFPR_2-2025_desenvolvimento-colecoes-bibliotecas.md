@@ -31,6 +31,8 @@ fonte_url: "https://sei.ifpr.edu.br/sei/modulos/pesquisa/md_pesq_documento_consu
 fonte_referencia: "SEI/IFPR nº 3613179; Processo nº 23411.013054/2020-51; Boletim de Serviço Eletrônico de 29/05/2025"
 revoga:
   - "Instrução Normativa Reitoria/PROENS/IFPR nº 1/2021"
+regulamenta:
+  - "Portaria PROENS/IFPR nº 145/2024"
 pontos_chave:
   - "A seleção das bibliografias básica e complementar parte das ementas do PPC, sob responsabilidade do NDE, e segue critérios obrigatórios (art. 2º)."
   - "Cada ementa do PPC tem no mínimo três títulos de bibliografia básica, ao menos dois terços em suporte físico, com um exemplar para cada cinco vagas anuais (art. 2º, XI)."

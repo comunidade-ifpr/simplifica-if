@@ -50,6 +50,7 @@ revoga:
 fundamenta_se_em:
   - "Lei nº 9.394/1996"
   - "Decreto nº 5.154/2004"
+  - "Lei nº 15.388/2026"
 relaciona_se_a:
   - "Parecer CNE/CP nº 21/2026"
   - "Resolução CNE/CEB nº 2/2024"

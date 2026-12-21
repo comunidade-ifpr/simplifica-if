@@ -16,6 +16,7 @@ export { analisarFrontMatter, ehErroFrontMatter, ErroFrontMatter, type FrontMatt
 /** Diretório esperado por `jurisdicao|tipo_documento`. */
 export const DIRETORIOS_POR_TIPO: Record<string, string> = {
   "BR|Lei": "normas/br/leis",
+  "BR|Decreto": "normas/br/decretos",
   "BR|Decreto-Lei": "normas/br/decretos-lei",
   "BR|Portaria": "normas/br/portarias",
   "BR|Resolução": "normas/br/resolucoes",
