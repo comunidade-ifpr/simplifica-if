@@ -38,6 +38,7 @@ import { FalhaPastaAtualizacao } from "./erros.ts";
 import {
   atende,
   Canal,
+  ContribuidorDoCanal,
   DataHora,
   instanteDe,
   maisNova,
@@ -106,6 +107,7 @@ export const CatalogoBaixado = Schema.Struct({
   commit: Schema.String,
   data_commit: DataHora,
   tarefas: Schema.Array(TarefaDoCanal),
+  contribuidores: Schema.Array(ContribuidorDoCanal),
   skills_retiradas: Schema.Array(NomeSkill),
 });
 export type CatalogoBaixado = typeof CatalogoBaixado.Type;
@@ -549,7 +551,7 @@ export interface Abertura {
    * O catálogo de tarefas baixado, quando ele vence o do app (`OrigemCatalogo`): substitui o empacotado
    * inteiro. `null`: vale o do app.
    */
-  readonly catalogo: Pick<CatalogoBaixado, "versao" | "tarefas"> | null;
+  readonly catalogo: Pick<CatalogoBaixado, "versao" | "tarefas" | "contribuidores"> | null;
   /**
    * A versão da base empacotada (`null` se não se lê). As skills e o catálogo do instalador saíram do
    * mesmo build: um manifesto que não é mais novo que ela não traz skills nem catálogo.
@@ -740,7 +742,11 @@ export const prepararAbertura = Effect.fn("Atualizacao.prepararAbertura")(functi
     pastasSkills: pastaSkills !== undefined && usarSkillsBaixadas ? [pastaSkills] : [],
     catalogo:
       catalogoBaixado !== null && decisao?.vence === true
-        ? { versao: catalogoBaixado.versao, tarefas: catalogoBaixado.tarefas }
+        ? {
+            versao: catalogoBaixado.versao,
+            tarefas: catalogoBaixado.tarefas,
+            contribuidores: catalogoBaixado.contribuidores,
+          }
         : null,
     versaoEmpacotada: empacotada?.versao ?? null,
     origemCatalogo,

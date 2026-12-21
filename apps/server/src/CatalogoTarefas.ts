@@ -34,10 +34,12 @@ import type {
   TarefaRetirada,
 } from "@simplifica-if/contratos-app";
 import type { CanalDistribuicao } from "@simplifica-if/kb/canal";
+import { type Contribuidor, lerContribuidoresDoCanal } from "@simplifica-if/mcp/contribuidores";
 import {
   type AberturaConferida,
   aberturaDe,
   conferirAbertura,
+  conferirContribuidores,
   lerPastaTarefas,
   lerTarefasDoCanal,
   type ManifestoTarefa,
@@ -45,7 +47,13 @@ import {
 import * as CatalogoSkills from "./CatalogoSkills.ts";
 
 /** Por que uma tarefa de manifesto válido não entra no catálogo. */
-export type MotivoDeFora = "descontinuada" | "modulo-ausente" | "skill-ausente" | "app-antigo" | "base-antiga";
+export type MotivoDeFora =
+  | "descontinuada"
+  | "modulo-ausente"
+  | "skill-ausente"
+  | "contribuidor-ausente"
+  | "app-antigo"
+  | "base-antiga";
 
 /**
  * O que a tarefa impõe à sessão da conversa que nasceu dela. Só restringe: a conversa livre leva todas as
@@ -106,6 +114,8 @@ export class PastaTarefasInvalida extends Schema.TaggedError<PastaTarefasInvalid
 export interface Ambiente {
   /** As skills do catálogo, pelo nome, com as etapas de cada uma (`CatalogoSkills.etapas`). */
   readonly etapasDasSkills: CatalogoSkills.CatalogoSkills["Service"]["etapas"];
+  /** Os contribuidores do catálogo, pelo `id` (`catalogo/contribuidores.yaml`). */
+  readonly contribuidores: ReadonlyMap<string, Contribuidor>;
   /** A versão do app; sem ela (testes, servidor avulso), o `app_minimo` não é conferido. */
   readonly versaoApp?: string | undefined;
   /** A versão da base em uso; sem ela, ou na base de desenvolvimento, a `base_minima` não é conferida. */
@@ -125,6 +135,8 @@ type Classificada =
       readonly motivo?: never;
       readonly situacao: ResumoTarefa["situacao"];
       readonly conferida: AberturaConferida;
+      readonly mantenedor: Contribuidor;
+      readonly autoria: ReadonlyArray<Contribuidor>;
     };
 
 function classificar(manifesto: ManifestoTarefa, ambiente: Ambiente): Classificada {
@@ -132,6 +144,8 @@ function classificar(manifesto: ManifestoTarefa, ambiente: Ambiente): Classifica
   if (situacao === "descontinuada") return { motivo: "descontinuada" };
   const { ausente, conferida } = conferirAbertura(manifesto, ambiente.etapasDasSkills);
   if (ausente !== undefined) return { motivo: ausente.tipo === "modulo" ? "modulo-ausente" : "skill-ausente" };
+  const contribuidores = conferirContribuidores(manifesto, ambiente.contribuidores);
+  if (contribuidores.resolvidos === undefined) return { motivo: "contribuidor-ausente" };
   const { versaoApp, versaoBase } = ambiente;
   if (manifesto.app_minimo !== undefined && versaoApp !== undefined && !atendeMinimo(manifesto.app_minimo, versaoApp))
     return { motivo: "app-antigo" };
@@ -142,7 +156,7 @@ function classificar(manifesto: ManifestoTarefa, ambiente: Ambiente): Classifica
     !atendeMinimo(manifesto.base_minima, versaoBase)
   )
     return { motivo: "base-antiga" };
-  return { situacao, conferida };
+  return { situacao, conferida, ...contribuidores.resolvidos };
 }
 
 /** Por que a tarefa fica fora do catálogo deste app; `undefined` se ele a atende. */
@@ -153,6 +167,7 @@ const EXPLICACOES: Readonly<Record<MotivoDeFora, string>> = {
   descontinuada: "está descontinuada",
   "modulo-ausente": "pede um módulo que este app não tem",
   "skill-ausente": "cita uma skill que não está no catálogo de skills",
+  "contribuidor-ausente": "cita um contribuidor que não está em contribuidores.yaml (ou mantenedor sem github)",
   "app-antigo": "pede um app mais novo (app_minimo)",
   "base-antiga": "pede uma base mais nova (base_minima)",
 };
@@ -179,6 +194,8 @@ const paraResumo = (
   manifesto: ManifestoTarefa,
   situacao: ResumoTarefa["situacao"],
   abertura: AberturaTarefa,
+  mantenedor: Contribuidor,
+  autoria: ReadonlyArray<Contribuidor>,
 ): ResumoTarefa => ({
   id: manifesto.id,
   titulo: manifesto.titulo,
@@ -186,9 +203,9 @@ const paraResumo = (
   area: manifesto.area,
   publico: manifesto.publico ?? [],
   situacao,
-  mantenedor: manifesto.mantenedor,
+  mantenedor,
   ...(manifesto.limites === undefined ? {} : { limites: manifesto.limites }),
-  ...(manifesto.autoria === undefined ? {} : { autoria: manifesto.autoria }),
+  autoria,
   ...(manifesto.duracao_estimada === undefined ? {} : { duracaoEstimada: manifesto.duracao_estimada }),
   abre: abertura,
 });
@@ -214,7 +231,15 @@ export function deManifestos(manifestos: ReadonlyArray<ManifestoTarefa>, ambient
       deFora.push({ id: manifesto.id, motivo: classificada.motivo });
       continue;
     }
-    atendidas.push(paraResumo(manifesto, classificada.situacao, aberturaDoResumo(classificada.conferida, ambiente)));
+    atendidas.push(
+      paraResumo(
+        manifesto,
+        classificada.situacao,
+        aberturaDoResumo(classificada.conferida, ambiente),
+        classificada.mantenedor,
+        classificada.autoria,
+      ),
+    );
   }
   const situacoesDeConversa = new Map(
     atendidas.flatMap((tarefa) => (tarefa.abre.tipo === "conversa" ? [[tarefa.id, tarefa.situacao] as const] : [])),
@@ -240,22 +265,32 @@ export function deManifestos(manifestos: ReadonlyArray<ManifestoTarefa>, ambient
 }
 
 /** Um catálogo vazio: o servidor sem `--pasta-tarefas`. */
-export const layerVazio = Layer.succeed(CatalogoTarefas, deManifestos([], { etapasDasSkills: new Map() }).servico);
+export const layerVazio = Layer.succeed(
+  CatalogoTarefas,
+  deManifestos([], { etapasDasSkills: new Map(), contribuidores: new Map() }).servico,
+);
 
 /** Um catálogo fixo sobre o `CatalogoSkills` do ambiente, para os testes. */
-export const layerFixo = (manifestos: ReadonlyArray<ManifestoTarefa>) =>
+export const layerFixo = (
+  manifestos: ReadonlyArray<ManifestoTarefa>,
+  contribuidores: ReadonlyArray<Contribuidor> = [],
+) =>
   Layer.effect(
     CatalogoTarefas,
     Effect.gen(function* () {
       const skills = yield* CatalogoSkills.CatalogoSkills;
-      return deManifestos(manifestos, { etapasDasSkills: skills.etapas }).servico;
+      return deManifestos(manifestos, {
+        etapasDasSkills: skills.etapas,
+        contribuidores: new Map(contribuidores.map((item) => [item.id, item])),
+      }).servico;
     }),
   );
 
-/** O catálogo que a atualização baixou (`Abertura.catalogo`): a versão do canal e as tarefas como vieram. */
+/** O catálogo que a atualização baixou (`Abertura.catalogo`): a versão do canal, as tarefas e os contribuidores. */
 export interface CatalogoBaixado {
   readonly versao: string;
   readonly tarefas: ReadonlyArray<unknown>;
+  readonly contribuidores: ReadonlyArray<unknown>;
 }
 
 /**
@@ -277,16 +312,38 @@ export const layer = (
       const skills = yield* CatalogoSkills.CatalogoSkills;
       const { baixado, ...versoes } = opcoes;
       const origem = baixado == null ? (pasta ?? "nenhuma pasta") : `catálogo baixado ${baixado.versao}`;
-      const lida =
-        baixado != null
-          ? lerTarefasDoCanal(baixado.tarefas)
-          : pasta === undefined
-            ? { tarefas: [], invalidas: [] }
-            : yield* lerPastaTarefas(pasta).pipe(
-                Effect.mapError((erro) => new PastaTarefasInvalida({ pasta, cause: erro })),
-              );
+      let lida: {
+        readonly tarefas: ReadonlyArray<ManifestoTarefa>;
+        readonly invalidas: ReadonlyArray<Error>;
+        readonly contribuidores: ReadonlyArray<Contribuidor>;
+        readonly contribuidoresInvalidos: ReadonlyArray<Error>;
+      };
+      if (baixado != null) {
+        const tarefasCanal = lerTarefasDoCanal(baixado.tarefas);
+        const contribuidoresCanal = lerContribuidoresDoCanal(baixado.contribuidores);
+        lida = {
+          tarefas: tarefasCanal.tarefas,
+          invalidas: tarefasCanal.invalidas,
+          contribuidores: contribuidoresCanal.contribuidores,
+          contribuidoresInvalidos: contribuidoresCanal.invalidos,
+        };
+      } else if (pasta === undefined) {
+        lida = { tarefas: [], invalidas: [], contribuidores: [], contribuidoresInvalidos: [] };
+      } else {
+        lida = yield* lerPastaTarefas(pasta).pipe(
+          Effect.mapError((erro) => new PastaTarefasInvalida({ pasta, cause: erro })),
+        );
+      }
+      for (const invalido of lida.contribuidoresInvalidos) {
+        yield* Effect.logError(`contribuidor fora do catálogo: ${invalido.message}`);
+      }
       for (const invalida of lida.invalidas) yield* Effect.logError(`tarefa fora do catálogo: ${invalida.message}`);
-      const { servico, deFora } = deManifestos(lida.tarefas, { etapasDasSkills: skills.etapas, ...versoes });
+      const contribuidores = new Map(lida.contribuidores.map((item) => [item.id, item]));
+      const { servico, deFora } = deManifestos(lida.tarefas, {
+        etapasDasSkills: skills.etapas,
+        contribuidores,
+        ...versoes,
+      });
       for (const { id, motivo } of deFora) {
         yield* Effect.logInfo(`tarefa ${id} fora do catálogo: ${EXPLICACOES[motivo]}`);
       }

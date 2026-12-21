@@ -1,0 +1,11 @@
+- id: gustavo-rahal
+  nome: Gustavo Rahal
+  tipo: pessoa
+  descricao: Servidor do IFPR
+  email: gustavo.rahal@ifpr.edu.br
+  github: comunidade-ifpr
+
+- id: dentec-proens
+  nome: DENTEC/PROENS
+  tipo: unidade
+  descricao: Diretoria de Ensino Técnico · Pró-Reitoria de Ensino (PROENS)

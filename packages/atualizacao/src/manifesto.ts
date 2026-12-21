@@ -100,6 +100,10 @@ export const NomeSkill = Schema.String.check(
 export const TarefaDoCanal = Schema.Record(Schema.String, Schema.Json);
 export type TarefaDoCanal = typeof TarefaDoCanal.Type;
 
+/** Um contribuidor do catálogo, como saiu de `catalogo/contribuidores.yaml`: conferido pelo servidor. */
+export const ContribuidorDoCanal = Schema.Record(Schema.String, Schema.Json);
+export type ContribuidorDoCanal = typeof ContribuidorDoCanal.Type;
+
 export const Patch = Schema.Struct({
   de: VersaoBase,
   arquivo: NomeArquivo,
@@ -174,6 +178,8 @@ export const Manifesto = Schema.Struct({
    * do manifesto. O app o troca de uma vez, sem mesclar com o anterior: a tarefa que não está aqui some.
    */
   tarefas: Schema.Array(TarefaDoCanal),
+  /** O cadastro de contribuidores (`catalogo/contribuidores.yaml`) referenciado pelas tarefas. */
+  contribuidores: Schema.Array(ContribuidorDoCanal),
   app_minimo: Semver,
   /** As novidades desta versão (de `base-conhecimento/novidades.yaml`), para o aviso "Base atualizada". */
   novidades: Schema.Array(Novidade),

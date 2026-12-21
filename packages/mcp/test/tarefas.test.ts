@@ -35,7 +35,7 @@ const manifesto = (id: string, abertura: string, extras: ReadonlyArray<string> =
     "resumo: Uma tarefa de teste.",
     "area: ensino",
     "situacao: estavel",
-    "mantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }",
+    "mantenedor: pessoa-de-teste",
     ...extras,
     "abre:",
     abertura,
@@ -106,7 +106,7 @@ describe("manifesto da tarefa", () => {
         manifesto("x", MODULO, [
           "publico: [proens, coordenacao-curso]",
           "limites: Não substitui a aprovação do colegiado.",
-          "autoria: Comissão de teste",
+          "autoria: comissao-de-teste",
           "duracao_estimada: 20min",
           "app_minimo: 0.3.0",
           "base_minima: 2026.11.01",
@@ -114,7 +114,7 @@ describe("manifesto da tarefa", () => {
       );
       assert.deepStrictEqual(lido.publico, ["proens", "coordenacao-curso"]);
       assert.strictEqual(lido.limites, "Não substitui a aprovação do colegiado.");
-      assert.strictEqual(lido.autoria, "Comissão de teste");
+      assert.strictEqual(lido.autoria, "comissao-de-teste");
       assert.strictEqual(lido.duracao_estimada, "20min");
       assert.strictEqual(lido.app_minimo, "0.3.0");
       assert.strictEqual(lido.base_minima, "2026.11.01");
@@ -244,17 +244,17 @@ describe("manifesto da tarefa", () => {
           "titulo: Tarefa",
           "area: Ensino",
           "situacao: pronta",
-          "mantenedor: { nome: Pessoa, github: '@pessoa' }",
+          "mantenedor: '@pessoa'",
           "publico: [coordenacao]",
           "abre:",
           MODULO,
         ].join("\n"),
       );
       assert.include(detalhe, "manifesto inválido");
-      for (const campo of ["resumo", "area", "situacao", "mantenedor.github", "publico.0"]) {
+      for (const campo of ["resumo", "area", "situacao", "mantenedor", "publico.0"]) {
         assert.match(detalhe, new RegExp(`^  ${campo.replace(".", "\\.")}: `, "m"), campo);
       }
-      assert.include(detalhe, "esperava um usuário do GitHub, sem @");
+      assert.include(detalhe, "esperava letras minúsculas, dígitos e hífen");
       assert.include(detalhe, "experimental");
       assert.include(yield* erroDe("id: [x"), "não é YAML válido");
       // Sem mantenedor a tarefa não entra.

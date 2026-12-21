@@ -170,6 +170,22 @@ NodeFS.writeFileSync(
  */
 function tarefasDeTeste(): string {
   const destino = diretorioTemporario("simplifica-web-catalogo-");
+  NodeFS.writeFileSync(
+    NodePath.join(destino, "contribuidores.yaml"),
+    [
+      "- id: pessoa-de-teste",
+      "  nome: Pessoa de Teste",
+      "  tipo: pessoa",
+      "  descricao: Professor · Campus de Teste",
+      "  email: pessoa.teste@ifpr.edu.br",
+      "  github: pessoa-de-teste",
+      "- id: comissao-de-teste",
+      "  nome: Comissão de Teste",
+      "  tipo: unidade",
+      "  descricao: Comissão de Teste · PROENS",
+      "",
+    ].join("\n"),
+  );
   const manifesto = (id: string, titulo: string, linhas: ReadonlyArray<string>) =>
     NodeFS.writeFileSync(
       NodePath.join(destino, `${id}.yaml`),
@@ -179,19 +195,19 @@ function tarefasDeTeste(): string {
         "resumo: Uma tarefa de teste.",
         "area: ensino",
         "situacao: estavel",
-        "mantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }",
+        "mantenedor: pessoa-de-teste",
         ...linhas,
         "",
       ].join("\n"),
     );
   manifesto("calendario-de-teste", "Consultar o calendário de teste", [
     "limites: Não altera o calendário.",
-    "autoria: Comissão de Teste",
+    "autoria: comissao-de-teste",
     'abre: { link: { url: "https://calendario.example.org:8443/letivo?ano=2026", requer_login: true } }',
   ]);
   manifesto("revisar-de-teste", "Revisar um PPC de teste", [
     "limites: Não substitui a análise do colegiado.",
-    "autoria: Comissão de Teste",
+    "autoria: comissao-de-teste",
     "duracao_estimada: 20min",
     "abre: { modulo: revisao-ppc }",
   ]);

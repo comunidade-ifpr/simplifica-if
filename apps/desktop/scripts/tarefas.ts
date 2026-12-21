@@ -23,7 +23,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import { ARQUIVO_ORIGEM_CATALOGO, codificarOrigemCatalogo } from "@simplifica-if/atualizacao/local";
 import { problemaDataCommit } from "@simplifica-if/atualizacao/manifesto";
-import { conferirAbertura, conferirAppMinimo, lerPastaTarefas } from "@simplifica-if/mcp/tarefas";
+import { ARQUIVO_CONTRIBUIDORES } from "@simplifica-if/mcp/contribuidores";
+import {
+  conferirAbertura,
+  conferirAppMinimo,
+  conferirContribuidores,
+  lerPastaTarefas,
+} from "@simplifica-if/mcp/tarefas";
 import type { SkillCopiada } from "./skills.ts";
 
 /** O commit de que o catálogo sai e a data dele (ISO 8601 com fuso), como o `git show --format=%cI` dá. */
@@ -71,9 +77,15 @@ export async function copiarTarefas(
   const pasta = await Effect.runPromise(
     lerPastaTarefas(origem, { estrito: true }).pipe(Effect.provide(NodeServices.layer)),
   );
-  const erros = pasta.invalidas.map((erro) => erro.message);
+  const erros = [
+    ...pasta.contribuidoresInvalidos.map((erro) => erro.message),
+    ...pasta.invalidas.map((erro) => erro.message),
+  ];
+  const porId = new Map(pasta.contribuidores.map((item) => [item.id, item] as const));
   const appMinimos = new Map(skills.map((skill) => [skill.nome, skill.appMinimo] as const));
   for (const tarefa of pasta.tarefas) {
+    const contribuidores = conferirContribuidores(tarefa, porId);
+    if (contribuidores.erros !== undefined) erros.push(...contribuidores.erros);
     const { ausente } = conferirAbertura(tarefa, appMinimos);
     if (ausente !== undefined) {
       erros.push(
@@ -89,6 +101,9 @@ export async function copiarTarefas(
   if (erros.length > 0) throw new Error(`tarefas inválidas:\n${erros.map((erro) => `  ${erro}`).join("\n")}`);
   NodeFS.rmSync(destino, { recursive: true, force: true });
   NodeFS.mkdirSync(destino, { recursive: true });
+  if (pasta.arquivoContribuidores !== undefined) {
+    NodeFS.copyFileSync(pasta.arquivoContribuidores, NodePath.join(destino, ARQUIVO_CONTRIBUIDORES));
+  }
   for (const tarefa of pasta.tarefas) {
     const arquivo = `${tarefa.id}.yaml`;
     NodeFS.copyFileSync(NodePath.join(origem, arquivo), NodePath.join(destino, arquivo));

@@ -94,6 +94,14 @@ const paraMotor = (skill: SkillDoApp): Motor.Skill => ({
   arquivos: skill.arquivos,
 });
 
+const PESSOA_DE_TESTE = {
+  id: "pessoa-de-teste",
+  nome: "Pessoa de Teste",
+  tipo: "pessoa" as const,
+  descricao: "Servidor de Teste",
+  github: "pessoa-de-teste",
+};
+
 const tarefaDeConversa = (
   id: string,
   conversa: { readonly skill?: string; readonly pedido: string; readonly web?: boolean },
@@ -104,7 +112,7 @@ const tarefaDeConversa = (
   resumo: "Uma tarefa de teste.",
   area: "ensino",
   situacao,
-  mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+  mantenedor: "pessoa-de-teste",
   abre: { conversa },
 });
 
@@ -150,7 +158,7 @@ const camada = (
   Conversas.layer({ prazoInterrupcao: PRAZO }).pipe(
     Layer.provideMerge(Motor.layer),
     Layer.provideMerge(Atividades.layer),
-    Layer.provideMerge(CatalogoTarefas.layerFixo(tarefas)),
+    Layer.provideMerge(CatalogoTarefas.layerFixo(tarefas, [PESSOA_DE_TESTE])),
     Layer.provideMerge(CatalogoSkills.layerFixo([OUTRA_SKILL, SKILL], retiradas)),
     Layer.provideMerge(pastas),
     Layer.provideMerge(Historico.layer),

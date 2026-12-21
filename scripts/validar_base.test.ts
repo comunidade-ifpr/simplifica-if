@@ -28,6 +28,16 @@ const projeto = (arquivos: Readonly<Record<string, string | Uint8Array>>) => {
   return raiz;
 };
 
+const CONTRIBUIDORES = [
+  "- id: pessoa-de-teste",
+  "  nome: Pessoa de Teste",
+  "  tipo: pessoa",
+  "  descricao: Servidor de Teste",
+  "  email: pessoa.teste@ifpr.edu.br",
+  "  github: pessoa-de-teste",
+  "",
+].join("\n");
+
 const manifesto = (id: string, abertura: string, extras: ReadonlyArray<string> = []) =>
   [
     `id: ${id}`,
@@ -35,7 +45,7 @@ const manifesto = (id: string, abertura: string, extras: ReadonlyArray<string> =
     "resumo: Uma tarefa de teste.",
     "area: ensino",
     "situacao: estavel",
-    "mantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }",
+    "mantenedor: pessoa-de-teste",
     ...extras,
     `abre: ${abertura}`,
     "",
@@ -45,6 +55,7 @@ describe("validar_base: tarefas", () => {
   it.effect("manifestos válidos, com a skill e o módulo que existem", () =>
     Effect.gen(function* () {
       const raiz = projeto({
+        "catalogo/contribuidores.yaml": CONTRIBUIDORES,
         "catalogo/tarefas/conferir.yaml": manifesto(
           "conferir",
           '{ conversa: { skill: skill-do-app, pedido: "Confira." } }',
@@ -71,6 +82,7 @@ describe("validar_base: tarefas", () => {
     () =>
       Effect.gen(function* () {
         const raiz = projeto({
+          "catalogo/contribuidores.yaml": CONTRIBUIDORES,
           "catalogo/tarefas/sem-skill.yaml": manifesto(
             "sem-skill",
             '{ conversa: { skill: skill-do-repositorio, pedido: "Faça." } }',
@@ -96,6 +108,7 @@ describe("validar_base: tarefas", () => {
     Effect.gen(function* () {
       const conversa = '{ conversa: { skill: skill-do-app, pedido: "Confira." } }';
       const raiz = projeto({
+        "catalogo/contribuidores.yaml": CONTRIBUIDORES,
         "catalogo/tarefas/sem-minimo.yaml": manifesto("sem-minimo", conversa),
         "catalogo/tarefas/menor.yaml": manifesto("menor", conversa, ["app_minimo: 0.1.5"]),
         "catalogo/tarefas/igual.yaml": manifesto("igual", conversa, ["app_minimo: 0.2.0"]),

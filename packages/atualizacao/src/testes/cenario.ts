@@ -40,6 +40,7 @@ export interface Cenario {
     readonly publicacoes?: ReadonlyArray<PublicacaoAnterior>;
     readonly skillsRetiradas?: ReadonlyArray<string>;
     readonly tarefas?: ReadonlyArray<TarefaDoCanal>;
+    readonly contribuidores?: ReadonlyArray<TarefaDoCanal>;
     readonly chave?: ChaveSecreta;
     readonly banco?: string;
     readonly pastaCanal?: Canal;
@@ -95,6 +96,7 @@ export async function cenario(): Promise<Cenario> {
         ...(opcoes.publicacoes === undefined ? {} : { publicacoes: opcoes.publicacoes }),
         ...(opcoes.skillsRetiradas === undefined ? {} : { skillsRetiradas: opcoes.skillsRetiradas }),
         ...(opcoes.tarefas === undefined ? {} : { tarefas: opcoes.tarefas }),
+        ...(opcoes.contribuidores === undefined ? {} : { contribuidores: opcoes.contribuidores }),
         ...(opcoes.publicado === undefined ? {} : { publicado: opcoes.publicado }),
         appMinimo: opcoes.appMinimo ?? "0.1.0",
         novidades: [{ tipo: "norma-nova", titulo: `Norma da versão ${opcoes.versao}` }],

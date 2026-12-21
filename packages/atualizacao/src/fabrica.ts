@@ -28,6 +28,7 @@ import {
   type Canal,
   codificarManifesto,
   compararVersoes,
+  type ContribuidorDoCanal,
   decodificarManifesto,
   ehVersaoDev,
   instanteDe,
@@ -245,6 +246,8 @@ export interface OpcoesCanal {
   readonly skillsRetiradas?: ReadonlyArray<string>;
   /** O catálogo de tarefas inteiro: cada `catalogo/tarefas/<id>.yaml`, já lido e conferido por quem chama. */
   readonly tarefas?: ReadonlyArray<TarefaDoCanal>;
+  /** Os contribuidores (`catalogo/contribuidores.yaml`), já lidos e conferidos por quem chama. */
+  readonly contribuidores?: ReadonlyArray<ContribuidorDoCanal>;
   /**
    * A primeira versão do app que pode usar esta base. Obrigatória (diferente de `APP_MINIMO_PADRAO`)
    * quando a base sobe o esquema em relação a uma das `anteriores`: o app antigo recusaria a base nova.
@@ -354,6 +357,7 @@ export function gerarCanal(opcoes: OpcoesCanal): CanalGerado {
     skills,
     skills_retiradas: retiradas,
     tarefas: opcoes.tarefas ?? [],
+    contribuidores: opcoes.contribuidores ?? [],
     app_minimo: opcoes.appMinimo,
     novidades: opcoes.novidades ?? [],
   };

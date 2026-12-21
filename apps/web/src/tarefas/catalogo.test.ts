@@ -27,7 +27,14 @@ const tarefa = (id: string, publico: ReadonlyArray<Publico>, abertura: AberturaT
   area: "ensino",
   publico: [...publico],
   situacao: "estavel",
-  mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+  mantenedor: {
+    id: "pessoa-de-teste",
+    nome: "Pessoa de Teste",
+    tipo: "pessoa",
+    descricao: "Servidor de Teste",
+    github: "pessoa-de-teste",
+  },
+  autoria: [],
   abre: abertura,
 });
 

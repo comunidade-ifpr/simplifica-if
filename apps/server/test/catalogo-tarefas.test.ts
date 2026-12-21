@@ -15,6 +15,7 @@ import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
 import { CatalogoTarefas as CatalogoTarefasContrato } from "@simplifica-if/contratos-app";
 import type { SkillDoApp } from "@simplifica-if/mcp/skills";
+import type { Contribuidor } from "@simplifica-if/mcp/contribuidores";
 import type { ManifestoTarefa } from "@simplifica-if/mcp/tarefas";
 import * as CatalogoSkills from "../src/CatalogoSkills.ts";
 import * as CatalogoTarefas from "../src/CatalogoTarefas.ts";
@@ -36,6 +37,30 @@ const SKILL: SkillDoApp = {
   pasta: "/nao/usada",
 };
 
+const PESSOA: Contribuidor = {
+  id: "pessoa-de-teste",
+  nome: "Pessoa de Teste",
+  tipo: "pessoa",
+  descricao: "Servidor de Teste",
+  github: "pessoa-de-teste",
+};
+
+const COMISSAO: Contribuidor = {
+  id: "comissao",
+  nome: "Comissão",
+  tipo: "unidade",
+  descricao: "Comissão de Teste",
+};
+
+const CONTRIBUIDORES_YAML = [
+  "- id: pessoa-de-teste",
+  "  nome: Pessoa de Teste",
+  "  tipo: pessoa",
+  "  descricao: Servidor de Teste",
+  "  github: pessoa-de-teste",
+  "",
+].join("\n");
+
 const tarefa = (
   id: string,
   abertura: ManifestoTarefa["abre"],
@@ -46,7 +71,7 @@ const tarefa = (
   resumo: "Uma tarefa de teste.",
   area: "ensino",
   situacao: "estavel",
-  mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+  mantenedor: "pessoa-de-teste",
   abre: abertura,
   ...extras,
 });
@@ -64,6 +89,10 @@ const CONVERSA = {
 
 const AMBIENTE: CatalogoTarefas.Ambiente = {
   etapasDasSkills: new Map([["skill-de-teste", ETAPAS]]),
+  contribuidores: new Map([
+    [PESSOA.id, PESSOA],
+    [COMISSAO.id, COMISSAO],
+  ]),
   versaoApp: "0.3.0",
   versaoBase: "2026.11.20",
 };
@@ -72,7 +101,7 @@ describe("catálogo de tarefas", () => {
   it("as três aberturas vão à interface, com as etapas da skill e os campos do cartão", () => {
     const { servico, deFora } = CatalogoTarefas.deManifestos(
       [
-        tarefa("calendario", LINK, { publico: ["docente"], limites: "Não aprova o calendário.", autoria: "Comissão" }),
+        tarefa("calendario", LINK, { publico: ["docente"], limites: "Não aprova o calendário.", autoria: "comissao" }),
         tarefa("conferir", CONVERSA, { duracao_estimada: "10min" }),
         tarefa("pergunta", { conversa: { pedido: "Qual é o calendário?" } }),
         tarefa("revisar", MODULO, { situacao: "experimental" }),
@@ -90,9 +119,9 @@ describe("catálogo de tarefas", () => {
         area: "ensino",
         publico: ["docente"],
         situacao: "estavel",
-        mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+        mantenedor: PESSOA,
         limites: "Não aprova o calendário.",
-        autoria: "Comissão",
+        autoria: [COMISSAO],
         abre: { tipo: "link", url: "https://calendario.example.org/letivo", requerLogin: true },
       },
       {
@@ -102,7 +131,8 @@ describe("catálogo de tarefas", () => {
         area: "ensino",
         publico: [],
         situacao: "estavel",
-        mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+        mantenedor: PESSOA,
+        autoria: [],
         duracaoEstimada: "10min",
         abre: {
           tipo: "conversa",
@@ -119,7 +149,8 @@ describe("catálogo de tarefas", () => {
         area: "ensino",
         publico: [],
         situacao: "estavel",
-        mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+        mantenedor: PESSOA,
+        autoria: [],
         abre: { tipo: "conversa", pedido: "Qual é o calendário?", entradas: [], etapas: [] },
       },
       {
@@ -129,7 +160,8 @@ describe("catálogo de tarefas", () => {
         area: "ensino",
         publico: [],
         situacao: "experimental",
-        mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+        mantenedor: PESSOA,
+        autoria: [],
         abre: { tipo: "modulo", modulo: "revisao-ppc" },
       },
     ]);
@@ -139,6 +171,7 @@ describe("catálogo de tarefas", () => {
     ["descontinuada", tarefa("x", MODULO, { situacao: "descontinuada" })],
     ["modulo-ausente", tarefa("x", { modulo: "modulo-do-futuro" })],
     ["skill-ausente", tarefa("x", { conversa: { skill: "skill-que-saiu", pedido: "Faça." } })],
+    ["contribuidor-ausente", tarefa("x", MODULO, { mantenedor: "nao-existe" })],
     ["app-antigo", tarefa("x", MODULO, { app_minimo: "0.3.1" })],
     ["base-antiga", tarefa("x", MODULO, { base_minima: "2026.11.21" })],
   ] as const)("fica de fora: %s", (motivo, manifesto) => {
@@ -160,7 +193,12 @@ describe("catálogo de tarefas", () => {
     const exigente = tarefa("x", MODULO, { app_minimo: "0.3.0", base_minima: "2026.11.20" });
     assert.isUndefined(CatalogoTarefas.motivoDeFora(exigente, AMBIENTE));
     const doFuturo = tarefa("x", MODULO, { app_minimo: "9.0.0", base_minima: "2099.01.01" });
-    assert.isUndefined(CatalogoTarefas.motivoDeFora(doFuturo, { etapasDasSkills: new Map() }));
+    assert.isUndefined(
+      CatalogoTarefas.motivoDeFora(doFuturo, {
+        etapasDasSkills: new Map(),
+        contribuidores: AMBIENTE.contribuidores,
+      }),
+    );
     assert.isUndefined(
       CatalogoTarefas.motivoDeFora(tarefa("x", MODULO, { base_minima: "2099.01.01" }), {
         ...AMBIENTE,
@@ -258,7 +296,7 @@ const manifestoYaml = (id: string, abertura: string) =>
     "resumo: Uma tarefa de teste.",
     "area: ensino",
     "situacao: estavel",
-    "mantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }",
+    "mantenedor: pessoa-de-teste",
     `abre: ${abertura}`,
     "",
   ].join("\n");
@@ -285,6 +323,7 @@ describe("pasta de tarefas do servidor", () => {
   it.effect("lê os manifestos; o inválido e o que o app não atende vão ao log e não derrubam os outros", () =>
     Effect.gen(function* () {
       const raiz = diretorioTemporario("simplifica-catalogo-tarefas-");
+      NodeFS.writeFileSync(NodePath.join(raiz, "contribuidores.yaml"), CONTRIBUIDORES_YAML);
       const escrever = (id: string, abertura: string) =>
         NodeFS.writeFileSync(NodePath.join(raiz, `${id}.yaml`), manifestoYaml(id, abertura));
       escrever("calendario", '{ link: { url: "https://calendario.example.org", requer_login: false } }');
@@ -319,6 +358,7 @@ describe("pasta de tarefas do servidor", () => {
   it.effect("todas as tarefas de fora: o log diz isso, sem lista vazia", () =>
     Effect.gen(function* () {
       const raiz = diretorioTemporario("simplifica-catalogo-tarefas-");
+      NodeFS.writeFileSync(NodePath.join(raiz, "contribuidores.yaml"), CONTRIBUIDORES_YAML);
       NodeFS.writeFileSync(NodePath.join(raiz, "a.yaml"), manifestoYaml("a", "{ modulo: modulo-do-futuro }"));
       NodeFS.writeFileSync(
         NodePath.join(raiz, "b.yaml"),
@@ -348,6 +388,7 @@ describe("pasta de tarefas do servidor", () => {
   it.effect("catálogo baixado: entra no lugar da pasta inteira, no modo tolerante", () =>
     Effect.gen(function* () {
       const raiz = diretorioTemporario("simplifica-catalogo-tarefas-");
+      NodeFS.writeFileSync(NodePath.join(raiz, "contribuidores.yaml"), CONTRIBUIDORES_YAML);
       NodeFS.writeFileSync(
         NodePath.join(raiz, "so-no-instalador.yaml"),
         manifestoYaml("so-no-instalador", "{ modulo: revisao-ppc }"),
@@ -359,12 +400,13 @@ describe("pasta de tarefas do servidor", () => {
         resumo: "Uma tarefa de teste.",
         area: "ensino",
         situacao: "estavel",
-        mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+        mantenedor: "pessoa-de-teste",
         abre,
         ...extras,
       });
       const { catalogo, logs } = yield* abrir(raiz, {
         versao: "2026.11.26",
+        contribuidores: [PESSOA],
         tarefas: [
           doCanal("nas-duas", { modulo: "revisao-ppc" }, { campo_do_futuro: true }),
           doCanal("nova", { conversa: { skill: "skill-de-teste", pedido: "Confira." } }),

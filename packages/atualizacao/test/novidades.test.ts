@@ -161,6 +161,7 @@ describe("promover beta → estável", () => {
       skills: [],
       skills_retiradas: ["skill-com-erro"],
       tarefas: [{ id: "conferir", titulo: "Conferir", abre: { modulo: "revisao-ppc" } }],
+      contribuidores: [],
       app_minimo: "0.1.0",
       novidades: [],
     };

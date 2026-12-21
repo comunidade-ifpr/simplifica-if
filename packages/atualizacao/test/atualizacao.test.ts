@@ -243,10 +243,15 @@ describe("catálogo de tarefas pelo canal", () => {
         commit: "abc1234",
         data_commit: "2026-11-13T12:00:00Z",
         tarefas: [tarefa("a"), tarefa("b")],
+        contribuidores: [],
         skills_retiradas: ["skill-velha"],
       });
       const primeira = await abrir({ pasta: c.pastaApp, bancoEmpacotado: c.empacotada });
-      expect(primeira.catalogo).toEqual({ versao: "2026.11.13", tarefas: [tarefa("a"), tarefa("b")] });
+      expect(primeira.catalogo).toEqual({
+        versao: "2026.11.13",
+        tarefas: [tarefa("a"), tarefa("b")],
+        contribuidores: [],
+      });
       expect(primeira.versaoEmpacotada).toBe("2026.11.10");
       expect(primeira.skillsRetiradas).toEqual(["skill-velha"]);
       expect(primeira.eventos).toContain("catálogo de tarefas 2026.11.13 aplicado");
@@ -256,7 +261,11 @@ describe("catálogo de tarefas pelo canal", () => {
       c.publicar({ versao: "2026.11.14", tarefas: [tarefa("b"), tarefa("c")] });
       expect(await c.atualizar()).toMatchObject({ tipo: "baixada", catalogo: true });
       const segunda = await abrir({ pasta: c.pastaApp, bancoEmpacotado: c.empacotada });
-      expect(segunda.catalogo).toEqual({ versao: "2026.11.14", tarefas: [tarefa("b"), tarefa("c")] });
+      expect(segunda.catalogo).toEqual({
+        versao: "2026.11.14",
+        tarefas: [tarefa("b"), tarefa("c")],
+        contribuidores: [],
+      });
       // O manifesto seguinte não repete a retirada, e ela continua: a lista do app só cresce.
       expect(segunda.skillsRetiradas).toEqual(["skill-velha"]);
       expect(NodeFS.readdirSync(caminhos(c.pastaApp).catalogo)).toEqual(["atual.json"]);
@@ -606,6 +615,7 @@ describe("skills: retirada, guarda de versão e nomes que viram caminho", () => 
         ],
         skills_retiradas: retiradas,
         tarefas: [],
+        contribuidores: [],
         app_minimo: "0.1.0",
         novidades: [],
       });
@@ -673,7 +683,7 @@ describe("canal no app: manifesto antigo, retiradas, catálogo pendente e base m
       const terceira = await abrirApp(c);
       expect(terceira.pastasSkills).toEqual(segunda.pastasSkills);
       expect(NodeFS.readdirSync(terceira.pastasSkills[0]!)).toEqual(["b"]);
-      expect(terceira.catalogo).toEqual({ versao: "2026.11.14", tarefas: [tarefa("y")] });
+      expect(terceira.catalogo).toEqual({ versao: "2026.11.14", tarefas: [tarefa("y")], contribuidores: [] });
     } finally {
       await c.fechar();
     }
@@ -758,7 +768,7 @@ describe("canal no app: manifesto antigo, retiradas, catálogo pendente e base m
       expect(truncado.eventos).toContain(
         "catálogo de tarefas pendente 2026.11.14 descartado (não se lê); fica o atual",
       );
-      expect(truncado.catalogo).toEqual({ versao: "2026.11.13", tarefas: [tarefa("a")] });
+      expect(truncado.catalogo).toEqual({ versao: "2026.11.13", tarefas: [tarefa("a")], contribuidores: [] });
       expect(NodeFS.existsSync(caminhos(c.pastaApp).catalogoPendente)).toBe(false);
 
       const velho = {
@@ -766,6 +776,7 @@ describe("canal no app: manifesto antigo, retiradas, catálogo pendente e base m
         commit: "x",
         data_commit: dataDoDia("2026.11.12"),
         tarefas: [],
+        contribuidores: [],
         skills_retiradas: [],
       };
       pendenteNoDisco(JSON.stringify(velho), "2026.11.12");
@@ -1170,7 +1181,11 @@ describe("revisão do canal no app: origem do catálogo, datas, reprocessar, ret
       // O catálogo atual se perdeu (corrompido e apagado): o mesmo manifesto o regrava, e ele volta na abertura.
       NodeFS.rmSync(caminhos(c.pastaApp).catalogoAtual);
       expect(await c.atualizar("beta", disponiveis, { versaoApp: "0.2.0" })).toMatchObject({ catalogo: true });
-      expect((await abrirApp(c)).catalogo).toEqual({ versao: "2026.11.13", tarefas: [tarefa("x")] });
+      expect((await abrirApp(c)).catalogo).toEqual({
+        versao: "2026.11.13",
+        tarefas: [tarefa("x")],
+        contribuidores: [],
+      });
       expect(await c.atualizar("beta", disponiveis, { versaoApp: "0.2.0" })).toEqual({ tipo: "em-dia" });
 
       // Um manifesto mais velho que o último processado, reapresentado, não traz nada.

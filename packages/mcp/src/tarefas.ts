@@ -30,13 +30,18 @@ import * as Schema from "effect/Schema";
 import { APP_MINIMO_PADRAO, atende, Semver, VersaoBase } from "@simplifica-if/atualizacao/manifesto";
 import { formatarErro } from "@simplifica-if/kb/esquema/mensagens";
 import { parse, YAMLParseError } from "yaml";
+import {
+  ARQUIVO_CONTRIBUIDORES,
+  type Contribuidor,
+  type ErroContribuidor,
+  lerArquivoContribuidores,
+} from "./contribuidores.ts";
 import { ehModulo, type Modulo } from "./modulos.ts";
 import { marcadoresDoPedido } from "./pedido.ts";
 import { PUBLICOS } from "./publicos.ts";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const NOME_SKILL = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const USUARIO_GITHUB = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 const texto = Schema.String.check(Schema.isMinLength(1));
 const slug = Schema.String.check(Schema.isPattern(SLUG, { message: "esperava letras minúsculas, dígitos e hífen" }));
@@ -123,19 +128,16 @@ export const ManifestoTarefa = Schema.Struct({
   resumo: texto,
   area: slug,
   abre: Abertura,
-  /** Quem mantém a tarefa; o contato é o usuário do GitHub. */
-  mantenedor: Schema.Struct({
-    nome: texto,
-    github: Schema.String.check(Schema.isPattern(USUARIO_GITHUB, { message: "esperava um usuário do GitHub, sem @" })),
-  }),
+  /** O `id` de quem mantém a tarefa em `catalogo/contribuidores.yaml` (precisa declarar `github`). */
+  mantenedor: slug,
   /** `experimental` só aparece no canal beta; `descontinuada` sai do catálogo e continua nomeando as conversas antigas. */
   situacao: Schema.Literals(SITUACOES),
   /** A quem a tarefa serve, no vocabulário de `PUBLICOS`; sem ele, serve a todos. Só ordena e filtra os cartões. */
   publico: Schema.optionalKey(Schema.Array(Schema.Literals(PUBLICOS))),
   /** O que a tarefa não faz, dito à pessoa antes de começar. */
   limites: Schema.optionalKey(texto),
-  /** Quem escreveu a tarefa, quando não é o mantenedor. */
-  autoria: Schema.optionalKey(texto),
+  /** O `id` (ou lista de `id`s) de quem escreveu a tarefa em `catalogo/contribuidores.yaml`. */
+  autoria: Schema.optionalKey(Schema.Union([slug, Schema.Array(slug).check(Schema.isMinLength(1))])),
   /** Como `20min` ou `1h`. */
   duracao_estimada: Schema.optionalKey(texto),
   /** A menor versão do app (X.Y.Z) que atende a tarefa; o servidor esconde a tarefa num app mais velho. */
@@ -307,17 +309,69 @@ export const lerManifestoTarefa = Effect.fn("tarefas.lerManifestoTarefa")(functi
   return manifesto;
 });
 
-/** O que uma pasta de tarefas tem: os manifestos válidos e os erros dos inválidos. */
+/** Os `id`s de autoria declarados na tarefa, sempre como lista (vazia se omitida). */
+export function autoresDe(manifesto: Pick<ManifestoTarefa, "autoria">): ReadonlyArray<string> {
+  if (manifesto.autoria === undefined) return [];
+  return typeof manifesto.autoria === "string" ? [manifesto.autoria] : manifesto.autoria;
+}
+
+/**
+ * Resolve e confere `mantenedor` e `autoria` contra o mapa de contribuidores (`catalogo/contribuidores.yaml`).
+ * O mantenedor precisa existir e declarar `github`; cada autor precisa existir e não se repetir.
+ */
+export function conferirContribuidores(
+  manifesto: Pick<ManifestoTarefa, "id" | "mantenedor" | "autoria">,
+  porId: ReadonlyMap<string, Contribuidor>,
+):
+  | { readonly erros: ReadonlyArray<string>; readonly resolvidos?: never }
+  | {
+      readonly erros?: never;
+      readonly resolvidos: { readonly mantenedor: Contribuidor; readonly autoria: ReadonlyArray<Contribuidor> };
+    } {
+  const erros: Array<string> = [];
+  const mantenedor = porId.get(manifesto.mantenedor);
+  if (mantenedor === undefined) {
+    erros.push(`tarefa ${manifesto.id}: mantenedor "${manifesto.mantenedor}" não está em ${ARQUIVO_CONTRIBUIDORES}`);
+  } else if (mantenedor.github === undefined) {
+    erros.push(
+      `tarefa ${manifesto.id}: mantenedor "${manifesto.mantenedor}" precisa declarar github em ${ARQUIVO_CONTRIBUIDORES}`,
+    );
+  }
+  const autoria: Array<Contribuidor> = [];
+  const vistos = new Set<string>();
+  for (const id of autoresDe(manifesto)) {
+    if (vistos.has(id)) {
+      erros.push(`tarefa ${manifesto.id}: autoria "${id}" aparece mais de uma vez`);
+      continue;
+    }
+    vistos.add(id);
+    const pessoa = porId.get(id);
+    if (pessoa === undefined) {
+      erros.push(`tarefa ${manifesto.id}: autoria "${id}" não está em ${ARQUIVO_CONTRIBUIDORES}`);
+    } else {
+      autoria.push(pessoa);
+    }
+  }
+  if (erros.length > 0 || mantenedor === undefined) return { erros };
+  return { resolvidos: { mantenedor, autoria } };
+}
+
+/** O que uma pasta de tarefas tem: os manifestos válidos, os inválidos e os contribuidores associados. */
 export interface PastaTarefas {
   /** Em ordem alfabética do `id`. */
   readonly tarefas: ReadonlyArray<ManifestoTarefa>;
   readonly invalidas: ReadonlyArray<ErroTarefa>;
+  /** Em ordem alfabética do `id`. */
+  readonly contribuidores: ReadonlyArray<Contribuidor>;
+  readonly contribuidoresInvalidos: ReadonlyArray<ErroContribuidor>;
+  /** O caminho de `contribuidores.yaml` encontrado (na própria pasta ou no diretório pai), se houver. */
+  readonly arquivoContribuidores?: string;
 }
 
 /**
- * Lê cada `*.yaml` de `pasta`, em ordem alfabética. Um manifesto inválido não derruba os outros: vai
- * para `invalidas`. O `id` é o nome do arquivo, o que o torna único na pasta. Falha só se a pasta não
- * puder ser listada.
+ * Lê cada `*.yaml` de `pasta` (exceto `contribuidores.yaml`), em ordem alfabética, e o
+ * `contribuidores.yaml` da própria pasta ou da pasta pai (`catalogo/contribuidores.yaml`). Um manifesto
+ * inválido não derruba os outros: vai para `invalidas`. Falha só se a pasta não puder ser listada.
  */
 export const lerPastaTarefas = Effect.fn("tarefas.lerPastaTarefas")(function* (
   pasta: string,
@@ -325,7 +379,9 @@ export const lerPastaTarefas = Effect.fn("tarefas.lerPastaTarefas")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const nomes = (yield* fs.readDirectory(pasta)).filter((nome) => nome.endsWith(EXTENSAO)).sort();
+  const nomes = (yield* fs.readDirectory(pasta))
+    .filter((nome) => nome.endsWith(EXTENSAO) && nome !== ARQUIVO_CONTRIBUIDORES)
+    .sort();
   const tarefas: Array<ManifestoTarefa> = [];
   const invalidas: Array<ErroTarefa> = [];
   for (const nome of nomes) {
@@ -337,7 +393,28 @@ export const lerPastaTarefas = Effect.fn("tarefas.lerPastaTarefas")(function* (
     if (lida._tag === "Failure") invalidas.push(lida.failure);
     else tarefas.push(lida.success);
   }
-  return { tarefas, invalidas } satisfies PastaTarefas;
+  const naPasta = path.join(pasta, ARQUIVO_CONTRIBUIDORES);
+  const noPai = path.join(path.dirname(pasta), ARQUIVO_CONTRIBUIDORES);
+  const existeNaPasta = yield* fs.exists(naPasta).pipe(Effect.orElseSucceed(() => false));
+  const existeNoPai = existeNaPasta ? false : yield* fs.exists(noPai).pipe(Effect.orElseSucceed(() => false));
+  const arquivoContribuidores = existeNaPasta ? naPasta : existeNoPai ? noPai : undefined;
+  let contribuidores: ReadonlyArray<Contribuidor> = [];
+  let contribuidoresInvalidos: ReadonlyArray<ErroContribuidor> = [];
+  if (arquivoContribuidores !== undefined) {
+    const lidos = yield* lerArquivoContribuidores(arquivoContribuidores, opcoes).pipe(Effect.result);
+    if (lidos._tag === "Failure") contribuidoresInvalidos = [lidos.failure];
+    else {
+      contribuidores = lidos.success.contribuidores;
+      contribuidoresInvalidos = lidos.success.invalidos;
+    }
+  }
+  return {
+    tarefas,
+    invalidas,
+    contribuidores,
+    contribuidoresInvalidos,
+    ...(arquivoContribuidores === undefined ? {} : { arquivoContribuidores }),
+  } satisfies PastaTarefas;
 });
 
 /**
@@ -346,7 +423,7 @@ export const lerPastaTarefas = Effect.fn("tarefas.lerPastaTarefas")(function* (
  * para `invalidas` sem derrubar as outras. O dado é baixado: nada aqui vira caminho de arquivo, e o
  * `arquivo` do erro só nomeia a tarefa no log.
  */
-export function lerTarefasDoCanal(itens: ReadonlyArray<unknown>): PastaTarefas {
+export function lerTarefasDoCanal(itens: ReadonlyArray<unknown>): Pick<PastaTarefas, "tarefas" | "invalidas"> {
   const tarefas = new Map<string, ManifestoTarefa>();
   const invalidas: Array<ErroTarefa> = [];
   for (const [indice, item] of itens.entries()) {

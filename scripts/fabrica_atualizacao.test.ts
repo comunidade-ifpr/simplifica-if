@@ -47,8 +47,11 @@ const pastaTemporaria = Effect.gen(function* () {
 });
 
 /** Um manifesto de tarefa de teste. */
+const contribuidoresYaml =
+  "- id: pessoa-de-teste\n  nome: Pessoa de Teste\n  tipo: pessoa\n  descricao: Servidor de Teste\n  github: pessoa-de-teste\n";
+
 const tarefaYaml = (id: string, abre: string) =>
-  `id: ${id}\ntitulo: Tarefa ${id}\nresumo: Resumo.\narea: ensino\nsituacao: estavel\nmantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }\nabre: ${abre}\n`;
+  `id: ${id}\ntitulo: Tarefa ${id}\nresumo: Resumo.\narea: ensino\nsituacao: estavel\nmantenedor: pessoa-de-teste\nabre: ${abre}\n`;
 
 /** Console que guarda o que o programa escreve no stdout. */
 const capturarSaida = (saida: string[]) => {
@@ -254,6 +257,7 @@ describe("fábrica da atualização", () => {
           "catalogo/skills/conferir/ref.md": "referência\n",
           "catalogo/skills/conferir/scripts/nao-vai.ts": "// fica no repositório\n",
           "catalogo/skills/retiradas.yaml": "retiradas: []\n",
+          "catalogo/contribuidores.yaml": contribuidoresYaml,
           "catalogo/tarefas/revisar.yaml": tarefaYaml("revisar", "{ modulo: revisao-ppc }"),
           "catalogo/tarefas/conferir.yaml": tarefaYaml(
             "conferir",
@@ -264,8 +268,11 @@ describe("fábrica da atualização", () => {
         expect(skills.map((skill) => [skill.nome, skill.versao, skill.arquivos.map((a) => a.caminho)])).toEqual([
           ["conferir", "1.2.0", ["SKILL.md", "ref.md"]],
         ]);
-        const tarefas = yield* tarefasDoCatalogo(arvore, [{ nome: "conferir", appMinimo: "0.1.0" }]);
+        const { tarefas, contribuidores } = yield* tarefasDoCatalogo(arvore, [
+          { nome: "conferir", appMinimo: "0.1.0" },
+        ]);
         expect(tarefas.map((tarefa) => tarefa["id"])).toEqual(["conferir", "revisar"]);
+        expect(contribuidores.map((item) => item["id"])).toEqual(["pessoa-de-teste"]);
         expect(tarefas[0]).toMatchObject({ abre: { conversa: { skill: "conferir", pedido: "Confira." } } });
         // Sem a skill publicada, a tarefa que a cita não sai; a árvore sem catálogo dá um catálogo vazio.
         expect(yield* Effect.flip(tarefasDoCatalogo(arvore, []))).toMatchObject({
@@ -275,7 +282,7 @@ describe("fábrica da atualização", () => {
         });
         const vazia = yield* arvoreCom({ "base-conhecimento/LEIAME": "x\n" });
         expect(yield* skillsDoApp(vazia)).toEqual([]);
-        expect(yield* tarefasDoCatalogo(vazia, [])).toEqual([]);
+        expect(yield* tarefasDoCatalogo(vazia, [])).toEqual({ tarefas: [], contribuidores: [] });
         expect(yield* skillsRetiradas(vazia, vazia, [])).toEqual([]);
       }),
     ).pipe(Effect.provide(servicos)),
@@ -285,6 +292,7 @@ describe("fábrica da atualização", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const arvore = yield* arvoreCom({
+          "catalogo/contribuidores.yaml": contribuidoresYaml,
           "catalogo/skills/esquecida/SKILL.md": skillMd("esquecida", false),
           "catalogo/tarefas/a-mais.yaml": `${tarefaYaml("a-mais", "{ modulo: revisao-ppc }")}versao: 1.0.0\n`,
           "catalogo/tarefas/sem-modulo.yaml": tarefaYaml("sem-modulo", "{ modulo: calendario }"),
@@ -306,6 +314,7 @@ describe("fábrica da atualização", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const arvore = yield* arvoreCom({
+          "catalogo/contribuidores.yaml": contribuidoresYaml,
           "catalogo/tarefas/conferir.yaml": tarefaYaml(
             "conferir",
             '{ conversa: { skill: conferir, pedido: "Confira." } }',
@@ -494,6 +503,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
         yield* escrever("base-conhecimento/novidades.yaml", "versoes: []\n");
         yield* escrever(ENTRADA_COMPILAR, COMPILAR);
         // A tarefa cita uma skill que não existe: a fábrica recusa depois de compilar.
+        yield* escrever("catalogo/contribuidores.yaml", contribuidoresYaml);
         yield* escrever(
           "catalogo/tarefas/conferir.yaml",
           tarefaYaml("conferir", '{ conversa: { skill: nao-existe, pedido: "Confira." } }'),
@@ -570,6 +580,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           yield* git("init", "-q");
           yield* escrever("base-conhecimento/novidades.yaml", "versoes: []\n");
           yield* escrever(ENTRADA_COMPILAR, COMPILAR);
+          yield* escrever("catalogo/contribuidores.yaml", contribuidoresYaml);
           yield* escrever("catalogo/tarefas/conferir.yaml", tarefaYaml("conferir", "{ modulo: revisao-ppc }"));
           yield* git("add", ".");
           yield* git("commit", "-q", "-m", "x");

@@ -62,6 +62,17 @@ export const AberturaModulo = Schema.Struct({
 export const AberturaTarefa = Schema.Union([AberturaLink, AberturaConversa, AberturaModulo]);
 export type AberturaTarefa = typeof AberturaTarefa.Type;
 
+/** Um contribuidor (autor ou mantenedor) de uma tarefa do catálogo. */
+export const ContribuidorTarefa = Schema.Struct({
+  id: Schema.String,
+  nome: Schema.String,
+  tipo: Schema.Literals(["pessoa", "unidade"]),
+  descricao: Schema.String,
+  email: Schema.optionalKey(Schema.String),
+  github: Schema.optionalKey(Schema.String),
+});
+export type ContribuidorTarefa = typeof ContribuidorTarefa.Type;
+
 export const ResumoTarefa = Schema.Struct({
   /** O `id` permanente da tarefa: o que `conversa.iniciar` recebe e a conversa guarda. */
   id: Schema.String,
@@ -72,12 +83,12 @@ export const ResumoTarefa = Schema.Struct({
   publico: Schema.Array(Schema.Literals(PUBLICOS)),
   /** `experimental` só chega no canal beta; a `descontinuada` não chega (fica em `retiradas`). */
   situacao: Schema.Literals(["experimental", "estavel"]),
-  /** Quem mantém a tarefa; o contato é o usuário do GitHub. */
-  mantenedor: Schema.Struct({ nome: Schema.String, github: Schema.String }),
+  /** Quem mantém a tarefa (resolvido de `catalogo/contribuidores.yaml`). */
+  mantenedor: ContribuidorTarefa,
   /** O que a tarefa não faz. */
   limites: Schema.optionalKey(Schema.String),
-  /** Quem escreveu a tarefa. */
-  autoria: Schema.optionalKey(Schema.String),
+  /** Quem escreveu a tarefa; vazio quando o manifesto não declara. */
+  autoria: Schema.Array(ContribuidorTarefa),
   /** Como o manifesto escreve (`20min`, `1h`). */
   duracaoEstimada: Schema.optionalKey(Schema.String),
   abre: AberturaTarefa,

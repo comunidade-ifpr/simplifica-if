@@ -78,7 +78,14 @@ describe("nomeDaConversa", () => {
     area: "ensino",
     publico: [],
     situacao: "estavel",
-    mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+    mantenedor: {
+      id: "pessoa-de-teste",
+      nome: "Pessoa de Teste",
+      tipo: "pessoa",
+      descricao: "Servidor de Teste",
+      github: "pessoa-de-teste",
+    },
+    autoria: [],
     abre: { tipo: "conversa", pedido: `${PEDIDO}\nCom atenção ao estágio.`, entradas: [], etapas: [] },
   };
   const catalogo: Catalogo = {

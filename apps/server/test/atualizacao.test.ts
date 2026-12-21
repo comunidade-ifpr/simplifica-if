@@ -145,13 +145,20 @@ it.live("sem pasta de tarefas nem de skills, valem o catálogo e as skills que a
       NodePath.join(baixadas, "verificar-fundamentacao-normativa"),
       { recursive: true },
     );
+    const contribuidor = {
+      id: "pessoa-de-teste",
+      nome: "Pessoa de Teste",
+      tipo: "pessoa",
+      descricao: "Servidor de Teste",
+      github: "pessoa-de-teste",
+    };
     const tarefa = {
       id: "so-baixada",
       titulo: "Tarefa só do canal",
       resumo: "Resumo.",
       area: "ensino",
       situacao: "estavel",
-      mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+      mantenedor: "pessoa-de-teste",
       abre: { conversa: { skill: "verificar-fundamentacao-normativa", pedido: "Confira." } },
     };
     const servidor = Servidor.layer({
@@ -171,7 +178,7 @@ it.live("sem pasta de tarefas nem de skills, valem o catálogo e as skills que a
           origem: "empacotada",
           info: null,
           pastasSkills: [baixadas],
-          catalogo: { versao: "2026.11.20", tarefas: [tarefa] },
+          catalogo: { versao: "2026.11.20", tarefas: [tarefa], contribuidores: [contribuidor] },
           versaoEmpacotada: "2026.11.13",
           origemCatalogo: { tipo: "sem-pasta" },
           skillsRetiradas: [],

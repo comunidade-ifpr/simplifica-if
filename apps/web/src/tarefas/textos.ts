@@ -207,18 +207,20 @@ export function duracaoPorExtenso(duracao: string | undefined): string | undefin
 }
 
 /**
- * Quem responde pela tarefa, na página dela: "Escrita por A e mantida por B.", "Escrita e mantida por
+ * Quem responde pela tarefa, em texto corrido: "Escrita por A e mantida por B.", "Escrita e mantida por
  * B." (a mesma pessoa) ou "Mantida por B." (sem autoria declarada). O usuário do GitHub do mantenedor
  * não aparece: é o contato para o relato de erro, não informação para quem usa a tarefa.
  */
 export function creditoDaTarefa(tarefa: {
-  readonly autoria?: string | undefined;
+  readonly autoria?: ReadonlyArray<{ readonly nome: string }> | undefined;
   readonly mantenedor: { readonly nome: string };
 }): string {
   const mantenedor = tarefa.mantenedor.nome;
-  if (tarefa.autoria === undefined) return `Mantida por ${mantenedor}.`;
-  if (tarefa.autoria === mantenedor) return `Escrita e mantida por ${mantenedor}.`;
-  return `Escrita por ${tarefa.autoria} e mantida por ${mantenedor}.`;
+  const nomes = (tarefa.autoria ?? []).map((item) => item.nome);
+  if (nomes.length === 0) return `Mantida por ${mantenedor}.`;
+  if (nomes.length === 1 && nomes[0] === mantenedor) return `Escrita e mantida por ${mantenedor}.`;
+  const lista = nomes.length === 1 ? nomes[0]! : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]!}`;
+  return `Escrita por ${lista} e mantida por ${mantenedor}.`;
 }
 
 /* ================================================================== pedido */

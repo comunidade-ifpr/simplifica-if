@@ -33,7 +33,14 @@ const tarefa = (id: string, titulo: string, abre: ResumoTarefa["abre"]): ResumoT
   area: "ensino",
   publico: [],
   situacao: "estavel",
-  mantenedor: { nome: "Pessoa de Teste", github: "pessoa-de-teste" },
+  mantenedor: {
+    id: "pessoa-de-teste",
+    nome: "Pessoa de Teste",
+    tipo: "pessoa",
+    descricao: "Servidor de Teste",
+    github: "pessoa-de-teste",
+  },
+  autoria: [],
   abre,
 });
 

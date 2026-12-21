@@ -28,7 +28,8 @@ import { useCatalogo } from "../../tarefas/catalogo.ts";
 import { nomeDoArquivo } from "../../lib/texto.ts";
 import { Anexos, comecarTarefa, EscolhaIa } from "../../tarefas/comecar.tsx";
 import type { EscolhaDaIa } from "../../tarefas/modelos.ts";
-import { creditoDaTarefa, duracaoPorExtenso, faltando, montarPedido, type Valores } from "../../tarefas/textos.ts";
+import { CreditosDaTarefa } from "../../tarefas/Contribuidor.tsx";
+import { duracaoPorExtenso, faltando, montarPedido, type Valores } from "../../tarefas/textos.ts";
 
 export const Route = createFileRoute("/tarefa/$nome")({ component: TelaTarefa });
 
@@ -118,9 +119,7 @@ function Apresentacao({ tarefa, nota }: { readonly tarefa: ResumoTarefa; readonl
           <span className="font-medium">O que esta tarefa não faz:</span> {tarefa.limites}
         </p>
       )}
-      <p className="text-muted-foreground text-small" data-mantenedor>
-        {creditoDaTarefa(tarefa)}
-      </p>
+      <CreditosDaTarefa tarefa={tarefa} className="pt-1" />
     </div>
   );
 }

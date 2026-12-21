@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { etapasVistas, marcaDaEntrada } from "../conversa/etapas.ts";
 import { registrarLinkDeModulo } from "../leitor/linksDeModulo.ts";
 import type { Item } from "../conversa/estado.ts";
+import { iniciaisDe } from "./Contribuidor.tsx";
 import {
   creditoDaTarefa,
   resumoMudancasPasta,
@@ -132,10 +133,19 @@ describe("tarefa", () => {
   it("quem responde pela tarefa, sem o usuário do GitHub", () => {
     const mantenedor = { nome: "Pessoa de Teste", github: "pessoa-de-teste" };
     expect(creditoDaTarefa({ mantenedor })).toBe("Mantida por Pessoa de Teste.");
-    expect(creditoDaTarefa({ autoria: "Pessoa de Teste", mantenedor })).toBe("Escrita e mantida por Pessoa de Teste.");
-    expect(creditoDaTarefa({ autoria: "Comissão de Teste", mantenedor })).toBe(
+    expect(creditoDaTarefa({ autoria: [{ nome: "Pessoa de Teste" }], mantenedor })).toBe(
+      "Escrita e mantida por Pessoa de Teste.",
+    );
+    expect(creditoDaTarefa({ autoria: [{ nome: "Comissão de Teste" }], mantenedor })).toBe(
       "Escrita por Comissão de Teste e mantida por Pessoa de Teste.",
     );
+    expect(creditoDaTarefa({ autoria: [{ nome: "Ana" }, { nome: "Beto" }], mantenedor })).toBe(
+      "Escrita por Ana e Beto e mantida por Pessoa de Teste.",
+    );
+    expect(iniciaisDe("Gustavo Rahal")).toBe("GR");
+    expect(iniciaisDe("Maria da Silva Souza")).toBe("MS");
+    expect(iniciaisDe("DENTEC/PROENS")).toBe("DP");
+    expect(iniciaisDe("PROENS")).toBe("PR");
   });
 });
 

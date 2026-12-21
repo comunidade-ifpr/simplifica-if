@@ -29,7 +29,13 @@ import * as Command from "effect/cli/Command";
 import { MODULOS } from "@simplifica-if/mcp/modulos";
 import { ARQUIVO_RETIRADAS, retiradasAindaNoCatalogo, tentarLerRetiradas } from "@simplifica-if/atualizacao/retiradas";
 import { lerPastaSkills, type PastaSkills } from "@simplifica-if/mcp/skills";
-import { aberturaDe, conferirAbertura, conferirAppMinimo, lerPastaTarefas } from "@simplifica-if/mcp/tarefas";
+import {
+  aberturaDe,
+  conferirAbertura,
+  conferirAppMinimo,
+  conferirContribuidores,
+  lerPastaTarefas,
+} from "@simplifica-if/mcp/tarefas";
 import { ehErroFrontMatter } from "@simplifica-if/kb/normas/front-matter";
 import { type CaminhosBase, criarCaminhos } from "./base/caminhos.ts";
 import { conferirContrato } from "./base/esquemas.ts";
@@ -150,10 +156,16 @@ export const validarTarefas = Effect.fn("validar_base.tarefas")(function* (
   }
   return yield* lerPastaTarefas(pasta, { estrito: true }).pipe(
     Effect.map((lida) => {
-      const erros = lida.invalidas.map((erro) => erro.message);
+      const erros = [
+        ...lida.contribuidoresInvalidos.map((erro) => erro.message),
+        ...lida.invalidas.map((erro) => erro.message),
+      ];
+      const porId = new Map(lida.contribuidores.map((item) => [item.id, item] as const));
       const skills = new Set(skillsDoApp);
       // O `id` único vem da leitura: ele é o nome do arquivo.
       for (const tarefa of lida.tarefas) {
+        const contribuidores = conferirContribuidores(tarefa, porId);
+        if (contribuidores.erros !== undefined) erros.push(...contribuidores.erros);
         const appMinimo = conferirAppMinimo(tarefa, (nome) => appMinimos.get(nome));
         if (appMinimo !== undefined) erros.push(appMinimo);
         const { ausente } = conferirAbertura(tarefa, skills);

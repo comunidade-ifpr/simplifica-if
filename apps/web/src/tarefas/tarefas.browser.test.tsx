@@ -71,7 +71,8 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
   await expect.element(page.getByRole("heading", { name: "Conferir a fundamentação normativa" })).toBeVisible();
   await expect.element(page.getByText("Leva cerca de 10 minutos.")).toBeVisible();
   // Quem mantém a tarefa, do manifesto, sem o usuário do GitHub.
-  await expect.element(page.getByText(/^(Escrita e mantida|Mantida) por [^@]+\.$/)).toBeVisible();
+  await expect.element(page.getByText(/^(Escrita e mantida|Mantida) por$/)).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Gustavo Rahal" })).toBeVisible();
   const comecar = page.getByRole("button", { name: "Começar" });
   await expect.element(comecar).toBeDisabled();
   await expect.element(page.getByText("Falta: Documento a conferir.")).toBeVisible();
@@ -270,7 +271,8 @@ it("Página da tarefa: link e módulo, o que a tarefa não faz e quem responde p
     .element(page.getByText("Abre no navegador: calendario.example.org:8443 (pede o seu login de lá)."))
     .toBeVisible();
   expect(limites()).toBe("O que esta tarefa não faz: Não altera o calendário.");
-  expect(mantenedor()).toBe("Escrita por Comissão de Teste e mantida por Pessoa de Teste.");
+  expect(mantenedor()).toContain("Comissão de Teste");
+  expect(mantenedor()).toContain("Pessoa de Teste");
   semIngles();
   // O botão abre pelo caminho de link externo do app, sem trocar a página.
   const abrir = page.getByRole("button", { name: "Abrir no navegador" });
@@ -292,14 +294,17 @@ it("Página da tarefa: link e módulo, o que a tarefa não faz e quem responde p
   await expect.element(page.getByRole("heading", { name: "Revisar um PPC de teste" })).toBeVisible();
   await expect.element(page.getByText("Leva cerca de 20 minutos.")).toBeVisible();
   await expect.poll(limites).toBe("O que esta tarefa não faz: Não substitui a análise do colegiado.");
-  expect(mantenedor()).toBe("Escrita por Comissão de Teste e mantida por Pessoa de Teste.");
+  expect(mantenedor()).toContain("Comissão de Teste");
+  expect(mantenedor()).toContain("Pessoa de Teste");
   await expect.element(page.getByRole("button", { name: "Abrir no navegador" })).not.toBeInTheDocument();
   semIngles();
 
   // Conversa: sem `limites` nem `autoria` no manifesto, só o mantenedor.
   await irPara("ata-de-teste");
   await expect.element(page.getByRole("heading", { name: "Resumir uma ata de teste" })).toBeVisible();
-  await expect.poll(mantenedor).toBe("Mantida por Pessoa de Teste.");
+  await expect.poll(mantenedor).toContain("Mantida por");
+  expect(mantenedor()).toContain("Pessoa de Teste");
+  expect(mantenedor()).not.toContain("Comissão de Teste");
   expect(limites()).toBeUndefined();
   const pedido = page.getByRole("textbox", { name: "O pedido que vai para a IA" });
   await page.getByRole("textbox", { name: "Ata", exact: true }).fill("a ata de março");

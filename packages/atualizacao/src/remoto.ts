@@ -536,6 +536,7 @@ export const baixarAtualizacao = Effect.fn("Atualizacao.baixarAtualizacao")(func
         commit: manifesto.commit,
         data_commit: manifesto.data_commit,
         tarefas: manifesto.tarefas,
+        contribuidores: manifesto.contribuidores,
         skills_retiradas: manifesto.skills_retiradas,
       }),
     );

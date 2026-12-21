@@ -60,7 +60,14 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { CANAIS_DISTRIBUICAO } from "@simplifica-if/kb/canal";
 import { arquivosFonte } from "@simplifica-if/kb/db/fontes";
 import { lerPastaSkills } from "@simplifica-if/mcp/skills";
-import { conferirAbertura, conferirAppMinimo, lerPastaTarefas, tarefasParaOCanal } from "@simplifica-if/mcp/tarefas";
+import { contribuidoresParaOCanal } from "@simplifica-if/mcp/contribuidores";
+import {
+  conferirAbertura,
+  conferirAppMinimo,
+  conferirContribuidores,
+  lerPastaTarefas,
+  tarefasParaOCanal,
+} from "@simplifica-if/mcp/tarefas";
 import {
   APP_MINIMO_PADRAO,
   conferirContraPublicado,
@@ -643,20 +650,32 @@ export const tarefasDoCatalogo = Effect.fn("fabrica_atualizacao.tarefasDoCatalog
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const origem = path.join(arvore, ...PASTA_TAREFAS.split("/"));
-  if (!(yield* fs.exists(origem))) return [];
+  if (!(yield* fs.exists(origem))) return { tarefas: [], contribuidores: [] };
   const pasta = yield* lerPastaTarefas(origem, { estrito: true });
   const appMinimos = new Map(skills.map((skill) => [skill.nome, skill.appMinimo] as const));
+  const porId = new Map(pasta.contribuidores.map((item) => [item.id, item] as const));
   const recusadas = [
+    ...pasta.contribuidoresInvalidos.map((erro) => erro.message),
     ...pasta.invalidas.map((erro) => erro.message),
     ...pasta.tarefas.flatMap((tarefa) => {
+      const erros: Array<string> = [];
+      const contribuidores = conferirContribuidores(tarefa, porId);
+      if (contribuidores.erros !== undefined) erros.push(...contribuidores.erros);
       const { ausente } = conferirAbertura(tarefa, appMinimos);
-      if (ausente !== undefined) return [`tarefa ${tarefa.id}: cita ${ausente.tipo} que não existe: ${ausente.nome}`];
-      const appMinimo = conferirAppMinimo(tarefa, (nome) => appMinimos.get(nome));
-      return appMinimo === undefined ? [] : [appMinimo];
+      if (ausente !== undefined) {
+        erros.push(`tarefa ${tarefa.id}: cita ${ausente.tipo} que não existe: ${ausente.nome}`);
+      } else {
+        const appMinimo = conferirAppMinimo(tarefa, (nome) => appMinimos.get(nome));
+        if (appMinimo !== undefined) erros.push(appMinimo);
+      }
+      return erros;
     }),
   ];
   if (recusadas.length > 0) return yield* new ConferenciaRecusada({ conferencia: "tarefas", itens: recusadas });
-  return tarefasParaOCanal(pasta.tarefas);
+  return {
+    tarefas: tarefasParaOCanal(pasta.tarefas),
+    contribuidores: contribuidoresParaOCanal(pasta.contribuidores),
+  };
 });
 
 /**
@@ -1057,7 +1076,7 @@ const canal = Effect.fn("fabrica_atualizacao.canal")(function* (
       skills: registro.skills ?? [],
     }));
     const skills = yield* skillsDoApp(arvore);
-    const tarefas = yield* tarefasDoCatalogo(arvore, skills);
+    const { tarefas, contribuidores } = yield* tarefasDoCatalogo(arvore, skills);
     const retiradas = yield* skillsRetiradas(arvore, raiz, commitsAnteriores);
     const itens = yield* novidades(arvore, raiz, versao, commitsAnteriores);
     const gerado = yield* etapa("gerar o canal", () =>
@@ -1073,6 +1092,7 @@ const canal = Effect.fn("fabrica_atualizacao.canal")(function* (
         ...(Option.isSome(publicado) ? { publicado: publicado.value } : {}),
         skillsRetiradas: retiradas,
         tarefas,
+        contribuidores,
         appMinimo: opcoes.appMinimo,
         novidades: itens,
         chave,

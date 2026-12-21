@@ -160,6 +160,8 @@ describe("skills do app no pacote", () => {
 });
 
 describe("tarefas do app no pacote", () => {
+  const contribuidores =
+    "- id: pessoa-de-teste\n  nome: Pessoa de Teste\n  tipo: pessoa\n  descricao: Servidor de Teste\n  github: pessoa-de-teste\n";
   const manifesto = (id: string, abertura: string) =>
     [
       `id: ${id}`,
@@ -167,7 +169,7 @@ describe("tarefas do app no pacote", () => {
       "resumo: Uma tarefa de teste.",
       "area: ensino",
       "situacao: estavel",
-      "mantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }",
+      "mantenedor: pessoa-de-teste",
       `abre: ${abertura}`,
       "",
     ].join("\n");
@@ -183,6 +185,7 @@ describe("tarefas do app no pacote", () => {
     expect(ids).toEqual(["conferir-fundamentacao-normativa", "elaborar-calendario-academico", "revisar-ppc"]);
     expect(arquivos(destino)).toEqual([
       "conferir-fundamentacao-normativa.yaml",
+      "contribuidores.yaml",
       "elaborar-calendario-academico.yaml",
       "revisar-ppc.yaml",
     ]);
@@ -217,6 +220,7 @@ describe("tarefas do app no pacote", () => {
 
   test("tarefa de app_minimo menor que o da skill que ela cita faz o build falhar", async () => {
     const origem = temporario();
+    NodeFS.writeFileSync(NodePath.join(origem, "contribuidores.yaml"), contribuidores);
     NodeFS.writeFileSync(
       NodePath.join(origem, "pede-app.yaml"),
       manifesto("pede-app", '{ conversa: { skill: skill-nova, pedido: "Faça." } }'),
@@ -227,6 +231,7 @@ describe("tarefas do app no pacote", () => {
     );
     expect(falha).toMatch(/tarefa pede-app: app_minimo ausente \(0\.1\.0\) é menor que o 0\.3\.0 da skill skill-nova/);
     const ok = temporario();
+    NodeFS.writeFileSync(NodePath.join(ok, "contribuidores.yaml"), contribuidores);
     NodeFS.writeFileSync(
       NodePath.join(ok, "pede-app.yaml"),
       manifesto("pede-app", '{ conversa: { skill: skill-nova, pedido: "Faça." } }').replace(
@@ -239,6 +244,7 @@ describe("tarefas do app no pacote", () => {
 
   test("manifesto inválido, skill que não vai no app ou módulo que o app não tem fazem o build falhar", async () => {
     const origem = temporario();
+    NodeFS.writeFileSync(NodePath.join(origem, "contribuidores.yaml"), contribuidores);
     NodeFS.writeFileSync(
       NodePath.join(origem, "link-inseguro.yaml"),
       manifesto("link-inseguro", '{ link: { url: "http://calendario.example.org", requer_login: false } }'),

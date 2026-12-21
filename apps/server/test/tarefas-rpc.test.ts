@@ -33,6 +33,15 @@ afterAll(limparTemporarios);
 
 const AUTORIZACAO = { authorization: `Bearer ${TOKEN}` };
 
+const CONTRIBUIDORES = [
+  "- id: pessoa-de-teste",
+  "  nome: Pessoa de Teste",
+  "  tipo: pessoa",
+  "  descricao: Servidor de Teste",
+  "  github: pessoa-de-teste",
+  "",
+].join("\n");
+
 const manifesto = (id: string, situacao: string, abertura: string) =>
   [
     `id: ${id}`,
@@ -40,7 +49,7 @@ const manifesto = (id: string, situacao: string, abertura: string) =>
     "resumo: Uma tarefa de teste.",
     "area: ensino",
     `situacao: ${situacao}`,
-    "mantenedor: { nome: Pessoa de Teste, github: pessoa-de-teste }",
+    "mantenedor: pessoa-de-teste",
     `abre: ${abertura}`,
     "",
   ].join("\n");
@@ -48,6 +57,7 @@ const manifesto = (id: string, situacao: string, abertura: string) =>
 /** Uma pasta de tarefas temporária com os manifestos dados (`id` → [situação, abertura]). */
 const pastaTarefas = (tarefas: Readonly<Record<string, readonly [string, string]>>) => {
   const pasta = diretorioTemporario("simplifica-tarefas-rpc-");
+  NodeFS.writeFileSync(NodePath.join(pasta, "contribuidores.yaml"), CONTRIBUIDORES);
   for (const [id, [situacao, abertura]] of Object.entries(tarefas)) {
     NodeFS.writeFileSync(NodePath.join(pasta, `${id}.yaml`), manifesto(id, situacao, abertura));
   }
