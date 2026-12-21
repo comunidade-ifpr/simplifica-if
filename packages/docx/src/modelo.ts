@@ -61,7 +61,7 @@ export type ParagrafoOoxml = {
    * marcador (`bullet`, `decimal`, `lowerLetter`, `upperRoman`…). `null` sem numeração.
    */
   numeracao: { nivel: number; formato: string } | null;
-  /** Primeira figura do parágrafo; só é lida em parágrafos do corpo fora de `w:sdt`. */
+  /** Primeira figura do parágrafo (inclusive dentro de controles de conteúdo `w:sdt`). */
   figura: FiguraOoxml | null;
 };
 
@@ -97,6 +97,8 @@ export type TabelaOoxml = {
   tipo: "tabela";
   emControle: boolean;
   linhas: LinhaOoxml[];
+  /** Figuras encontradas em células da tabela (ex.: representação gráfica dentro de um quadro 1×1). */
+  figuras?: FiguraOoxml[];
 };
 
 export type BlocoOoxml = ParagrafoOoxml | TabelaOoxml;

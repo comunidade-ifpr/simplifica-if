@@ -144,6 +144,9 @@ function naoEhComponente(valor: string): boolean {
     !texto ||
     texto === "ano" ||
     texto === "componente curricular" ||
+    texto === "total" ||
+    texto === "subtotal" ||
+    /^total(?:\s|:|$)/.test(texto) ||
     ["matriz curricular", "legenda", "semanas do ano letivo", "ch em hora-aula", "hora-aula", "hora-relogio"].some(
       (termo) => texto.includes(termo),
     ) ||
@@ -601,4 +604,452 @@ export function substituirMatrizNoMarkdown(markdown: string, matriz: MatrizPpc):
     return `${aparar(novas.join("\n"))}\n`;
   }
   return markdown;
+}
+
+// ---------------------------------------------------------------- matriz estruturada (auditoria e períodos)
+
+export type ComponenteMatrizEstruturada = {
+  readonly nome: string;
+  readonly aulasSemanais: number | null;
+  readonly chHoraAula: number | null;
+  readonly chHoraRelogio: number | null;
+  /** Carga horária genérica quando a tabela traz só "CH" ou "Carga Horária" sem especificar hora-aula/hora-relógio. */
+  readonly chTotal: number | null;
+  readonly chFtp: number | null;
+  readonly chFgb: number | null;
+  readonly chNp: number | null;
+  readonly chTeorica: number | null;
+  readonly chPratica: number | null;
+};
+
+export type PeriodoMatrizEstruturada = {
+  readonly nome: string;
+  readonly componentes: readonly ComponenteMatrizEstruturada[];
+  readonly subtotaisDeclarados: Readonly<Record<string, number>>;
+  readonly subtotaisCalculados: Readonly<Record<string, number>>;
+};
+
+export type LinhaModeloMatrizEstruturada = {
+  readonly nome: string;
+  readonly chHoraAula: number | null;
+  readonly chHoraRelogio: number | null;
+  readonly chTotal: number | null;
+  readonly chFtp: number | null;
+  readonly chFgb: number | null;
+  readonly chNp: number | null;
+};
+
+export type DivergenciaMatriz = {
+  /** Nome do período/ano ou `"Total do curso"`. */
+  readonly escopo: string;
+  /** Chave do campo divergente (`ch_total_hora_aula`, `ch_total_hora_relogio`, `ch_ftp`, `ch_fgb`, `ch_np`). */
+  readonly campo: string;
+  readonly declarado: number;
+  readonly calculado: number;
+};
+
+/**
+ * Resumo estruturado e serializável da matriz curricular extraída do `.docx`: preserva os metadados
+ * (`formato`, `minutosHoraAula`, `semanasAnoLetivo`), componentes por período, linhas-modelo (estágio,
+ * atividades complementares) e conferência aritmética entre valores declarados e somas calculadas.
+ */
+export type MatrizEstruturadaPpc = {
+  readonly formato: "legacy" | "nucleos_ftp_fgb_np" | "periodos";
+  readonly minutosHoraAula: number | null;
+  readonly semanasAnoLetivo: number | null;
+  readonly periodos: readonly PeriodoMatrizEstruturada[];
+  readonly linhasModelo: readonly LinhaModeloMatrizEstruturada[];
+  readonly totaisDeclarados: Readonly<Record<string, number>>;
+  readonly totaisCalculados: Readonly<Record<string, number>>;
+  readonly divergencias: readonly DivergenciaMatriz[];
+};
+
+/** Converte `Inteiro` (`number | bigint`) para `number | null` (seguro para JSON). */
+const numeroSeguro = (valor: Inteiro | null | undefined): number | null => {
+  if (valor === null || valor === undefined) return null;
+  if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
+  const n = Number(valor);
+  return Number.isSafeInteger(n) ? n : null;
+};
+
+const somarNumeros = (valores: ReadonlyArray<number | null>): number => {
+  let soma = 0;
+  for (const v of valores) if (v !== null) soma += v;
+  return soma;
+};
+
+/** Calcula somas de uma lista de componentes (e linhas-modelo opcionais). */
+function calcularSomas(
+  componentes: ReadonlyArray<ComponenteMatrizEstruturada>,
+  linhasModelo: ReadonlyArray<LinhaModeloMatrizEstruturada> = [],
+): Record<string, number> {
+  const saida: Record<string, number> = {};
+  const ha = somarNumeros(componentes.map((c) => c.chHoraAula)) + somarNumeros(linhasModelo.map((l) => l.chHoraAula));
+  const hr =
+    somarNumeros(componentes.map((c) => c.chHoraRelogio)) + somarNumeros(linhasModelo.map((l) => l.chHoraRelogio));
+  const chTotal = somarNumeros(componentes.map((c) => c.chTotal)) + somarNumeros(linhasModelo.map((l) => l.chTotal));
+  const teorica = somarNumeros(componentes.map((c) => c.chTeorica));
+  const pratica = somarNumeros(componentes.map((c) => c.chPratica));
+  const ftp = somarNumeros(componentes.map((c) => c.chFtp)) + somarNumeros(linhasModelo.map((l) => l.chFtp));
+  const fgb = somarNumeros(componentes.map((c) => c.chFgb)) + somarNumeros(linhasModelo.map((l) => l.chFgb));
+  const np = somarNumeros(componentes.map((c) => c.chNp)) + somarNumeros(linhasModelo.map((l) => l.chNp));
+  const aulas = somarNumeros(componentes.map((c) => c.aulasSemanais));
+  if (aulas > 0) saida.aulas_semanais = aulas;
+  if (ha > 0) saida.ch_total_hora_aula = ha;
+  if (hr > 0) saida.ch_total_hora_relogio = hr;
+  if (chTotal > 0) saida.ch_total = chTotal;
+  if (teorica > 0) saida.ch_teorica = teorica;
+  if (pratica > 0) saida.ch_pratica = pratica;
+  if (ftp > 0) saida.ch_ftp = ftp;
+  if (fgb > 0) saida.ch_fgb = fgb;
+  if (np > 0) saida.ch_np = np;
+  return saida;
+}
+
+function divergenciasEntre(
+  escopo: string,
+  declarados: Readonly<Record<string, number>>,
+  calculados: Readonly<Record<string, number>>,
+  camposComparaveis: ReadonlyArray<string>,
+): DivergenciaMatriz[] {
+  const saida: DivergenciaMatriz[] = [];
+  for (const campo of camposComparaveis) {
+    const decl = declarados[campo];
+    const calc = calculados[campo];
+    if (decl !== undefined && calc !== undefined && calc > 0 && decl !== calc) {
+      saida.push({ escopo, campo, declarado: decl, calculado: calc });
+    }
+  }
+  return saida;
+}
+
+/** Constrói `MatrizEstruturadaPpc` a partir de uma `MatrizPpc` canônica (`legacy` ou `nucleos_ftp_fgb_np`). */
+export function resumoMatrizPpc(matriz: MatrizPpc): MatrizEstruturadaPpc {
+  const periodos: PeriodoMatrizEstruturada[] = matriz.anos.map((ano) => {
+    const componentes: ComponenteMatrizEstruturada[] = ano.componentes.map((c) => {
+      const nucleo = c as Partial<ComponenteNucleos>;
+      return {
+        nome: c.nome,
+        aulasSemanais: numeroSeguro(c.aulas_semanais),
+        chHoraAula: numeroSeguro(c.ch_hora_aula),
+        chHoraRelogio: numeroSeguro(c.ch_hora_relogio_cnct),
+        chTotal: null,
+        chFtp: numeroSeguro(nucleo.ch_ftp),
+        chFgb: numeroSeguro(nucleo.ch_fgb),
+        chNp: numeroSeguro(nucleo.ch_np),
+        chTeorica: null,
+        chPratica: null,
+      };
+    });
+    const subtotaisDeclarados: Record<string, number> = {};
+    for (const [k, v] of Object.entries(ano.subtotais)) {
+      const n = numeroSeguro(v);
+      if (n !== null) subtotaisDeclarados[k] = n;
+    }
+    const subtotaisCalculados = calcularSomas(componentes);
+    return { nome: ano.ano, componentes, subtotaisDeclarados, subtotaisCalculados };
+  });
+
+  const linhasModelo: LinhaModeloMatrizEstruturada[] = matriz.linhas_modelo.map((l) => ({
+    nome: l.nome,
+    chHoraAula: numeroSeguro(l.ch_hora_aula as Inteiro | null | undefined),
+    chHoraRelogio: numeroSeguro(l.ch_hora_relogio as Inteiro | null | undefined),
+    chTotal: null,
+    chFtp: numeroSeguro(l.ch_ftp as Inteiro | null | undefined),
+    chFgb: numeroSeguro(l.ch_fgb as Inteiro | null | undefined),
+    chNp: numeroSeguro(l.ch_np as Inteiro | null | undefined),
+  }));
+
+  const declaradosSet = totaisDeclarados(matriz);
+  const totaisDeclaradosRec: Record<string, number> = {};
+  for (const k of declaradosSet) {
+    const n = numeroSeguro(matriz.totais[k]);
+    if (n !== null) totaisDeclaradosRec[k] = n;
+  }
+  const todosComponentes = periodos.flatMap((p) => p.componentes);
+  const totaisCalculados = calcularSomas(todosComponentes, linhasModelo);
+
+  const divergencias: DivergenciaMatriz[] = [];
+  const camposSubtotal =
+    matriz.formato === "nucleos_ftp_fgb_np"
+      ? ["ch_total_hora_aula", "ch_total_hora_relogio", "ch_ftp", "ch_fgb", "ch_np"]
+      : ["ch_total_hora_aula", "ch_total_hora_relogio"];
+  for (const p of periodos) {
+    divergencias.push(...divergenciasEntre(p.nome, p.subtotaisDeclarados, p.subtotaisCalculados, camposSubtotal));
+  }
+  // Em `nucleos_ftp_fgb_np`, a linha de total geral traz os núcleos em hora-relógio (enquanto os componentes
+  // estão em hora-aula); comparamos diretamente apenas as cargas totais compatíveis.
+  divergencias.push(
+    ...divergenciasEntre("Total do curso", totaisDeclaradosRec, totaisCalculados, [
+      "ch_total_hora_aula",
+      "ch_total_hora_relogio",
+    ]),
+  );
+
+  return {
+    formato: matriz.formato,
+    minutosHoraAula: numeroSeguro(matriz.minutos_hora_aula),
+    semanasAnoLetivo: numeroSeguro(matriz.semanas_ano_letivo),
+    periodos,
+    linhasModelo,
+    totaisDeclarados: totaisDeclaradosRec,
+    totaisCalculados,
+    divergencias,
+  };
+}
+
+const ROMANO_PARA_NUMERO: Readonly<Record<string, number>> = {
+  i: 1,
+  ii: 2,
+  iii: 3,
+  iv: 4,
+  v: 5,
+  vi: 6,
+  vii: 7,
+  viii: 8,
+  ix: 9,
+  x: 10,
+  xi: 11,
+  xii: 12,
+};
+
+const NOME_PERIODO: Readonly<Record<string, string>> = {
+  ano: "Ano",
+  semestre: "Semestre",
+  modulo: "Módulo",
+  periodo: "Período",
+  etapa: "Etapa",
+  fase: "Fase",
+};
+
+/** Normaliza rótulo de período/semestre/módulo/etapa/ano (1 a 12): `"2º semestre"`, `"Semestre 2"` e `"Módulo II"`. */
+function periodoGenericoNormalizado(valor: string): string | null {
+  const texto = norm(valor);
+  const numeroAntes =
+    fullmatch(r`(\d{1,2})\s*(ano|semestre|modulo|periodo|etapa|fase)`, texto) ??
+    search(r`\b(\d{1,2})\s*(ano|semestre|modulo|periodo|etapa|fase)\b`, texto);
+  if (numeroAntes) {
+    const n = Number(numeroAntes[1]);
+    if (n >= 1 && n <= 12) return `${n}º ${NOME_PERIODO[numeroAntes[2]!] ?? numeroAntes[2]!}`;
+  }
+  const numeroDepois =
+    fullmatch(r`(ano|semestre|modulo|periodo|etapa|fase)\s+(\d{1,2}|[ivx]{1,4})`, texto) ??
+    search(r`\b(ano|semestre|modulo|periodo|etapa|fase)\s+(\d{1,2}|[ivx]{1,4})\b`, texto);
+  if (numeroDepois) {
+    const bruto = numeroDepois[2]!;
+    const n = /^\d+$/.test(bruto) ? Number(bruto) : (ROMANO_PARA_NUMERO[bruto] ?? 0);
+    if (n >= 1 && n <= 12) return `${n}º ${NOME_PERIODO[numeroDepois[1]!] ?? numeroDepois[1]!}`;
+  }
+  const soNumero = fullmatch(r`(\d{1,2})`, texto);
+  if (soNumero) {
+    const n = Number(soNumero[1]);
+    if (n >= 1 && n <= 12) return `${n}º Período`;
+  }
+  return null;
+}
+
+type MapeamentoGenerico = Partial<
+  Record<
+    "periodo" | "componente" | "aulas" | "ch_teorica" | "ch_pratica" | "ch_aula" | "ch_relogio" | "ch_total",
+    number
+  >
+>;
+
+function mapearCabecalhoGenerico(linha: string[]): MapeamentoGenerico {
+  const mapa: MapeamentoGenerico = {};
+  for (const [indice, item] of linha.entries()) {
+    const t = norm(item);
+    if (!t) continue;
+    if (
+      mapa.periodo === undefined &&
+      (t === "ano" ||
+        t === "semestre" ||
+        t === "modulo" ||
+        t === "etapa" ||
+        t === "fase" ||
+        (t.includes("periodo") && !t.includes("hora") && !t.includes("ch")))
+    ) {
+      mapa.periodo = indice;
+    } else if (
+      mapa.componente === undefined &&
+      (t.includes("componente") || t.includes("disciplina") || t.includes("unidade curricular"))
+    ) {
+      mapa.componente = indice;
+    } else if (mapa.aulas === undefined && contemAlgum(t, ["aulas semanais", "aulas/sem", "numero de aulas"])) {
+      mapa.aulas = indice;
+    } else if (mapa.ch_teorica === undefined && t.includes("teoric")) {
+      mapa.ch_teorica = indice;
+    } else if (mapa.ch_pratica === undefined && t.includes("pratic")) {
+      mapa.ch_pratica = indice;
+    } else if (mapa.ch_relogio === undefined && (t.includes("relogio") || t.includes("hora-relogio"))) {
+      mapa.ch_relogio = indice;
+    } else if (mapa.ch_aula === undefined && (t.includes("hora-aula") || t.includes("hora aula"))) {
+      mapa.ch_aula = indice;
+    } else if (
+      mapa.ch_total === undefined &&
+      (t === "ch" || t === "c.h." || t.includes("carga horaria") || (t.includes("ch") && t.includes("total")))
+    ) {
+      mapa.ch_total = indice;
+    }
+  }
+  return mapa;
+}
+
+/**
+ * Extrator genérico e conservador para matrizes por semestre/módulo/período ou componente × carga
+ * que não seguem os dois modelos fixos (`legacy` e `nucleos_ftp_fgb_np`), sem alterar o Markdown.
+ */
+export function extrairMatrizGenerica(tabelas: readonly TabelaNormalizada[]): MatrizEstruturadaPpc | null {
+  const periodos = new Map<
+    string,
+    { nome: string; componentes: ComponenteMatrizEstruturada[]; subtotaisDeclarados: Record<string, number> }
+  >();
+  const linhasModelo: LinhaModeloMatrizEstruturada[] = [];
+  const linhasModeloVistas = new Set<string>();
+  const totaisDeclaradosRec: Record<string, number> = {};
+  const periodoDe = (nome: string) => {
+    let p = periodos.get(nome);
+    if (!p) {
+      p = { nome, componentes: [], subtotaisDeclarados: {} };
+      periodos.set(nome, p);
+    }
+    return p;
+  };
+  let minutos: number | null = null;
+  let semanas: number | null = null;
+
+  for (const tabela of tabelas) {
+    const linhas = todasAsLinhas(tabela);
+    const inicio = textoDasLinhas(linhas.slice(0, 10));
+    if (contemAlgum(inicio, ["ementa:", "bibliografia", "basica:", "complementar:"])) continue;
+
+    let mapa: MapeamentoGenerico | null = null;
+    let periodoCorrente = "Matriz";
+    for (const linha of linhas) {
+      if (!linhaTemConteudo(linha)) continue;
+      const texto = textoDaLinha(linha);
+      const candidato = mapearCabecalhoGenerico(linha);
+      const temCarga =
+        candidato.ch_relogio !== undefined ||
+        candidato.ch_aula !== undefined ||
+        candidato.ch_total !== undefined ||
+        candidato.ch_teorica !== undefined;
+      if (candidato.componente !== undefined && temCarga) {
+        mapa = candidato;
+        if (minutos === null) {
+          const m = numeroDeclarado(linhas, ["hora aula", "min"], 40, 60, 0);
+          if (m) minutos = numeroSeguro(m);
+        }
+        if (semanas === null) {
+          const s = numeroDeclarado(linhas, ["semanas", "ano letivo"], 30, 50, 0);
+          if (s) semanas = numeroSeguro(s);
+        }
+        continue;
+      }
+      if (mapa === null) continue;
+
+      // Cabeçalho de período em linha inteira mesclada ("1º Semestre", "Módulo II").
+      const primeiroTexto = linha.find((c) => aparar(c)) ?? "";
+      const rotuloLinhaInteira =
+        linha.filter((c) => aparar(c)).every((c) => norm(c) === norm(primeiroTexto)) &&
+        periodoGenericoNormalizado(primeiroTexto);
+      if (rotuloLinhaInteira) {
+        periodoCorrente = rotuloLinhaInteira;
+        continue;
+      }
+
+      const pCol = mapa.periodo !== undefined ? periodoGenericoNormalizado(celula(linha, mapa.periodo)) : null;
+      if (pCol) periodoCorrente = pCol;
+      const nome = celula(linha, mapa.componente);
+      const rotuloLinha = nome || primeiroTexto;
+
+      const chAula = numeroSeguro(numeroDa(linha, mapa.ch_aula));
+      const chRelogio = numeroSeguro(numeroDa(linha, mapa.ch_relogio));
+      const chTotalGenerico =
+        mapa.ch_relogio === undefined && mapa.ch_aula === undefined
+          ? numeroSeguro(numeroDa(linha, mapa.ch_total))
+          : null;
+      const chTeorica = numeroSeguro(numeroDa(linha, mapa.ch_teorica));
+      const chPratica = numeroSeguro(numeroDa(linha, mapa.ch_pratica));
+      const aulas = numeroSeguro(numeroDa(linha, mapa.aulas));
+      const rotuloNorm = norm(rotuloLinha).replace(/:+$/, "").trim();
+
+      if (ehLinhaModelo(texto)) {
+        if (!linhasModeloVistas.has(rotuloNorm)) {
+          linhasModeloVistas.add(rotuloNorm);
+          linhasModelo.push({
+            nome: rotuloLinha,
+            chHoraAula: numeroSeguro(cargaDa(linha, mapa.ch_aula)),
+            chHoraRelogio: numeroSeguro(cargaDa(linha, mapa.ch_relogio)),
+            chTotal:
+              mapa.ch_relogio === undefined && mapa.ch_aula === undefined
+                ? numeroSeguro(cargaDa(linha, mapa.ch_total))
+                : null,
+            chFtp: null,
+            chFgb: null,
+            chNp: null,
+          });
+        }
+      } else if (ehTotalGeral(texto) || rotuloNorm === "total geral" || rotuloNorm === "carga horaria total") {
+        if (chAula !== null) totaisDeclaradosRec.ch_total_hora_aula = chAula;
+        if (chRelogio !== null) totaisDeclaradosRec.ch_total_hora_relogio = chRelogio;
+        if (chTotalGenerico !== null) totaisDeclaradosRec.ch_total = chTotalGenerico;
+      } else if (ehSubtotal(rotuloNorm) || ehSubtotal(texto) || rotuloNorm === "total" || /^total\b/.test(rotuloNorm)) {
+        const sub = periodoDe(periodoCorrente).subtotaisDeclarados;
+        if (chAula !== null) sub.ch_total_hora_aula = chAula;
+        if (chRelogio !== null) sub.ch_total_hora_relogio = chRelogio;
+        if (chTotalGenerico !== null) sub.ch_total = chTotalGenerico;
+      } else if (
+        nome &&
+        !naoEhComponente(nome) &&
+        (chAula !== null || chRelogio !== null || chTotalGenerico !== null || chTeorica !== null || chPratica !== null)
+      ) {
+        periodoDe(periodoCorrente).componentes.push({
+          nome,
+          aulasSemanais: aulas,
+          chHoraAula: chAula,
+          chHoraRelogio: chRelogio,
+          chTotal: chTotalGenerico,
+          chFtp: null,
+          chFgb: null,
+          chNp: null,
+          chTeorica,
+          chPratica,
+        });
+      }
+    }
+  }
+
+  const periodosLista: PeriodoMatrizEstruturada[] = [...periodos.values()]
+    .filter((p) => p.componentes.length > 0)
+    .map((p) => ({
+      nome: p.nome,
+      componentes: p.componentes,
+      subtotaisDeclarados: p.subtotaisDeclarados,
+      subtotaisCalculados: calcularSomas(p.componentes),
+    }));
+  const totalComponentes = periodosLista.reduce((s, p) => s + p.componentes.length, 0);
+  if (totalComponentes < 2) return null;
+
+  const totaisCalculados = calcularSomas(
+    periodosLista.flatMap((p) => p.componentes),
+    linhasModelo,
+  );
+  const camposComparaveis = ["ch_total_hora_aula", "ch_total_hora_relogio", "ch_total"];
+  const divergencias: DivergenciaMatriz[] = [];
+  for (const p of periodosLista) {
+    divergencias.push(...divergenciasEntre(p.nome, p.subtotaisDeclarados, p.subtotaisCalculados, camposComparaveis));
+  }
+  divergencias.push(...divergenciasEntre("Total do curso", totaisDeclaradosRec, totaisCalculados, camposComparaveis));
+
+  return {
+    formato: "periodos",
+    minutosHoraAula: minutos,
+    semanasAnoLetivo: semanas,
+    periodos: periodosLista,
+    linhasModelo,
+    totaisDeclarados: totaisDeclaradosRec,
+    totaisCalculados,
+    divergencias,
+  };
 }

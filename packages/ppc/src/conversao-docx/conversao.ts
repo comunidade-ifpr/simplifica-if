@@ -24,8 +24,34 @@ import { type FormasDaTabela, formasDaTabela } from "@simplifica-if/docx/tabelas
 import { normalizarMarkdown } from "../normalizador-markdown.ts";
 import { inserirBlocoNaSecao, type RepresentacaoGrafica, resolverRepresentacaoGrafica } from "./figura.ts";
 import { escreverMarkdown } from "./markdown.ts";
-import { extrairMatrizPpc, type MatrizPpc, mesclarMatrizes, substituirMatrizNoMarkdown } from "./matriz.ts";
-import { detectarSecoes, type Secao } from "./secoes.ts";
+import {
+  extrairMatrizGenerica,
+  extrairMatrizPpc,
+  type MatrizEstruturadaPpc,
+  type MatrizPpc,
+  mesclarMatrizes,
+  resumoMatrizPpc,
+  substituirMatrizNoMarkdown,
+} from "./matriz.ts";
+import { detectarSecoes, type Secao, tituloCompleto } from "./secoes.ts";
+
+const RE_SECAO_MATRIZ = /matriz\s+curricular|organiza[cç][aã]o\s+curricular|estrutura\s+curricular/i;
+
+/** Tabelas dentro de seções de matriz/organização curricular (evita misturar quadros de equivalência ou docentes). */
+function tabelasDasSecoesDeMatriz(secoes: readonly Secao[]): Tabela[] {
+  const coletar = (lista: readonly Secao[], dentro: boolean): Tabela[] => {
+    const saida: Tabela[] = [];
+    for (const s of lista) {
+      const ehMatriz = dentro || RE_SECAO_MATRIZ.test(s.titulo) || RE_SECAO_MATRIZ.test(tituloCompleto(s));
+      if (ehMatriz) {
+        for (const el of s.elementos) if (el.tipo === "tabela") saida.push(el);
+      }
+      saida.push(...coletar(s.subsecoes, ehMatriz));
+    }
+    return saida;
+  };
+  return coletar(secoes, false);
+}
 
 export type OpcoesConversao = {
   /** Limites de leitura do pacote; padrão: `LIMITES_PADRAO` de `@simplifica-if/docx/pacote`. */
@@ -41,6 +67,8 @@ export type Conversao = {
   markdown: string;
   markdownBruto: string;
   matriz: MatrizPpc | null;
+  /** Versão estruturada e serializável da matriz (inclui formatos por período/semestre e conferência de somas). */
+  matrizEstruturada: MatrizEstruturadaPpc | null;
   representacaoGrafica: RepresentacaoGrafica | null;
 };
 
@@ -72,9 +100,17 @@ export function converterPpc(bytes: Uint8Array, _nomeDoArquivo?: string, opcoes:
   let matriz: MatrizPpc | null = null;
   for (const elemento of elementos) {
     if (elemento.tipo !== "tabela") continue;
-    const matrizPpc = extrairMatrizPpc(formasUmaVez(elemento).repetida);
+    const repetida = formasUmaVez(elemento).repetida;
+    const matrizPpc = extrairMatrizPpc(repetida);
     if (matrizPpc) matriz = mesclarMatrizes(matriz, matrizPpc);
   }
+  const tabelasCandidatasGenerica =
+    matriz !== null
+      ? []
+      : secoes.length > 0
+        ? tabelasDasSecoesDeMatriz(secoes).map((t) => formasUmaVez(t).repetida)
+        : elementos.filter((el): el is Tabela => el.tipo === "tabela").map((t) => formasUmaVez(t).repetida);
+  const matrizEstruturada = matriz ? resumoMatrizPpc(matriz) : extrairMatrizGenerica(tabelasCandidatasGenerica);
   const representacaoGrafica = resolverRepresentacaoGrafica(secoes, pacote);
 
   const normalizar = (bruto: string) => {
@@ -91,7 +127,7 @@ export function converterPpc(bytes: Uint8Array, _nomeDoArquivo?: string, opcoes:
   // A imagem (ou o aviso) entra no Markdown bruto já limpo, e a normalização é refeita.
   if (representacaoGrafica) textos = normalizar(inserirBlocoNaSecao(textos.markdownBruto, representacaoGrafica));
 
-  return { elementos, secoes, ...textos, matriz, representacaoGrafica };
+  return { elementos, secoes, ...textos, matriz, matrizEstruturada, representacaoGrafica };
 }
 
 /**

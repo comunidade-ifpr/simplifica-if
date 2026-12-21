@@ -8,6 +8,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { tabelaDeTextos, titulo } from "@simplifica-if/docx/testes/sintetico";
 import { describe, expect, test } from "vite-plus/test";
+import { Registro } from "@simplifica-if/kb/normas/registro";
 import { raizRepositorio } from "@simplifica-if/kb/caminhos";
 import { carregarBaseRevisao } from "../scripts/base-tecnica.ts";
 import {
@@ -26,10 +27,12 @@ import {
   ementarioInteiro,
   estruturaDoPpc,
   estruturasDaFicha,
+  extracaoDoPpc,
   fichasNaSecaoInteira,
   indiceDoEmentario,
   matrizEmTsv,
   naSecaoDoComum,
+  normasExtraidasDoPpc,
   opcoesDoRecorte,
   quadroDeIdentificacao,
   referenciaEnxuta,
@@ -2399,5 +2402,167 @@ describe("a bibliografia agrupada por área, fora dos componentes (Jacarezinho)"
     expect(componentes).toHaveLength(5);
     expect(bibliografiaAgrupada(semBibliografia, componentes)).toBeNull();
     expect(indiceDoEmentario(semBibliografia)).toContain("ref. básicas");
+  });
+});
+
+describe("extracaoDoPpc (dados estruturados para inspeção na interface)", () => {
+  test("extrai quadro de identificação, matriz alinhada por colunas e ementário com sinais de leitura", () => {
+    const ppc = [
+      "## 1.1 Dados Gerais",
+      "",
+      "| Campo | Valor |",
+      "| --- | --- |",
+      "| Denominação | Técnico em Informática |",
+      "| Carga horária total | 3.200 horas |",
+      "",
+      "## 5.6 Matriz Curricular",
+      "",
+      "| Ano | Componente Curricular | CH |",
+      "| --- | --- | --- |",
+      "| 1º | Algoritmos e Lógica | 80 |",
+      "| | Banco de Dados | 60 |",
+      "| Total | | 140 |",
+      "",
+      "## 5.7 Ementário",
+      "",
+      "**Componente Curricular:** Algoritmos e Lógica",
+      "**Ementa:** Fundamentos de lógica de programação e estruturas básicas.",
+      "**Bibliografia Básica:**",
+      "- FORBELLONE, A. Lógica de Programação. Pearson, 2005.",
+      "**Bibliografia Complementar:**",
+      "- MANZANO, J. Algoritmos. Érica, 2012.",
+      "",
+      "**Componente Curricular:** Banco de Dados",
+      "**Ementa:**",
+      "**Bibliografia Básica:**",
+      "- ELMASRI, R. Sistemas de Banco de Dados. Pearson, 2011.",
+    ].join("\n");
+    const secoes = segmentarPpc(ppc, "tecnico");
+    const res = extracaoDoPpc(ppc, secoes, [
+      {
+        fato: "carga_horaria_total_h",
+        valor: "3200",
+        unidade: "horas",
+        linha: 6,
+        trechoFonte: "| Carga horária total | 3.200 horas |",
+        regra: "quadro",
+        alternativas: [{ valor: "3520", linha: 12 }],
+      },
+    ]);
+
+    expect(res.quadro.secoes).toHaveLength(1);
+    expect(res.quadro.secoes[0]).toMatchObject({
+      titulo: "1.1 Dados Gerais",
+      tipo: "identificacao",
+      linhaInicio: 1,
+      cortadoParaIa: false,
+    });
+    expect(res.quadro.fatos).toHaveLength(1);
+    expect(res.quadro.fatos[0]!.valor).toBe("3200");
+    expect(res.quadro.fatos[0]!.alternativas).toEqual([{ valor: "3520", linha: 12 }]);
+    expect([...new Set(res.secoes.classificadas.map((s) => s.tipo))]).toEqual([
+      "identificacao",
+      "matriz_curricular",
+      "ementas",
+    ]);
+    expect(res.secoes.esperadas.find((s) => s.tipo === "matriz_curricular")?.encontrada).toBe(true);
+    expect(res.secoes.esperadas.find((s) => s.tipo === "referencias")?.encontrada).toBe(false);
+
+    expect(res.matriz.origem).toBe("matriz_curricular");
+    expect(res.matriz.linhaInicio).toBe(8);
+    expect(res.matriz.cortadaParaIa).toBe(false);
+    // Preserva célula vazia no meio da linha para manter colunas alinhadas.
+    expect(res.matriz.linhas).toEqual([
+      ["Ano", "Componente Curricular", "CH"],
+      ["1º", "Algoritmos e Lógica", "80"],
+      ["", "Banco de Dados", "60"],
+      ["Total", "", "140"],
+    ]);
+    expect(res.matriz.componentes).toEqual(["Algoritmos e Lógica", "Banco de Dados"]);
+
+    expect(res.ementario.linhaInicio).toBe(16);
+    expect(res.ementario.esperados).toBe(2);
+    expect(res.ementario.separados).toBe(2);
+    expect(res.ementario.abaixoDaCoberturaMinima).toBe(false);
+    expect(res.ementario.bibliografiaAgrupada).toBeNull();
+    expect(res.ementario.componentes).toEqual([
+      {
+        nome: "Algoritmos e Lógica",
+        linha: 18,
+        ementa: ["Fundamentos de lógica de programação e estruturas básicas."],
+        basicas: ["FORBELLONE, A. Lógica de Programação. Pearson, 2005."],
+        complementares: ["MANZANO, J. Algoritmos. Érica, 2012."],
+        separado: true,
+        foraDoTeto: false,
+      },
+      {
+        nome: "Banco de Dados",
+        linha: 25,
+        ementa: [],
+        basicas: ["ELMASRI, R. Sistemas de Banco de Dados. Pearson, 2011."],
+        complementares: [],
+        separado: true,
+        foraDoTeto: false,
+      },
+    ]);
+  });
+
+  test("normasExtraidasDoPpc preserva todos os status de vigência e distingue base, stub, externo e fora da base", () => {
+    const registro = new Registro([
+      { id: "br/lei/1996/9394", title: "Lei nº 9.394/1996 (LDB)", situacao: "base", aliases: ["LDB"] },
+      { id: "br/lei/2008/11892", title: "Lei nº 11.892/2008", situacao: "base", aliases: [] },
+      { id: "br/cne-ceb/res/2012/6", title: "Resolução CNE/CEB nº 6/2012", situacao: "base", aliases: [] },
+      { id: "br/decreto/2004/5154", title: "Decreto nº 5.154/2004", situacao: "stub", aliases: [] },
+      { id: "externo:cofen/res/2018/564", title: "Resolução COFEN nº 564/2018", situacao: "externo", aliases: [] },
+    ]);
+    const statusPorId = new Map<string, "alterada" | "parcialmente revogada" | "revogada" | "a confirmar">([
+      ["br/lei/1996/9394", "alterada"],
+      ["br/lei/2008/11892", "parcialmente revogada"],
+      ["br/cne-ceb/res/2012/6", "revogada"],
+      ["br/decreto/2004/5154", "a confirmar"],
+    ]);
+    // Simula o comportamento real de `statusEm`, que devolve "vigente" para IDs desconhecidos/externos.
+    const vigencia = (id: string) => ({
+      status: statusPorId.get(id) ?? ("vigente" as const),
+      transicoes: [],
+      emTransicao: false,
+    });
+    const ppc = [
+      "## 1.2 Base Legal",
+      "Conforme a Lei nº 9.394/1996, a Lei nº 11.892/2008, a Resolução CNE/CEB nº 6/2012, o Decreto nº 5.154/2004, a Lei nº 13.146/2015 e a Resolução COFEN nº 564/2018.",
+      "## 9 Referências",
+      "## **BRASIL. LEGISLAÇÃO FEDERAL**",
+      "BRASIL. Lei nº 9.394, de 20 de dezembro de 1996.",
+    ].join("\n");
+    const secoes = segmentarPpc(ppc, "tecnico");
+    const extraidas = normasExtraidasDoPpc(ppc, secoes, registro, vigencia);
+    expect(extraidas.normas.find((n) => n.id === "br/lei/1996/9394")).toMatchObject({
+      origemBase: "base",
+      nasReferencias: true,
+      situacao: "alterada",
+    });
+    expect(extraidas.normas.find((n) => n.id === "br/lei/2008/11892")).toMatchObject({
+      origemBase: "base",
+      nasReferencias: false,
+      situacao: "parcialmente revogada",
+    });
+    expect(extraidas.normas.find((n) => n.id === "br/cne-ceb/res/2012/6")).toMatchObject({
+      origemBase: "base",
+      nasReferencias: false,
+      situacao: "revogada",
+    });
+    expect(extraidas.normas.find((n) => n.id === "br/decreto/2004/5154")).toMatchObject({
+      origemBase: "stub",
+      situacao: "a confirmar",
+    });
+    // Norma fora do registro e norma marcada como "externo" nunca viram "vigente".
+    expect(extraidas.normas.find((n) => n.id === "br/lei/2015/13146")).toMatchObject({
+      origemBase: "fora",
+      situacao: "a confirmar",
+    });
+    expect(extraidas.normas.find((n) => n.id === "externo:cofen/res/2018/564")).toMatchObject({
+      origemBase: "externo",
+      situacao: "a confirmar",
+    });
   });
 });

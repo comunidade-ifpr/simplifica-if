@@ -35,6 +35,7 @@ import { mensagemErroDocx } from "@simplifica-if/docx/erro";
 import type * as Cursos from "@simplifica-if/kb/Cursos";
 import * as FontesNormativas from "@simplifica-if/kb/FontesNormativas";
 import type * as Normas from "@simplifica-if/kb/Normas";
+import type { Registro } from "@simplifica-if/kb/normas/registro";
 import type * as PacoteRevisaoPpc from "@simplifica-if/kb/PacoteRevisaoPpc";
 import { montarBaseRevisao } from "@simplifica-if/ppc/base-revisao";
 import {
@@ -45,6 +46,7 @@ import {
   revisarMarkdown,
   verificacaoDaBase,
 } from "@simplifica-if/ppc/revisao-previa";
+import type { ConsultaVigencia } from "@simplifica-if/ppc/verificadores/vigencia";
 import * as ArquivosLiberados from "../../ArquivosLiberados.ts";
 import { resumoDaFalha } from "../../observabilidade/resumoDaFalha.ts";
 import * as WorkerLimitado from "../../WorkerLimitado.ts";
@@ -138,6 +140,12 @@ export class RevisorPpc extends Context.Service<
     readonly exigirLiberado: (arquivo: string) => Effect.Effect<void, FalhaRevisaoPpc>;
     /** O sha256 de um `.docx` liberado, com as recusas da revisão (extensão, liberação, tamanho), sem revisá-lo. */
     readonly sha256: (arquivo: string) => Effect.Effect<string, FalhaRevisaoPpc>;
+    /** Registro de normas e consulta de vigência na data atual, para a extração de normas citadas no leitor. */
+    readonly baseNormas: Effect.Effect<{
+      readonly registro: Registro;
+      readonly vigencia: ConsultaVigencia;
+      readonly diaVigencia: string;
+    } | null>;
   }
 >()("@simplifica-if/server/modulos/revisao-ppc/RevisorPpc") {}
 
@@ -209,9 +217,9 @@ function rodarNoTrabalhador(
 
 /* ============================================================ serviço */
 
-/** O resultado para a interface (sem as pendências, que vão à lista, o Markdown e as linhas da triagem). */
+/** O resultado para a interface (sem as pendências, que vão à lista, o Markdown, as linhas da triagem e os metadados do DOCX). */
 export const resultadoParaInterface = (arquivo: string, r: RevisaoDoArquivo): ResultadoRevisaoPpc => {
-  const { markdown: _, linhasTextoParaIa: __, pendencias: ___, ...resto } = r.revisao;
+  const { markdown: _, linhasTextoParaIa: __, pendencias: ___, dadosConversao: ____, ...resto } = r.revisao;
   return { arquivoOriginal: arquivo, ...resto };
 };
 
@@ -357,7 +365,13 @@ export const make = Effect.fn("RevisorPpc.make")(function* (opcoes: OpcoesRevisa
   const sha256 = Effect.fn("RevisorPpc.sha256")(function* (arquivo: string) {
     return (yield* lerArquivo(arquivo)).sha256;
   });
-  return RevisorPpc.of({ revisarArquivo, montar, ocupada, exigirLiberado, sha256 });
+  const baseNormas = Effect.gen(function* () {
+    const { dados, ...comum } = yield* verificacao;
+    const dataAtual = yield* diaDaVigencia;
+    const atual = dataAtual === dados.dataBase ? comum : verificacaoDaBase({ ...dados, dataBase: dataAtual });
+    return { registro: atual.registro, vigencia: atual.vigencia, diaVigencia: dataAtual };
+  }).pipe(Effect.orElseSucceed(() => null));
+  return RevisorPpc.of({ revisarArquivo, montar, ocupada, exigirLiberado, sha256, baseNormas });
 });
 
 /**

@@ -184,4 +184,41 @@ describe("documento revisado", () => {
       },
     ]);
   });
+
+  it("inclui a extração determinística de dados gerais, matriz e ementário no documento", () => {
+    const ppc = [
+      "## 1.1 Dados gerais",
+      "",
+      "Carga horária total do curso: 1.200 horas.",
+      "",
+      "## 5.6 Matriz curricular",
+      "",
+      "| Componente Curricular | CH |",
+      "| --- | --- |",
+      "| Produção vegetal | 80 |",
+      "",
+      "## 5.7 Ementário",
+      "",
+      "Componente curricular: Produção vegetal",
+      "Ementa: Manejo de culturas anuais e perenes.",
+      "Bibliografia básica:",
+      "- SILVA, A. Culturas. Atlas, 2020.",
+    ].join("\n");
+
+    const doc = documentoRevisado({ arquivo: "/pasta/PPC.docx", markdown: ppc, pendencias: [] });
+    assert.strictEqual(doc.extracao.quadro.secoes[0]?.titulo, "1.1 Dados gerais");
+    assert.strictEqual(doc.extracao.quadro.fatos.find((f) => f.fato === "carga_horaria_total_h")?.valor, "1200");
+    assert.strictEqual(doc.extracao.matriz.origem, "matriz_curricular");
+    assert.deepStrictEqual(doc.extracao.matriz.componentes, ["Produção vegetal"]);
+    assert.strictEqual(doc.extracao.ementario.componentes.length, 1);
+    assert.strictEqual(doc.extracao.ementario.componentes[0]?.nome, "Produção vegetal");
+    assert.strictEqual(doc.extracao.ementario.componentes[0]?.basicas.length, 1);
+    assert.includeMembers(
+      doc.extracao.secoes.classificadas.map((s) => s.tipo),
+      ["identificacao", "matriz_curricular", "ementas"],
+    );
+    assert.strictEqual(doc.extracao.secoes.esperadas.find((s) => s.tipo === "ementas")?.encontrada, true);
+    assert.strictEqual(doc.extracao.secoes.esperadas.find((s) => s.tipo === "referencias")?.encontrada, false);
+    assert.deepStrictEqual(doc.extracao.normas, { normas: [], naoResolvidas: [] });
+  });
 });

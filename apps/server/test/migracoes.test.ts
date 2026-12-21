@@ -519,7 +519,7 @@ describe("migrações do banco das conversas", () => {
           VALUES ('l11', 'k11', 0, '{}', 'aberta')
         `;
 
-        const executadas = yield* Banco.rodarMigracoes();
+        const executadas = yield* Migrator.make({})({ loader: migracoesAte(11) });
         assert.deepStrictEqual(executadas, [[11, "SemWordEEvidenciasMultiplas"]]);
 
         const tabelas = (yield* sql<{ name: string }>`SELECT name FROM sqlite_master WHERE type = 'table'`).map(
@@ -550,6 +550,27 @@ describe("migrações do banco das conversas", () => {
           0,
         );
         assert.strictEqual((yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM conversas WHERE id = 'c11'`)[0]?.n, 1);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect(
+    "migração 12: acrescenta dados_conversao (nulo nas listas existentes) sem perder revisões da versão 11",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Migrator.make({})({ loader: migracoesAte(11) });
+        yield* sql`
+          INSERT INTO revisao_ppc_listas_pendencias (id, arquivo, sha256, markdown, linhas_texto_ia, resultado, versao, criada_em, atualizada_em)
+          VALUES ('l12', '/docs/PPC.docx', 'abc', '# PPC', '[]', '{}', 0, '2026-12-21T10:00:00Z', '2026-12-21T10:00:00Z')
+        `;
+
+        const executadas = yield* Banco.rodarMigracoes();
+        assert.deepStrictEqual(executadas, [[12, "DadosConversaoPpc"]]);
+
+        const listas = yield* sql<{ id: string; dados_conversao: string | null }>`
+          SELECT id, dados_conversao FROM revisao_ppc_listas_pendencias WHERE id = 'l12'
+        `;
+        assert.deepStrictEqual(listas, [{ id: "l12", dados_conversao: null }]);
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

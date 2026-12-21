@@ -4,7 +4,8 @@
  * composição) chama `criar` num bloco à parte, e as seguintes chamam as mudanças (`0002`:
  * `adicionarProblemasDasTentativas`; `0003`: `adicionarArquivoAcompanhado`; `0004`: `adicionarConversaAoLado`; `0005`: `adicionarIaPorBloco`;
  * `0006`: `migrarVocabularioRevisaoPpc`; `0007`: `separarConversasDaRevisao`; `0008`: `seguirContinuacoesDasConversas`;
- * `0009`: `adicionarArquivamento`; `0010`: `adicionarModeloPorBloco`; `0011`: `semWordEEvidenciasMultiplas`);
+ * `0009`: `adicionarArquivamento`; `0010`: `adicionarModeloPorBloco`; `0011`: `semWordEEvidenciasMultiplas`;
+ * `0012`: `adicionarDadosConversaoPpc`);
  * o módulo não tem migrador próprio.
  *
  * Revisão de PPC com IA:
@@ -460,4 +461,13 @@ export const semWordEEvidenciasMultiplas = Effect.gen(function* () {
   yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN sha256_conferido`;
   yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN codigo_conferido`;
   yield* sql`ALTER TABLE revisao_ppc_listas_pendencias DROP COLUMN markdown_conferido`;
+});
+
+/**
+ * Migração 12: metadados da conversão do `.docx` (`dados_conversao`, JSON ou nulo) em
+ * `revisao_ppc_listas_pendencias` — matriz curricular estruturada e representação gráfica.
+ */
+export const adicionarDadosConversaoPpc = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE revisao_ppc_listas_pendencias ADD COLUMN dados_conversao TEXT`;
 });

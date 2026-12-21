@@ -276,6 +276,28 @@ describe("título do ementário", () => {
       ["metodologias", "4 METODOLOGIAS E ESTRATÉGIAS PEDAGÓGICAS"],
     ]);
   });
+
+  test("subcabeçalhos sem numeração dentro de REFERÊNCIAS permanecem em referencias até ANEXOS", () => {
+    const md = [
+      "## 1 IDENTIFICAÇÃO",
+      "Curso técnico integrado.",
+      "## REFERÊNCIAS",
+      "## **BRASIL. LEGISLAÇÃO FEDERAL**",
+      "BRASIL. Lei nº 9.394, de 20 de dezembro de 1996.",
+      "## **DOCUMENTOS INSTITUCIONAIS**",
+      "IFPR. Resolução CONSUP nº 50/2017.",
+      "## ANEXOS",
+      "Regulamento anexo.",
+    ].join("\n");
+    const secoes = segmentarPpc(md, "tecnico");
+    expect(secoes.map((s) => [s.tipo, s.titulo])).toEqual([
+      ["identificacao", "1 IDENTIFICAÇÃO"],
+      ["referencias", "REFERÊNCIAS"],
+      ["referencias", "BRASIL. LEGISLAÇÃO FEDERAL"],
+      ["referencias", "DOCUMENTOS INSTITUCIONAIS"],
+      ["anexos", "ANEXOS"],
+    ]);
+  });
 });
 
 describe("texto integral pelas linhas", () => {

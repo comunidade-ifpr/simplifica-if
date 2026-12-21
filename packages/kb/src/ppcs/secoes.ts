@@ -515,6 +515,11 @@ export function segmentarPpc(
       // Anexos e apêndices ficam no fim: tudo depois do primeiro é anexo (regulamentos, formulários).
       tipo = "anexos";
       origem = t.regra === "anexos" ? "titulo" : "contexto";
+    } else if (anterior === "referencias" && !t.numeracao && t.regra !== "anexos") {
+      // Subcabeçalhos bibliográficos sem numeração ("BRASIL. LEGISLAÇÃO FEDERAL", "INSTITUTO FEDERAL DO PARANÁ")
+      // agrupam itens dentro de Referências e não abrem nova seção temática; só "Anexos" (ou título numerado) encerra.
+      tipo = "referencias";
+      origem = t.regra === "referencias" ? "titulo" : "contexto";
     } else if (t.regra) {
       tipo = t.regra;
       origem = "titulo";

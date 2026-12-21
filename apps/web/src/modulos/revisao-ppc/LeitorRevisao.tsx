@@ -4,8 +4,10 @@
  * critério (`<lista>/criterio/<ID>`, `LeitorCriterio.tsx`).
  */
 import type { MarcacaoPendenciaDocumento } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import { GitCompareArrowsIcon } from "lucide-react";
+import { FileTextIcon, GitCompareArrowsIcon, TablePropertiesIcon } from "lucide-react";
+import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert.tsx";
+import { Segmented } from "../../components/ui/segmented.tsx";
 import { useApi } from "../../contexto.tsx";
 import { useCarga } from "../../leitor/carga.ts";
 import { type AnotacaoLinha, Documento } from "../../leitor/Documento.tsx";
@@ -16,6 +18,14 @@ import { Cabecalho, ComCarga, Corpo, FaixaTrecho, Secao } from "../../leitor/pec
 import { cn } from "~/lib/utils";
 import { type AoAbrirLink, ondeDoClique } from "../../painel/abrirLink.ts";
 import { useRevisao } from "./contexto.ts";
+import {
+  ehFragmentoExtracao,
+  extracaoTemAlertas,
+  fragmentoLinha,
+  linhaDoFragmento,
+  secaoDoFragmentoExtracao,
+  VisaoExtracaoPpc,
+} from "./ExtracaoPpc.tsx";
 import { LeitorCriterio } from "./LeitorCriterio.tsx";
 import { criterioDoCaminho, gravidadeDe, pendente, temFichaDeCriterio, TIPO_LINK } from "./lista.ts";
 
@@ -154,19 +164,43 @@ function LeitorPpc({
   const link = `ifpr://${TIPO_LINK}/${caminho}`;
   const listaAtual = estadoRevisao.lista?.id === lista ? estadoRevisao.lista : undefined;
   const aberta = listaAtual === undefined ? null : estadoRevisao.aberta;
+  const chaveFragmento = `${caminho}#${fragmento ?? ""}`;
+  const [visaoManual, setVisaoManual] = useState<{
+    readonly chaveFragmento: string;
+    readonly modo: "texto" | "extracao";
+  } | null>(null);
+  const modoPadrao: "texto" | "extracao" = ehFragmentoExtracao(fragmento) ? "extracao" : "texto";
+  const modo = visaoManual?.chaveFragmento === chaveFragmento ? visaoManual.modo : modoPadrao;
+  const secaoExtracao = secaoDoFragmentoExtracao(fragmento);
   return (
     <ComCarga carga={documento} titulo="Não foi possível ler o PPC revisado">
       {(doc) => {
-        const ancoraPorId = new Map(doc.ancoras.map((a) => [a.id, a] as const));
+        const linhaPedida = linhaDoFragmento(fragmento);
+        const totalLinhas = doc.markdown.split("\n").length;
+        const ancoraLinha =
+          linhaPedida === null || fragmento === null
+            ? undefined
+            : {
+                id: fragmento,
+                rotulo: `Linha ${linhaPedida}`,
+                tipo: "linha",
+                pai: null,
+                linha_inicio: Math.min(linhaPedida, totalLinhas),
+                linha_fim: Math.min(linhaPedida, totalLinhas),
+                revogado: false,
+              };
+        const ancorasComLinha = ancoraLinha === undefined ? doc.ancoras : [...doc.ancoras, ancoraLinha];
+        const ancoraPorId = new Map(ancorasComLinha.map((a) => [a.id, a] as const));
         const marcacaoPorId = new Map(doc.marcacoes.map((m) => [m.id, m] as const));
         const marcacaoAtual = resolverMarcacaoDoFragmento(doc.marcacoes, fragmento);
         const atual =
           marcacaoAtual !== undefined
             ? ancoraPorId.get(marcacaoAtual.id)
-            : fragmento === null
+            : fragmento === null || ehFragmentoExtracao(fragmento)
               ? undefined
               : ancoraPorId.get(fragmento);
         const secoes = doc.ancoras.filter((a) => a.tipo !== "pendencia");
+        const temAlertasExtracao = extracaoTemAlertas(doc.extracao);
         const pendenciasPorChave =
           listaAtual === undefined ? undefined : new Map(listaAtual.pendencias.map((v) => [v.chave, v] as const));
         const chaveDoFragmento = marcacaoAtual?.chave ?? null;
@@ -246,7 +280,7 @@ function LeitorPpc({
         const secaoAtual =
           atual === undefined
             ? null
-            : atual.tipo !== "pendencia"
+            : atual.tipo !== "pendencia" && atual.tipo !== "linha"
               ? atual.id
               : (secoes.find((s) => atual.linha_inicio >= s.linha_inicio && atual.linha_inicio <= s.linha_fim)?.id ??
                 secoes.findLast((s) => s.linha_inicio <= atual.linha_inicio)?.id ??
@@ -288,61 +322,112 @@ function LeitorPpc({
               titulo={doc.titulo}
               resumo={
                 <p className="max-w-[68ch] in-[.painel-leitura]:max-w-none text-muted-foreground text-sm">
-                  Texto convertido do seu arquivo: a formatação do Word (layout, imagens, numeração automática) não
-                  aparece. Clique nas marcações coloridas para abrir ou fechar a pendência na listagem ao lado.
+                  {modo === "extracao"
+                    ? "Dados gerais, matriz curricular, representação gráfica, ementário, normas citadas e mapa de seções extraídos de forma determinística. Use esta visão para revisar rápido ou verificar erros de leitura."
+                    : "Texto convertido do seu arquivo: a formatação do Word (layout, imagens, numeração automática) não aparece. Clique nas marcações coloridas para abrir ou fechar a pendência na listagem ao lado."}
                 </p>
+              }
+              acoes={
+                <Segmented
+                  rotuloAria="Modo de visualização do PPC"
+                  valor={modo}
+                  aoMudar={(novo) => {
+                    setVisaoManual({ chaveFragmento, modo: novo });
+                    // Mantém o fragmento da URL sincronizado para que clicar novamente em "Ver extração"
+                    // reabra a aba mesmo depois de alternar manualmente para "Texto do PPC".
+                    if (novo === "texto" && ehFragmentoExtracao(fragmento)) {
+                      aoAbrirLink(link, "padrao");
+                    } else if (novo === "extracao" && !ehFragmentoExtracao(fragmento)) {
+                      aoAbrirLink(`${link}#extracao`, "padrao");
+                    }
+                  }}
+                  opcoes={[
+                    { valor: "texto", rotulo: "Texto do PPC", icone: <FileTextIcon aria-hidden /> },
+                    {
+                      valor: "extracao",
+                      icone: <TablePropertiesIcon aria-hidden />,
+                      rotulo: (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>Dados extraídos</span>
+                          {temAlertasExtracao ? (
+                            <span
+                              aria-label="com alertas de leitura"
+                              className="block size-1.5 rounded-full bg-grav-conferir"
+                            />
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
               }
             />
 
-            <Corpo
-              lateral={
-                secoesComIndicador.length > 0 ? (
-                  <IndiceSecoes secoes={secoesComIndicador} secaoSelecionada={secaoAtual} aoAbrirLink={aoAbrirLink} />
-                ) : null
-              }
-            >
-              {pontasTransversal.length > 0 ? (
-                <BarraPontasTransversal
-                  titulo={tituloTransversal}
-                  pontas={pontasTransversal}
-                  ancoraAtivaId={atual?.id ?? null}
-                  linhaPorAncora={linhaPorAncora}
-                  link={link}
+            {modo === "extracao" ? (
+              <Corpo lateral={null}>
+                <VisaoExtracaoPpc
+                  key={caminho}
+                  extracao={doc.extracao}
+                  curso={listaAtual?.resultado.curso}
+                  secaoFocada={secaoExtracao}
                   aoAbrirLink={aoAbrirLink}
-                />
-              ) : null}
-
-              {fragmento !== null && atual === undefined ? (
-                <Alert variant="warning">
-                  <AlertTitle>Trecho não encontrado no texto</AlertTitle>
-                  <AlertDescription>
-                    Não achamos este trecho no texto convertido (ele pode estar numa caixa de texto ou ter mudado na
-                    versão corrigida). Abaixo, o documento inteiro.
-                  </AlertDescription>
-                </Alert>
-              ) : atual !== undefined && atual.tipo === "pendencia" ? (
-                <FaixaTrecho
-                  rotulo={marcacaoAtual?.texto != null ? "o trecho apontado" : "a seção apontada"}
-                  alvo={atual.id}
-                />
-              ) : null}
-
-              <Secao titulo="Texto do PPC">
-                <Documento
-                  documento={{ markdown: doc.markdown, ancoras: doc.ancoras, link }}
-                  alvo={atual === undefined ? null : atual.id}
-                  aoAbrirLink={aoAbrirLink}
-                  rotulo="Texto do PPC em revisão"
-                  realce={marcacaoAtual?.texto ?? null}
-                  destacarAlvo={false}
-                  anotacoes={anotacoes}
-                  aoClicarAnotacao={(idOuChave) => {
-                    const chave = marcacaoPorId.get(idOuChave)?.chave ?? idOuChave;
-                    revisao.alternarDoDocumento(lista, chave);
+                  aoVerNoTexto={(linha, onde) => {
+                    if (onde === "padrao") setVisaoManual({ chaveFragmento, modo: "texto" });
+                    aoAbrirLink(`${link}#${fragmentoLinha(linha)}`, onde);
                   }}
                 />
-              </Secao>
-            </Corpo>
+              </Corpo>
+            ) : (
+              <Corpo
+                lateral={
+                  secoesComIndicador.length > 0 ? (
+                    <IndiceSecoes secoes={secoesComIndicador} secaoSelecionada={secaoAtual} aoAbrirLink={aoAbrirLink} />
+                  ) : null
+                }
+              >
+                {pontasTransversal.length > 0 ? (
+                  <BarraPontasTransversal
+                    titulo={tituloTransversal}
+                    pontas={pontasTransversal}
+                    ancoraAtivaId={atual?.id ?? null}
+                    linhaPorAncora={linhaPorAncora}
+                    link={link}
+                    aoAbrirLink={aoAbrirLink}
+                  />
+                ) : null}
+
+                {fragmento !== null && !ehFragmentoExtracao(fragmento) && atual === undefined ? (
+                  <Alert variant="warning">
+                    <AlertTitle>Trecho não encontrado no texto</AlertTitle>
+                    <AlertDescription>
+                      Não achamos este trecho no texto convertido (ele pode estar numa caixa de texto ou ter mudado na
+                      versão corrigida). Abaixo, o documento inteiro.
+                    </AlertDescription>
+                  </Alert>
+                ) : atual !== undefined && atual.tipo === "pendencia" ? (
+                  <FaixaTrecho
+                    rotulo={marcacaoAtual?.texto != null ? "o trecho apontado" : "a seção apontada"}
+                    alvo={atual.id}
+                  />
+                ) : null}
+
+                <Secao titulo="Texto do PPC">
+                  <Documento
+                    documento={{ markdown: doc.markdown, ancoras: ancorasComLinha, link }}
+                    alvo={atual === undefined ? null : atual.id}
+                    aoAbrirLink={aoAbrirLink}
+                    rotulo="Texto do PPC em revisão"
+                    realce={marcacaoAtual?.texto ?? null}
+                    destacarAlvo={atual?.tipo === "linha"}
+                    anotacoes={anotacoes}
+                    aoClicarAnotacao={(idOuChave) => {
+                      const chave = marcacaoPorId.get(idOuChave)?.chave ?? idOuChave;
+                      revisao.alternarDoDocumento(lista, chave);
+                    }}
+                  />
+                </Secao>
+              </Corpo>
+            )}
           </article>
         );
       }}

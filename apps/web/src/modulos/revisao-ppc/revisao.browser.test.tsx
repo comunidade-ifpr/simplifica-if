@@ -411,6 +411,73 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
         total: 1,
       },
     ],
+    extracao: {
+      quadro: {
+        secoes: [
+          {
+            titulo: "1.1 Dados gerais",
+            tipo: "identificacao",
+            valor: "Carga horária total do curso: 1200 horas.",
+            linhaInicio: 1,
+            cortadoParaIa: false,
+          },
+        ],
+        fatos: [
+          {
+            fato: "carga_horaria_total_h",
+            valor: "1200",
+            unidade: "horas",
+            linha: 3,
+            trechoFonte: "Carga horária total do curso: 1200 horas.",
+            regra: "quadro",
+            alternativas: [],
+          },
+        ],
+        cortadoParaIa: false,
+      },
+      matriz: {
+        origem: "matriz_curricular",
+        linhaInicio: 5,
+        linhas: [
+          ["Componente Curricular", "CH"],
+          ["Algoritmos", "80"],
+          ["Total", "80"],
+        ],
+        componentes: ["Algoritmos"],
+        cortadaParaIa: false,
+        estruturada: null,
+      },
+      representacaoGrafica: null,
+      ementario: {
+        linhaInicio: null,
+        esperados: 2,
+        separados: 2,
+        abaixoDaCoberturaMinima: false,
+        bibliografiaAgrupada: null,
+        componentes: [
+          {
+            nome: "Algoritmos",
+            linha: 5,
+            ementa: ["Lógica de programação."],
+            basicas: ["FORBELLONE, A. Lógica. Pearson, 2005."],
+            complementares: ["MANZANO, J. Algoritmos. Érica, 2012."],
+            separado: true,
+            foraDoTeto: false,
+          },
+          {
+            nome: "Banco de Dados",
+            linha: 9,
+            ementa: [],
+            basicas: [],
+            complementares: [],
+            separado: true,
+            foraDoTeto: false,
+          },
+        ],
+      },
+      normas: { normas: [], naoResolvidas: [] },
+      secoes: { classificadas: [], esperadas: [] },
+    },
   };
 
   const api = {
@@ -441,6 +508,251 @@ it("LeitorRevisao exibe transversais sob demanda com etiquetas (1/2)/(2/2) e bar
 
   await barra.getByRole("button", { name: /Ir para ponto 2 de 2/ }).click();
   expect(saltos).toEqual(["ifpr://revisao-ppc/lista-1/v1#p-cruzamento-carga-horaria:xyz~1"]);
+});
+
+it("LeitorRevisao alterna para 'Dados extraídos', filtra alertas do ementário e salta para a linha no texto", async () => {
+  const doc: DocumentoRevisado = {
+    titulo: "PPC Informática.docx",
+    markdown: [
+      "## 1.1 Dados gerais",
+      "",
+      "Carga horária total: 1200 horas.",
+      "",
+      "## 5.6 Matriz curricular",
+      "",
+      "| Componente Curricular | CH |",
+      "| --- | --- |",
+      "| Algoritmos | 80 |",
+      "",
+      "## 5.7 Ementário",
+      "",
+      "Componente curricular: Algoritmos",
+      "Ementa: Lógica de programação.",
+    ].join("\n"),
+    ancoras: [
+      {
+        id: "secao-1",
+        rotulo: "1.1 Dados gerais",
+        tipo: "identificacao",
+        pai: null,
+        linha_inicio: 1,
+        linha_fim: 4,
+        revogado: false,
+      },
+    ],
+    marcacoes: [],
+    extracao: {
+      quadro: {
+        secoes: [
+          {
+            titulo: "1.1 Dados gerais",
+            tipo: "identificacao",
+            valor: "Carga horária total: 1200 horas.",
+            linhaInicio: 1,
+            cortadoParaIa: false,
+          },
+        ],
+        fatos: [
+          {
+            fato: "carga_horaria_total_h",
+            valor: "1200",
+            unidade: "horas",
+            linha: 3,
+            trechoFonte: "Carga horária total: 1200 horas.",
+            regra: "quadro",
+            alternativas: [{ valor: "1600", linha: 7 }],
+          },
+        ],
+        cortadoParaIa: false,
+      },
+      matriz: {
+        origem: "matriz_curricular",
+        linhaInicio: 5,
+        linhas: [
+          ["Componente Curricular", "CH"],
+          ["Algoritmos", "80"],
+        ],
+        componentes: ["Algoritmos"],
+        cortadaParaIa: false,
+        estruturada: {
+          formato: "periodos",
+          minutosHoraAula: 50,
+          semanasAnoLetivo: 40,
+          periodos: [
+            {
+              nome: "1º Semestre",
+              componentes: [
+                {
+                  nome: "Algoritmos",
+                  aulasSemanais: 4,
+                  chHoraAula: 80,
+                  chHoraRelogio: 67,
+                  chTotal: null,
+                  chFtp: null,
+                  chFgb: null,
+                  chNp: null,
+                  chTeorica: 40,
+                  chPratica: 40,
+                },
+              ],
+              subtotaisDeclarados: { ch_total_hora_aula: 100 },
+              subtotaisCalculados: { ch_total_hora_aula: 80 },
+            },
+          ],
+          linhasModelo: [],
+          totaisDeclarados: { ch_total_hora_aula: 100 },
+          totaisCalculados: { ch_total_hora_aula: 80 },
+          divergencias: [{ escopo: "1º Semestre", campo: "ch_total_hora_aula", declarado: 100, calculado: 80 }],
+        },
+      },
+      representacaoGrafica: {
+        secao: "5.11 Representação gráfica",
+        metodo: "bitmap",
+        temBitmap: true,
+        temDesenhosVetoriais: false,
+        extensao: "png",
+        tamanhoBytes: 68,
+        textoAlternativo: "Fluxograma do curso",
+        dataUrl:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        imagemOmitidaPorTamanho: false,
+      },
+      ementario: {
+        linhaInicio: 11,
+        esperados: 2,
+        separados: 2,
+        abaixoDaCoberturaMinima: false,
+        bibliografiaAgrupada: null,
+        componentes: [
+          {
+            nome: "Algoritmos",
+            linha: 13,
+            ementa: ["Lógica de programação."],
+            basicas: ["FORBELLONE, A. Lógica. Pearson, 2005."],
+            complementares: [],
+            separado: true,
+            foraDoTeto: false,
+          },
+          {
+            nome: "Banco de Dados",
+            linha: 14,
+            ementa: [],
+            basicas: [],
+            complementares: [],
+            separado: true,
+            foraDoTeto: false,
+          },
+        ],
+      },
+      normas: {
+        normas: [
+          {
+            id: "br/cne-cp/res/2021/1",
+            titulo: "Resolução CNE/CP nº 1/2021",
+            situacao: "revogada",
+            origemBase: "base",
+            ocorrencias: 2,
+            primeiraLinha: 3,
+            nasReferencias: false,
+            segura: true,
+            regra: "estrutural",
+          },
+          {
+            id: "br/decreto/2004/5154",
+            titulo: "Decreto nº 5.154/2004",
+            situacao: "a confirmar",
+            origemBase: "stub",
+            ocorrencias: 1,
+            primeiraLinha: 3,
+            nasReferencias: true,
+            segura: true,
+            regra: "estrutural",
+          },
+          {
+            id: "externo:cft/res/2021/146",
+            titulo: "Resolução CFT nº 146/2021",
+            situacao: "a confirmar",
+            origemBase: "externo",
+            ocorrencias: 1,
+            primeiraLinha: 3,
+            nasReferencias: true,
+            segura: true,
+            regra: "estrutural",
+          },
+        ],
+        naoResolvidas: [{ trecho: "Resolução nº 99/2020", linha: 4, regra: "orgao-ausente" }],
+      },
+      secoes: {
+        classificadas: [
+          {
+            titulo: "1.1 Dados gerais",
+            tipo: "identificacao",
+            rotuloTipo: "Identificação do curso",
+            origem: "titulo",
+            linhaInicio: 1,
+            linhaFim: 4,
+          },
+          {
+            titulo: "Anexo livre",
+            tipo: "outros",
+            rotuloTipo: "Outros",
+            origem: "contexto",
+            linhaInicio: 14,
+            linhaFim: 14,
+          },
+        ],
+        esperadas: [
+          { tipo: "matriz_curricular", nome: "Matriz curricular", encontrada: true, linhaInicio: 5 },
+          { tipo: "referencias", nome: "Referências", encontrada: false, linhaInicio: null },
+        ],
+      },
+    },
+  };
+  const api = {
+    chamar: (fn: (cliente: { "revisaoPpc.documento": () => Promise<DocumentoRevisado> }) => Promise<unknown>) =>
+      fn({ "revisaoPpc.documento": () => Promise.resolve(doc) }),
+    estado: { obter: () => ({ fase: "conectada" }), observar: () => () => {} },
+  } as unknown as Api;
+  const revisao = new ControleRevisao(api, {
+    inicial: { ...estadoInicialRevisao(), fase: "resultado", listaId: listaMinima.id, lista: listaMinima },
+  });
+  const saltos: string[] = [];
+  const Leitor = linksDaRevisao.Leitor;
+  montar(
+    <Leitor caminho="lista-1/v-ext" fragmento="extracao-ementario" aoAbrirLink={(link) => saltos.push(link)} />,
+    revisao,
+    api,
+  );
+
+  // Fragmento `#extracao-ementario` já abre direto na aba de dados extraídos, sem aviso de trecho não encontrado.
+  await expect.element(page.getByText("Dados gerais e fatos identificados")).toBeVisible();
+  expect(page.getByText("Trecho não encontrado no texto").query()).toBeNull();
+  await expect.element(page.getByText("1200 h")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "1600 (linha 7)" })).toBeVisible();
+  await expect.element(page.getByText(/Divergência aritmética na matriz/)).toBeVisible();
+  await expect.element(page.getByAltText("Fluxograma do curso")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Resolução CNE/CP nº 1/2021" })).toBeVisible();
+  await expect.element(page.getByText("Mapa de seções classificadas")).toBeVisible();
+
+  // Clicar numa norma da base abre o link `ifpr://norma/...`.
+  await page.getByRole("button", { name: "Resolução CNE/CP nº 1/2021" }).click();
+  expect(saltos.at(-1)).toBe("ifpr://norma/br/cne-cp/res/2021/1");
+
+  // Filtra apenas componentes com alerta no ementário: Algoritmos (OK) some e Banco de Dados fica.
+  await page.getByRole("radio", { name: /Só com alerta \(1\)/ }).click();
+  await expect.element(page.getByRole("button", { name: "Banco de Dados" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Algoritmos" }).query()).toBeNull();
+
+  // Expande Banco de Dados e salta para a linha no texto.
+  await page.getByRole("button", { name: "Banco de Dados" }).click();
+  await expect.element(page.getByText(/O código não reconheceu a ementa/)).toBeVisible();
+  await page.getByRole("button", { name: "Ver na linha 14 do texto" }).click();
+  expect(saltos.at(-1)).toBe("ifpr://revisao-ppc/lista-1/v-ext#linha-14");
+
+  // Voltar manualmente para "Dados extraídos" e depois para "Texto do PPC" mantém o fragmento sincronizado.
+  await page.getByRole("radio", { name: /Dados extraídos/ }).click();
+  await page.getByRole("radio", { name: "Texto do PPC" }).click();
+  expect(saltos.at(-1)).toBe("ifpr://revisao-ppc/lista-1/v-ext");
 });
 
 it("o painel de uma ação por pendência explica a ação, sem estimativa de tempo nem de custo", async () => {

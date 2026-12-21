@@ -10,12 +10,17 @@
  */
 import type {
   DocumentoRevisado,
+  ExtracaoPpc,
   MarcacaoPendenciaDocumento,
   PendenciaRevisao,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
+import { extrairFatosPpc } from "@simplifica-if/kb/fatos/ppc";
+import type { Registro } from "@simplifica-if/kb/normas/registro";
 import { segmentarPpc } from "@simplifica-if/kb/ppcs/secoes";
 import { localizadorDeLinhas } from "@simplifica-if/ppc/localizar-trecho";
-import { secaoDoEmentario } from "@simplifica-if/ppc/revisao-ia/estrutura";
+import { extracaoDoPpc, secaoDoEmentario } from "@simplifica-if/ppc/revisao-ia/estrutura";
+import type { DadosConversaoDocx } from "@simplifica-if/ppc/revisao-previa";
+import type { ConsultaVigencia } from "@simplifica-if/ppc/verificadores/vigencia";
 
 type Ancora = DocumentoRevisado["ancoras"][number];
 
@@ -26,6 +31,10 @@ export function documentoRevisado(entrada: {
   readonly arquivo: string;
   readonly markdown: string;
   readonly pendencias: ReadonlyArray<{ readonly chave: string; readonly pendencia: PendenciaRevisao }>;
+  readonly dadosConversao?: DadosConversaoDocx | null;
+  readonly baseNormas?: { readonly registro: Registro; readonly vigencia: ConsultaVigencia } | null;
+  /** Extração estática já calculada para este `(lista, sha256, dataBase)` — evita repetir `extrairCitacoes` e `dados_conversao`. */
+  readonly extracaoPronta?: ExtracaoPpc | undefined;
 }): DocumentoRevisado {
   // A taxonomia do técnico, como na pré-conferência (`prepararPpc`).
   const secoes = segmentarPpc(entrada.markdown, "tecnico");
@@ -108,11 +117,37 @@ export function documentoRevisado(entrada: {
       });
     });
   }
+  let extracao = entrada.extracaoPronta;
+  if (extracao === undefined) {
+    const fatos = extrairFatosPpc(
+      entrada.markdown,
+      secoes.map((s) => ({ tipo: s.tipo, linha_inicio: s.linhaInicio, linha_fim: s.linhaFim })),
+    );
+    extracao = extracaoDoPpc(
+      entrada.markdown,
+      secoes,
+      fatos.map((f) => ({
+        fato: f.fato,
+        valor: f.valor,
+        unidade: f.unidade,
+        linha: f.linha,
+        trechoFonte: f.trecho_fonte,
+        regra: f.regra,
+        alternativas: f.alternativas,
+      })),
+      {
+        matrizEstruturada: entrada.dadosConversao?.matriz ?? null,
+        representacaoGrafica: entrada.dadosConversao?.representacaoGrafica ?? null,
+        baseNormas: entrada.baseNormas ?? null,
+      },
+    );
+  }
   ancoras.sort((a, b) => a.linha_inicio - b.linha_inicio);
   return {
     titulo: nomeDoArquivo(entrada.arquivo),
     markdown: entrada.markdown,
     ancoras,
     marcacoes,
+    extracao,
   };
 }

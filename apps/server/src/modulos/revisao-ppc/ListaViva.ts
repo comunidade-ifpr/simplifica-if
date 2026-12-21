@@ -48,6 +48,7 @@ import {
   type DocumentoRevisado,
   type EstimativaAcao,
   type EventoRevisaoPpc,
+  type ExtracaoPpc,
   FalhaRevisaoPpc,
   type ListaPendencias,
   type PendenciaRevisao,
@@ -369,6 +370,7 @@ export function novaLista(d: DadosNovaLista): {
       forma: resultado.curso.forma,
       markdown: d.revisado.revisao.markdown,
       linhasTextoParaIa: d.revisado.revisao.linhasTextoParaIa,
+      dadosConversao: d.revisado.revisao.dadosConversao ?? null,
       resultado,
       resultadosIa: d.resultadosIa ?? null,
     },
@@ -393,6 +395,23 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
   const aleatorio = yield* SecureRandom.SecureRandom;
   // Uma ação com IA por vez: um clique duplo não paga duas vezes.
   const vez = yield* Semaphore.make(1);
+  // Cache em memória da extração estática por `(lista, sha256, diaVigencia)`: não muda quando chegam novos blocos da IA.
+  const cacheExtracao = new Map<string, ExtracaoPpc>();
+  const versaoCacheExtracao = new Map<string, number>();
+  const limparCacheExtracao = (listaId: string) => {
+    versaoCacheExtracao.set(listaId, (versaoCacheExtracao.get(listaId) ?? 0) + 1);
+    for (const chave of cacheExtracao.keys()) {
+      if (chave.startsWith(`${listaId}:`)) cacheExtracao.delete(chave);
+    }
+  };
+  const guardarCacheExtracao = (listaId: string, versaoEsperada: number, chave: string, valor: ExtracaoPpc) => {
+    if ((versaoCacheExtracao.get(listaId) ?? 0) !== versaoEsperada) return;
+    if (cacheExtracao.size >= 16) {
+      const maisAntiga = cacheExtracao.keys().next().value;
+      if (maisAntiga !== undefined) cacheExtracao.delete(maisAntiga);
+    }
+    cacheExtracao.set(chave, valor);
+  };
   const EM_ANDAMENTO = "Já há uma ação com a IA em andamento nesta revisão. Espere ela terminar.";
 
   const falha = (arquivo: string, motivo: string) => new FalhaRevisaoPpc({ arquivo, motivo });
@@ -932,14 +951,32 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
 
   /** Na vez das escritas da lista: o texto e as pendências da mesma versão (nunca no meio de um arquivo novo). */
   const documento = Effect.fn("ListaViva.documento")(function* (id: string) {
-    const { registro, pendencias } = yield* persistencia.comTravaDaLista(
-      id,
-      Effect.gen(function* () {
-        const registro = yield* buscar(id);
-        return { registro, pendencias: yield* persistencia.pendencias(registro.id) };
-      }),
-    );
-    return documentoRevisado({ ...registro, pendencias });
+    const baseNormas = yield* revisor.baseNormas;
+    const { registro, pendencias, dadosConversao, chaveCache, versaoAntes, extracaoPronta } =
+      yield* persistencia.comTravaDaLista(
+        id,
+        Effect.gen(function* () {
+          const registro = yield* buscar(id);
+          const versaoAntes = versaoCacheExtracao.get(registro.id) ?? 0;
+          const chaveCache = baseNormas !== null ? `${registro.id}:${registro.sha256}:${baseNormas.diaVigencia}` : null;
+          const extracaoPronta = chaveCache !== null ? cacheExtracao.get(chaveCache) : undefined;
+          const dadosConversao =
+            extracaoPronta === undefined ? yield* persistencia.dadosConversaoDaLista(registro.id) : null;
+          return {
+            registro,
+            pendencias: yield* persistencia.pendencias(registro.id),
+            dadosConversao,
+            chaveCache,
+            versaoAntes,
+            extracaoPronta,
+          };
+        }),
+      );
+    const doc = documentoRevisado({ ...registro, pendencias, dadosConversao, baseNormas, extracaoPronta });
+    if (extracaoPronta === undefined && chaveCache !== null) {
+      guardarCacheExtracao(registro.id, versaoAntes, chaveCache, doc.extracao);
+    }
+    return doc;
   });
 
   /**
@@ -1001,6 +1038,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
         vistas.add(chave);
         return [{ chave, pendencia: p }];
       });
+      const dadosConversao = yield* persistencia.dadosConversaoDaLista(id);
       yield* persistencia
         .criarLista(
           {
@@ -1014,6 +1052,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
             forma: montado.resultado.curso.forma,
             markdown: registro.markdown,
             linhasTextoParaIa: montado.linhasTextoParaIa,
+            dadosConversao,
             resultado: montado.resultado,
             resultadosIa: registro.resultadosIa,
           },
@@ -1021,6 +1060,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
           id,
         )
         .pipe(Effect.catchTags({ RevisaoEmAndamento: (e) => Effect.fail(falha(e.arquivo, e.message)) }));
+      limparCacheExtracao(id);
       if (apagar !== null) yield* leiturasIa.apagar(apagar);
       return yield* lista(novaId);
     },
@@ -1051,10 +1091,12 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
         sha256: novo.sha256,
         markdown: novo.revisao.markdown,
         linhasTextoParaIa: novo.revisao.linhasTextoParaIa,
+        dadosConversao: novo.revisao.dadosConversao ?? null,
         cnct: curso.cnct?.slug ?? null,
         forma: curso.forma,
         resultado: resultadoFinal,
       });
+      limparCacheExtracao(id);
       if (apagar !== null) yield* leiturasIa.apagar(apagar);
       return {
         lista: yield* lista(id),
@@ -1147,6 +1189,7 @@ export const make = Effect.fn("ListaViva.make")(function* (opcoes: OpcoesListaVi
         if (registro.revisao !== null) leituras.add(registro.revisao);
         for (const leitura of leituras) yield* leiturasIa.apagar(leitura);
         yield* persistencia.apagarLista(id);
+        limparCacheExtracao(id);
         yield* leiturasIa.apagarOrfas;
       }),
     );

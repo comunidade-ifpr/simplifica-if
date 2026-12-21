@@ -7,7 +7,16 @@
  * recorte por termos não as pegava; a matriz chegava cortada; o ementário, só com três componentes.
  * Tudo aqui é "derivado pelo código": o pedido diz isso, e a IA confere no texto.
  */
+import type { Registro } from "@simplifica-if/kb/normas/registro";
+import { extrairCitacoes } from "@simplifica-if/kb/normas/resolver";
+import { STATUS_VIGENCIA, type StatusVigencia } from "@simplifica-if/kb/normas/vigencia";
+import { ehSecaoMistaConcepcaoMetodologia, type OrigemTipo, TAXONOMIAS } from "@simplifica-if/kb/ppcs/secoes";
 import type { EscopoFicha, EstruturaPpc as NomeEstruturaPpc } from "@simplifica-if/kb/revisao-ppc/constantes";
+import type { RepresentacaoGraficaResumo } from "../conversao-docx/figura.ts";
+import type { MatrizEstruturadaPpc } from "../conversao-docx/matriz.ts";
+import { SECOES_ESPERADAS } from "../pre-conferencia.ts";
+import { citacaoSegura, tituloDaNorma } from "../verificadores/comum.ts";
+import type { ConsultaVigencia } from "../verificadores/vigencia.ts";
 import type { RecorteFicha } from "./pedido.ts";
 import { dobrar, type SecaoTexto } from "./plano.ts";
 
@@ -35,6 +44,21 @@ const limparCelula = (c: string) =>
 const celulas = (linha: string) => linha.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(limparCelula);
 const ehSeparador = (linha: string) => /^\|?[\s:|-]+\|?\s*$/.test(linha) && linha.includes("-");
 
+/** Formata uma seção do quadro de identificação (corpo limpo, corte por campo e linha do pedido). */
+function formatarSecaoDoQuadro(s: SecaoTexto & { tipo: string }) {
+  const corpo = s.texto
+    .split("\n")
+    .filter((l) => !ehSeparador(l))
+    .map((l) => (l.startsWith("|") ? celulas(l).filter(Boolean).join(" · ") : limparCelula(l)))
+    .filter(Boolean)
+    .join(" ");
+  const titulo = limparCelula(s.titulo);
+  const cortado = corpo.length > LIMITE_CAMPO_QUADRO;
+  const valorCurto = cortado ? `${corpo.slice(0, LIMITE_CAMPO_QUADRO)} […]` : corpo;
+  const linha = `- ${titulo}: ${valorCurto || "(vazio)"}`;
+  return { titulo, corpo, cortado, linha };
+}
+
 /**
  * O quadro de identificação: cada seção dos tipos do quadro como "título: valor", curto, mais os fatos
  * que o `kb` extraiu (carga horária total, estágio), até `LIMITE_QUADRO`.
@@ -48,15 +72,7 @@ export function quadroDeIdentificacao(
   let tamanho = 0;
   for (const s of secoes) {
     if (!TIPOS_QUADRO.has(s.tipo)) continue;
-    const corpo = s.texto
-      .split("\n")
-      .filter((l) => !ehSeparador(l))
-      .map((l) => (l.startsWith("|") ? celulas(l).filter(Boolean).join(" · ") : limparCelula(l)))
-      .filter(Boolean)
-      .join(" ");
-    const cortado = corpo.length > LIMITE_CAMPO_QUADRO;
-    const valor = cortado ? `${corpo.slice(0, LIMITE_CAMPO_QUADRO)} […]` : corpo;
-    const linha = `- ${limparCelula(s.titulo)}: ${valor || "(vazio)"}`;
+    const { cortado, linha } = formatarSecaoDoQuadro(s);
     if (tamanho + linha.length > LIMITE_QUADRO) break;
     linhas.push(linha);
     tamanho += linha.length;
@@ -70,12 +86,34 @@ export function quadroDeIdentificacao(
 const NUMERO = /^\d+([.,]\d+)?\s*(h|horas|ha)?$/i;
 const CABECALHO = /^(total|subtotal|componentes? curricular|carga hor|disciplina|m[oó]dulo|semestre|per[ií]odo|ano)\b/i;
 
+/** As linhas de tabela das seções de matriz (ou, sem elas, das de organização curricular), com a origem. */
+function origemELinhasDaMatriz(secoes: readonly (SecaoTexto & { tipo: string })[]): {
+  readonly origem: "matriz_curricular" | "organizacao_curricular" | null;
+  readonly linhaInicio: number | null;
+  readonly linhas: string[];
+} {
+  const de = (tipo: "matriz_curricular" | "organizacao_curricular") => {
+    const correspondentes = secoes.filter((s) => s.tipo === tipo);
+    const linhas: string[] = [];
+    let primeiraLinha: number | null = null;
+    for (const s of correspondentes) {
+      const daSecao = s.texto.split("\n").filter((l) => l.trim().startsWith("|"));
+      if (daSecao.length > 0 && primeiraLinha === null) primeiraLinha = s.linhaInicio;
+      linhas.push(...daSecao);
+    }
+    return { linhaInicio: primeiraLinha, linhas };
+  };
+  const matriz = de("matriz_curricular");
+  if (matriz.linhas.length > 0) return { origem: "matriz_curricular", ...matriz };
+  const org = de("organizacao_curricular");
+  if (org.linhas.length > 0) return { origem: "organizacao_curricular", ...org };
+  const secaoVazia = secoes.find((s) => s.tipo === "matriz_curricular");
+  return { origem: null, linhaInicio: secaoVazia?.linhaInicio ?? null, linhas: [] };
+}
+
 /** As linhas de tabela das seções de matriz (ou, sem elas, das de organização curricular). */
 function linhasDaMatriz(secoes: readonly (SecaoTexto & { tipo: string })[]): string[] {
-  const tabelas = (tipo: string) =>
-    secoes.filter((s) => s.tipo === tipo).flatMap((s) => s.texto.split("\n").filter((l) => l.trim().startsWith("|")));
-  const matriz = tabelas("matriz_curricular");
-  return matriz.length ? matriz : tabelas("organizacao_curricular");
+  return origemELinhasDaMatriz(secoes).linhas;
 }
 
 /** A matriz em TSV (mais barata em tokens que a tabela GFM), sem colunas vazias, até `LIMITE_MATRIZ`. */
@@ -916,6 +954,24 @@ export function coberturaDoEmentario(
   };
 }
 
+/** Bloco de texto de um componente no ementário inteiro enviado à IA (usado também para medir o teto). */
+function blocoComponenteEmentario(c: ComponenteDoEmentario, agrupada: boolean): string {
+  const referencias = (rotulo: string, lista: readonly string[]) =>
+    agrupada
+      ? []
+      : lista.length
+        ? [`${rotulo}:`, ...lista.map((r) => `- ${referenciaEnxuta(r)}`)]
+        : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
+  return [
+    `#### ${c.nome}`,
+    ...(c.ementaLinhas.length
+      ? ["Ementa:", ...c.ementaLinhas]
+      : ["Ementa: (o código não reconheceu a ementa; confira no PPC)"]),
+    ...referencias("Bibliografia básica", c.basicas),
+    ...referencias("Bibliografia complementar", c.complementares),
+  ].join("\n");
+}
+
 /**
  * O ementário inteiro para a IA, componente a componente, até `limite`: o nome, a ementa literal e as
  * referências básicas e complementares, uma por linha (`referenciaEnxuta`). O componente que o código
@@ -935,26 +991,13 @@ export function ementarioInteiro(
   const linhas: number[] = [];
   const naoSeparados: string[] = [];
   const foraDoTeto: string[] = [];
-  const referencias = (rotulo: string, lista: readonly string[]) =>
-    agrupada
-      ? []
-      : lista.length
-        ? [`${rotulo}:`, ...lista.map((r) => `- ${referenciaEnxuta(r)}`)]
-        : [`${rotulo}: (nenhuma referência reconhecida pelo código; confira no PPC)`];
   let tamanho = 0;
   for (const c of componentes) {
     if (!componenteSeparado(c)) {
       naoSeparados.push(c.nome);
       continue;
     }
-    const bloco = [
-      `#### ${c.nome}`,
-      ...(c.ementaLinhas.length
-        ? ["Ementa:", ...c.ementaLinhas]
-        : ["Ementa: (o código não reconheceu a ementa; confira no PPC)"]),
-      ...referencias("Bibliografia básica", c.basicas),
-      ...referencias("Bibliografia complementar", c.complementares),
-    ].join("\n");
+    const bloco = blocoComponenteEmentario(c, agrupada);
     if (foraDoTeto.length || tamanho + bloco.length > limite) {
       foraDoTeto.push(c.nome);
       continue;
@@ -994,6 +1037,383 @@ export function fracaoPresente(nomes: readonly string[], texto: string): number 
   if (!nomes.length) return 0;
   const alvo = dobrar(texto);
   return nomes.filter((n) => alvo.includes(dobrar(n))).length / nomes.length;
+}
+
+export type SecaoQuadroExtraida = {
+  readonly titulo: string;
+  readonly tipo: string;
+  readonly valor: string;
+  readonly linhaInicio: number;
+  readonly cortadoParaIa: boolean;
+};
+
+export type AlternativaFatoPpc = {
+  readonly valor: string;
+  readonly linha: number;
+};
+
+export type FatoExtraidoPpc = {
+  readonly fato: string;
+  readonly valor: string;
+  readonly unidade: string | null;
+  readonly linha: number;
+  readonly trechoFonte: string;
+  readonly regra?: string;
+  readonly alternativas?: readonly AlternativaFatoPpc[];
+};
+
+export type MatrizExtraida = {
+  readonly origem: "matriz_curricular" | "organizacao_curricular" | null;
+  readonly linhaInicio: number | null;
+  readonly linhas: string[][];
+  readonly componentes: string[];
+  readonly cortadaParaIa: boolean;
+  /** Metadados ricos extraídos na conversão do `.docx` (períodos, linhas-modelo, totais declarados vs. calculados). */
+  readonly estruturada: MatrizEstruturadaPpc | null;
+};
+
+export type SecaoClassificadaExtraida = {
+  readonly titulo: string;
+  readonly tipo: string;
+  readonly rotuloTipo: string;
+  readonly origem: OrigemTipo;
+  readonly linhaInicio: number;
+  readonly linhaFim: number;
+};
+
+export type SecaoEsperadaExtraida = {
+  readonly tipo: string;
+  readonly nome: string;
+  readonly encontrada: boolean;
+  readonly linhaInicio: number | null;
+};
+
+export type SecoesExtraidas = {
+  readonly classificadas: SecaoClassificadaExtraida[];
+  readonly esperadas: SecaoEsperadaExtraida[];
+};
+
+export type OrigemNormaBase = "base" | "stub" | "externo" | "fora";
+
+export type NormaCitadaExtraida = {
+  readonly id: string;
+  readonly titulo: string;
+  readonly situacao: StatusVigencia;
+  /** Onde a norma está registrada na base: texto integral (`base`), `stubs.yaml` (`stub` / `externo`) ou ausente (`fora`). */
+  readonly origemBase: OrigemNormaBase;
+  readonly ocorrencias: number;
+  readonly primeiraLinha: number;
+  readonly nasReferencias: boolean;
+  readonly segura: boolean;
+  readonly regra: string;
+};
+
+export type CitacaoNaoResolvidaExtraida = {
+  readonly trecho: string;
+  readonly linha: number;
+  readonly regra: string;
+};
+
+export type NormasExtraidas = {
+  readonly normas: NormaCitadaExtraida[];
+  readonly naoResolvidas: CitacaoNaoResolvidaExtraida[];
+};
+
+export type ComponenteEmentarioExtraido = {
+  readonly nome: string;
+  readonly linha: number;
+  readonly ementa: string[];
+  readonly basicas: string[];
+  readonly complementares: string[];
+  readonly separado: boolean;
+  readonly foraDoTeto: boolean;
+};
+
+export type EmentarioExtraido = {
+  readonly linhaInicio: number | null;
+  readonly esperados: number;
+  readonly separados: number;
+  readonly abaixoDaCoberturaMinima: boolean;
+  readonly bibliografiaAgrupada: { readonly texto: string; readonly linhaInicio: number } | null;
+  readonly componentes: ComponenteEmentarioExtraido[];
+};
+
+/**
+ * Dados estruturados que o código extrai do PPC (dados gerais, matriz curricular, representação gráfica,
+ * ementário, normas citadas e mapa de seções classificadas), com os mesmos cortes, limites e sinais de
+ * cobertura usados nos pedidos à IA e na pré-conferência.
+ */
+export type ExtracaoPpc = {
+  readonly quadro: {
+    readonly secoes: SecaoQuadroExtraida[];
+    readonly fatos: Array<{
+      readonly fato: string;
+      readonly valor: string;
+      readonly unidade: string | null;
+      readonly linha: number;
+      readonly trechoFonte: string;
+      readonly regra: string;
+      readonly alternativas: AlternativaFatoPpc[];
+    }>;
+    readonly cortadoParaIa: boolean;
+  };
+  readonly matriz: MatrizExtraida;
+  readonly representacaoGrafica: RepresentacaoGraficaResumo | null;
+  readonly ementario: EmentarioExtraido;
+  readonly normas: NormasExtraidas;
+  readonly secoes: SecoesExtraidas;
+};
+
+const ROTULO_TIPO_TECNICO = new Map<string, string>(TAXONOMIAS.tecnico.tipos.map((t) => [t.tipo, t.rotulo]));
+
+const ORDEM_SITUACAO_NORMA: Readonly<Record<StatusVigencia, number>> = {
+  revogada: 0,
+  "parcialmente revogada": 1,
+  "ainda-nao-vigente": 2,
+  "a confirmar": 3,
+  alterada: 4,
+  vigente: 5,
+};
+
+const STATUS_VIGENCIA_CONHECIDOS: ReadonlySet<string> = new Set(STATUS_VIGENCIA);
+
+/** Extrai e agrupa as citações normativas do PPC com vigência e presença na seção de referências. */
+export function normasExtraidasDoPpc(
+  markdown: string,
+  secoes: readonly (SecaoTexto & { tipo: string })[],
+  registro: Registro,
+  vigencia: ConsultaVigencia,
+): NormasExtraidas {
+  const linhasReferencias = new Set<number>();
+  for (const s of secoes) {
+    if (s.tipo !== "referencias") continue;
+    for (let n = s.linhaInicio; n <= s.linhaFim; n += 1) linhasReferencias.add(n);
+  }
+  const citacoes = extrairCitacoes(markdown, registro);
+  const porId = new Map<
+    string,
+    {
+      ocorrencias: number;
+      primeiraLinha: number;
+      nasReferencias: boolean;
+      segura: boolean;
+      regra: string;
+    }
+  >();
+  const naoResolvidas: CitacaoNaoResolvidaExtraida[] = [];
+  const vistasNaoResolvidas = new Set<string>();
+
+  for (const c of citacoes) {
+    if (c.id === null) {
+      const chave = `${c.linha}:${c.trecho}`;
+      if (!vistasNaoResolvidas.has(chave)) {
+        vistasNaoResolvidas.add(chave);
+        naoResolvidas.push({ trecho: c.trecho, linha: c.linha, regra: c.regra });
+      }
+      continue;
+    }
+    const segura = citacaoSegura(c);
+    const naRef = linhasReferencias.has(c.linha);
+    const atual = porId.get(c.id);
+    if (atual === undefined) {
+      porId.set(c.id, {
+        ocorrencias: 1,
+        primeiraLinha: c.linha,
+        nasReferencias: naRef,
+        segura,
+        regra: c.regra,
+      });
+    } else {
+      atual.ocorrencias += 1;
+      if (c.linha < atual.primeiraLinha) atual.primeiraLinha = c.linha;
+      if (naRef) atual.nasReferencias = true;
+      if (segura) {
+        atual.segura = true;
+        atual.regra = c.regra;
+      }
+    }
+  }
+
+  const normas: NormaCitadaExtraida[] = [...porId.entries()].map(([id, info]) => {
+    const entrada = registro.obter(id);
+    const origemBase: OrigemNormaBase = entrada?.situacao ?? "fora";
+    // `statusEm` assume "vigente" para normas fora do registro ou marcadas como "externo":
+    // só consultamos vigência quando a base acompanha o ato (`base` ou `stub`).
+    const vigConhecida = origemBase === "base" || origemBase === "stub";
+    const bruto = vigConhecida ? vigencia(id).status : "a confirmar";
+    const situacao: StatusVigencia = STATUS_VIGENCIA_CONHECIDOS.has(bruto) ? (bruto as StatusVigencia) : "a confirmar";
+    return {
+      id,
+      titulo: tituloDaNorma(registro, id),
+      situacao,
+      origemBase,
+      ocorrencias: info.ocorrencias,
+      primeiraLinha: info.primeiraLinha,
+      nasReferencias: info.nasReferencias,
+      segura: info.segura,
+      regra: info.regra,
+    };
+  });
+  normas.sort(
+    (a, b) => ORDEM_SITUACAO_NORMA[a.situacao] - ORDEM_SITUACAO_NORMA[b.situacao] || a.primeiraLinha - b.primeiraLinha,
+  );
+  return { normas, naoResolvidas };
+}
+
+export type OpcoesExtracaoPpc = {
+  readonly matrizEstruturada?: MatrizEstruturadaPpc | null;
+  readonly representacaoGrafica?: RepresentacaoGraficaResumo | null;
+  readonly baseNormas?: { readonly registro: Registro; readonly vigencia: ConsultaVigencia } | null;
+};
+
+/**
+ * Monta os dados estruturados da extração determinística de um PPC (para exibição e auditoria na interface),
+ * reutilizando exatamente as mesmas regras e tetos de `estruturaDoPpc`.
+ */
+export function extracaoDoPpc(
+  markdown: string,
+  secoes: readonly (SecaoTexto & { tipo: string; origem?: OrigemTipo })[],
+  fatos: readonly FatoExtraidoPpc[] = [],
+  opcoes: OpcoesExtracaoPpc = {},
+): ExtracaoPpc {
+  // 1. Quadro de identificação (dados gerais)
+  const secoesQuadro: SecaoQuadroExtraida[] = [];
+  let tamanhoQuadro = 0;
+  let quadroCortadoParaIa = false;
+  for (const s of secoes) {
+    if (!TIPOS_QUADRO.has(s.tipo)) continue;
+    const { titulo, corpo, cortado, linha: linhaPedido } = formatarSecaoDoQuadro(s);
+    const passouDoTeto = quadroCortadoParaIa || tamanhoQuadro + linhaPedido.length > LIMITE_QUADRO;
+    if (passouDoTeto) quadroCortadoParaIa = true;
+    else tamanhoQuadro += linhaPedido.length;
+    secoesQuadro.push({
+      titulo,
+      tipo: s.tipo,
+      valor: corpo,
+      linhaInicio: s.linhaInicio,
+      cortadoParaIa: cortado || passouDoTeto,
+    });
+  }
+
+  // 2. Matriz curricular (tabela estruturada preservando alinhamento das colunas)
+  const matrizFonte = origemELinhasDaMatriz(secoes);
+  const linhasBrutas: string[][] = [];
+  let tamanhoMatriz = 0;
+  let anteriorMatriz = "";
+  let matrizCortadaParaIa = false;
+  for (const linha of matrizFonte.linhas) {
+    if (ehSeparador(linha)) continue;
+    const colunas = celulas(linha);
+    const tsv = colunas.filter(Boolean).join("\t");
+    if (!tsv || tsv === anteriorMatriz) continue;
+    anteriorMatriz = tsv;
+    if (tamanhoMatriz + tsv.length > LIMITE_MATRIZ) matrizCortadaParaIa = true;
+    else tamanhoMatriz += tsv.length + 1;
+    linhasBrutas.push(colunas);
+  }
+  const maxColunas = linhasBrutas.reduce((m, l) => Math.max(m, l.length), 0);
+  const colunasComConteudo: number[] = [];
+  for (let c = 0; c < maxColunas; c += 1) {
+    if (linhasBrutas.some((l) => (l[c] ?? "") !== "")) colunasComConteudo.push(c);
+  }
+  const linhasMatriz = linhasBrutas.map((l) => colunasComConteudo.map((c) => l[c] ?? ""));
+
+  // 3. Ementário (componentes, cobertura, bibliografia agrupada e teto da IA)
+  const secaoEmentas = secaoDoEmentario(markdown, secoes);
+  const componentes = componentesDoEmentario(markdown);
+  const cobertura = coberturaDoEmentario(markdown, componentes);
+  const agrupada = bibliografiaAgrupada(markdown, componentes);
+  const abaixoDaCoberturaMinima =
+    cobertura.esperados > 0 && cobertura.separados < COBERTURA_MINIMA * cobertura.esperados;
+
+  const foraDoTetoSet = new Set<number>();
+  if (!abaixoDaCoberturaMinima) {
+    const temAgrupada = agrupada !== null;
+    let tamanhoEmentario = 0;
+    let excedeu = false;
+    componentes.forEach((c, idx) => {
+      if (!componenteSeparado(c)) return;
+      const bloco = blocoComponenteEmentario(c, temAgrupada);
+      if (excedeu || tamanhoEmentario + bloco.length > LIMITE_EMENTARIO_INTEIRO) {
+        excedeu = true;
+        foraDoTetoSet.add(idx);
+      } else {
+        tamanhoEmentario += bloco.length + 2;
+      }
+    });
+  }
+
+  // 4. Mapa de seções classificadas e checklist das 14 seções esperadas do modelo PROENS
+  const primeiraPorTipo = new Map<string, number>();
+  const classificadas: SecaoClassificadaExtraida[] = secoes.map((s) => {
+    if (!primeiraPorTipo.has(s.tipo)) primeiraPorTipo.set(s.tipo, s.linhaInicio);
+    return {
+      titulo: limparCelula(s.titulo),
+      tipo: s.tipo,
+      rotuloTipo: ROTULO_TIPO_TECNICO.get(s.tipo) ?? s.tipo,
+      origem: s.origem ?? "titulo",
+      linhaInicio: s.linhaInicio,
+      linhaFim: s.linhaFim,
+    };
+  });
+  const mistaMetodologia = secoes.find(
+    (s) => s.tipo === "concepcao_pedagogica" && ehSecaoMistaConcepcaoMetodologia(s.titulo),
+  );
+  if (mistaMetodologia && !primeiraPorTipo.has("metodologias")) {
+    primeiraPorTipo.set("metodologias", mistaMetodologia.linhaInicio);
+  }
+  const esperadas: SecaoEsperadaExtraida[] = Object.entries(SECOES_ESPERADAS).map(([tipo, nome]) => {
+    const linha = primeiraPorTipo.get(tipo) ?? null;
+    return { tipo, nome, encontrada: linha !== null, linhaInicio: linha };
+  });
+
+  // 5. Normas citadas (quando o registro e a vigência da base foram fornecidos)
+  const normas = opcoes.baseNormas
+    ? normasExtraidasDoPpc(markdown, secoes, opcoes.baseNormas.registro, opcoes.baseNormas.vigencia)
+    : { normas: [], naoResolvidas: [] };
+
+  return {
+    quadro: {
+      secoes: secoesQuadro,
+      fatos: fatos.map((f) => ({
+        fato: f.fato,
+        valor: f.valor,
+        unidade: f.unidade,
+        linha: f.linha,
+        trechoFonte: f.trechoFonte,
+        regra: f.regra ?? "",
+        alternativas: f.alternativas ? f.alternativas.map((a) => ({ valor: a.valor, linha: a.linha })) : [],
+      })),
+      cortadoParaIa: quadroCortadoParaIa,
+    },
+    matriz: {
+      origem: matrizFonte.origem,
+      linhaInicio: matrizFonte.linhaInicio,
+      linhas: linhasMatriz,
+      componentes: componentesDaMatriz(secoes),
+      cortadaParaIa: matrizCortadaParaIa,
+      estruturada: opcoes.matrizEstruturada ?? null,
+    },
+    representacaoGrafica: opcoes.representacaoGrafica ?? null,
+    ementario: {
+      linhaInicio: secaoEmentas?.linhaInicio ?? null,
+      esperados: cobertura.esperados,
+      separados: cobertura.separados,
+      abaixoDaCoberturaMinima,
+      bibliografiaAgrupada: agrupada === null ? null : { texto: agrupada.texto, linhaInicio: agrupada.linhas[0] ?? 1 },
+      componentes: componentes.map((c, idx) => ({
+        nome: c.nome,
+        linha: c.linha,
+        ementa: [...c.ementaLinhas],
+        basicas: [...c.basicas],
+        complementares: [...c.complementares],
+        separado: componenteSeparado(c),
+        foraDoTeto: foraDoTetoSet.has(idx),
+      })),
+    },
+    normas,
+    secoes: { classificadas, esperadas },
+  };
 }
 
 /** O que o código extrai de um PPC uma vez, para todos os blocos. */

@@ -318,6 +318,20 @@ layer(camada, { excludeTestServices: true })("lista viva", (it) => {
         inicios,
         [...inicios].sort((a, b) => a - b),
       );
+      // Extração determinística (normas com vigência real, seções e dados da conversão do DOCX).
+      assert.isAbove(doc.extracao.secoes.classificadas.length, 0);
+      assert.isAbove(doc.extracao.normas.normas.length, 0);
+      assert.isNotNull(doc.extracao.matriz.estruturada);
+
+      // Trocar o curso preserva os metadados da conversão do DOCX no documento da nova lista.
+      const trocada = yield* c["revisaoPpc.trocarCurso"]({
+        lista: pre.lista,
+        cnct: "tecnico-em-agropecuaria",
+        forma: "integrado",
+      });
+      const docTrocada = yield* c["revisaoPpc.documento"]({ lista: trocada.id });
+      assert.deepStrictEqual(docTrocada.extracao.matriz.estruturada, doc.extracao.matriz.estruturada);
+
       const ausente = yield* Effect.flip(c["revisaoPpc.documento"]({ lista: "nao-existe" }));
       assert.strictEqual(ausente._tag, "FalhaRevisaoPpc");
     }),

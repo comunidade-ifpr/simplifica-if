@@ -50,7 +50,7 @@ export type CelulaTabela = {
 };
 
 /** Tabela com as células de cada linha; a grade, com as mesclas expandidas, sai de `tabelas.ts`. */
-export type Tabela = { tipo: "tabela"; linhas: CelulaTabela[][] };
+export type Tabela = { tipo: "tabela"; linhas: CelulaTabela[][]; figuras?: FiguraOoxml[] };
 
 export type Figura = { tipo: "figura"; figura: FiguraOoxml };
 
@@ -240,11 +240,12 @@ function celulasDescendentes(tabela: TabelaOoxml): CelulaTabela[][] {
 }
 
 function elementoDaTabela(tabela: TabelaOoxml): Tabela {
-  if (tabela.emControle) return { tipo: "tabela", linhas: celulasDescendentes(tabela) };
+  const figuras = tabela.figuras?.length ? { figuras: tabela.figuras } : {};
+  if (tabela.emControle) return { tipo: "tabela", linhas: celulasDescendentes(tabela), ...figuras };
   const linhas = celulasDiretas(tabela);
   // Nenhuma célula direta com texto: as células estão embrulhadas (ou a tabela é vazia).
   const temTexto = linhas.some((linha) => linha.some((celula) => celula.texto));
-  return { tipo: "tabela", linhas: temTexto ? linhas : celulasDescendentes(tabela) };
+  return { tipo: "tabela", linhas: temTexto ? linhas : celulasDescendentes(tabela), ...figuras };
 }
 
 // ---------------------------------------------------------------- documento

@@ -19,7 +19,15 @@
  */
 import type { ModeloProvider, Provider } from "@simplifica-if/contratos-app";
 import { DIAS_LISTA, type ListaPendencias } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import { CheckCircle2Icon, GitCompareArrowsIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  GitCompareArrowsIcon,
+  SearchIcon,
+  SparklesIcon,
+  TablePropertiesIcon,
+  XIcon,
+} from "lucide-react";
 import { use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DialogoApagar } from "../../apagar/DialogoApagar.tsx";
 import type { NotaApagar } from "../../apagar/textos.ts";
@@ -35,7 +43,7 @@ import { useApi, useApp } from "../../contexto.tsx";
 import { ContextoMemoria, useCarga } from "../../leitor/carga.ts";
 import { dataCurta } from "../../lib/formato.ts";
 import { nomeDoArquivo, plural } from "../../lib/texto.ts";
-import { useAbrirLink } from "../../painel/abrirLink.ts";
+import { ondeDoClique, useAbrirLink } from "../../painel/abrirLink.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
 import { useModelos } from "../../tarefas/modelos.ts";
 import { cn } from "~/lib/utils";
@@ -47,6 +55,7 @@ import { useFocoNaPendencia, useRevisao, useRevisaoNaTela } from "./contexto.ts"
 import { lendoComIa } from "./ControleRevisao.ts";
 import { ConversasDaRevisao } from "./ConversasDaRevisao.tsx";
 import { VoltaAoCatalogo } from "./Entrada.tsx";
+import { fragmentoExtracao, resumoExtracaoParaTema } from "./ExtracaoPpc.tsx";
 import { ConclusaoIa, FaixaIa } from "./FaixaIa.tsx";
 import { textoEstimativaAcao } from "./ia.ts";
 import { LinhaPendencia } from "./LinhaPendencia.tsx";
@@ -227,17 +236,29 @@ export function Leitura({
 
   const lista = estado.lista;
   const lendoAgora = lendoComIa(estado);
+  const temas = useMemo(() => (lista === undefined ? [] : temasDaNavegacao(lista)), [lista]);
+  const temaAtual = temas.find((t) => t.ordem === estado.tema);
+  const ehTemaComExtracao =
+    temaAtual !== undefined &&
+    (temaAtual.tema === "Identificação e oferta" ||
+      temaAtual.tema === "Organização curricular e matriz" ||
+      temaAtual.tema === "Ementário e bibliografias" ||
+      temaAtual.tema === "Base legal e referências");
 
-  // Quando a pessoa escolhe "Ordem do PPC", aproveita o mesmo cache do leitor para usar a linha exata no Markdown.
+  // Aproveita o mesmo cache do leitor quando a ordenação é "Ordem do PPC" ou nos 4 temas com atalho de extração.
   const versaoDoc = lista === undefined ? "" : versaoDoPpc(lista);
-  const chaveDoc = lista !== undefined && ordenacao === "documento" ? `${TIPO_LINK}:${lista.id}/${versaoDoc}` : null;
+  const chaveDoc =
+    lista !== undefined && (ordenacao === "documento" || ehTemaComExtracao)
+      ? `${TIPO_LINK}:${lista.id}/${versaoDoc}`
+      : null;
   const docCarga = useCarga(chaveDoc ?? "revisao-ppc:inativo", () =>
     chaveDoc === null || lista === undefined
       ? Promise.resolve(null)
       : api.chamar((c) => c["revisaoPpc.documento"]({ lista: lista.id })),
   );
   const posicoesNoDocumento = useMemo(() => {
-    if (chaveDoc === null || docCarga.fase !== "lido" || docCarga.valor === null) return undefined;
+    if (ordenacao !== "documento" || chaveDoc === null || docCarga.fase !== "lido" || docCarga.valor === null)
+      return undefined;
     const linhaPorAncora = new Map(docCarga.valor.ancoras.map((a) => [a.id, a.linha_inicio] as const));
     const mapa = new Map<string, number>();
     for (const m of docCarga.valor.marcacoes) {
@@ -247,7 +268,7 @@ export function Leitura({
       if (anterior === undefined || linha < anterior) mapa.set(m.chave, linha);
     }
     return mapa;
-  }, [chaveDoc, docCarga]);
+  }, [ordenacao, chaveDoc, docCarga]);
 
   // Reseta controles locais ao trocar de revisão.
   if (listaIdAnterior !== lista?.id) {
@@ -369,7 +390,6 @@ export function Leitura({
   const c = contagens(lista);
   const abertasTotal = c.corrigir + c.conferir;
   const tudoResolvido = c.total > 0 && abertasTotal === 0;
-  const temas = temasDaNavegacao(lista);
   const doTema = principais(lista).filter((v) => estado.tema === null || v.pendencia.ordemTema === estado.tema);
   const buscadas = busca.trim() === "" ? doTema : doTema.filter((v) => correspondeBusca(v, busca));
   const contagensTema = {
@@ -388,7 +408,10 @@ export function Leitura({
   const gruposSecao = ordenacao === "documento" ? agruparPorSecao(linhas) : null;
   const versaoPpc = versaoDoPpc(lista);
   const linkPpcBase = linkDoPpc(lista.id, versaoPpc);
-  const temaAtual = temas.find((t) => t.ordem === estado.tema);
+  const atalhoExtracao =
+    temaAtual !== undefined && docCarga.fase === "lido" && docCarga.valor !== null
+      ? resumoExtracaoParaTema(docCarga.valor.extracao, temaAtual.tema)
+      : null;
   const bloqueio = doBloqueio(lista);
   const feitasIa = feitasDaIa(lista);
   const discordancias = lista.pendencias.some(
@@ -566,6 +589,35 @@ export function Leitura({
               </span>
             ) : null}
           </div>
+          {atalhoExtracao !== null ? (
+            <div
+              data-atalho-extracao={atalhoExtracao.secao}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-small"
+            >
+              <span className="inline-flex min-w-0 items-center gap-2 text-muted-foreground">
+                {atalhoExtracao.temAlerta ? (
+                  <span aria-hidden className="block size-2 shrink-0 rounded-full bg-grav-conferir" />
+                ) : (
+                  <TablePropertiesIcon aria-hidden className="size-3.5 shrink-0" />
+                )}
+                <span>{atalhoExtracao.texto}</span>
+              </span>
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                onClick={(evento) => {
+                  const onde = ondeDoClique(evento);
+                  abrirLink(
+                    linkDoPpc(lista.id, versaoPpc, fragmentoExtracao(atalhoExtracao.secao)),
+                    onde === "padrao" ? "painel" : onde,
+                  );
+                }}
+              >
+                Ver extração <ArrowRightIcon aria-hidden />
+              </Button>
+            </div>
+          ) : null}
           {tudoResolvido && !lendoAgora ? (
             <section
               aria-label="Revisão concluída"

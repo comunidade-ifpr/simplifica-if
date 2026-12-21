@@ -349,37 +349,51 @@ function imagemVml(recipiente: Element, contexto: Contexto): FiguraOoxml | null 
 
 function lerFigura(paragrafo: Element, contexto: Contexto): FiguraOoxml | null {
   // A figura apagada com o controle de alterações ligado não conta.
-  const achar = (nome: string) => descendentesFora(paragrafo, nome, REMOVIDOS)[0] ?? null;
-  const desenho = achar("w:drawing");
-  if (desenho) {
-    const blip = descendente(desenho, "a:blip");
-    if (!blip) return { tipo: "forma", origem: "drawing" };
-    const id = atributo(blip, "r:embed");
-    // Imagem vinculada (`r:link`), fora do pacote: não há o que extrair.
-    if (!id) return null;
-    const extensao = descendente(desenho, "wp:extent");
-    const descricao = descendente(desenho, "wp:docPr");
-    const medida = (nome: string) => {
-      const valor = extensao ? atributo(extensao, nome) : null;
-      return valor ? inteiro(valor, 0) : null;
-    };
-    return {
-      tipo: "imagem",
-      origem: "drawing",
-      idRelacao: id,
-      parte: parteDaRelacao(id, contexto),
-      textoAlternativo: (descricao && (atributo(descricao, "descr") || atributo(descricao, "title"))) || "",
-      larguraEmu: medida("cx"),
-      alturaEmu: medida("cy"),
-    };
+  const desenhos = descendentesFora(paragrafo, "w:drawing", REMOVIDOS);
+  if (desenhos.length > 0) {
+    // Prefere o primeiro desenho com imagem embutida (`a:blip`); só cai em `forma` se nenhum tiver imagem.
+    let temForma = false;
+    for (const desenho of desenhos) {
+      const blip = descendente(desenho, "a:blip");
+      if (!blip) {
+        temForma = true;
+        continue;
+      }
+      const id = atributo(blip, "r:embed");
+      // Imagem vinculada (`r:link`), fora do pacote: não há o que extrair.
+      if (!id) continue;
+      const extensao = descendente(desenho, "wp:extent");
+      const descricao = descendente(desenho, "wp:docPr");
+      const medida = (nome: string) => {
+        const valor = extensao ? atributo(extensao, nome) : null;
+        return valor ? inteiro(valor, 0) : null;
+      };
+      return {
+        tipo: "imagem",
+        origem: "drawing",
+        idRelacao: id,
+        parte: parteDaRelacao(id, contexto),
+        textoAlternativo: (descricao && (atributo(descricao, "descr") || atributo(descricao, "title"))) || "",
+        larguraEmu: medida("cx"),
+        alturaEmu: medida("cy"),
+      };
+    }
+    if (temForma) return { tipo: "forma", origem: "drawing" };
   }
-  const legado = achar("w:pict");
-  if (legado) {
-    return imagemVml(legado, contexto) ?? { tipo: "forma", origem: "vml" };
+  const legados = descendentesFora(paragrafo, "w:pict", REMOVIDOS);
+  if (legados.length > 0) {
+    for (const legado of legados) {
+      const img = imagemVml(legado, contexto);
+      if (img) return img;
+    }
+    return { tipo: "forma", origem: "vml" };
   }
   // Objeto embutido (OLE): a prévia é uma imagem legada, em geral EMF ou WMF.
-  const objeto = achar("w:object");
-  return objeto ? imagemVml(objeto, contexto) : null;
+  for (const objeto of descendentesFora(paragrafo, "w:object", REMOVIDOS)) {
+    const img = imagemVml(objeto, contexto);
+    if (img) return img;
+  }
+  return null;
 }
 
 function lerParagrafo(paragrafo: Element, contexto: Contexto, emControle: boolean): ParagrafoOoxml {
@@ -396,7 +410,7 @@ function lerParagrafo(paragrafo: Element, contexto: Contexto, emControle: boolea
     recuoEsquerdoEmu: esquerda === null ? null : emuDeTwips(esquerda),
     itens: lerItens(paragrafo, contexto),
     numeracao: lerNumeracao(propriedades, contexto),
-    figura: emControle ? null : lerFigura(paragrafo, contexto),
+    figura: lerFigura(paragrafo, contexto),
   };
 }
 
@@ -466,7 +480,14 @@ function lerTabela(tabela: Element, contexto: Contexto, emControle: boolean): Ta
     if (grade > contexto.limites.posicoesPorTabela) throw new ErroDocx({ motivo: "tabela-grande-demais" });
     return { colunasAntes: antes ? colunasValidas(atributo(antes, "w:val"), 0, 0) : 0, celulas: lidas };
   });
-  return { tipo: "tabela", emControle, linhas };
+  const figuras: FiguraOoxml[] = [];
+  for (const linha of elementos) {
+    for (const paragrafo of descendentesFora(linha, "w:p", FORA_DO_TEXTO)) {
+      const fig = lerFigura(paragrafo, contexto);
+      if (fig) figuras.push(fig);
+    }
+  }
+  return figuras.length > 0 ? { tipo: "tabela", emControle, linhas, figuras } : { tipo: "tabela", emControle, linhas };
 }
 
 // ---------------------------------------------------------------- corpo

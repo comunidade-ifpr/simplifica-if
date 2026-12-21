@@ -15,6 +15,8 @@ import type { DatasNorma, TextoConsolidado, Transicao } from "@simplifica-if/kb/
 import type { SecaoPpc } from "@simplifica-if/kb/ppcs/secoes";
 import type { EscopoCriterio, EscopoFicha, MotivoEscalonamento } from "@simplifica-if/kb/revisao-ppc/constantes";
 import { converterPpc } from "./conversao-docx/conversao.ts";
+import { type RepresentacaoGraficaResumo, resumoRepresentacaoGrafica } from "./conversao-docx/figura.ts";
+import type { MatrizEstruturadaPpc } from "./conversao-docx/matriz.ts";
 import { identificarCurso } from "./identificacao.ts";
 import { localizadorDeLinhas } from "./localizar-trecho.ts";
 import { agruparApontamentos, type PreConferencia, preConferir } from "./pre-conferencia.ts";
@@ -310,9 +312,17 @@ export type RevisaoDoTexto = {
 };
 
 /** Resultado de `revisarDocx`: a revisão do texto mais o Markdown convertido do `.docx`. */
+/** Metadados ricos extraídos na conversão do `.docx` (clonáveis entre Worker e servidor). */
+export type DadosConversaoDocx = {
+  readonly matriz: MatrizEstruturadaPpc | null;
+  readonly representacaoGrafica: RepresentacaoGraficaResumo | null;
+};
+
 export type RevisaoPrevia = RevisaoDoTexto & {
   /** O PPC convertido em Markdown (usado pelo leitor e pela revisão com IA). */
   markdown: string;
+  /** Metadados da conversão do `.docx` (matriz estruturada com conferência de somas e representação gráfica). */
+  dadosConversao: DadosConversaoDocx | null;
 };
 
 const URL_CNCT = "https://portal.mec.gov.br/catalogos-nacionais-de-cursos-tecnicos";
@@ -807,5 +817,9 @@ export function revisarDocx(
   return {
     ...revisado,
     markdown: conversao.markdown,
+    dadosConversao: {
+      matriz: conversao.matrizEstruturada,
+      representacaoGrafica: resumoRepresentacaoGrafica(conversao.representacaoGrafica),
+    },
   };
 }

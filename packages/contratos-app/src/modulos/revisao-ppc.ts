@@ -445,9 +445,245 @@ export const MarcacaoPendenciaDocumento = Schema.Struct({
 });
 export type MarcacaoPendenciaDocumento = typeof MarcacaoPendenciaDocumento.Type;
 
+/** Uma seção do quadro de identificação extraída em código do PPC. */
+export const SecaoQuadroExtraida = Schema.Struct({
+  titulo: Schema.String,
+  tipo: Schema.String,
+  valor: Schema.String,
+  linhaInicio: Schema.Number,
+  cortadoParaIa: Schema.Boolean,
+});
+export type SecaoQuadroExtraida = typeof SecaoQuadroExtraida.Type;
+
+/** Um valor alternativo de um fato extraído em outra linha do PPC. */
+export const AlternativaFatoPpc = Schema.Struct({
+  valor: Schema.String,
+  linha: Schema.Number,
+});
+export type AlternativaFatoPpc = typeof AlternativaFatoPpc.Type;
+
+/** Um fato extraído em código do PPC (carga horária total, estágio), com linha de origem e alternativas. */
+export const FatoExtraidoPpc = Schema.Struct({
+  fato: Schema.String,
+  valor: Schema.String,
+  unidade: Schema.NullOr(Schema.String),
+  linha: Schema.Number,
+  trechoFonte: Schema.String,
+  regra: Schema.String,
+  alternativas: Schema.Array(AlternativaFatoPpc),
+});
+export type FatoExtraidoPpc = typeof FatoExtraidoPpc.Type;
+
+const NumerosPorCampo = Schema.Record(Schema.String, Schema.Number);
+
+/** Um componente na matriz estruturada extraída do `.docx`. */
+export const ComponenteMatrizEstruturada = Schema.Struct({
+  nome: Schema.String,
+  aulasSemanais: Schema.NullOr(Schema.Number),
+  chHoraAula: Schema.NullOr(Schema.Number),
+  chHoraRelogio: Schema.NullOr(Schema.Number),
+  chTotal: Schema.NullOr(Schema.Number),
+  chFtp: Schema.NullOr(Schema.Number),
+  chFgb: Schema.NullOr(Schema.Number),
+  chNp: Schema.NullOr(Schema.Number),
+  chTeorica: Schema.NullOr(Schema.Number),
+  chPratica: Schema.NullOr(Schema.Number),
+});
+export type ComponenteMatrizEstruturada = typeof ComponenteMatrizEstruturada.Type;
+
+/** Um período/ano na matriz estruturada, com subtotais declarados vs. somas calculadas. */
+export const PeriodoMatrizEstruturada = Schema.Struct({
+  nome: Schema.String,
+  componentes: Schema.Array(ComponenteMatrizEstruturada),
+  subtotaisDeclarados: NumerosPorCampo,
+  subtotaisCalculados: NumerosPorCampo,
+});
+export type PeriodoMatrizEstruturada = typeof PeriodoMatrizEstruturada.Type;
+
+/** Linha-modelo da matriz fora dos períodos (estágio supervisionado, atividades complementares). */
+export const LinhaModeloMatrizEstruturada = Schema.Struct({
+  nome: Schema.String,
+  chHoraAula: Schema.NullOr(Schema.Number),
+  chHoraRelogio: Schema.NullOr(Schema.Number),
+  chTotal: Schema.NullOr(Schema.Number),
+  chFtp: Schema.NullOr(Schema.Number),
+  chFgb: Schema.NullOr(Schema.Number),
+  chNp: Schema.NullOr(Schema.Number),
+});
+export type LinhaModeloMatrizEstruturada = typeof LinhaModeloMatrizEstruturada.Type;
+
+/** Divergência aritmética entre um subtotal/total declarado na tabela e a soma calculada dos componentes. */
+export const DivergenciaMatriz = Schema.Struct({
+  escopo: Schema.String,
+  campo: Schema.String,
+  declarado: Schema.Number,
+  calculado: Schema.Number,
+});
+export type DivergenciaMatriz = typeof DivergenciaMatriz.Type;
+
+/** Matriz curricular estruturada extraída diretamente das tabelas do `.docx`. */
+export const MatrizEstruturadaPpc = Schema.Struct({
+  formato: Schema.Literals(["legacy", "nucleos_ftp_fgb_np", "periodos"]),
+  minutosHoraAula: Schema.NullOr(Schema.Number),
+  semanasAnoLetivo: Schema.NullOr(Schema.Number),
+  periodos: Schema.Array(PeriodoMatrizEstruturada),
+  linhasModelo: Schema.Array(LinhaModeloMatrizEstruturada),
+  totaisDeclarados: NumerosPorCampo,
+  totaisCalculados: NumerosPorCampo,
+  divergencias: Schema.Array(DivergenciaMatriz),
+});
+export type MatrizEstruturadaPpc = typeof MatrizEstruturadaPpc.Type;
+
+/** A matriz curricular extraída das tabelas do PPC, preservando o alinhamento das colunas. */
+export const MatrizExtraida = Schema.Struct({
+  origem: Schema.NullOr(Schema.Literals(["matriz_curricular", "organizacao_curricular"])),
+  linhaInicio: Schema.NullOr(Schema.Number),
+  linhas: Schema.Array(Schema.Array(Schema.String)),
+  componentes: Schema.Array(Schema.String),
+  cortadaParaIa: Schema.Boolean,
+  estruturada: Schema.NullOr(MatrizEstruturadaPpc),
+});
+export type MatrizExtraida = typeof MatrizExtraida.Type;
+
+export const DATA_URL_IMAGEM_BITMAP_REGEX = /^data:image\/(?:png|jpeg|gif|bmp|webp);base64,[A-Za-z0-9+/=]+$/;
+
+const DataUrlImagemBitmap = Schema.String.check(Schema.isPattern(DATA_URL_IMAGEM_BITMAP_REGEX));
+
+/** A representação gráfica do processo formativo extraída do `.docx`. */
+export const RepresentacaoGraficaExtraida = Schema.Struct({
+  secao: Schema.String,
+  metodo: Schema.Literals([
+    "bitmap",
+    "vetorial_arquivo_cru",
+    "vetorial_nao_renderizada",
+    "figura_nao_localizada",
+    "falha_imagem_ausente",
+  ]),
+  temBitmap: Schema.Boolean,
+  temDesenhosVetoriais: Schema.Boolean,
+  extensao: Schema.NullOr(Schema.String),
+  tamanhoBytes: Schema.NullOr(Schema.Number),
+  textoAlternativo: Schema.String,
+  dataUrl: Schema.NullOr(DataUrlImagemBitmap),
+  imagemOmitidaPorTamanho: Schema.Boolean,
+});
+export type RepresentacaoGraficaExtraida = typeof RepresentacaoGraficaExtraida.Type;
+
+/** Metadados ricos persistidos da conversão do `.docx` (matriz estruturada e representação gráfica). */
+export const DadosConversaoPpc = Schema.Struct({
+  matriz: Schema.NullOr(MatrizEstruturadaPpc),
+  representacaoGrafica: Schema.NullOr(RepresentacaoGraficaExtraida),
+});
+export type DadosConversaoPpc = typeof DadosConversaoPpc.Type;
+
+/** Uma norma reconhecida nas citações do PPC, com vigência e presença nas referências. */
+export const NormaCitadaExtraida = Schema.Struct({
+  id: Schema.String,
+  titulo: Schema.String,
+  situacao: Schema.Literals([
+    "vigente",
+    "alterada",
+    "parcialmente revogada",
+    "revogada",
+    "ainda-nao-vigente",
+    "a confirmar",
+  ]),
+  origemBase: Schema.Literals(["base", "stub", "externo", "fora"]),
+  ocorrencias: Schema.Number,
+  primeiraLinha: Schema.Number,
+  nasReferencias: Schema.Boolean,
+  segura: Schema.Boolean,
+  regra: Schema.String,
+});
+export type NormaCitadaExtraida = typeof NormaCitadaExtraida.Type;
+
+/** Uma citação normativa que o extrator encontrou mas não conseguiu resolver para um ato único. */
+export const CitacaoNaoResolvidaExtraida = Schema.Struct({
+  trecho: Schema.String,
+  linha: Schema.Number,
+  regra: Schema.String,
+});
+export type CitacaoNaoResolvidaExtraida = typeof CitacaoNaoResolvidaExtraida.Type;
+
+/** Normas citadas e citações não resolvidas extraídas em código do PPC. */
+export const NormasExtraidas = Schema.Struct({
+  normas: Schema.Array(NormaCitadaExtraida),
+  naoResolvidas: Schema.Array(CitacaoNaoResolvidaExtraida),
+});
+export type NormasExtraidas = typeof NormasExtraidas.Type;
+
+/** Uma seção do PPC com o tipo classificado e a origem da classificação. */
+export const SecaoClassificadaExtraida = Schema.Struct({
+  titulo: Schema.String,
+  tipo: Schema.String,
+  rotuloTipo: Schema.String,
+  origem: Schema.Literals(["titulo", "numeracao", "contexto", "pretextual"]),
+  linhaInicio: Schema.Number,
+  linhaFim: Schema.Number,
+});
+export type SecaoClassificadaExtraida = typeof SecaoClassificadaExtraida.Type;
+
+/** Uma das 14 seções esperadas do modelo de PPC técnico da PROENS. */
+export const SecaoEsperadaExtraida = Schema.Struct({
+  tipo: Schema.String,
+  nome: Schema.String,
+  encontrada: Schema.Boolean,
+  linhaInicio: Schema.NullOr(Schema.Number),
+});
+export type SecaoEsperadaExtraida = typeof SecaoEsperadaExtraida.Type;
+
+/** Mapa de classificação de seções e checklist das seções esperadas do modelo. */
+export const SecoesExtraidas = Schema.Struct({
+  classificadas: Schema.Array(SecaoClassificadaExtraida),
+  esperadas: Schema.Array(SecaoEsperadaExtraida),
+});
+export type SecoesExtraidas = typeof SecoesExtraidas.Type;
+
+/** Um componente do ementário extraído em código, com ementa, referências e sinais de leitura. */
+export const ComponenteEmentarioExtraido = Schema.Struct({
+  nome: Schema.String,
+  linha: Schema.Number,
+  ementa: Schema.Array(Schema.String),
+  basicas: Schema.Array(Schema.String),
+  complementares: Schema.Array(Schema.String),
+  separado: Schema.Boolean,
+  foraDoTeto: Schema.Boolean,
+});
+export type ComponenteEmentarioExtraido = typeof ComponenteEmentarioExtraido.Type;
+
+/** O ementário extraído em código, com cobertura, bibliografia agrupada e lista de componentes. */
+export const EmentarioExtraido = Schema.Struct({
+  linhaInicio: Schema.NullOr(Schema.Number),
+  esperados: Schema.Number,
+  separados: Schema.Number,
+  abaixoDaCoberturaMinima: Schema.Boolean,
+  bibliografiaAgrupada: Schema.NullOr(Schema.Struct({ texto: Schema.String, linhaInicio: Schema.Number })),
+  componentes: Schema.Array(ComponenteEmentarioExtraido),
+});
+export type EmentarioExtraido = typeof EmentarioExtraido.Type;
+
+/**
+ * Os dados estruturados que o código extrai de forma determinística do PPC (dados gerais, matriz
+ * curricular, representação gráfica, ementário, normas citadas e mapa de seções classificadas),
+ * exibidos para revisão rápida e conferência de erros de leitura.
+ */
+export const ExtracaoPpc = Schema.Struct({
+  quadro: Schema.Struct({
+    secoes: Schema.Array(SecaoQuadroExtraida),
+    fatos: Schema.Array(FatoExtraidoPpc),
+    cortadoParaIa: Schema.Boolean,
+  }),
+  matriz: MatrizExtraida,
+  representacaoGrafica: Schema.NullOr(RepresentacaoGraficaExtraida),
+  ementario: EmentarioExtraido,
+  normas: NormasExtraidas,
+  secoes: SecoesExtraidas,
+});
+export type ExtracaoPpc = typeof ExtracaoPpc.Type;
+
 /**
  * O PPC revisado, para o leitor (`ifpr://revisao-ppc/<lista>/<versão>#p-<chave>`): o Markdown convertido do `.docx`
- * que a lista guarda, com as seções e, para cada evidência localizada, uma âncora nas linhas onde ela está.
+ * que a lista guarda, com as seções, as marcações das pendências e a extração determinística do documento.
  */
 export const DocumentoRevisado = Schema.Struct({
   /** O nome do arquivo `.docx` importado. */
@@ -457,6 +693,8 @@ export const DocumentoRevisado = Schema.Struct({
   ancoras: Schema.Array(Ancora),
   /** Metadados de cada marcação de pendência no documento, ligando `id` da âncora à `chave` da pendência. */
   marcacoes: Schema.Array(MarcacaoPendenciaDocumento),
+  /** Dados gerais, matriz curricular, representação gráfica, ementário, normas citadas e mapa de seções extraídos em código. */
+  extracao: ExtracaoPpc,
 });
 export type DocumentoRevisado = typeof DocumentoRevisado.Type;
 

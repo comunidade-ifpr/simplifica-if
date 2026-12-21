@@ -48,7 +48,7 @@ export type PreConferencia = {
 };
 
 /** Tipos de seção do modelo de PPC técnico que a PROENS espera encontrar (taxonomia `tecnico` do `kb`). */
-const SECOES_ESPERADAS: Record<string, string> = {
+export const SECOES_ESPERADAS: Record<string, string> = {
   justificativa: "Justificativa",
   objetivos: "Objetivos",
   perfil_egresso: "Perfil do egresso",

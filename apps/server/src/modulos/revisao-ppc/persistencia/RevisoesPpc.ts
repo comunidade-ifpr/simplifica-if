@@ -21,6 +21,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { type Provider } from "@simplifica-if/contratos-app";
 import {
   type AcaoPendencia,
+  DadosConversaoPpc,
   EstimativaRevisaoIa,
   type EventoPendencia,
   type ModoRevisaoIa,
@@ -31,7 +32,7 @@ import {
   SugestaoTexto,
   UsoRevisaoIa,
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
-import type { EntradaIa } from "@simplifica-if/ppc/revisao-previa";
+import type { DadosConversaoDocx, EntradaIa } from "@simplifica-if/ppc/revisao-previa";
 import { descarregar } from "../../../persistencia/Banco.ts";
 
 /** "Qual é o curso?" numa lista com a conferência com IA em andamento (a lista seria substituída). */
@@ -94,7 +95,10 @@ export interface RegistroPendencia {
   readonly modelo: string | null;
 }
 
-export type NovaLista = Omit<RegistroLista, "criadaEm" | "atualizadaEm" | "versao">;
+export type NovaLista = Omit<RegistroLista, "criadaEm" | "atualizadaEm" | "versao"> & {
+  /** Metadados da conversão do `.docx`, gravados sob demanda (lidos por `dadosConversaoDaLista`). */
+  readonly dadosConversao?: DadosConversaoDocx | null;
+};
 
 /** Uma conversa ao lado da lista: a pasta dela e a pendência de que nasceu (nula: a conversa geral). */
 export interface RegistroConversaLista {
@@ -117,7 +121,7 @@ export interface MesclagemIa {
 export type ArquivoLista = Pick<
   RegistroLista,
   "arquivo" | "sha256" | "markdown" | "linhasTextoParaIa" | "cnct" | "forma" | "resultado"
->;
+> & { readonly dadosConversao?: DadosConversaoDocx | null };
 
 /**
  * O que "Enviar a versão corrigida" muda numa pendência: a situação (com o evento) e, quando o arquivo
@@ -220,6 +224,8 @@ export class RevisoesPpc extends Context.Service<
       substitui?: string,
     ) => Effect.Effect<void, RevisaoEmAndamento>;
     readonly buscarLista: (id: string) => Effect.Effect<RegistroLista | null>;
+    /** Metadados da conversão do `.docx` (lidos sob demanda, fora do `buscarLista` cotidiano). */
+    readonly dadosConversaoDaLista: (id: string) => Effect.Effect<DadosConversaoDocx | null>;
     /** Liga a lista à leitura com IA que começou (ou que retoma). */
     readonly ligarRevisao: (
       id: string,
@@ -366,6 +372,7 @@ export class RevisoesPpc extends Context.Service<
 >()("@simplifica-if/server/modulos/revisao-ppc/persistencia/RevisoesPpc") {}
 
 const NumerosJson = Schema.fromJsonString(Schema.Array(Schema.Number));
+const DadosConversaoJson = Schema.fromJsonString(DadosConversaoPpc);
 const ResultadoJson = Schema.fromJsonString(ResultadoRevisaoPpc);
 const PendenciaJson = Schema.fromJsonString(PendenciaRevisao);
 const SugestaoJson = Schema.fromJsonString(SugestaoTexto);
@@ -451,6 +458,9 @@ const LinhaBloco = Schema.Struct({
 });
 
 const lerLinhasLista = Schema.decodeUnknownEffect(Schema.Array(LinhaLista));
+const lerDadosConversao = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ dados_conversao: Schema.NullOr(DadosConversaoJson) })),
+);
 const lerPendencias = Schema.decodeUnknownEffect(Schema.Array(LinhaPendencia));
 const lerEventos = Schema.decodeUnknownEffect(Schema.Array(LinhaEvento));
 const lerContestacoes = Schema.decodeUnknownEffect(Schema.Array(LinhaContestacao));
@@ -459,6 +469,7 @@ const lerBlocos = Schema.decodeUnknownEffect(Schema.Array(LinhaBloco));
 const lerUsos = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ uso: UsoJson })));
 
 const codificarNumeros = Schema.encodeEffect(NumerosJson);
+const codificarDadosConversao = Schema.encodeEffect(DadosConversaoJson);
 const codificarResultado = Schema.encodeEffect(ResultadoJson);
 const codificarPendencia = Schema.encodeEffect(PendenciaJson);
 const codificarSugestao = Schema.encodeEffect(SugestaoJson);
@@ -535,6 +546,10 @@ const make = Effect.gen(function* () {
   ) {
     const data = yield* agora;
     const linhasTextoIa = yield* codificarNumeros(l.linhasTextoParaIa).pipe(Effect.orDie);
+    const dadosConversaoJson =
+      l.dadosConversao === undefined || l.dadosConversao === null
+        ? null
+        : yield* codificarDadosConversao(l.dadosConversao).pipe(Effect.orDie);
     const resultadoJson = yield* codificarResultado(l.resultado).pipe(Effect.orDie);
     const resultadosIaJson =
       l.resultadosIa === null ? null : yield* codificarDesconhecido(l.resultadosIa).pipe(Effect.orDie);
@@ -563,9 +578,9 @@ const make = Effect.gen(function* () {
 
           yield* sql`
             INSERT INTO revisao_ppc_listas_pendencias (id, arquivo, sha256, revisao_id, provider, modelo, cnct, forma, markdown,
-              linhas_texto_ia, resultado, resultados_ia, versao, criada_em, atualizada_em)
+              linhas_texto_ia, dados_conversao, resultado, resultados_ia, versao, criada_em, atualizada_em)
             VALUES (${l.id}, ${l.arquivo}, ${l.sha256}, ${l.revisao}, ${l.provider}, ${l.modelo}, ${l.cnct}, ${l.forma},
-              ${l.markdown}, ${linhasTextoIa}, ${resultadoJson}, ${resultadosIaJson},
+              ${l.markdown}, ${linhasTextoIa}, ${dadosConversaoJson}, ${resultadoJson}, ${resultadosIaJson},
               0, ${data}, ${data})
           `;
           let ordem = 0;
@@ -608,7 +623,14 @@ const make = Effect.gen(function* () {
   });
 
   const buscarLista = Effect.fn("RevisoesPpc.buscarLista")(function* (id: string) {
-    const l = (yield* lerLinhasLista(yield* sql`SELECT * FROM revisao_ppc_listas_pendencias WHERE id = ${id}`))[0];
+    // Exclui `dados_conversao` (que pode carregar até ~2 MB de prévia base64) das leituras cotidianas.
+    const l = (yield* lerLinhasLista(
+      yield* sql`
+        SELECT id, arquivo, sha256, revisao_id, provider, modelo, cnct, forma, markdown,
+          linhas_texto_ia, resultado, resultados_ia, versao, criada_em, atualizada_em
+        FROM revisao_ppc_listas_pendencias WHERE id = ${id}
+      `,
+    ))[0];
     if (!l) return null;
     return {
       id: l.id,
@@ -627,6 +649,13 @@ const make = Effect.gen(function* () {
       criadaEm: l.criada_em,
       atualizadaEm: l.atualizada_em,
     } satisfies RegistroLista;
+  }, Effect.orDie);
+
+  const dadosConversaoDaLista = Effect.fn("RevisoesPpc.dadosConversaoDaLista")(function* (id: string) {
+    const linhas = yield* lerDadosConversao(
+      yield* sql`SELECT dados_conversao FROM revisao_ppc_listas_pendencias WHERE id = ${id}`,
+    );
+    return linhas[0]?.dados_conversao ?? null;
   }, Effect.orDie);
 
   const ligarRevisao = Effect.fn("RevisoesPpc.ligarRevisao")(function* (
@@ -807,9 +836,14 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* aplicarMudancas(id, mudancas, data);
         yield* inserirNovas(id, novas, textoNovas, data);
+        const dadosConversaoJson =
+          a.dadosConversao === undefined || a.dadosConversao === null
+            ? null
+            : yield* codificarDadosConversao(a.dadosConversao);
         yield* sql`
           UPDATE revisao_ppc_listas_pendencias SET arquivo = ${a.arquivo}, sha256 = ${a.sha256}, markdown = ${a.markdown},
-            linhas_texto_ia = ${yield* codificarNumeros(a.linhasTextoParaIa)}, cnct = ${a.cnct}, forma = ${a.forma},
+            linhas_texto_ia = ${yield* codificarNumeros(a.linhasTextoParaIa)}, dados_conversao = ${dadosConversaoJson},
+            cnct = ${a.cnct}, forma = ${a.forma},
             resultado = ${yield* codificarResultado(a.resultado)}, versao = versao + 1,
             atualizada_em = ${data}, arquivada_em = NULL
           WHERE id = ${id}
@@ -1159,6 +1193,7 @@ const make = Effect.gen(function* () {
     comTravaDaLista,
     criarLista,
     buscarLista,
+    dadosConversaoDaLista,
     ligarRevisao,
     mesclarIa,
     todasListas,

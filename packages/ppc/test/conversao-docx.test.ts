@@ -12,6 +12,7 @@ import * as NodePath from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, test } from "vite-plus/test";
 import { conferirArquivoDocx, converterPpc } from "../src/conversao-docx/conversao.ts";
+import { LIMITE_BYTES_PREVIA_FIGURA, resumoRepresentacaoGrafica } from "../src/conversao-docx/figura.ts";
 import {
   type Elemento,
   elementosDoDocumento,
@@ -20,9 +21,11 @@ import {
   textoDosTrechos,
 } from "@simplifica-if/docx/elementos";
 import {
+  extrairMatrizGenerica,
   extrairMatrizPpc,
   type MatrizPpc,
   mesclarMatrizes,
+  resumoMatrizPpc,
   substituirMatrizNoMarkdown,
   totaisDeclarados,
 } from "../src/conversao-docx/matriz.ts";
@@ -38,7 +41,17 @@ import {
   type TabelaNormalizada,
   todasAsLinhas,
 } from "@simplifica-if/docx/tabelas";
-import { celula, hyperlink, linha, montarDocx, par, run, tabela, titulo } from "@simplifica-if/docx/testes/sintetico";
+import {
+  celula,
+  hyperlink,
+  imagem,
+  linha,
+  montarDocx,
+  par,
+  run,
+  tabela,
+  titulo,
+} from "@simplifica-if/docx/testes/sintetico";
 import { docxDaFixture, FIXTURES } from "../src/testes/documentos.ts";
 
 const GABARITOS = NodePath.join(import.meta.dirname, "fixtures", "conversao-docx");
@@ -976,6 +989,198 @@ describe("representação gráfica", () => {
 
   test("documento sem a seção não tem o bloco", () => {
     expect(converter("mesclas").representacaoGrafica).toBeNull();
+  });
+
+  test("imagem dentro de célula de tabela ou controle de conteúdo w:sdt é extraída e gera dataUrl segura", () => {
+    const pngMinimo = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const desenho = imagem("rIdImg", "Fluxograma do curso");
+
+    const emTabela = montarDocx({
+      corpo: [titulo("5.11 Representação Gráfica do Processo Formativo"), tabela([linha([celula(par(desenho))])])].join(
+        "",
+      ),
+      relacoes: [{ id: "rIdImg", tipo: "image", alvo: "media/fluxo.png" }],
+      midia: { "fluxo.png": pngMinimo },
+    });
+    const convTabela = converterPpc(emTabela, "em-tabela.docx");
+    expect(convTabela.representacaoGrafica?.metodo).toBe("bitmap");
+    const resumo = resumoRepresentacaoGrafica(convTabela.representacaoGrafica);
+    expect(resumo).toMatchObject({
+      secao: "5.11 Representação Gráfica do Processo Formativo",
+      metodo: "bitmap",
+      extensao: "png",
+      tamanhoBytes: pngMinimo.byteLength,
+      textoAlternativo: "Fluxograma do curso",
+      imagemOmitidaPorTamanho: false,
+    });
+    expect(resumo?.dataUrl).toMatch(/^data:image\/png;base64,/);
+
+    const emSdt = montarDocx({
+      corpo: [titulo("5.11 Representação Gráfica"), `<w:sdt><w:sdtContent>${par(desenho)}</w:sdtContent></w:sdt>`].join(
+        "",
+      ),
+      relacoes: [{ id: "rIdImg", tipo: "image", alvo: "media/fluxo.png" }],
+      midia: { "fluxo.png": pngMinimo },
+    });
+    expect(converterPpc(emSdt, "em-sdt.docx").representacaoGrafica?.metodo).toBe("bitmap");
+
+    // Imagem acima do teto de prévia não gera dataUrl, mas sinaliza `imagemOmitidaPorTamanho`.
+    const grande = new Uint8Array(LIMITE_BYTES_PREVIA_FIGURA + 1);
+    const resumoGrande = resumoRepresentacaoGrafica({
+      secao: "5.11 Representação Gráfica",
+      metodo: "bitmap",
+      temBitmap: true,
+      temDesenhosVetoriais: false,
+      arquivo: { caminho: "imagens/representacao_grafica.png", bytes: grande },
+      bloco: "![Representação](imagens/representacao_grafica.png)",
+    });
+    expect(resumoGrande).toMatchObject({
+      dataUrl: null,
+      imagemOmitidaPorTamanho: true,
+      tamanhoBytes: LIMITE_BYTES_PREVIA_FIGURA + 1,
+    });
+  });
+
+  test("Itinerário Formativo textual antes de Representação Gráfica não rouba o bloco nem gera aviso espúrio", () => {
+    const pngMinimo = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const desenho = imagem("rIdImg", "Fluxograma");
+
+    // Quando existem ambas, o bloco entra sob "5.11 Representação Gráfica", não sob "5.3 Itinerário Formativo".
+    const comAmbas = montarDocx({
+      corpo: [
+        titulo("5.3 Itinerário Formativo"),
+        par(run("Descrição textual do itinerário formativo.")),
+        titulo("5.11 Representação Gráfica"),
+        par(desenho),
+      ].join(""),
+      relacoes: [{ id: "rIdImg", tipo: "image", alvo: "media/fluxo.png" }],
+      midia: { "fluxo.png": pngMinimo },
+    });
+    const convAmbas = converterPpc(comAmbas, "itinerario-e-grafica.docx");
+    expect(convAmbas.representacaoGrafica?.secao).toBe("5.11 Representação Gráfica");
+    const posItinerario = convAmbas.markdown.indexOf("5.3 Itinerário Formativo");
+    const posGrafica = convAmbas.markdown.indexOf("5.11 Representação Gráfica");
+    const posImagem = convAmbas.markdown.indexOf("![Representação Gráfica");
+    expect(posItinerario).toBeGreaterThanOrEqual(0);
+    expect(posGrafica).toBeGreaterThan(posItinerario);
+    expect(posImagem).toBeGreaterThan(posGrafica);
+
+    // Só "Itinerário Formativo" textual (sem figura) não injeta aviso de figura ausente.
+    const soTextual = montarDocx({
+      corpo: [titulo("5.3 Itinerário Formativo"), par(run("Apenas texto sobre o itinerário."))].join(""),
+    });
+    const convTextual = converterPpc(soTextual, "itinerario-textual.docx");
+    expect(convTextual.representacaoGrafica).toBeNull();
+    expect(convTextual.markdown).not.toContain("Aviso da conversão");
+  });
+});
+
+describe("matriz estruturada e conferência aritmética", () => {
+  test("extrairMatrizGenerica lê matriz por semestres/módulos romanos, ignora linha 'Total' como componente e detecta divergências", () => {
+    const tab: TabelaNormalizada = {
+      cabecalho: ["Semestre", "Componente Curricular", "CH Teórica", "CH Prática", "CH Total"],
+      linhas: [
+        ["Semestre 1", "Algoritmos", "40", "40", "80"],
+        ["Semestre 1", "Redes", "30", "30", "60"],
+        ["Semestre 1", "Total", "", "", "150"],
+        ["Módulo II", "Banco de Dados", "30", "30", "60"],
+        ["Carga Horária Total do Curso", "", "", "", "200"],
+      ],
+    };
+    const m = extrairMatrizGenerica([tab]);
+    expect(m).not.toBeNull();
+    expect(m?.formato).toBe("periodos");
+    expect(m?.periodos.map((p) => p.nome)).toEqual(["1º Semestre", "2º Módulo"]);
+    expect(m?.periodos[0]?.componentes.map((c) => c.nome)).toEqual(["Algoritmos", "Redes"]);
+    // Coluna genérica "CH Total" vai para `ch_total` (sem assumir hora-relógio).
+    expect(m?.totaisDeclarados).toEqual({ ch_total: 200 });
+    expect(m?.totaisCalculados).toEqual({ ch_total: 200, ch_teorica: 100, ch_pratica: 100 });
+    expect(m?.divergencias).toEqual([{ escopo: "1º Semestre", campo: "ch_total", declarado: 150, calculado: 140 }]);
+  });
+
+  test("converterPpc não mistura tabelas de fora da matriz curricular em matrizEstruturada", () => {
+    const docx = montarDocx({
+      corpo: [
+        titulo("5.6 Matriz Curricular"),
+        tabela([
+          linha([celula(par(run("Semestre"))), celula(par(run("Componente Curricular"))), celula(par(run("CH")))]),
+          linha([celula(par(run("1º Semestre"))), celula(par(run("Algoritmos"))), celula(par(run("80")))]),
+          linha([celula(par(run("1º Semestre"))), celula(par(run("Redes"))), celula(par(run("60")))]),
+          linha([celula(par(run("Carga Horária Total do Curso"))), celula(par(run(""))), celula(par(run("140")))]),
+        ]),
+        titulo("8. Equivalência Curricular"),
+        tabela([
+          linha([celula(par(run("Semestre"))), celula(par(run("Disciplina"))), celula(par(run("CH")))]),
+          linha([celula(par(run("1º Semestre"))), celula(par(run("Disciplina Antiga"))), celula(par(run("100")))]),
+        ]),
+      ].join(""),
+    });
+    const conv = converterPpc(docx, "matriz-com-equivalencia.docx");
+    expect(conv.matrizEstruturada?.periodos[0]?.componentes.map((c) => c.nome)).toEqual(["Algoritmos", "Redes"]);
+    expect(conv.matrizEstruturada?.totaisCalculados.ch_total).toBe(140);
+    expect(conv.matrizEstruturada?.divergencias).toEqual([]);
+  });
+
+  test("extrairMatrizGenerica mantém chTotal separado de hora-relógio em linhas-modelo sem gerar divergência falsa", () => {
+    const docx = montarDocx({
+      corpo: [
+        titulo("5.6 Matriz Curricular"),
+        tabela([
+          linha([celula(par("Semestre")), celula(par("Componente Curricular")), celula(par("CH Total"))]),
+          linha([celula(par("1º Semestre")), celula(par("Algoritmos")), celula(par("80"))]),
+          linha([celula(par("2º Semestre")), celula(par("Banco de Dados")), celula(par("60"))]),
+          linha([celula(par("")), celula(par("Estágio Supervisionado")), celula(par("100"))]),
+          linha([celula(par("")), celula(par("Carga Horária Total")), celula(par("240"))]),
+        ]),
+      ].join(""),
+    });
+    const conv = converterPpc(docx, "matriz-generica-estagio.docx");
+    expect(conv.matrizEstruturada?.linhasModelo).toEqual([
+      {
+        nome: "Estágio Supervisionado",
+        chHoraAula: null,
+        chHoraRelogio: null,
+        chTotal: 100,
+        chFtp: null,
+        chFgb: null,
+        chNp: null,
+      },
+    ]);
+    expect(conv.matrizEstruturada?.totaisCalculados).toEqual({ ch_total: 240 });
+    expect(conv.matrizEstruturada?.totaisDeclarados).toEqual({ ch_total: 240 });
+    expect(conv.matrizEstruturada?.divergencias).toEqual([]);
+  });
+
+  test("resumoMatrizPpc preserva metadados e detecta divergência real no total do curso", () => {
+    const conv = converter("ppc-nucleos");
+    expect(conv.matrizEstruturada).toMatchObject({
+      formato: "nucleos_ftp_fgb_np",
+      minutosHoraAula: 50,
+      semanasAnoLetivo: 40,
+    });
+
+    const tabelaDivergente: TabelaNormalizada = {
+      cabecalho: [
+        "Ano",
+        "Componente Curricular",
+        "Número de aulas semanais",
+        "CH hora-aula no período",
+        "CH hora-relógio no período",
+      ],
+      linhas: [
+        ["1º Ano", "Algoritmos", "4", "160", "133"],
+        ["1º Ano", "Redes", "2", "80", "67"],
+        // Em `formasDaTabela().repetida`, a célula mesclada do total repete o rótulo na coluna do componente.
+        ["CARGA HORÁRIA TOTAL DO CURSO", "CARGA HORÁRIA TOTAL DO CURSO", "", "300", "200"],
+      ],
+    };
+    const matrizComErro = extrairMatrizPpc(tabelaDivergente)!;
+    const resumo = resumoMatrizPpc(matrizComErro);
+    expect(resumo.totaisDeclarados).toEqual({ ch_total_hora_aula: 300, ch_total_hora_relogio: 200 });
+    expect(resumo.totaisCalculados).toEqual({ aulas_semanais: 6, ch_total_hora_aula: 240, ch_total_hora_relogio: 200 });
+    expect(resumo.divergencias).toEqual([
+      { escopo: "Total do curso", campo: "ch_total_hora_aula", declarado: 300, calculado: 240 },
+    ]);
   });
 });
 
