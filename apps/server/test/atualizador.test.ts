@@ -55,16 +55,22 @@ describe("Atualizador (serviço)", () => {
     }).pipe(Effect.scoped, Effect.provide(LAYER_TESTE)),
   );
 
-  it.effect("catálogo de tarefas e skills retiradas: chegam com a base e entram na abertura seguinte", () =>
+  it.effect("tarefas, contribuidores e skills retiradas: chegam com a base e entram na abertura seguinte", () =>
     Effect.gen(function* () {
       const c = yield* Effect.promise(cenario);
       const tarefa = { id: "nova", titulo: "Tarefa nova", abre: { modulo: "revisao-ppc" } };
-      c.publicar({ versao: "2026.11.13", tarefas: [tarefa], skillsRetiradas: ["skill-velha"] });
+      const contribuidor = { id: "pessoa-de-teste", nome: "Pessoa de Teste", tipo: "pessoa" };
+      c.publicar({
+        versao: "2026.11.13",
+        tarefas: [tarefa],
+        contribuidores: [contribuidor],
+        skillsRetiradas: ["skill-velha"],
+      });
       const atualizador = yield* servico(c, false);
       expect(yield* atualizador.procurar).toMatchObject({ situacao: "pronta", skillsPendentes: "2026.11.13" });
       expect(yield* atualizador.aplicar).toMatchObject({ resultado: "reiniciar" });
       const aberta = yield* abertura(c);
-      expect(aberta.catalogo).toEqual({ versao: "2026.11.13", tarefas: [tarefa] });
+      expect(aberta.catalogo).toEqual({ versao: "2026.11.13", tarefas: [tarefa], contribuidores: [contribuidor] });
       expect(aberta.skillsRetiradas).toEqual(["skill-velha"]);
 
       // Só o catálogo esperando (a base já em dia): a tela ainda mostra "pronta", e aplicar reinicia.
