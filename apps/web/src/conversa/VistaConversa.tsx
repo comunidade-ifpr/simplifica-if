@@ -191,7 +191,9 @@ export function VistaConversa({
                 </button>
               </p>
             )}
-            <AtividadeDaIa key={estado.sessao} estado={estado} estreita={estreita} />
+            {estado.fase === "carregando" ? null : (
+              <AtividadeDaIa key={estado.sessao} estado={estado} estreita={estreita} />
+            )}
           </div>
           <div
             className={cn(

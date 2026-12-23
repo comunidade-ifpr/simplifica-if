@@ -52,6 +52,19 @@ export const reduzirMovimento = (reduzir: boolean) => commands.reduzirMovimento(
 export const aguardar = <T,>(conferir: () => T | Promise<T>): Promise<T> =>
   vi.waitFor(conferir, { timeout: PRAZO_ESPERA, interval: 50 });
 
+/**
+ * O relógio falso inteiro (temporizadores, quadros e data), até o fim do bloco: `using relogio = fakeTimers()`.
+ * Para um componente montado sozinho; o app inteiro precisa do relógio de verdade para falar com o servidor. O
+ * nome é o que a regra `no-frame-waits-in-browser-tests` do lint espera.
+ */
+export function fakeTimers() {
+  vi.useFakeTimers();
+  return {
+    avancar: (ms: number) => void vi.advanceTimersByTime(ms),
+    [Symbol.dispose]: () => void vi.useRealTimers(),
+  };
+}
+
 /** Os lugares da tela que vários arquivos procuram, pelo nome acessível. */
 export const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 export const listaDeTrabalhos = () => page.getByRole("navigation", { name: "Seus trabalhos" });

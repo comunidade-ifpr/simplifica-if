@@ -12,13 +12,24 @@ import { type EstadoConversa, type Item, rotuloFerramenta } from "./estado.ts";
 
 export type AtividadeDaIa =
   | { readonly tipo: "pensando" }
-  /** `consulta`: o nome da que está rodando; `feitas`: quantas o turno já terminou. */
-  | { readonly tipo: "consultando"; readonly consulta: string; readonly feitas: number }
+  /** `chave`: a do item; `consulta`: o nome para a pessoa; `feitas`: quantas outras o turno já terminou. */
+  | { readonly tipo: "consultando"; readonly chave: string; readonly consulta: string; readonly feitas: number }
   | { readonly tipo: "escrevendo" }
   | { readonly tipo: "permissao" };
 
 const doTurno = (estado: EstadoConversa): ReadonlyArray<Item> =>
   estado.itens.filter((item) => item.turno === estado.turno && itemAVista(item));
+
+/** Alguns providers mandam só quebras de linha antes de uma consulta, e não fecham esse texto: não é resposta. */
+const temTexto = (item: Item): boolean => item.tipo === "resposta" && item.texto.trim() !== "";
+
+const consultando = (item: Extract<Item, { tipo: "ferramenta" }>, itens: ReadonlyArray<Item>): AtividadeDaIa => ({
+  tipo: "consultando",
+  chave: item.chave,
+  consulta: rotuloFerramenta(item),
+  feitas: itens.filter((outro) => outro !== item && outro.tipo === "ferramenta" && outro.situacao !== "andamento")
+    .length,
+});
 
 /** `undefined` sem turno em andamento. */
 export function atividadeDaIa(estado: EstadoConversa): AtividadeDaIa | undefined {
@@ -26,20 +37,30 @@ export function atividadeDaIa(estado: EstadoConversa): AtividadeDaIa | undefined
   const itens = doTurno(estado);
   if (itens.some((item) => item.tipo === "limite" || (item.tipo === "aviso" && item.queda === true))) return undefined;
   if (itens.some((item) => item.tipo === "aprovacao" && item.situacao === "pendente")) return { tipo: "permissao" };
-  // Alguns providers mandam só quebras de linha antes de uma consulta, e não fecham esse texto: não é resposta.
   const emCurso = itens.findLast(
     (item) =>
       (item.tipo === "ferramenta" && item.situacao === "andamento") ||
-      (item.tipo === "resposta" && !item.final && item.texto.trim() !== ""),
+      (item.tipo === "resposta" && !item.final && temTexto(item)),
   );
   if (emCurso?.tipo === "resposta") return { tipo: "escrevendo" };
   if (emCurso?.tipo !== "ferramenta") return { tipo: "pensando" };
-  return {
-    tipo: "consultando",
-    consulta: rotuloFerramenta(emCurso),
-    feitas: itens.filter((item) => item.tipo === "ferramenta" && item.situacao !== "andamento").length,
-  };
+  return consultando(emCurso, itens);
 }
+
+/** A consulta mais recente do turno, terminada ou não; `undefined` sem nenhuma. */
+export const ultimaConsulta = (estado: EstadoConversa): string | undefined =>
+  doTurno(estado).findLast((item) => item.tipo === "ferramenta")?.chave;
+
+/** A consulta `chave` do turno corrente, rodando ou já terminada. */
+export function consultaDoTurno(estado: EstadoConversa, chave: string): AtividadeDaIa | undefined {
+  const itens = doTurno(estado);
+  const item = itens.find((outro) => outro.chave === chave);
+  return item?.tipo === "ferramenta" ? consultando(item, itens) : undefined;
+}
+
+/** Quantas consultas a conversa inteira já teve: só cresce, também quando a conexão cai e volta. */
+export const totalDeConsultas = (estado: EstadoConversa): number =>
+  estado.itens.filter((item) => item.tipo === "ferramenta" && itemAVista(item)).length;
 
 /**
  * O turno corrente terminou com a resposta: a IA o concluiu, e o último item dele é o texto. O motivo conta

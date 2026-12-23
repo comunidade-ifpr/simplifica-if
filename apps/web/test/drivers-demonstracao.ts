@@ -280,7 +280,7 @@ export const layer = (opcoes: OpcoesDemonstracao = {}) => {
             yield* Effect.sleep(passo);
           }
           yield* canal.emitir({ _tag: "TextoFinal", texto: final });
-          if (/pausa antes do fim/i.test(texto)) yield* Effect.sleep("1500 millis");
+          if (/pausa antes do fim/i.test(texto)) yield* Effect.sleep("2 seconds");
           yield* canal.emitir({ _tag: "UsoTokens", entrada: 1234, saida: 56 });
           yield* canal.emitir({ _tag: "FimTurno", motivo: "concluido" });
         });

@@ -10,16 +10,33 @@ import { DuplaIf } from "../components/DuplaIf.tsx";
 import { Spinner } from "../components/ui/spinner.tsx";
 import { cn } from "../lib/utils.ts";
 import { usePersonagemLigado } from "../personagem.ts";
-import { atividadeDaIa, terminouComResposta, textoDaAtividade } from "./atividade.ts";
+import { type AtividadeDaIa as Atividade, terminouComResposta, textoDaAtividade } from "./atividade.ts";
 import type { EstadoConversa } from "./estado.ts";
+import { atividadeAVista, exibicaoInicial, exibir, soltar } from "./exibicao.ts";
 
 /** Quanto a figura "pronta" fica, com a saída (`.dupla-if-saindo`, em `index.css`). */
 const DURACAO_PRONTA = 1600;
 
-/** Uma por conversa (`key`): o turno visto é o dela. */
+/** O mínimo que cada passo fica à vista (`exibicao.ts`): dá para ler o nome da consulta. */
+const DURACAO_PASSO = 1200;
+
+function useAtividadeAVista(estado: EstadoConversa): Atividade | undefined {
+  const [guardada, setGuardada] = useState(() => exibicaoInicial(estado));
+  const exibicao = exibir(guardada, estado);
+  if (exibicao !== guardada) setGuardada(exibicao);
+  const { passo, preso } = exibicao;
+  useEffect(() => {
+    if (passo === undefined || !preso) return;
+    const prazo = setTimeout(() => setGuardada(soltar), DURACAO_PASSO);
+    return () => clearTimeout(prazo);
+  }, [passo, preso]);
+  return atividadeAVista(exibicao, estado);
+}
+
+/** Uma por conversa (`key`), montada depois da carga: o turno e as consultas vistos são os dela. */
 export function AtividadeDaIa({ estado, estreita }: { readonly estado: EstadoConversa; readonly estreita: boolean }) {
   const personagem = usePersonagemLigado();
-  const atividade = atividadeDaIa(estado);
+  const atividade = useAtividadeAVista(estado);
   const emTurno = atividade === undefined ? undefined : estado.turno;
   const [turnoVisto, setTurnoVisto] = useState(emTurno);
   const [pronta, setPronta] = useState(false);

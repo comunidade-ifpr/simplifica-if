@@ -43,7 +43,7 @@ O personagem da conversa: as letras "I" e "F" do ícone, com olhos, na placa ama
 - **O texto informa, a figura acompanha.** O desenho é `aria-hidden`, e o estado está sempre em texto. Um estado novo precisa dos dois.
 - **Cores iguais nos dois temas**: placa `#FFE45C` sólida, letras `#17171A`, sem degradê nem sombra. No tema escuro a placa não leva a transparência do grifo.
 - **Tamanho**: 76 px de largura na tela cheia e 56 px no painel ao lado. Menor que isso, os olhos somem.
-- **Movimento**: só com `prefers-reduced-motion: no-preference`; com menos movimento, o desenho fica parado. Quem preferir a desliga em Configurações › Aparência, e o texto continua. Sem sons.
+- **Movimento**: contínuo enquanto ela pensa ou consulta, com as peças defasadas: todas paradas ao mesmo tempo, mesmo por um instante, parecem travamento. Só com `prefers-reduced-motion: no-preference`; com menos movimento, o desenho fica parado. Quem preferir a desliga em Configurações › Aparência, e o texto continua. Sem sons.
 
 ## Paleta
 

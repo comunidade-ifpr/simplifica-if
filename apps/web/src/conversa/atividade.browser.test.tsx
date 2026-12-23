@@ -3,17 +3,23 @@
  * Dupla IF em cada estado, na tela cheia e na conversa ao lado, claro e escuro; o que a tira da tela; e a
  * pessoa que pediu menos movimento ou desligou o personagem.
  */
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { afterEach, expect, it } from "vite-plus/test";
 import { type Locator, page, userEvent } from "vite-plus/test/browser";
 import {
   capturar,
+  fakeTimers,
   iniciarServidorTeste,
   montarApp,
   painelAoLado,
   reduzirMovimento,
   semIngles,
 } from "../../test/navegador.tsx";
+import { aplicar, concluida, iniciada, pedido, turno } from "../../test/turno.ts";
 import { CHAVE_PERSONAGEM } from "../personagem.ts";
+import { AtividadeDaIa } from "./AtividadeDaIa.tsx";
+import type { Acao } from "./estado.ts";
 
 const servidor = await iniciarServidorTeste();
 const NORMA = `/explorar/ver?link=${encodeURIComponent("ifpr://norma/br/cne-cp/res/2026/2")}`;
@@ -123,6 +129,65 @@ it("a resposta que chega: a figura comemora e sai; a conversa reaberta não come
   expect(vistas).toEqual([]);
 });
 
+it("cada passo fica 1,2 s à vista, também a consulta que a base responde na hora; a permissão não espera", () => {
+  using relogio = fakeTimers();
+  const elemento = document.body.appendChild(document.createElement("div"));
+  const raiz = createRoot(elemento);
+  let estado = turno();
+  const chega = (...acoes: ReadonlyArray<Acao>) => {
+    estado = aplicar(estado, ...acoes);
+    flushSync(() => raiz.render(<AtividadeDaIa estado={estado} estreita={false} />));
+    return estadoDaFigura();
+  };
+  const passar = (ms: number) => {
+    flushSync(() => relogio.avancar(ms));
+    return estadoDaFigura();
+  };
+  try {
+    expect(chega()).toBe("pensando");
+    passar(5000);
+    expect(chega(iniciada("t1"), concluida("t1"))).toBe("consultando");
+    expect(passar(1199)).toBe("consultando");
+    expect(passar(1)).toBe("pensando");
+    // A consulta seguinte espera o "Pensando…", que mal apareceu.
+    passar(100);
+    expect(chega(iniciada("t2"), concluida("t2"))).toBe("pensando");
+    expect(passar(1099)).toBe("pensando");
+    expect(passar(1)).toBe("consultando");
+    expect(chega(pedido)).toBe("permissao");
+  } finally {
+    flushSync(() => raiz.unmount());
+    elemento.remove();
+  }
+});
+
+it.each(["pausa na consulta", "pausa depois da consulta"])(
+  "%s: as duas letras nunca param ao mesmo tempo",
+  async (pausa) => {
+    await page.viewport(1100, 760);
+    await using _app = await montarApp(servidor);
+    await perguntar(`Faça uma ${pausa}`);
+    await expect.element(mensagens().getByText("Detalhes técnicos · 1 consulta")).toBeVisible();
+    await expect.poll(estadoDaFigura).toBe(pausa === "pausa na consulta" ? "consultando" : "pensando");
+    const letras = [...document.querySelectorAll(".dupla-if .letra-i > .tinta, .dupla-if .letra-f > .tinta")];
+    expect(letras).toHaveLength(2);
+    // Quadro a quadro, sem o relógio: quanto anda a letra que mais anda.
+    const animacoes = movimentos();
+    const posicoes = (ms: number) => {
+      for (const animacao of animacoes) animacao.currentTime = ms;
+      return letras.map((letra) => letra.getBoundingClientRect());
+    };
+    for (const animacao of animacoes) animacao.pause();
+    const passos = Array.from({ length: 150 }, (_, i) => {
+      const [antes, depois] = [posicoes(5000 + i * 16), posicoes(5016 + i * 16)];
+      return Math.max(
+        ...antes.map((r, k) => Math.max(Math.abs(r.left - depois[k]!.left), Math.abs(r.right - depois[k]!.right))),
+      );
+    });
+    expect(Math.min(...passos)).toBeGreaterThan(0.02);
+  },
+);
+
 it("na conversa ao lado, a resposta que chega também comemora", async () => {
   await page.viewport(1440, 900);
   await using _app = await montarApp(servidor, NORMA);
@@ -138,7 +203,7 @@ it("o turno que se fecha não tira a pessoa de onde ela lê", async () => {
   await using _app = await montarApp(servidor);
   await perguntar("Faça uma pausa antes do fim");
   await expect.element(mensagens().getByRole("button", { name: "Res. CNE/CP nº 1/2021" })).toBeVisible();
-  await expect.poll(estadoDaFigura).toBe("pensando");
+  await expect.poll(() => mensagens().element().querySelector(".cursor-resposta")).toBeNull();
   const rolagem = rolagemDe(mensagens().element());
   expect(rolagem.scrollTop).toBeGreaterThan(0);
   rolagem.scrollTop = 0;
