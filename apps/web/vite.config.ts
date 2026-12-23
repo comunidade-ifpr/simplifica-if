@@ -41,6 +41,8 @@ export interface ServidorTeste {
   readonly ppcSalvo: string;
   /** Um documento em Markdown, dentro de `pasta`, para anexar às tarefas. */
   readonly parecer: string;
+  /** Uma imagem PNG (a tela do Início), dentro de `pasta`, para anexar às conversas. */
+  readonly imagem: string;
   /** A raiz das pastas de tarefa (no app, Documentos/Simplifica IF). */
   readonly pastaTrabalhos: string;
   /** Com `claudeAusente`, o arquivo que faz o Claude Code "aparecer" (`simularInstalacaoClaude`). */
@@ -115,6 +117,12 @@ const pararServidores = () => {
 };
 process.once("exit", pararServidores);
 
+/** Os comandos dos testes só mexem em arquivo de uma pasta de tarefa. */
+const conferirPastaDeTarefa = (caminho: string) => {
+  if (!/[\\/]Simplifica IF[\\/][^\\/]+[\\/]/.test(caminho) || caminho.includes(".."))
+    throw new Error(`fora das pastas de tarefa: ${caminho}`);
+};
+
 const navegador = {
   extends: true,
   // O servidor dos testes herda o `strictPort` do `vp dev`: com outra execução em curso (outro terminal, outro
@@ -130,6 +138,7 @@ const navegador = {
       "@tanstack/react-router",
       "@base-ui/react/alert-dialog",
       "@base-ui/react/context-menu",
+      "@base-ui/react/dialog",
       "@base-ui/react/field",
       "@base-ui/react/input",
       "@base-ui/react/menu",
@@ -171,9 +180,13 @@ const navegador = {
         },
         /** Simula a pessoa editando no Word um arquivo de uma pasta de tarefa (só dentro de "Simplifica IF/"). */
         editarArquivoDeTarefa: async (_contexto, caminho: string, texto: string) => {
-          if (!/[\\/]Simplifica IF[\\/][^\\/]+[\\/]/.test(caminho) || caminho.includes(".."))
-            throw new Error(`fora das pastas de tarefa: ${caminho}`);
+          conferirPastaDeTarefa(caminho);
           NodeFS.writeFileSync(caminho, texto);
+        },
+        /** Simula a pessoa apagando um arquivo de uma pasta de tarefa. */
+        apagarArquivoDeTarefa: async (_contexto, caminho: string) => {
+          conferirPastaDeTarefa(caminho);
+          NodeFS.rmSync(caminho);
         },
       },
     },

@@ -53,6 +53,16 @@ describe("lerSemSeguirLinks", () => {
     }),
   );
 
+  it.effect("lê a partir da raiz do disco, que já termina com o separador", () =>
+    Effect.gen(function* () {
+      const { fora } = pastas();
+      const raiz = NodePath.parse(fora).root;
+      const relativo = NodePath.relative(raiz, NodePath.join(fora, "Segredo.docx"));
+      const bytes = yield* lerSemSeguirLinks(raiz, relativo, 1024);
+      assert.strictEqual(new TextDecoder().decode(bytes), "CONTEÚDO DE FORA");
+    }),
+  );
+
   it.effect("recusa o arquivo trocado por um link para fora (link)", () =>
     Effect.gen(function* () {
       const { real, fora } = pastas();

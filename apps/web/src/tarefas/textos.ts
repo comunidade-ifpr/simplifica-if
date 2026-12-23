@@ -291,15 +291,19 @@ export function tituloDoPedido(texto: string): string {
 
 /* ================================================================== mudanças na pasta */
 
+/** O aviso de que o programa padrão, o Finder ou o Explorador não abriu o arquivo. */
+export const naoAbriu = (nome: string): string =>
+  `Não foi possível abrir ${nome}. Ele pode ter sido movido ou ser de um tipo que o app não abre.`;
+
 const nomes = (lista: ReadonlyArray<string>) =>
   lista.length <= 3 ? lista.join(", ") : `${lista.slice(0, 3).join(", ")} e mais ${lista.length - 3}`;
 
 /**
- * A linha da conversa com o que entrou ou mudou na pasta sem a IA saber (`MudancasPasta`), que foi à IA
- * junto com a mensagem: "Anexados: Ata.docx. Na pasta, desde a última resposta: 2 mudados (…)".
+ * A linha da conversa com o que mudou na pasta sem a IA saber (`MudancasPasta`), que foi à IA junto com a
+ * mensagem: "Na pasta, desde a última resposta: 2 mudados (…). A IA foi avisada." Os anexos ficam de fora: a
+ * conversa os mostra acima da linha (`AnexosDaMensagem`).
  */
 export function resumoMudancasPasta(mudancas: {
-  readonly anexados: ReadonlyArray<string>;
   readonly novos: ReadonlyArray<string>;
   readonly mudados: ReadonlyArray<string>;
   readonly removidos: ReadonlyArray<string>;
@@ -315,13 +319,8 @@ export function resumoMudancasPasta(mudancas: {
     .filter(([lista]) => lista.length > 0)
     .map(([lista, um, varios]) => `${lista.length} ${lista.length === 1 ? um : varios} (${umaLinha(lista)})`)
     .join("; ");
-  const anexados =
-    mudancas.anexados.length === 0
-      ? []
-      : [`${mudancas.anexados.length === 1 ? "Anexado" : "Anexados"}: ${umaLinha(mudancas.anexados)}.`];
   const { semTexto } = mudancas;
   return [
-    ...anexados,
     ...(fora === "" ? [] : [`Na pasta, desde a última resposta: ${fora}.`]),
     "A IA foi avisada.",
     ...(semTexto.length === 0

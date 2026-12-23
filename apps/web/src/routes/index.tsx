@@ -25,7 +25,8 @@ import { detectarIa } from "../deteccao.ts";
 import { PROVIDERS } from "../providers.ts";
 import { CartaoTarefa } from "../tarefas/CartaoTarefa.tsx";
 import { atalhosDoInicio, useCatalogo } from "../tarefas/catalogo.ts";
-import { Anexos, comecarTarefa, EscolhaIa, useAnexos } from "../tarefas/comecar.tsx";
+import { Anexos, useAnexos } from "../tarefas/Anexos.tsx";
+import { comecarTarefa, EscolhaIa } from "../tarefas/comecar.tsx";
 import type { EscolhaDaIa } from "../tarefas/modelos.ts";
 import { linhaDoPerfil, primeiroUsoPendente, usePreferencias } from "../tarefas/perfil.ts";
 import { tituloDoPedido } from "../tarefas/textos.ts";
@@ -85,7 +86,7 @@ function PedidoDoInicio() {
   const { conversas } = useApp();
   const navegar = useNavigate();
   const [texto, setTexto] = useState("");
-  const { anexos, mudar: setAnexos, recusados, soltar } = useAnexos();
+  const { anexos, mudar: setAnexos, recusados, soltar, colar, prontos } = useAnexos();
   const [ia, setIa] = useState<EscolhaDaIa>(() => ({ provider: conversas.ultimaIa() }));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<MensagemErro>();
@@ -100,9 +101,8 @@ function PedidoDoInicio() {
     setEnviando(true);
     setErro(undefined);
     try {
-      await comecarTarefa(api, conversas, { titulo: tituloDoPedido(texto), ia, anexos, texto }, (sessao) =>
-        navegar({ to: "/conversa", search: { id: sessao } }),
-      );
+      const pedido = { titulo: tituloDoPedido(texto), ia, anexos: await prontos(), texto };
+      await comecarTarefa(api, conversas, pedido, (sessao) => navegar({ to: "/conversa", search: { id: sessao } }));
     } catch (falha) {
       setErro(explicarErro(falha));
       setEnviando(false);
@@ -120,7 +120,8 @@ function PedidoDoInicio() {
         aoMudar={setTexto}
         aoEnviar={() => void enviar()}
         enviando={enviando}
-        aoSoltarArquivos={soltar === undefined ? undefined : (arquivos) => void soltar(arquivos)}
+        aoSoltarArquivos={soltar}
+        aoColarArquivos={colar}
         esquerda={<Anexos anexos={anexos} aoMudar={setAnexos} recusados={recusados} />}
         direita={<EscolhaIa valor={ia} aoMudar={setIa} />}
         abaixo={erro === undefined ? undefined : <AvisoErro erro={erro} />}

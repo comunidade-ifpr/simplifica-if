@@ -11,6 +11,7 @@ import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi } from "../contexto.tsx";
 import { ponteDesktop } from "../ponte-desktop.ts";
 import { nomeDoArquivo } from "../lib/texto.ts";
+import { naoAbriu } from "../tarefas/textos.ts";
 import { AvisoErro } from "./AvisoErro.tsx";
 import { dataHora, tamanhoArquivo } from "../lib/formato.ts";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert.tsx";
@@ -32,11 +33,7 @@ function Arquivo({
 }) {
   const ponte = ponteDesktop();
   const tentar = (acao: (caminho: string) => Promise<void>) => () =>
-    acao(arquivo.caminho).catch(() =>
-      aoFalhar({
-        texto: `Não foi possível abrir ${arquivo.nome}. Ele pode ter sido movido ou ser de um tipo que o app não abre.`,
-      }),
-    );
+    acao(arquivo.caminho).catch(() => aoFalhar({ texto: naoAbriu(arquivo.nome) }));
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-sm">
       <FileIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

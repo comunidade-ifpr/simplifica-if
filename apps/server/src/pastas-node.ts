@@ -149,7 +149,9 @@ const lerAte = async (arquivo: NodeFSP.FileHandle, maximo: number): Promise<Uint
 };
 
 /** `caminho` está dentro de `base` (os dois pelo `realpath` nativo)? */
-const dentroDe = (base: string, caminho: string) => caminho.startsWith(base + NodePath.sep);
+const dentroDe = (base: string, caminho: string) =>
+  // A raiz do disco (`/`, `D:\`) já termina com o separador.
+  caminho.startsWith(base.endsWith(NodePath.sep) ? base : base + NodePath.sep);
 
 /**
  * Os bytes de `real/relativo` (`real`: a pasta da tarefa), sem seguir link, lidos pelo descritor depois

@@ -36,6 +36,27 @@ export const ArquivoPasta = Schema.Struct({
 });
 export type ArquivoPasta = typeof ArquivoPasta.Type;
 
+/** O tamanho máximo de um arquivo anexado. */
+export const ANEXO_MAXIMO_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Um anexo da conversa como está agora na pasta, para a miniatura ou o cartão abaixo da mensagem. A pasta é
+ * a fonte: o arquivo trocado depois do envio aparece na versão atual.
+ */
+export const AnexoDaConversa = Schema.Union([
+  /** Um PNG ou JPEG que cabe na prévia. */
+  Schema.TaggedStruct("Imagem", { caminho: Schema.String, tamanho: Schema.Number, dataUrl: Schema.String }),
+  /** Outro documento, ou a imagem que não dá para mostrar, com o motivo em `semPrevia`. */
+  Schema.TaggedStruct("Documento", {
+    caminho: Schema.String,
+    tamanho: Schema.Number,
+    semPrevia: Schema.optionalKey(Schema.String),
+  }),
+  /** O arquivo saiu da pasta, ou o nome não é de um anexo dela. */
+  Schema.TaggedStruct("Ausente", {}),
+]);
+export type AnexoDaConversa = typeof AnexoDaConversa.Type;
+
 /** Um arquivo que a pessoa pôs ou mudou na pasta fora da conversa, com a versão em texto, quando há. */
 export const ArquivoMudado = Schema.Struct({
   /** O caminho relativo à pasta, com `/`. */
@@ -118,6 +139,29 @@ export class GrupoPasta extends RpcGroup.make(
     payload: Schema.Struct({ pasta: Schema.String, arquivo: Schema.String }),
     success: ArquivoPasta,
     error: FalhaPasta,
+  }),
+  /**
+   * Grava na pasta uma imagem colada (PNG ou JPEG), que não tem caminho no disco, como "Imagem colada.png";
+   * o resto é como em `pasta.anexar`.
+   */
+  Rpc.make("pasta.anexarImagem", {
+    payload: Schema.Struct({ pasta: Schema.String, bytes: Schema.Uint8ArrayFromBase64 }),
+    success: ArquivoPasta,
+    error: FalhaPasta,
+  }),
+  /**
+   * A miniatura (data URL) de uma imagem escolhida e ainda não anexada, só de arquivo que o processo principal
+   * liberou; `null` para o que não é imagem ou não dá para mostrar.
+   */
+  Rpc.make("pasta.previaAnexo", {
+    payload: Schema.Struct({ arquivo: Schema.String }),
+    success: Schema.NullOr(Schema.String),
+  }),
+  /** Um anexo da conversa, pelo nome que ganhou na pasta (`MudancasPasta.anexados`). */
+  Rpc.make("pasta.verAnexo", {
+    payload: Schema.Struct({ sessao: Schema.String, nome: Schema.String }),
+    success: AnexoDaConversa,
+    error: SessaoDesconhecida,
   }),
   /** Os arquivos da pasta da conversa e o que "Desfazer" faria. */
   Rpc.make("pasta.ver", {

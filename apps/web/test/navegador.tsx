@@ -25,6 +25,8 @@ declare module "vite-plus/test/browser" {
     iniciarServidorTeste: (opcoes: OpcoesServidorTeste) => Promise<ServidorTeste>;
     /** Grava `texto` num arquivo de uma pasta de tarefa, como a pessoa editando fora da conversa. */
     editarArquivoDeTarefa: (caminho: string, texto: string) => Promise<void>;
+    /** Apaga um arquivo de uma pasta de tarefa, como a pessoa fora da conversa. */
+    apagarArquivoDeTarefa: (caminho: string) => Promise<void>;
     /** Faz o Claude Code do servidor de teste "aparecer" (instalado e com login). */
     simularInstalacaoClaude: (sinal: string) => Promise<void>;
   }
@@ -37,6 +39,7 @@ declare module "vite-plus/test/browser" {
 export const iniciarServidorTeste = (opcoes: OpcoesServidorTeste = {}) => commands.iniciarServidorTeste(opcoes);
 export const simularInstalacaoClaude = (sinal: string) => commands.simularInstalacaoClaude(sinal);
 export const editarArquivoDeTarefa = (caminho: string, texto: string) => commands.editarArquivoDeTarefa(caminho, texto);
+export const apagarArquivoDeTarefa = (caminho: string) => commands.apagarArquivoDeTarefa(caminho);
 
 /**
  * `vi.waitFor` com o prazo da suíte (`test/prazo.ts`), o mesmo de `expect.element`: o padrão do Vitest, 1 s,

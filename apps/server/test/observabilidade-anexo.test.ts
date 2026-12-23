@@ -2,7 +2,8 @@
 /**
  * O caminho do anexo não chega aos traces nem aos logs: com a exportação `completo`, um anexo cujo
  * original some antes da cópia falha em todos os spans (RPC, handler, `PastasTrabalho.anexar`) sem que
- * o caminho, o nome do arquivo ou a pasta de origem apareçam em `traces.jsonl` ou `logs-otlp.jsonl`.
+ * o caminho, o nome do arquivo ou a pasta de origem apareçam em `traces.jsonl` ou `logs-otlp.jsonl`. O
+ * mesmo vale para a miniatura da imagem escolhida e ainda não anexada.
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -40,7 +41,7 @@ const registrosDe = (texto: string, recurso: string, escopo: string, itens: stri
     });
 
 const PASTA_DE_ORIGEM = "Pasta Sigilosa da Pessoa";
-const NOME_DO_ANEXO = "Processo Disciplinar Fulano.pdf";
+const NOME_DO_ANEXO = "Processo Disciplinar Fulano.png";
 
 /**
  * Sobe o servidor com a exportação `completo` numa pasta temporária, tenta anexar `original` (que
@@ -67,6 +68,7 @@ const anexarComFalha = (preparar: (original: string) => void) =>
       const { pasta } = yield* rpc["pasta.criar"]({ titulo: "Tarefa" });
       const anexo = yield* Effect.exit(rpc["pasta.anexar"]({ pasta, arquivo: original }));
       assert.isTrue(Exit.isFailure(anexo));
+      assert.isNull(yield* rpc["pasta.previaAnexo"]({ arquivo: original }));
     }).pipe(
       Effect.scoped,
       Effect.provide(servidor),
@@ -98,6 +100,7 @@ describe("observabilidade do anexo", () => {
       assert.include(anexar, "O arquivo não foi encontrado ou não pode ser lido.");
       assert.include(anexar, "PlatformError NotFound em FileSystem.lstat (lstat)");
       assert.isTrue(registros.some((r) => r.includes("RPC pasta.anexar falhou")));
+      assert.isTrue(spans.some((s) => s.includes('"name":"PastasTrabalho.previaAnexo"')));
       assert.deepStrictEqual(vazamentos, []);
     }).pipe(Effect.provide(NodeServices.layer)),
   );

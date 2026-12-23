@@ -199,12 +199,11 @@ describe("etapas", () => {
 
 describe("resumoMudancasPasta", () => {
   it("conta cada grupo, com até três nomes e o resto como número", () => {
-    expect(resumoMudancasPasta({ anexados: [], novos: ["Ata.docx"], mudados: [], removidos: [], semTexto: [] })).toBe(
+    expect(resumoMudancasPasta({ novos: ["Ata.docx"], mudados: [], removidos: [], semTexto: [] })).toBe(
       "Na pasta, desde a última resposta: 1 novo (Ata.docx). A IA foi avisada.",
     );
     expect(
       resumoMudancasPasta({
-        anexados: [],
         novos: [],
         mudados: ["a.md", "b.md", "c.md", "d.md", "e.md"],
         removidos: ["x\ny.md"],
@@ -218,7 +217,6 @@ describe("resumoMudancasPasta", () => {
   it("diz à pessoa quais documentos ficaram sem versão em texto", () => {
     expect(
       resumoMudancasPasta({
-        anexados: [],
         novos: [],
         mudados: ["Minuta.docx"],
         removidos: [],
@@ -229,12 +227,7 @@ describe("resumoMudancasPasta", () => {
     );
   });
 
-  it("os anexos vêm antes do que mudou fora da conversa", () => {
-    expect(resumoMudancasPasta({ anexados: ["Ata.docx"], novos: [], mudados: [], removidos: [], semTexto: [] })).toBe(
-      "Anexado: Ata.docx. A IA foi avisada.",
-    );
-    expect(
-      resumoMudancasPasta({ anexados: ["a.pdf", "b.png"], novos: ["c.md"], mudados: [], removidos: [], semTexto: [] }),
-    ).toBe("Anexados: a.pdf, b.png. Na pasta, desde a última resposta: 1 novo (c.md). A IA foi avisada.");
+  it("só com anexos, que a conversa mostra à parte, fica o aviso à IA", () => {
+    expect(resumoMudancasPasta({ novos: [], mudados: [], removidos: [], semTexto: [] })).toBe("A IA foi avisada.");
   });
 });

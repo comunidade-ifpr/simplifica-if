@@ -14,7 +14,7 @@
  * Pronto o servidor, imprime uma linha JSON com `porta`, `urlServidor`, `token` (o de
  * `SIMPLIFICA_SERVIDOR_TOKEN` ou um aleatório), `pasta`, uma pasta de trabalho temporária, `ppc`, um
  * PPC sintético em DOCX dentro dela (para a revisão prévia), e `ppcSalvo`, o mesmo PPC corrigido (para a
- * importação de nova versão do PPC). Encerra com SIGTERM, SIGINT ou, se o stdin não for um
+ * importação de nova versão do PPC), e `parecer` e `imagem`, para anexar. Encerra com SIGTERM, SIGINT ou, se o stdin não for um
  * terminal, quando ele fecha (o processo que o iniciou morreu). Os logs vão para o stderr: o stdout é
  * só da linha JSON.
  */
@@ -150,6 +150,9 @@ NodeFS.writeFileSync(
 /** Um documento para anexar às tarefas (Modo Servidor). */
 const parecer = NodePath.join(pasta, "parecer.md");
 NodeFS.writeFileSync(parecer, "# Parecer\n\nO estágio é obrigatório, conforme a Res. CNE/CP nº 1/2021.\n");
+/** Uma imagem para anexar às conversas. */
+const imagem = NodePath.join(pasta, "Captura.png");
+NodeFS.copyFileSync(NodePath.resolve(import.meta.dirname, "../../../docs/imagens/inicio.png"), imagem);
 /** Com `--claude-ausente`, o Claude Code "aparece" quando este arquivo existe. */
 const sinalClaude = NodePath.join(pasta, "claude-instalado");
 /** A raiz das pastas de tarefa (no app, Documentos/Simplifica IF). */
@@ -265,6 +268,7 @@ const programa = Effect.gen(function* () {
       ppc,
       ppcSalvo,
       parecer,
+      imagem,
       pastaTrabalhos,
       sinalClaude,
     }),

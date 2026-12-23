@@ -1,5 +1,6 @@
 /**
- * Um item da conversa: a mensagem da pessoa (com as fichas de contexto que foram junto), a resposta
+ * Um item da conversa: a mensagem da pessoa (com as fichas de contexto que foram junto), os anexos dela e o
+ * que mudou na pasta, a resposta
  * (Markdown, com o texto parcial enquanto chega), uma ferramenta como etapa (nome e resumo), um pedido de
  * aprovação com "Permitir" e "Negar" (respondido pelo controle da vista em que o item está), o cartão do
  * limite da assinatura, com "Continuar com…" as outras IAs prontas, ou um aviso.
@@ -17,6 +18,7 @@ import {
 import { useState } from "react";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useEstadoConversa } from "../contexto.tsx";
+import { AnexosDaMensagem } from "../conversa/AnexosDaMensagem.tsx";
 import { FichasDaMensagem } from "../conversa/FichasContexto.tsx";
 import { useAoContinuar, useControleDaVista } from "../conversa/controleDaVista.ts";
 import { DESCRICOES } from "../providers.ts";
@@ -143,13 +145,13 @@ export function ItemConversa({ item, aoAbrirLink }: { readonly item: Item; reado
       );
     case "pasta":
       return (
-        <p
-          className="-mt-2 ml-auto flex max-w-[85%] items-start gap-1.5 text-right text-muted-foreground text-micro"
-          data-mudancas-pasta
-        >
-          <FolderSyncIcon aria-hidden className="mt-px size-3.5 shrink-0" />
-          <span className="wrap-anywhere">{resumoMudancasPasta(item)}</span>
-        </p>
+        <div className="-mt-2 ml-auto flex max-w-[85%] flex-col items-end gap-1.5" data-mudancas-pasta>
+          {item.anexados.length === 0 ? null : <AnexosDaMensagem nomes={item.anexados} />}
+          <p className="flex items-start gap-1.5 text-right text-muted-foreground text-micro">
+            <FolderSyncIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+            <span className="wrap-anywhere">{resumoMudancasPasta(item)}</span>
+          </p>
+        </div>
       );
     case "resposta":
       return (

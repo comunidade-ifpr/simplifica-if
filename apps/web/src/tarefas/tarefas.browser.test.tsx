@@ -95,7 +95,8 @@ it("Modo Servidor: do cartão à conversa com etapas, avaliação, pasta da tare
     .element(mensagens.getByText(/^Conferir a fundamentação normativa do parecer\.md, com atenção ao estágio\.$/))
     .toBeVisible();
   // O servidor avisa a IA do anexo, com o nome que ele ganhou na pasta, e a conversa o mostra abaixo.
-  await expect.element(mensagens.getByText("Anexado: parecer.md. A IA foi avisada.")).toBeVisible();
+  await expect.element(mensagens.getByRole("button", { name: "Abrir parecer.md" })).toBeVisible();
+  await expect.element(mensagens.getByText("A IA foi avisada.")).toBeVisible();
   expect(mensagens.element().textContent).not.toMatch(/Siga a skill|verificar-fundamentacao-normativa/);
   await expect.element(mensagens.getByText("A IA pede permissão: Alterar arquivos")).toBeVisible();
   expect((mensagens.element() as HTMLElement).innerText).not.toMatch(/\bWrite\b/);

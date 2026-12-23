@@ -47,7 +47,7 @@ import { cn } from "../lib/utils.ts";
 import { useAbrirLink } from "../painel/abrirLink.ts";
 import { DESCRICOES } from "../providers.ts";
 import { useCatalogo } from "../tarefas/catalogo.ts";
-import { Anexos, useAnexos } from "../tarefas/comecar.tsx";
+import { type Anexo, Anexos, anexarNaPasta, useAnexos } from "../tarefas/Anexos.tsx";
 import { useConversasGravadas } from "../trabalhos/ConversasGravadas.tsx";
 import { nomeDaConversa } from "../trabalhos/titulo.ts";
 
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/conversa")({
 });
 
 /**
- * A caixa da conversa. Os anexos (pelo clipe ou soltos na caixa) entram na pasta da tarefa ao enviar;
+ * A caixa da conversa. Os anexos (pelo clipe, soltos ou colados na caixa) entram na pasta da tarefa ao enviar;
  * o servidor avisa a IA deles junto com a mensagem. Recusada pelo aviso de uso, a mensagem volta à caixa.
  * A conversa que continua outra começa com a caixa que a continuação trouxe (as fichas e a pergunta).
  */
@@ -75,7 +75,7 @@ function Compositor({ controle }: { readonly controle: ControleConversa }) {
   const [rascunho] = useState(() => (sessao === undefined ? undefined : conversas.rascunhoDe(sessao)));
   const [texto, setTexto] = useState(rascunho?.texto ?? "");
   const [fichas, setFichas] = useState(rascunho?.fichas ?? []);
-  const { anexos, mudar, recusados, soltar, limpar } = useAnexos();
+  const { anexos, mudar, recusados, soltar, colar, tem, prontos, tirar: tirarAnexos } = useAnexos();
   const [anexando, setAnexando] = useState(false);
   const [erro, setErro] = useState<MensagemErro>();
   const [avisoPendente, setAvisoPendente] = useState(false);
@@ -95,17 +95,17 @@ function Compositor({ controle }: { readonly controle: ControleConversa }) {
   const enviar = async () => {
     setErro(undefined);
     setAvisoPendente(false);
-    if (anexos.length > 0) {
+    const naPasta: Array<Anexo> = [];
+    if (tem()) {
       setAnexando(true);
-      let faltam = anexos;
       try {
-        for (const arquivo of anexos) {
-          await api.chamar((cliente) => cliente["pasta.anexar"]({ pasta: estado.pastaTrabalho, arquivo }));
-          faltam = faltam.filter((outro) => outro !== arquivo);
+        for (const anexo of await prontos()) {
+          await anexarNaPasta(api, estado.pastaTrabalho, anexo);
+          naPasta.push(anexo);
         }
       } catch (falha) {
         // Os que já entraram saem da lista: tentar de novo não os copia outra vez.
-        mudar(faltam);
+        tirarAnexos(naPasta);
         setErro(explicarErro(falha));
         return;
       } finally {
@@ -116,7 +116,7 @@ function Compositor({ controle }: { readonly controle: ControleConversa }) {
     const junto = fichas;
     setTexto("");
     setFichas([]);
-    limpar();
+    tirarAnexos(naPasta);
     const resultado = await controle.enviar(
       enviado,
       junto.flatMap((ficha) => (ficha.ficha === undefined ? [] : [ficha.ficha])),
@@ -147,7 +147,8 @@ function Compositor({ controle }: { readonly controle: ControleConversa }) {
             }
           : undefined
       }
-      aoSoltarArquivos={soltar === undefined ? undefined : (arquivos) => void soltar(arquivos)}
+      aoSoltarArquivos={soltar}
+      aoColarArquivos={colar}
       esquerda={<Anexos anexos={anexos} aoMudar={mudar} recusados={recusados} />}
       abaixo={avisoPendente ? <AvisoUsoPendente /> : erro === undefined ? undefined : <AvisoErro erro={erro} />}
       className="pointer-events-auto"

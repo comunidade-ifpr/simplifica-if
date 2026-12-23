@@ -194,7 +194,8 @@ it("o cartão flutuante no Início e na conversa, a escolha da IA e do modelo, E
   semIngles();
   await mensagem.fill("Confira o parecer anexado");
   await userEvent.keyboard("{Enter}");
-  await expect.element(mensagens.getByText("Anexado: parecer (2).md. A IA foi avisada.")).toBeVisible();
+  await expect.element(mensagens.getByRole("button", { name: "Abrir parecer (2).md" })).toBeVisible();
+  await expect.element(mensagens.getByText("A IA foi avisada.").last()).toBeVisible();
   await expect.element(anexadosConversa).not.toBeInTheDocument();
   await expect.element(page.getByText(/^Não entrou/)).not.toBeInTheDocument();
   await expect.element(interromper).not.toBeInTheDocument();

@@ -92,6 +92,9 @@ export const EXTENSOES_DOCUMENTO = [
   ".jpeg",
 ] as const;
 
+/** O nome tem extensão de imagem que a conversa mostra (o servidor confere o conteúdo)? */
+export const ehNomeDeImagem = (nome: string): boolean => /\.(png|jpe?g)$/i.test(nome);
+
 /** O arquivo tem extensão de documento (`EXTENSOES_DOCUMENTO`)? */
 export const ehExtensaoDocumento = (nome: string): boolean => {
   const ponto = nome.lastIndexOf(".");

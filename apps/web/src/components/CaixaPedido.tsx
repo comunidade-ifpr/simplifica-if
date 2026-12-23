@@ -9,10 +9,12 @@
  * enviar redondo, só com a seta, apagado com o campo vazio.
  *
  * Com `aoSoltarArquivos`, o cartão aceita arquivos arrastados do sistema: a borda realça enquanto
- * passam por cima, e soltar entrega os `File` à tela (que os anexa pela ponte do desktop).
+ * passam por cima, e soltar entrega os `File` à tela (que os anexa pela ponte do desktop). Com
+ * `aoColarArquivos`, colar uma imagem ou um arquivo copiado também os entrega; colar texto não muda.
  */
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import {
+  type ClipboardEvent,
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
@@ -22,6 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { nomeDoArquivo } from "../lib/texto.ts";
 import { cn } from "../lib/utils.ts";
 import { Spinner } from "./ui/spinner.tsx";
 
@@ -29,6 +32,20 @@ const DICA_ENTER = "Enter envia; Shift+Enter quebra a linha";
 
 const botaoRedondo =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none sm:size-8 [&_svg]:pointer-events-none [&_svg]:size-4";
+
+const semExtensao = (nome: string) => nome.replace(/\.[^.]+$/, "");
+
+/**
+ * O texto que veio com os arquivos colados é só o nome deles (o arquivo copiado no Finder) ou nenhum (a
+ * captura de tela)? O Word, o Excel e outros programas põem, junto do texto, uma imagem dele: vale o texto.
+ */
+function soNomeia(texto: string, arquivos: ReadonlyArray<File>): boolean {
+  const nomes = new Set(arquivos.flatMap(({ name }) => [name, semExtensao(name)]).map((nome) => nome.normalize()));
+  return texto
+    .split(/[\r\n]+/)
+    .map((linha) => nomeDoArquivo(linha.trim()).normalize())
+    .every((linha) => linha === "" || nomes.has(linha));
+}
 
 export function CaixaPedido({
   rotulo,
@@ -41,6 +58,7 @@ export function CaixaPedido({
   rotuloEnviando = "Abrindo a conversa…",
   interromper,
   aoSoltarArquivos,
+  aoColarArquivos,
   esquerda,
   direita,
   abaixo,
@@ -66,6 +84,8 @@ export function CaixaPedido({
   readonly interromper?: { readonly aoInterromper: () => void; readonly interrompendo: boolean } | undefined;
   /** Arquivos soltos no cartão; sem ela, o cartão não aceita arrastar e soltar. */
   readonly aoSoltarArquivos?: ((arquivos: ReadonlyArray<File>) => void) | undefined;
+  /** Arquivos colados no campo (a captura de tela, o arquivo copiado no Finder ou no Explorador). */
+  readonly aoColarArquivos?: ((arquivos: ReadonlyArray<File>) => void) | undefined;
   /** Na linha de baixo, à esquerda (os anexos). */
   readonly esquerda?: ReactNode;
   /** Na linha de baixo, à direita, antes do botão (a escolha da IA). */
@@ -106,6 +126,13 @@ export function CaixaPedido({
       evento.preventDefault();
       enviar();
     }
+  };
+  const aoColar = (evento: ClipboardEvent) => {
+    const arquivos = [...evento.clipboardData.files];
+    if (aoColarArquivos === undefined || arquivos.length === 0) return;
+    if (!soNomeia(evento.clipboardData.getData("text/plain"), arquivos)) return;
+    evento.preventDefault();
+    aoColarArquivos(arquivos);
   };
   // Só arrasto de arquivo do sistema; texto e links arrastados seguem para o campo.
   const comArquivos = (evento: DragEvent) =>
@@ -154,6 +181,7 @@ export function CaixaPedido({
         value={valor}
         onChange={(evento) => aoMudar(evento.currentTarget.value)}
         onKeyDown={aoTeclar}
+        onPaste={aoColar}
         className="field-sizing-content max-h-[min(40vh,15rem)] w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-1 text-base text-foreground leading-relaxed outline-none wrap-anywhere placeholder:text-muted-foreground/80 sm:text-sm"
         style={{ minHeight: `calc(${linhas}lh + 1.125rem)` }}
       />

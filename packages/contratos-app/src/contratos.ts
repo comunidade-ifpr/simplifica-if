@@ -109,6 +109,7 @@ export {
   codigoDoErro,
   EXTENSOES_DOCUMENTO,
   ehExtensaoDocumento,
+  ehNomeDeImagem,
   TAMANHO_MINIMO_TOKEN,
   VARIAVEL_TOKEN,
 } from "./ponte.ts";

@@ -6,7 +6,11 @@
  *   colide: ` (2)`, ` (3)`… A pasta é *gerida* quando o caminho real dela é filho direto da raiz real;
  *   só as geridas têm arquivos listados, anexos e cópias.
  * - **Anexar:** o servidor copia para a pasta o arquivo que o processo principal do desktop liberou
- *   depois do diálogo (a mesma liberação da revisão prévia); o nome repetido ganha ` (2)`.
+ *   depois do diálogo (a mesma liberação da revisão prévia); o nome repetido ganha ` (2)`. A imagem colada
+ *   não tem arquivo de origem: `anexarImagem` grava os bytes, e o resto é igual.
+ * - **Ver o anexo:** `verAnexo` lê, sem seguir link, só o que está registrado como anexo da pasta
+ *   (`Historico.anexos`): um cliente do RPC não lê outro arquivo dela. A conversa mostra o arquivo de agora,
+ *   sem uma segunda cópia à parte.
  * - **Relato (M1.12):** `gravarRelato` grava o `.md` de "Isto está errado" em `<raiz>/Relatos de erro/`
  *   (`PASTA_RELATOS`), fora da pasta de qualquer tarefa: a política nega à IA a leitura fora da pasta da
  *   conversa, e o relato (que pode ter o que a pessoa não quer mandar de volta à IA) não entra nos
@@ -46,9 +50,12 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import {
+  ANEXO_MAXIMO_BYTES,
+  type AnexoDaConversa,
   type ArquivoMudado,
   type ArquivoPasta,
   ehExtensaoDocumento,
+  ehNomeDeImagem,
   FalhaPasta,
   type MudancasPasta,
   type PastaConversa,
@@ -56,6 +63,7 @@ import {
 } from "@simplifica-if/contratos-app";
 import { ehPastaDoApp, PASTA_DIAGNOSTICOS, PASTA_RELATOS } from "@simplifica-if/contratos-app/ponte";
 import * as ArquivosLiberados from "./ArquivosLiberados.ts";
+import { dataUrlDaImagem, tipoDaImagem } from "./imagem.ts";
 import { comNumero, criarSemColisao } from "./nome-livre.ts";
 import * as PastasNode from "./pastas-node.ts";
 import * as Historico from "./persistencia/Historico.ts";
@@ -71,13 +79,16 @@ export interface Limites {
   readonly copias: number;
   /** O tamanho máximo de um arquivo anexado. */
   readonly anexoBytes: number;
+  /** O tamanho máximo da imagem que a conversa mostra (vai inteira à interface, em base64). */
+  readonly previaBytes: number;
 }
 
 export const LIMITES: Limites = {
   bytes: 50 * 1024 * 1024,
   arquivos: 500,
   copias: 10,
-  anexoBytes: 50 * 1024 * 1024,
+  anexoBytes: ANEXO_MAXIMO_BYTES,
+  previaBytes: 10 * 1024 * 1024,
 };
 
 /** Quantos documentos ganham a versão em texto no começo de um turno, e por quanto tempo (cada um pode levar até 30 s). */
@@ -155,6 +166,12 @@ export class PastasTrabalho extends Context.Service<
      * pendente: o próximo turno o avisa à IA.
      */
     readonly anexar: (pasta: string, arquivo: string) => Effect.Effect<ArquivoPasta, FalhaPasta>;
+    /** Como `anexar`, para uma imagem colada (PNG ou JPEG, pelo conteúdo), que só tem os bytes. */
+    readonly anexarImagem: (pasta: string, bytes: Uint8Array) => Effect.Effect<ArquivoPasta, FalhaPasta>;
+    /** A data URL de uma imagem liberada e ainda não anexada; `null` se não é imagem ou não dá para mostrar. */
+    readonly previaAnexo: (arquivo: string) => Effect.Effect<string | null>;
+    /** O anexo `nome` da pasta como está agora; `Ausente` se saiu dela ou se não entrou pelo "Anexar". */
+    readonly verAnexo: (pasta: string, nome: string) => Effect.Effect<AnexoDaConversa>;
     /**
      * Grava `bytes` como `nome` (relativo, com `/`) na pasta de uma tarefa do app, sem seguir link e por cima
      * do arquivo de mesmo nome, se ele não tem já esses bytes: `novo`, `regravado` ou `igual` (nada gravado).
@@ -798,22 +815,11 @@ export const make = Effect.fn("PastasTrabalho.make")(function* (opcoes: OpcoesPa
     return entrada.semTexto === undefined ? {} : { semTexto: entrada.semTexto };
   };
 
-  const anexar = Effect.fn("PastasTrabalho.anexar")(function* (pasta: string, arquivo: string) {
-    const real = yield* gerida(pasta);
-    if (real === undefined) return yield* falha("Só é possível anexar na pasta de uma tarefa do app.");
-    if (!path.isAbsolute(arquivo) || !(yield* liberacao.liberado(arquivo)))
-      return yield* falha('Escolha o arquivo pelo botão "Anexar arquivo…" do app.');
-    // A mesma lista do diálogo do desktop, também quando o servidor não exige a liberação (web, dev).
-    if (!ehExtensaoDocumento(path.basename(arquivo)))
-      return yield* falha("Anexe um documento (Word, PDF, texto, planilha, apresentação ou imagem).");
-    const info = yield* fs.lstat(arquivo).pipe(comMotivo("O arquivo não foi encontrado ou não pode ser lido."));
-    if (info.type !== "File") return yield* falha("Escolha um arquivo (não uma pasta nem um atalho).");
-    if (Number(info.size) > limites.anexoBytes)
-      return yield* falha(`O arquivo passa de ${Math.round(limites.anexoBytes / 1024 / 1024)} MB.`);
-    const original = path.basename(arquivo);
-    const nome = yield* criarSemColisao({ pasta: real, nomes: (n) => comNumero(original, n) }, (candidato) =>
-      copiarSemSobrescrever(arquivo, path.join(real, candidato)).pipe(Effect.as(candidato), comArquivos),
-    ).pipe(comMotivo("Não foi possível copiar o arquivo para a pasta da tarefa."));
+  /**
+   * O que segue a entrada de um arquivo na pasta pelo app, copiado ou colado: o registro do anexo, a versão
+   * em texto, quando o formato pede, e o aviso pendente para a IA.
+   */
+  const registrarAnexado = Effect.fn("PastasTrabalho.registrarAnexado")(function* (real: string, nome: string) {
     yield* historico.registrarAnexo(real, nome);
     const copiado = yield* fs.stat(path.join(real, nome)).pipe(comMotivo("O arquivo copiado sumiu."));
     // O anexo fica pendente no índice, de qualquer formato: o próximo turno o avisa à IA (`abrirTurno`). O
@@ -847,6 +853,96 @@ export const make = Effect.fn("PastasTrabalho.make")(function* (opcoes: OpcoesPa
       alteradoEm: alteradoEm(copiado),
       origem: "anexado",
     } satisfies ArquivoPasta;
+  });
+
+  const anexar = Effect.fn("PastasTrabalho.anexar")(function* (pasta: string, arquivo: string) {
+    const real = yield* gerida(pasta);
+    if (real === undefined) return yield* falha("Só é possível anexar na pasta de uma tarefa do app.");
+    if (!path.isAbsolute(arquivo) || !(yield* liberacao.liberado(arquivo)))
+      return yield* falha('Escolha o arquivo pelo botão "Anexar arquivo…" do app.');
+    // A mesma lista do diálogo do desktop, também quando o servidor não exige a liberação (web, dev).
+    if (!ehExtensaoDocumento(path.basename(arquivo)))
+      return yield* falha("Anexe um documento (Word, PDF, texto, planilha, apresentação ou imagem).");
+    // A pasta da tarefa ignora os nomes ocultos: a IA nunca saberia do anexo, e o app não o abriria.
+    if (path.basename(arquivo).startsWith("."))
+      return yield* falha("O nome deste arquivo começa com ponto. Mude o nome e anexe de novo.");
+    const info = yield* fs.lstat(arquivo).pipe(comMotivo("O arquivo não foi encontrado ou não pode ser lido."));
+    if (info.type !== "File") return yield* falha("Escolha um arquivo (não uma pasta nem um atalho).");
+    if (Number(info.size) > limites.anexoBytes)
+      return yield* falha(`O arquivo passa de ${Math.round(limites.anexoBytes / 1024 / 1024)} MB.`);
+    const original = path.basename(arquivo);
+    const nome = yield* criarSemColisao({ pasta: real, nomes: (n) => comNumero(original, n) }, (candidato) =>
+      copiarSemSobrescrever(arquivo, path.join(real, candidato)).pipe(Effect.as(candidato), comArquivos),
+    ).pipe(comMotivo("Não foi possível copiar o arquivo para a pasta da tarefa."));
+    return yield* registrarAnexado(real, nome);
+  });
+
+  const anexarImagem = Effect.fn("PastasTrabalho.anexarImagem")(function* (pasta: string, bytes: Uint8Array) {
+    const real = yield* gerida(pasta);
+    if (real === undefined) return yield* falha("Só é possível anexar na pasta de uma tarefa do app.");
+    const tipo = tipoDaImagem(bytes);
+    if (tipo === undefined) return yield* falha("Só é possível colar imagem PNG ou JPEG.");
+    if (bytes.length > limites.anexoBytes)
+      return yield* falha(`A imagem passa de ${Math.round(limites.anexoBytes / 1024 / 1024)} MB.`);
+    const original = `Imagem colada.${tipo === "image/png" ? "png" : "jpg"}`;
+    const nome = yield* criarSemColisao({ pasta: real, nomes: (n) => comNumero(original, n) }, (candidato) =>
+      fs.writeFile(path.join(real, candidato), bytes, { flag: "wx" }).pipe(Effect.as(candidato)),
+    ).pipe(comMotivo("Não foi possível gravar a imagem na pasta da tarefa."));
+    return yield* registrarAnexado(real, nome);
+  });
+
+  /**
+   * A imagem `nome` de `pasta` em data URL, lida sem seguir link, ou por que não dá para mostrar. Nunca falha:
+   * sem a prévia, a conversa mostra o cartão do arquivo.
+   */
+  const lerImagem = Effect.fn("PastasTrabalho.lerImagem")(function* (
+    pasta: string,
+    nome: string,
+  ): Effect.fn.Return<{ readonly dataUrl: string } | { readonly semPrevia: string }> {
+    return yield* PastasNode.lerSemSeguirLinks(pasta, nome, limites.previaBytes).pipe(
+      // O erro da leitura traz o caminho, que pode ser de fora das pastas do app: sem span, não vai ao trace.
+      Effect.withTracerEnabled(false),
+      Effect.map((bytes) => {
+        const tipo = tipoDaImagem(bytes);
+        return tipo === undefined
+          ? { semPrevia: "Não é PNG nem JPEG válido" }
+          : { dataUrl: dataUrlDaImagem(tipo, bytes) };
+      }),
+      Effect.catchTags({
+        ArquivoGrandeDemais: () =>
+          Effect.succeed({
+            semPrevia: `Sem miniatura: mais de ${Math.round(limites.previaBytes / 1024 / 1024)} MB`,
+          }),
+        LeituraRecusada: () => Effect.succeed({ semPrevia: "A imagem não pôde ser lida" }),
+        LeituraNaoFeita: (erro) =>
+          Effect.logWarning(`prévia do anexo: não foi possível ler a imagem: ${resumoDaFalha(erro)}`).pipe(
+            Effect.as({ semPrevia: "A imagem não pôde ser lida" }),
+          ),
+      }),
+    );
+  });
+
+  const previaAnexo = Effect.fn("PastasTrabalho.previaAnexo")(function* (arquivo: string) {
+    if (!path.isAbsolute(arquivo) || !ehNomeDeImagem(arquivo) || !(yield* liberacao.liberado(arquivo))) return null;
+    const imagem = yield* lerImagem(path.dirname(arquivo), path.basename(arquivo));
+    return "dataUrl" in imagem ? imagem.dataUrl : null;
+  });
+
+  const verAnexo = Effect.fn("PastasTrabalho.verAnexo")(function* (
+    pasta: string,
+    nome: string,
+  ): Effect.fn.Return<AnexoDaConversa> {
+    const real = yield* gerida(pasta);
+    if (real === undefined || !(yield* historico.anexos(real)).has(nome)) return { _tag: "Ausente" };
+    const caminho = path.join(real, nome);
+    const info = yield* Effect.option(fs.lstat(caminho));
+    if (Option.isNone(info) || info.value.type !== "File") return { _tag: "Ausente" };
+    const arquivo = { caminho, tamanho: Number(info.value.size) };
+    if (!ehNomeDeImagem(nome)) return { _tag: "Documento", ...arquivo };
+    const imagem = yield* lerImagem(real, nome);
+    return "dataUrl" in imagem
+      ? { _tag: "Imagem", ...arquivo, ...imagem }
+      : { _tag: "Documento", ...arquivo, ...imagem };
   });
 
   const gravar = Effect.fn("PastasTrabalho.gravar")(function* (pasta: string, nome: string, bytes: Uint8Array) {
@@ -1237,6 +1333,9 @@ export const make = Effect.fn("PastasTrabalho.make")(function* (opcoes: OpcoesPa
     copias: path.resolve(opcoes.copias),
     criar,
     anexar,
+    anexarImagem,
+    previaAnexo,
+    verAnexo,
     gravar,
     gravarRelato,
     gravarDiagnostico,
@@ -1283,6 +1382,9 @@ export const layerSemPastas = Layer.sync(PastasTrabalho, () => {
     copias: "",
     criar: recusa,
     anexar: recusa,
+    anexarImagem: recusa,
+    previaAnexo: Effect.fn("PastasTrabalho.previaAnexo")(() => Effect.succeed(null)),
+    verAnexo: Effect.fn("PastasTrabalho.verAnexo")(() => Effect.succeed({ _tag: "Ausente" as const })),
     gravar: recusa,
     gravarRelato: recusa,
     gravarDiagnostico: recusa,

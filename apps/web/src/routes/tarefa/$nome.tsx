@@ -25,8 +25,8 @@ import { explicarErro, type MensagemErro } from "../../conexao/erros.ts";
 import { useApi, useApp } from "../../contexto.tsx";
 import { abrirLinkDaTarefa, dominioDoLink, ROTAS_MODULO } from "../../tarefas/abrir.ts";
 import { useCatalogo } from "../../tarefas/catalogo.ts";
-import { nomeDoArquivo } from "../../lib/texto.ts";
-import { Anexos, comecarTarefa, EscolhaIa } from "../../tarefas/comecar.tsx";
+import { type Anexo, Anexos, nomeDoAnexo } from "../../tarefas/Anexos.tsx";
+import { comecarTarefa, EscolhaIa } from "../../tarefas/comecar.tsx";
 import type { EscolhaDaIa } from "../../tarefas/modelos.ts";
 import { CreditosDaTarefa } from "../../tarefas/Contribuidor.tsx";
 import { duracaoPorExtenso, faltando, montarPedido, type Valores } from "../../tarefas/textos.ts";
@@ -49,9 +49,9 @@ function CampoEntrada({
 }: {
   readonly entrada: EntradaTarefa;
   readonly valor: string;
-  readonly anexos: ReadonlyArray<string>;
+  readonly anexos: ReadonlyArray<Anexo>;
   readonly aoMudar: (valor: string) => void;
-  readonly aoAnexar: (anexos: ReadonlyArray<string>) => void;
+  readonly aoAnexar: (anexos: ReadonlyArray<Anexo>) => void;
 }) {
   const id = useId();
   const rotulo = `${entrada.rotulo}${entrada.opcional ? " (opcional)" : ""}`;
@@ -65,7 +65,7 @@ function CampoEntrada({
           rotulo="Escolher arquivo…"
           aoMudar={(novos) => {
             aoAnexar(novos);
-            aoMudar(novos.map(nomeDoArquivo).join(", "));
+            aoMudar(novos.map(nomeDoAnexo).join(", "));
           }}
         />
         {entrada.aceita === undefined ? null : (
@@ -137,7 +137,7 @@ function Formulario({
   const idPedido = useId();
   // Pelo `id` da entrada, em `Map`: o `id` vem do manifesto, e `constructor` não é campo preenchido.
   const [valores, setValores] = useState<Valores>(new Map());
-  const [anexos, setAnexos] = useState<ReadonlyMap<string, ReadonlyArray<string>>>(new Map());
+  const [anexos, setAnexos] = useState<ReadonlyMap<string, ReadonlyArray<Anexo>>>(new Map());
   // O pedido editado pela pessoa; sem edição, o montado a partir do formulário.
   const [editado, setEditado] = useState<string>();
   const [ia, setIa] = useState<EscolhaDaIa>(() => ({ provider: conversas.ultimaIa() }));

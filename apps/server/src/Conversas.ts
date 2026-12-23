@@ -83,6 +83,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import {
+  type AnexoDaConversa,
   type AprovacaoPendente,
   type Atividade,
   type AvisoNaoAceito,
@@ -194,6 +195,8 @@ export class Conversas extends Context.Service<
     ) => Effect.Effect<void, Motor.SessaoDesconhecida>;
     /** A pasta de trabalho da conversa: os arquivos e a previsão do Desfazer. */
     readonly pasta: (sessao: string) => Effect.Effect<PastaConversa, Motor.SessaoDesconhecida | FalhaPasta>;
+    /** Um anexo da conversa, como está agora na pasta dela. */
+    readonly verAnexo: (sessao: string, nome: string) => Effect.Effect<AnexoDaConversa, Motor.SessaoDesconhecida>;
     /** Restaura a cópia da pasta de antes do último turno que a mudou; recusa com turno em andamento. */
     readonly desfazer: (
       sessao: string,
@@ -1285,6 +1288,11 @@ const make = Effect.fn("Conversas.make")(function* (opcoes: {
     return yield* pastas.ver(id, viva.registro.pastaTrabalho);
   });
 
+  const verAnexo = Effect.fn("Conversas.verAnexo")(function* (id: string, nome: string) {
+    const viva = yield* obter(id);
+    return yield* pastas.verAnexo(viva.registro.pastaTrabalho, nome);
+  });
+
   const desfazer = Effect.fn("Conversas.desfazer")(function* (id: string, incluirForaDaConversa: boolean) {
     const viva = yield* obter(id);
     return yield* viva.trava.withPermits(1)(
@@ -1387,6 +1395,7 @@ const make = Effect.fn("Conversas.make")(function* (opcoes: {
   return Conversas.of({
     avaliar,
     pasta,
+    verAnexo,
     desfazer,
     previaApagar,
     apagar,

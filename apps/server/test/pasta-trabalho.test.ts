@@ -52,12 +52,27 @@ const camada = Servidor.layer({
   pastaCopias: copias,
   pastaSkills: NodePath.resolve(import.meta.dirname, "../../../catalogo/skills"),
   pastaTarefas: NodePath.resolve(import.meta.dirname, "../../../catalogo/tarefas"),
-  limitesPasta: { copias: 3, bytes: 64 * 1024 },
+  limitesPasta: { copias: 3, bytes: 64 * 1024, previaBytes: 1024, anexoBytes: 1024 * 1024 },
 }).pipe(
   Layer.provide(layerDriversFalsos(registro)),
   Layer.provide(layerWorkersNoProcesso),
   Layer.provide(NodeServices.layer),
 );
+
+/** Um PNG de 1 × 1. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0]);
+
+/** O que o processo principal do desktop faz depois do diálogo. */
+const liberar = (urlRpc: string, arquivo: string) =>
+  pedirHttp(urlRpc.replace(/\/rpc$/, CAMINHO_LIBERAR_ARQUIVO), {
+    metodo: "POST",
+    cabecalhos: { authorization: `Bearer ${TOKEN_DESKTOP}`, "content-type": "application/json" },
+    corpo: JSON.stringify({ arquivo }),
+  });
 
 describe("nomes", () => {
   it("nomeSeguro tira o que macOS e Windows recusam e encurta", () => {
@@ -130,11 +145,7 @@ layer(camada, { excludeTestServices: true })("pasta de trabalho", (it) => {
       const recusa = yield* Effect.exit(rpc["pasta.anexar"]({ pasta, arquivo: original }));
       assert.isTrue(Exit.isFailure(recusa));
       assert.match(JSON.stringify(recusa), /Anexar arquivo/);
-      const liberacao = yield* pedirHttp(urlRpc.replace(/\/rpc$/, CAMINHO_LIBERAR_ARQUIVO), {
-        metodo: "POST",
-        cabecalhos: { authorization: `Bearer ${TOKEN_DESKTOP}`, "content-type": "application/json" },
-        corpo: JSON.stringify({ arquivo: original }),
-      });
+      const liberacao = yield* liberar(urlRpc, original);
       assert.strictEqual(liberacao.status, 204);
       const anexado = yield* rpc["pasta.anexar"]({ pasta, arquivo: original });
       assert.deepInclude(anexado, { nome: "entrada.md", origem: "anexado" });
@@ -143,17 +154,134 @@ layer(camada, { excludeTestServices: true })("pasta de trabalho", (it) => {
       // Só documento, também sem a liberação do desktop.
       const script = NodePath.join(fora, "rodar.command");
       NodeFS.writeFileSync(script, "echo oi\n");
-      yield* pedirHttp(urlRpc.replace(/\/rpc$/, CAMINHO_LIBERAR_ARQUIVO), {
-        metodo: "POST",
-        cabecalhos: { authorization: `Bearer ${TOKEN_DESKTOP}`, "content-type": "application/json" },
-        corpo: JSON.stringify({ arquivo: script }),
-      });
+      yield* liberar(urlRpc, script);
       const naoDocumento = yield* Effect.exit(rpc["pasta.anexar"]({ pasta, arquivo: script }));
       assert.isTrue(Exit.isFailure(naoDocumento));
       assert.match(JSON.stringify(naoDocumento), /Anexe um documento/);
+      // O arquivo oculto, que a pasta da tarefa ignora, não vira anexo.
+      const oculto = NodePath.join(fora, ".oculta.png");
+      NodeFS.writeFileSync(oculto, PNG);
+      yield* liberar(urlRpc, oculto);
+      assert.match(
+        JSON.stringify(yield* Effect.exit(rpc["pasta.anexar"]({ pasta, arquivo: oculto }))),
+        /começa com ponto/,
+      );
+      assert.isFalse(NodeFS.existsSync(NodePath.join(pasta, ".oculta.png")));
       // Só em pasta de tarefa do app.
       const foraDaRaiz = yield* Effect.exit(rpc["pasta.anexar"]({ pasta: fora, arquivo: original }));
       assert.isTrue(Exit.isFailure(foraDaRaiz));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a conversa vê os anexos dela: a imagem, o documento e o que saiu da pasta", () =>
+    Effect.gen(function* () {
+      const { urlRpc } = yield* Servidor.ServidorApp;
+      const rpc = yield* cliente(urlRpc, AUTORIZACAO);
+      const { pasta } = yield* rpc["pasta.criar"]({ titulo: "Ver anexos" });
+      const conteudos = {
+        "mapa.png": PNG,
+        "foto.JPG": JPEG,
+        "parecer.md": Buffer.from("# Parecer\n"),
+        "falsa.png": Buffer.from("não é imagem"),
+        "enorme.png": Buffer.concat([PNG, Buffer.alloc(2048)]),
+      };
+      for (const [nome, bytes] of Object.entries(conteudos)) {
+        const arquivo = NodePath.join(fora, nome);
+        NodeFS.writeFileSync(arquivo, bytes);
+        yield* liberar(urlRpc, arquivo);
+        yield* rpc["pasta.anexar"]({ pasta, arquivo });
+      }
+      const { sessao } = yield* rpc["conversa.iniciar"]({ provider: "claude", pastaTrabalho: pasta });
+      const ver = (nome: string) => rpc["pasta.verAnexo"]({ sessao, nome });
+
+      assert.deepStrictEqual(yield* ver("mapa.png"), {
+        _tag: "Imagem",
+        caminho: NodePath.join(pasta, "mapa.png"),
+        tamanho: PNG.length,
+        dataUrl: `data:image/png;base64,${PNG.toString("base64")}`,
+      });
+      assert.deepInclude(yield* ver("foto.JPG"), {
+        _tag: "Imagem",
+        dataUrl: `data:image/jpeg;base64,${JPEG.toString("base64")}`,
+      });
+      assert.deepStrictEqual(yield* ver("parecer.md"), {
+        _tag: "Documento",
+        caminho: NodePath.join(pasta, "parecer.md"),
+        tamanho: conteudos["parecer.md"].length,
+      });
+      // O tipo é o do conteúdo, e a imagem grande não vai à interface: as duas viram cartão, com o motivo.
+      const falsa = yield* ver("falsa.png");
+      assert.strictEqual(falsa._tag, "Documento");
+      assert.match(JSON.stringify(falsa), /Não é PNG nem JPEG/);
+      const enorme = yield* ver("enorme.png");
+      assert.strictEqual(enorme._tag, "Documento");
+      assert.match(JSON.stringify(enorme), /Sem miniatura/);
+
+      NodeFS.rmSync(NodePath.join(pasta, "mapa.png"));
+      assert.deepStrictEqual(yield* ver("mapa.png"), { _tag: "Ausente" });
+      assert.match(
+        JSON.stringify(yield* Effect.exit(rpc["pasta.verAnexo"]({ sessao: "outra", nome: "foto.JPG" }))),
+        /SessaoDesconhecida/,
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("ver o anexo não lê outro arquivo: fora da pasta, não anexado ou trocado por link", () =>
+    Effect.gen(function* () {
+      const { urlRpc } = yield* Servidor.ServidorApp;
+      const rpc = yield* cliente(urlRpc, AUTORIZACAO);
+      const { pasta } = yield* rpc["pasta.criar"]({ titulo: "Ver só anexos" });
+      const segredo = NodePath.join(fora, "segredo.png");
+      NodeFS.writeFileSync(segredo, PNG);
+      NodeFS.writeFileSync(NodePath.join(NodePath.dirname(pasta), "vizinho.png"), PNG);
+      NodeFS.writeFileSync(NodePath.join(pasta, "da-ia.png"), PNG);
+      const { nome } = yield* rpc["pasta.anexarImagem"]({ pasta, bytes: PNG });
+      const { sessao } = yield* rpc["conversa.iniciar"]({ provider: "claude", pastaTrabalho: pasta });
+      const ver = (alvo: string) => rpc["pasta.verAnexo"]({ sessao, nome: alvo });
+      assert.strictEqual((yield* ver(nome))._tag, "Imagem");
+      for (const alvo of ["../vizinho.png", segredo, "da-ia.png", ".simplifica", `./${nome}`, ""])
+        assert.deepStrictEqual(yield* ver(alvo), { _tag: "Ausente" }, alvo);
+      NodeFS.rmSync(NodePath.join(pasta, nome));
+      NodeFS.symlinkSync(segredo, NodePath.join(pasta, nome));
+      assert.deepStrictEqual(yield* ver(nome), { _tag: "Ausente" });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a imagem colada entra na pasta com nome próprio, como anexo; o que não é PNG nem JPEG, não", () =>
+    Effect.gen(function* () {
+      const { urlRpc } = yield* Servidor.ServidorApp;
+      const rpc = yield* cliente(urlRpc, AUTORIZACAO);
+      const { pasta } = yield* rpc["pasta.criar"]({ titulo: "Colar" });
+      const primeira = yield* rpc["pasta.anexarImagem"]({ pasta, bytes: PNG });
+      assert.deepInclude(primeira, { nome: "Imagem colada.png", origem: "anexado", tamanho: PNG.length });
+      assert.deepStrictEqual(NodeFS.readFileSync(NodePath.join(pasta, primeira.nome)), PNG);
+      assert.strictEqual((yield* rpc["pasta.anexarImagem"]({ pasta, bytes: PNG })).nome, "Imagem colada (2).png");
+      assert.strictEqual((yield* rpc["pasta.anexarImagem"]({ pasta, bytes: JPEG })).nome, "Imagem colada.jpg");
+
+      const recusa = yield* Effect.exit(rpc["pasta.anexarImagem"]({ pasta, bytes: Buffer.from("<svg/>") }));
+      assert.match(JSON.stringify(recusa), /PNG ou JPEG/);
+      const enorme = Buffer.concat([PNG, Buffer.alloc(1024 * 1024)]);
+      const grande = yield* Effect.exit(rpc["pasta.anexarImagem"]({ pasta, bytes: enorme }));
+      assert.match(JSON.stringify(grande), /passa de 1 MB/);
+      const foraDaRaiz = yield* Effect.exit(rpc["pasta.anexarImagem"]({ pasta: fora, bytes: PNG }));
+      assert.isTrue(Exit.isFailure(foraDaRaiz));
+      assert.isFalse(NodeFS.existsSync(NodePath.join(fora, "Imagem colada.png")));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a miniatura antes do envio é só da imagem que o desktop liberou", () =>
+    Effect.gen(function* () {
+      const { urlRpc } = yield* Servidor.ServidorApp;
+      const rpc = yield* cliente(urlRpc, AUTORIZACAO);
+      const imagem = NodePath.join(fora, "previa.png");
+      NodeFS.writeFileSync(imagem, PNG);
+      assert.isNull(yield* rpc["pasta.previaAnexo"]({ arquivo: imagem }));
+      yield* liberar(urlRpc, imagem);
+      assert.match((yield* rpc["pasta.previaAnexo"]({ arquivo: imagem })) ?? "", /^data:image\/png;base64,/);
+      const texto = NodePath.join(fora, "previa.md");
+      NodeFS.writeFileSync(texto, "# Texto\n");
+      yield* liberar(urlRpc, texto);
+      assert.isNull(yield* rpc["pasta.previaAnexo"]({ arquivo: texto }));
     }).pipe(Effect.scoped),
   );
 

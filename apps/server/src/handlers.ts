@@ -118,6 +118,9 @@ const layerPasta = GrupoPasta.toLayer(
       "pasta.criar": ({ titulo }) =>
         traduzir("pasta.criar", pastas.criar(titulo).pipe(Effect.map((pasta) => ({ pasta })))),
       "pasta.anexar": ({ pasta, arquivo }) => traduzir("pasta.anexar", pastas.anexar(pasta, arquivo)),
+      "pasta.anexarImagem": ({ pasta, bytes }) => traduzir("pasta.anexarImagem", pastas.anexarImagem(pasta, bytes)),
+      "pasta.previaAnexo": ({ arquivo }) => traduzir("pasta.previaAnexo", pastas.previaAnexo(arquivo)),
+      "pasta.verAnexo": ({ sessao, nome }) => traduzir("pasta.verAnexo", conversas.verAnexo(sessao, nome)),
       "pasta.ver": ({ sessao }) => traduzir("pasta.ver", conversas.pasta(sessao)),
       "pasta.desfazer": ({ sessao, incluirForaDaConversa }) =>
         traduzir("pasta.desfazer", conversas.desfazer(sessao, incluirForaDaConversa === true)),
