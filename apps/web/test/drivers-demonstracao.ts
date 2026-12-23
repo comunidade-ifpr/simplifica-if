@@ -8,7 +8,9 @@
  *
  * - **Claude:** instalado e com login. Responde com uma ferramenta do MCP `ifpr`, texto parcial e final
  *   com um link `ifpr://` (que existe no banco de fixture). Se a mensagem fala em "escrev", pede
- *   aprovação antes; se fala em "demor", fica respondendo até ser interrompido; se fala em "leitor",
+ *   aprovação antes; se fala em "demor", fica respondendo até ser interrompido; em "pausa na consulta" ou
+ *   "pausa depois da consulta", fica parado com a ferramenta rodando ou já concluída; em "pausa antes do
+ *   fim", demora a fechar o turno depois do texto, como o retrato de uma pasta grande; se fala em "leitor",
  *   a resposta cita um dispositivo (`LINK_DISPOSITIVO`) e uma seção de PPC (`LINK_SECAO_PPC`), para o
  *   leitor `ifpr://` (M1.6).
  * - **Codex:** não instalado. "Instalar" baixa em etapas (`EstadoInstalacao`); depois, sem login, e
@@ -198,6 +200,7 @@ export const layer = (opcoes: OpcoesDemonstracao = {}) => {
             tipo: "mcp-app",
             entrada: { consulta: texto },
           });
+          if (/pausa na consulta/i.test(texto)) return yield* Effect.never;
           yield* chamarMcp("buscar_norma", { consulta: texto });
           yield* canal.emitir({
             _tag: "FerramentaConcluida",
@@ -206,6 +209,7 @@ export const layer = (opcoes: OpcoesDemonstracao = {}) => {
             resumo: "Res. CNE/CP nº 1/2021: Diretrizes Curriculares Nacionais Gerais para a EPT",
             falhou: false,
           });
+          if (/pausa depois da consulta/i.test(texto)) return yield* Effect.never;
           if (/escrev/i.test(texto)) {
             const decisao = yield* canal.pedirAprovacao({
               id: "a1",
@@ -276,6 +280,7 @@ export const layer = (opcoes: OpcoesDemonstracao = {}) => {
             yield* Effect.sleep(passo);
           }
           yield* canal.emitir({ _tag: "TextoFinal", texto: final });
+          if (/pausa antes do fim/i.test(texto)) yield* Effect.sleep("1500 millis");
           yield* canal.emitir({ _tag: "UsoTokens", entrada: 1234, saida: 56 });
           yield* canal.emitir({ _tag: "FimTurno", motivo: "concluido" });
         });

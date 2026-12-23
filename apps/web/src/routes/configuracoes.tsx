@@ -1,7 +1,7 @@
 /**
  * Configurações do Modo Servidor (M1.9): Sua IA (os cartões das IAs, com instalar, entrar, o estado de cada
  * uma e "Não usar no app", M1.8, e o aviso de uso recolhido abaixo deles), Seu perfil (editar e apagar,
- * M1.8; e "Rever as boas-vindas"), Aparência (o tema; `configuracoes/Aparencia.tsx`), Avisos (no desktop, o aviso do sistema quando uma
+ * M1.8; e "Rever as boas-vindas"), Aparência (o tema e o personagem; `configuracoes/Aparencia.tsx`), Avisos (no desktop, o aviso do sistema quando uma
  * resposta fica pronta ou a IA pede permissão, ligado de fábrica), Atualizações (M1.10: versões do app, da base e das skills, canal, procurar, usar a versão nova e
  * voltar a base; `configuracoes/Atualizacoes.tsx`) e Diagnóstico (o pacote para anexar ao relato de um
  * problema; `configuracoes/Diagnostico.tsx`).

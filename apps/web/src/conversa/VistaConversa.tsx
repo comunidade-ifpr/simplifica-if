@@ -1,6 +1,7 @@
 /**
  * A vista de uma conversa (`docs/plans/multitarefa.md`, "A vista"): as mensagens, as etapas da tarefa, as
- * ferramentas recolhidas em "Detalhes técnicos", um bloco por resposta (`blocos.ts`), a avaliação de cada
+ * ferramentas recolhidas em "Detalhes técnicos", um bloco por resposta (`blocos.ts`), o que a IA está
+ * fazendo (`AtividadeDaIa`), a avaliação de cada
  * resposta com "Isto está errado" e, presa ao pé da rolagem, a caixa que quem a usa põe (a da tela cheia,
  * com anexos; a do painel, com as fichas). O espaço da barra de rolagem fica reservado: a coluna não
  * desloca quando ela aparece.
@@ -19,7 +20,6 @@ import { Avaliacao } from "../components/Avaliacao.tsx";
 import { IndicadorEtapas } from "../components/IndicadorEtapas.tsx";
 import { ItemConversa } from "../components/ItemConversa.tsx";
 import { RelatoErro } from "../components/RelatoErro.tsx";
-import { Spinner } from "../components/ui/spinner.tsx";
 import { useApp, useEstadoConversa } from "../contexto.tsx";
 import { cn } from "../lib/utils.ts";
 import type { AoAbrirLink } from "../painel/abrirLink.ts";
@@ -27,8 +27,9 @@ import { useCatalogo } from "../tarefas/catalogo.ts";
 import type { ControleConversa } from "./ControleConversa.ts";
 import { type AoContinuar, ContextoContinuar, ContextoControle } from "./controleDaVista.ts";
 import { DESCRICOES } from "../providers.ts";
-import { emBlocos, itemAVista } from "./blocos.ts";
-import { type Item, rotuloFerramenta } from "./estado.ts";
+import { AtividadeDaIa } from "./AtividadeDaIa.tsx";
+import { emBlocos } from "./blocos.ts";
+import type { Item } from "./estado.ts";
 import { etapasVistas } from "./etapas.ts";
 
 /** Rola a conversa até o fim quando `sinal` muda (item novo, texto chegando). */
@@ -40,7 +41,7 @@ function RolarParaOFim({ sinal }: { readonly sinal: string }) {
   return <div ref={fim} />;
 }
 
-/** As chamadas de ferramenta de um turno, recolhidas; enquanto uma roda, o nome dela à vista. */
+/** As chamadas de ferramenta de um turno, recolhidas; a que está rodando, a `AtividadeDaIa` diz qual é. */
 function DetalhesTecnicos({
   itens,
   aoAbrirLink,
@@ -48,15 +49,12 @@ function DetalhesTecnicos({
   readonly itens: ReadonlyArray<Extract<Item, { tipo: "ferramenta" }>>;
   readonly aoAbrirLink: AoAbrirLink;
 }) {
-  const rodando = itens.find((item) => item.situacao === "andamento");
   const consultas = itens.length === 1 ? "1 consulta" : `${itens.length} consultas`;
   return (
     <details className="group text-sm" data-detalhes-tecnicos>
       <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-md px-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {rodando === undefined ? <WrenchIcon aria-hidden className="size-3.5" /> : <Spinner size="sm" tone="muted" />}
-        {rodando === undefined
-          ? `Detalhes técnicos · ${consultas}`
-          : `Consultando a base: ${rotuloFerramenta(rodando)}…`}
+        <WrenchIcon aria-hidden className="size-3.5" />
+        {`Detalhes técnicos · ${consultas}`}
       </summary>
       <div className="mt-2 flex flex-col gap-2 border-border border-l-2 pl-3">
         {itens.map((item) => (
@@ -86,8 +84,6 @@ export function VistaConversa({
   const estado = useEstadoConversa(controle);
   const catalogo = useCatalogo();
   const ultimo = estado.itens.at(-1);
-  // As chamadas de `etapa` não aparecem: a mensagem seguida só delas ainda é "Pensando…".
-  const ultimoAVista = estado.itens.findLast(itemAVista);
   const tamanhoUltimo = ultimo?.tipo === "resposta" ? ultimo.texto.length : 0;
   const emTurno = estado.fase === "respondendo" || estado.fase === "interrompendo";
   const turnoAberto = emTurno ? estado.turno : undefined;
@@ -195,11 +191,7 @@ export function VistaConversa({
                 </button>
               </p>
             )}
-            {estado.fase === "respondendo" && (ultimoAVista?.tipo === "pessoa" || ultimoAVista?.tipo === "pasta") ? (
-              <p className="flex items-center gap-2 text-muted-foreground text-sm">
-                <Spinner size="sm" /> Pensando…
-              </p>
-            ) : null}
+            <AtividadeDaIa key={estado.sessao} estado={estado} estreita={estreita} />
           </div>
           <div
             className={cn(

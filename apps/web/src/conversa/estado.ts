@@ -25,6 +25,7 @@ import {
   type FichaContexto,
   type ItemAoVivo,
   type ItemConversa,
+  type MotivoFim,
   type NotaResposta,
   type Provider,
   type TipoFerramenta,
@@ -88,6 +89,8 @@ type ItemSemTurno =
       readonly gravidade: "erro" | "info";
       /** O texto técnico original de um erro, mostrado recolhido. */
       readonly detalhe?: string;
+      /** A IA caiu no meio do turno, que acaba aqui: o `FimTurno` vem depois do retrato da pasta. */
+      readonly queda?: true;
     }
   | {
       /** A IA chegou ao limite de uso da assinatura: o cartão com "Continuar com…". */
@@ -132,6 +135,8 @@ export interface EstadoConversa {
   readonly ordem: number;
   /** O número do turno corrente (o do último item visto, ou o da mensagem que a pessoa acabou de enviar). */
   readonly turno: number;
+  /** O último turno que terminou, e por quê. */
+  readonly fim?: { readonly turno: number; readonly motivo: MotivoFim };
   readonly itens: ReadonlyArray<Item>;
   /** O erro de iniciar a sessão, mostrado no formulário. */
   readonly erroInicio?: MensagemErro;
@@ -186,6 +191,8 @@ export type Acao =
   | { readonly tipo: "respondida"; readonly aprovacao: string; readonly decisao: Decisao }
   | { readonly tipo: "respostaFalhou"; readonly aprovacao: string; readonly erro: MensagemErro }
   | { readonly tipo: "interrompendo" }
+  /** O pedido de interromper não chegou ao servidor: o turno continua. */
+  | { readonly tipo: "naoInterrompeu"; readonly erro: MensagemErro }
   | { readonly tipo: "aviso"; readonly erro: MensagemErro }
   /** A conversa continuou noutra, com outra IA. */
   | { readonly tipo: "continuada"; readonly id: string; readonly provider: Provider }
@@ -194,7 +201,7 @@ export type Acao =
 /** Um aviso de erro, com o detalhe técnico quando há. */
 const avisoDeErro =
   (erro: MensagemErro) =>
-  (chave: string): ItemSemTurno => ({
+  (chave: string): Extract<ItemSemTurno, { tipo: "aviso" }> => ({
     tipo: "aviso",
     chave,
     texto: erro.texto,
@@ -317,9 +324,17 @@ export function aplicarEvento(estado: EstadoConversa, evento: EventoConversa): E
     case "Erro":
       return evento.tipo === "cota"
         ? comItem(estado, (chave) => ({ tipo: "limite", chave, provider: estado.provider, detalhe: evento.mensagem }))
-        : comItem(estado, avisoDeErro(explicarErroDoTurno(estado.provider, evento)));
+        : comItem(estado, (chave) => ({
+            ...avisoDeErro(explicarErroDoTurno(estado.provider, evento))(chave),
+            ...(evento.tipo === "queda" ? { queda: true } : {}),
+          }));
     case "FimTurno": {
-      const fechado: EstadoConversa = { ...estado, fase: "pronta", itens: fecharTurno(estado.itens) };
+      const fechado: EstadoConversa = {
+        ...estado,
+        fase: "pronta",
+        fim: { turno: estado.turno, motivo: evento.motivo },
+        itens: fecharTurno(estado.itens),
+      };
       if (evento.motivo === "parado_antes_do_envio")
         return comItem(fechado, (chave) => ({
           tipo: "aviso",
@@ -493,6 +508,11 @@ export function reduzir(estado: EstadoConversa, acao: Acao): EstadoConversa {
       return comItem(trocarAprovacao(estado, acao.aprovacao, "pendente"), avisoDeErro(acao.erro));
     case "interrompendo":
       return estado.fase === "respondendo" ? { ...estado, fase: "interrompendo" } : estado;
+    case "naoInterrompeu":
+      return comItem(
+        estado.fase === "interrompendo" ? { ...estado, fase: "respondendo" } : estado,
+        avisoDeErro(acao.erro),
+      );
     case "aviso":
       return comItem(estado, avisoDeErro(acao.erro));
     case "continuada":

@@ -289,7 +289,7 @@ export class ControleConversa {
     try {
       await this.api.chamar((cliente) => cliente["conversa.interromper"]({ sessao }));
     } catch (erro) {
-      this.despachar({ tipo: "aviso", erro: explicarErro(erro) });
+      this.despachar({ tipo: "naoInterrompeu", erro: explicarErro(erro) });
     }
   }
 

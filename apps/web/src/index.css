@@ -755,6 +755,274 @@ mark.diferenca {
 }
 
 /*
+ * A Dupla IF (`components/DuplaIf.tsx`): as cores da marca (`docs/marca/README.md`), iguais nos dois temas, e a
+ * animação de cada estado (`data-dupla-if`). As origens são do desenho (`view-box`), em unidades do SVG.
+ */
+.dupla-if {
+  --placa: #ffe45c;
+  --tinta: #17171a;
+  --faixa: #f2c200;
+}
+
+.dupla-if * {
+  transform-box: view-box;
+}
+
+.dupla-if .placa {
+  fill: var(--placa);
+}
+
+.dupla-if .tinta {
+  fill: var(--tinta);
+}
+
+.dupla-if .faixa {
+  fill: var(--faixa);
+  opacity: 0;
+}
+
+.dupla-if .chao {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-opacity: 0.25;
+  stroke-width: 2.6;
+}
+
+.dupla-if .reticencias {
+  fill: currentColor;
+}
+
+.dupla-if .chamado circle {
+  fill: var(--placa);
+}
+
+.dupla-if .chamado path {
+  fill: none;
+  stroke: var(--tinta);
+  stroke-linecap: round;
+  stroke-width: 3.2;
+}
+
+.dupla-if .olhos-felizes {
+  fill: none;
+  opacity: 0;
+  stroke: var(--placa);
+  stroke-linecap: round;
+  stroke-width: 2.6;
+}
+
+.dupla-if[data-dupla-if="pronta"] .olhos-felizes,
+.dupla-if[data-dupla-if="consultando"] .faixa {
+  opacity: 1;
+}
+
+.dupla-if[data-dupla-if="pronta"] .olhos-abertos {
+  opacity: 0;
+}
+
+.dupla-if .letra-i {
+  transform-origin: 55px 118px;
+}
+
+.dupla-if .letra-f {
+  transform-origin: 90px 118px;
+}
+
+@keyframes dupla-piscar {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes dupla-conversar-i {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes dupla-conversar-f {
+  0%,
+  100% {
+    transform: rotate(3deg);
+  }
+  50% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes dupla-ponto {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes dupla-varrer {
+  0%,
+  100% {
+    transform: none;
+  }
+  55%,
+  80% {
+    transform: translateX(76px);
+  }
+}
+
+@keyframes dupla-olhar {
+  0%,
+  100% {
+    transform: translateX(-2.6px);
+  }
+  55%,
+  80% {
+    transform: translateX(2.6px);
+  }
+}
+
+@keyframes dupla-acompanhar {
+  0%,
+  100% {
+    transform: skewX(4deg);
+  }
+  55%,
+  80% {
+    transform: skewX(-7deg);
+  }
+}
+
+@keyframes dupla-pular {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-11px) scaleY(1.04);
+  }
+}
+
+@keyframes dupla-acenar {
+  0%,
+  50%,
+  100% {
+    transform: none;
+  }
+  25%,
+  75% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes dupla-chamar {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes dupla-sair {
+  to {
+    margin-top: -1rem;
+    max-height: 0;
+    opacity: 0;
+  }
+}
+
+/* A figura "pronta" sai encolhendo, para a conversa não pular; a margem desconta o espaço da coluna. */
+.dupla-if-saindo {
+  max-height: 5rem;
+}
+
+/* Todo movimento da figura fica aqui dentro: com movimento reduzido, ela é um desenho parado. */
+@media (prefers-reduced-motion: no-preference) {
+  .dupla-if-saindo {
+    animation: dupla-sair 300ms ease-in 1300ms forwards;
+  }
+
+  .dupla-if .olhos-abertos {
+    animation: dupla-piscar 4.2s infinite;
+  }
+
+  .dupla-if[data-dupla-if="pensando"] {
+    .letra-i {
+      animation: dupla-conversar-i 2.4s ease-in-out infinite;
+    }
+    .letra-f {
+      animation: dupla-conversar-f 2.4s ease-in-out infinite;
+    }
+    .reticencias circle {
+      animation: dupla-ponto 1.2s infinite;
+    }
+    .reticencias circle:nth-child(2) {
+      animation-delay: 0.18s;
+    }
+    .reticencias circle:nth-child(3) {
+      animation-delay: 0.36s;
+    }
+  }
+
+  .dupla-if[data-dupla-if="consultando"] {
+    .faixa {
+      animation: dupla-varrer 2.2s ease-in-out infinite;
+    }
+    .pupilas {
+      animation: dupla-olhar 2.2s ease-in-out infinite;
+    }
+    .letra-i {
+      animation: dupla-acompanhar 2.2s ease-in-out infinite;
+    }
+    .letra-f {
+      animation: dupla-acompanhar 2.2s ease-in-out 0.18s infinite;
+    }
+  }
+
+  .dupla-if[data-dupla-if="escrevendo"] {
+    .letra-i {
+      animation: dupla-pular 0.56s ease-in-out infinite;
+    }
+    .letra-f {
+      animation: dupla-pular 0.56s ease-in-out 0.28s infinite;
+    }
+  }
+
+  .dupla-if[data-dupla-if="permissao"] {
+    .letra-f {
+      animation: dupla-acenar 1.2s ease-in-out infinite;
+    }
+    .chamado {
+      animation: dupla-chamar 0.9s ease-in-out infinite;
+    }
+  }
+
+  .dupla-if[data-dupla-if="pronta"] {
+    .letra-i {
+      animation: dupla-pular 0.5s ease-out 2;
+    }
+    .letra-f {
+      animation: dupla-pular 0.5s ease-out 0.12s 2;
+    }
+  }
+}
+
+/*
  * Micro-animações da revisão de PPC: pulso vivo da marca da IA, onda na régua durante a leitura,
  * cascata ao revelar critérios e micro-celebrações (todas desligadas em `prefers-reduced-motion`).
  */

@@ -29,6 +29,8 @@ declare module "vite-plus/test/browser" {
     apagarArquivoDeTarefa: (caminho: string) => Promise<void>;
     /** Faz o Claude Code do servidor de teste "aparecer" (instalado e com login). */
     simularInstalacaoClaude: (sinal: string) => Promise<void>;
+    /** Liga ou desliga, na página, o pedido de menos movimento do sistema. */
+    reduzirMovimento: (reduzir: boolean) => Promise<void>;
   }
 }
 
@@ -40,6 +42,7 @@ export const iniciarServidorTeste = (opcoes: OpcoesServidorTeste = {}) => comman
 export const simularInstalacaoClaude = (sinal: string) => commands.simularInstalacaoClaude(sinal);
 export const editarArquivoDeTarefa = (caminho: string, texto: string) => commands.editarArquivoDeTarefa(caminho, texto);
 export const apagarArquivoDeTarefa = (caminho: string) => commands.apagarArquivoDeTarefa(caminho);
+export const reduzirMovimento = (reduzir: boolean) => commands.reduzirMovimento(reduzir);
 
 /**
  * `vi.waitFor` com o prazo da suíte (`test/prazo.ts`), o mesmo de `expect.element`: o padrão do Vitest, 1 s,

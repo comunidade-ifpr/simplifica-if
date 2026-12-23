@@ -26,6 +26,25 @@ Fora desta pasta: `apps/web/src/marca/logo.svg` e `logo-escuro.svg` (o cabeçalh
 
 O texto dos SVGs já está em contorno: abrem iguais sem a Hanken Grotesk instalada.
 
+## A Dupla IF
+
+O personagem da conversa: as letras "I" e "F" do ícone, com olhos, na placa amarela. Aparece no fim da conversa enquanto a IA trabalha, e mostra o que ela está fazendo. O desenho fica em `apps/web/src/components/DuplaIf.tsx`, as cores e os movimentos em `.dupla-if` (`apps/web/src/index.css`), e quando ela aparece, em `apps/web/src/conversa/atividade.ts`.
+
+| Estado | O que a figura faz | Texto ao lado |
+|---|---|---|
+| pensando | as letras se inclinam uma para a outra, com reticências em cima | "Pensando…" |
+| consultando | uma faixa `#F2C200` varre a placa, e os olhos a seguem | o nome da consulta e quantas já terminaram |
+| escrevendo | as letras pulam, uma de cada vez | "Escrevendo a resposta…" |
+| precisa de você | o "F" acena, com um "!" no canto | "Esperando a sua permissão" |
+| pronta | um pulo curto, de olhos felizes, e sai | nenhum: a resposta está logo acima |
+
+- **É do Simplifica IF, não do IFPR.** Não a apresente como mascote do Instituto, nem a ponha ao lado da marca dele. Não tem nome próprio na interface: lá, é "o personagem".
+- **Só enquanto a IA trabalha**, uma por conversa. Não aparece em erro, queda, interrupção nem limite da assinatura, e não comemora ao reabrir uma conversa antiga. Não vai a outras telas, documentos ou avisos.
+- **O texto informa, a figura acompanha.** O desenho é `aria-hidden`, e o estado está sempre em texto. Um estado novo precisa dos dois.
+- **Cores iguais nos dois temas**: placa `#FFE45C` sólida, letras `#17171A`, sem degradê nem sombra. No tema escuro a placa não leva a transparência do grifo.
+- **Tamanho**: 76 px de largura na tela cheia e 56 px no painel ao lado. Menor que isso, os olhos somem.
+- **Movimento**: só com `prefers-reduced-motion: no-preference`; com menos movimento, o desenho fica parado. Quem preferir a desliga em Configurações › Aparência, e o texto continua. Sem sons.
+
 ## Paleta
 
 A mesma dos tokens de `apps/web/src/index.css` e de `COR` em `apps/desktop/scripts/marca/cena.ts`.

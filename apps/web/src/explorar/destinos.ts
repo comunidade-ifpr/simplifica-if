@@ -62,7 +62,12 @@ export const LUGARES: ReadonlyArray<Lugar> = [
   { titulo: "Configurações", para: "/configuracoes", principal: true, termos: "preferencias" },
   { titulo: "Configurações › Sua IA", para: "/configuracoes", hash: "ia", termos: "claude chatgpt gemini conta" },
   { titulo: "Configurações › Seu perfil", para: "/configuracoes", hash: "perfil", termos: "cargo funcao" },
-  { titulo: "Configurações › Aparência", para: "/configuracoes", hash: "aparencia", termos: "tema escuro claro" },
+  {
+    titulo: "Configurações › Aparência",
+    para: "/configuracoes",
+    hash: "aparencia",
+    termos: "tema escuro claro personagem animação",
+  },
   {
     titulo: "Configurações › Avisos",
     para: "/configuracoes",

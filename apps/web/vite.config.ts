@@ -188,6 +188,10 @@ const navegador = {
           conferirPastaDeTarefa(caminho);
           NodeFS.rmSync(caminho);
         },
+        /** A pessoa pediu menos movimento ao sistema (`prefers-reduced-motion`); `false` volta ao do navegador. */
+        reduzirMovimento: async ({ page }, reduzir: boolean) => {
+          await page.emulateMedia({ reducedMotion: reduzir ? "reduce" : null });
+        },
       },
     },
   },
