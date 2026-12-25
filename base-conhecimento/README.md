@@ -23,6 +23,7 @@ A partir da raiz do projeto unificado:
 ```bash
 node scripts/gerar_base.ts
 node scripts/validar_base.ts
+pnpm exec vp test run --project pacotes packages/kb   # se mexeu em normas, stubs ou relações
 ```
 
 ## Documentos de apoio à manutenção

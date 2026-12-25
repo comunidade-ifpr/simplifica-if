@@ -199,7 +199,7 @@ IDs de dispositivo: `#art28-xvi`, `#art28-par1-iv`, `#art71-parunico`, `#art36A`
 
 ## Relações (`relacoes.yaml`)
 
-`base-conhecimento/relacoes.yaml` é a fonte única das relações `revoga`, `altera`, `regulamenta` e `fundamenta-se-em`: origem, dispositivo operador (`#art74-ii`), alvo (ato e, se parcial, `alvo_dispositivo` ou `alcance`), `efeito_de` (data ou vigência da origem; obrigatório com data quando a origem é stub, que não tem `vigente_de`: em `revoga` e `altera`, o validador recusa a relação sem ele), evidência literal (`evidencia.em` + `trecho`, conferida pelo validador), `confirmado_em` e `proposta` (`front-matter`, `regex` ou `manual`). `pnpm kb relacoes --propor` lista o que o regex sobre "Ficam revogados", "Revogam-se" e "passa a vigorar" encontra e ainda não está registrado nem descartado; uma proposta só entra depois de conferida no texto (descartes ficam em `descartadas`, com o motivo).
+`base-conhecimento/relacoes.yaml` é a fonte única das relações `revoga`, `altera`, `regulamenta` e `fundamenta-se-em`: origem, dispositivo operador (`#art74-ii`), alvo (ato e, se parcial, `alvo_dispositivo` ou `alcance`), `efeito_de` (data ou vigência da origem; obrigatório com data quando a origem é stub, que não tem `vigente_de`: em `revoga` e `altera`, o validador recusa a relação sem ele), evidência literal (`evidencia.em` + `trecho`, conferida pelo validador), `confirmado_em` e `proposta` (`front-matter`, `regex` ou `manual`). `pnpm kb propor-relacoes` lista o que o regex sobre "Ficam revogados", "Revogam-se" e "passa a vigorar" encontra e ainda não está registrado nem descartado; uma proposta só entra depois de conferida no texto (descartes ficam em `descartadas`, com o motivo).
 
 `base-conhecimento/regencia.yaml` traz as regras de quais normas regem cada classe de cursos, ancoradas na norma, com alcance pelo cadastro do curso e evidência literal conferida como a de `relacoes.yaml`. A regra com `confirmado_em` entra no banco e na ficha do curso ("Normas que regem este curso", no app; `normas_que_regem`, na ferramenta `ficha_curso`); a sem ele é rascunho, que só `pnpm kb regencia` mostra. Norma nova que rege uma classe de cursos (diretriz curricular nacional, organização didático-pedagógica ou diretriz de oferta do IFPR, regulamento de avaliação, estágio ou extensão) ganha regra ali, com a antecessora direta; o critério de entrada está no cabeçalho do arquivo.
 
@@ -215,12 +215,13 @@ Regras de transição (direito de conclusão, prazos de adequação) são dados 
 
 ## Inclusão de norma nova
 
-1. Grave o Markdown em `normas/` com o `id` canônico (acima) e retire de `normas/stubs.yaml` o stub correspondente, se houver. Relação nova entra em `relacoes.yaml`, com a evidência literal do texto (`pnpm kb relacoes --propor` lista o que o regex achou e ainda não foi confirmado).
+1. Grave o Markdown em `normas/` com o `id` canônico (acima) e retire de `normas/stubs.yaml` o stub correspondente, se houver. Relação nova entra em `relacoes.yaml`, com a evidência literal do texto (`pnpm kb propor-relacoes` lista o que o regex achou e ainda não foi confirmado).
 2. Rode o pipeline e compile o banco:
 
    ```bash
    node scripts/gerar_base.ts
    node scripts/validar_base.ts
+   pnpm exec vp test run --project pacotes packages/kb
    pnpm kb:compilar
    ```
 

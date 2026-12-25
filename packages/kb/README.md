@@ -90,7 +90,7 @@ Erros tipados: `Sql.FalhaNaConsulta` (`db/sql.ts`: o banco não corresponde ao e
 | `db/sql.ts`, `db/nodeSqliteClient.ts`, `db/conexao.ts` | consultas pelo `SqlClient` com as linhas decodificadas por Effect Schema (`Sql.todas`, `Sql.primeira`) e o ambiente que cada serviço captura na construção e dá aos métodos (`Sql.ambienteDoServico`); o cliente do `node:sqlite` copiado do T3 (MIT); um `SqlClient` sobre um `DatabaseSync` já aberto |
 | `db/consultas-normas.ts`, `db/consultas-secoes.ts`, `db/consultas-fatos.ts`, `db/consultas-cursos.ts`, `db/citacoes.ts`, `db/pacote-revisao-ppc.ts`, `db/criterios-revisao-ppc.ts` | as consultas de cada serviço (`Normas`; `Ppcs`, seções, fatos e citações; `Cursos`; `PacoteRevisaoPpc`), Effects sobre o `SqlClient` do ambiente, privadas ao serviço dono: quem está fora do `kb` chama o serviço e importa dele os tipos; `db/chaves.ts` completa os prefixos `ppc:` e `cnct:` |
 | `ppcs/indice.ts` | o decodificador único de `ppcs/index.json`, da compilação e das citações dos arquivos |
-| `cli/*.ts` | os comandos de curadoria da CLI `kb`, em `effect/cli`: `compilar` (`cli/compilar.ts`), `relacoes --propor`, `avaliar-resolvedor`, `avaliar-busca`, `fatos-a-revisar` e `regencia` (`cli/curadoria.ts`), sobre `layerRepositorio`; o ponto de entrada e as consultas estão em `packages/mcp/src/kb.ts`, e `cli/compilar-principal.ts` roda só o `compilar`, sem o `packages/mcp` (é o que a fábrica roda na árvore do commit) |
+| `cli/*.ts` | os comandos de curadoria da CLI `kb`, em `effect/cli`: `compilar` (`cli/compilar.ts`), `propor-relacoes`, `avaliar-resolvedor`, `avaliar-busca`, `fatos-a-revisar` e `regencia` (`cli/curadoria.ts`), sobre `layerRepositorio`; o ponto de entrada e as consultas estão em `packages/mcp/src/kb.ts`, e `cli/compilar-principal.ts` roda só o `compilar`, sem o `packages/mcp` (é o que a fábrica roda na árvore do commit) |
 | `normas/citacoes-normas.ts` | citações resolvidas no texto das normas da base (dispositivos e preâmbulo), para o `impacto` e a tabela `normas_citacoes` |
 
 ## CLI
@@ -101,7 +101,7 @@ Aqui, em `cli/`, ficam os comandos de curadoria, que a mesma CLI monta:
 
 ```bash
 pnpm kb:compilar                                   # compila (cerca de 12 s, 132 MB); --destino muda o arquivo
-pnpm kb relacoes --propor [--json]                 # propostas do regex ainda não registradas em relacoes.yaml
+pnpm kb propor-relacoes [--json]                   # propostas do regex ainda não registradas em relacoes.yaml
 pnpm kb avaliar-resolvedor [--json]                # precisão e recall do resolvedor (avaliacao/resolvedor/)
 pnpm kb avaliar-busca [--json]                     # recall@10 da busca de seções (avaliacao/busca-secoes/)
 pnpm kb fatos-a-revisar [--limite N] [--json]      # fila de revisão humana dos fatos de PPC (fatos-ppc.yaml)
@@ -109,7 +109,7 @@ pnpm kb regencia <campus/curso> [--em AAAA-MM-DD] [--json]   # normas que regem 
 pnpm kb regencia [--nivel médio] [--forma integrado]       # sem curso: uma linha por curso, para a conferência
 ```
 
-`relacoes --propor` roda o regex sobre o parser das normas; `avaliar-busca` mede os três modos da busca (`simples`, `radicais`, `completo`), que a ferramenta `buscar_secoes` não expõe (ela usa o completo). O `impacto` percorre as fichas, os marcos e a taxonomia da revisão de PPC gravados no banco; os textos das skills (as do app, em `catalogo/skills`, e as de `.agents/skills`) não entram.
+`propor-relacoes` roda o regex sobre o parser das normas; `avaliar-busca` mede os três modos da busca (`simples`, `radicais`, `completo`), que a ferramenta `buscar_secoes` não expõe (ela usa o completo). O `impacto` percorre as fichas, os marcos e a taxonomia da revisão de PPC gravados no banco; os textos das skills (as do app, em `catalogo/skills`, e as de `.agents/skills`) não entram.
 
 `regencia` lê as regras direto de `base-conhecimento/regencia.yaml` e os cursos, as citações e a vigência do `kb.sqlite`, e marca `[rascunho]` toda regra sem `confirmado_em`.
 

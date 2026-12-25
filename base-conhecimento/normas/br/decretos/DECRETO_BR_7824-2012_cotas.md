@@ -32,6 +32,7 @@ revogada_por:
   - "Decreto nº 11.781/2023 (art. 3º, I) — art. 2º, parágrafo único"
 alterada_por:
   - "Decreto nº 11.781/2023 (art. 1º) — arts. 2º, 3º, 4º, 6º e 7º e inclusão dos arts. 7º-A, 9º-A e 9º-B"
+  - "Decreto nº 9.034/2017 — arts. 2º, 3º e 9º"
 regulamenta:
   - "Lei nº 12.711/2012"
 regulamentada_por:

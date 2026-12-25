@@ -27,6 +27,7 @@ aliases:
 fonte_url: "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/decreto/D11781.htm"
 revoga:
   - "Decreto nº 7.824/2012 (art. 2º, parágrafo único)"
+  - "Decreto nº 9.034/2017 (art. 1º, na parte em que altera os arts. 2º e 3º do Decreto nº 7.824/2012)"
 altera:
   - "Decreto nº 7.824/2012 (arts. 2º, 3º, 4º, 6º e 7º e inclusão dos arts. 7º-A, 9º-A e 9º-B)"
 pontos_chave:

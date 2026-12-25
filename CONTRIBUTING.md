@@ -44,6 +44,7 @@ O repositório traz o app, a base que o alimenta e as skills e os scripts que ag
 pnpm fmt && pnpm lint && pnpm typecheck && pnpm test   # se mexeu em código
 node scripts/gerar_base.ts                               # se mexeu em base-conhecimento/
 node scripts/validar_base.ts
+pnpm exec vp test run --project pacotes packages/kb      # se mexeu em normas, stubs ou relações
 ```
 
 O CI roda as mesmas verificações em cada PR.

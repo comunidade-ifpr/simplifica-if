@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { analisarDispositivos } from "./dispositivos.ts";
 import { ehIdDispositivo, ehIdExterno, ehIdNorma, idEsperadoDaNorma } from "./ids.ts";
 import { raizRepositorio } from "../caminhos.ts";
-import { caminhoStubs, carregarRegistro, lerRegistroStubs } from "./registro.ts";
+import { carregarRegistro } from "./registro.ts";
 import { extrairCitacoes, resolverCitacao } from "./resolver.ts";
 import { normalizarCitacao } from "./texto-citacao.ts";
 
@@ -56,14 +56,13 @@ describe("IDs canônicos", () => {
   });
 });
 
-describe("stubs.yaml", () => {
-  test("segue o contrato e cobre as normas citadas sem texto", () => {
-    const registro = lerRegistroStubs(caminhoStubs(raiz));
-    const ids = new Set([...registro.normas, ...registro.externos].map((item) => item.id));
+describe("registro do checkout", () => {
+  // A norma citada passa de stub a texto na base quando a curadoria a inclui: as duas situações valem.
+  test("conhece as normas citadas pelos PPCs, com texto ou como stub", () => {
     for (const id of ["br/cne-ceb/res/1999/4", "br/cne-ceb/res/2012/2", "br/decreto/2004/5154", "br/lei/1968/5524"]) {
-      expect(ids.has(id)).toBe(true);
+      expect(["base", "stub"], id).toContain(registroCheckout.situacao(id));
     }
-    expect(ids.has("externo:cft/res/2019/89")).toBe(true);
+    expect(registroCheckout.situacao("externo:cft/res/2019/89")).toBe("externo");
   });
 });
 

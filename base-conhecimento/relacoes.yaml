@@ -20,14 +20,14 @@
 #     literal contido nele }; o validador confere que o trecho está no dispositivo
 #   confirmado_em: data da confirmação humana no texto
 #   proposta: front-matter (par migrado do front matter antigo) | regex (proposta de
-#     `kb relacoes --propor`, confirmada no texto) | manual
+#     `kb propor-relacoes`, confirmada no texto) | manual
 #   nota: observação
 #
 # Regras de vigência (packages/kb/src/normas/vigencia.ts): revoga sem alvo_dispositivo nem alcance
 # revoga o ato inteiro; com eles, é revogação parcial. altera marca o alvo como alterado.
 # regulamenta e fundamenta-se-em não mudam o status, mas entram em `kb impacto-da-norma`.
 #
-# descartadas: propostas do regex que NÃO viraram relação, com o motivo. `kb relacoes --propor`
+# descartadas: propostas do regex que NÃO viraram relação, com o motivo. `kb propor-relacoes`
 # só lista o que não está nem em relacoes nem em descartadas.
 
 relacoes:
@@ -667,6 +667,30 @@ relacoes:
       }
     confirmado_em: "2026-12-21"
     proposta: manual
+  - tipo: revoga
+    origem: br/decreto/2023/11781
+    operador: "#art3-ii"
+    alvo: br/decreto/2017/9034
+    alcance: art. 1º, na parte em que altera os arts. 2º e 3º do Decreto nº 7.824/2012
+    evidencia:
+      {
+        em: "br/decreto/2023/11781#art3-ii",
+        trecho: "o art. 1º do Decreto nº 9.034, de 20 de abril de 2017, na parte em que altera os art. 2º e art. 3º do Decreto nº 7.824, de 2012",
+      }
+    confirmado_em: "2026-12-25"
+    proposta: regex
+  - tipo: altera
+    origem: br/decreto/2017/9034
+    alvo: br/decreto/2012/7824
+    alcance: arts. 2º, 3º e 9º
+    efeito_de: "2017-04-24"
+    evidencia:
+      {
+        em: "br/decreto/2012/7824#art9-i",
+        trecho: "(Redação dada pelo Decreto nº 9.034, de 2017)",
+      }
+    confirmado_em: "2026-12-25"
+    proposta: manual
   - tipo: regulamenta
     origem: br/mec/portaria/2012/18
     operador: "#art1"
@@ -702,6 +726,13 @@ relacoes:
       }
     confirmado_em: "2026-12-21"
     proposta: manual
+  - tipo: revoga
+    origem: br/decreto/2004/5154
+    operador: "#art9"
+    alvo: br/decreto/1997/2208
+    evidencia: { em: "br/decreto/2004/5154#art9", trecho: "Revoga-se o Decreto nº 2.208, de 17 de abril de 1997." }
+    confirmado_em: "2026-12-25"
+    proposta: regex
   - tipo: altera
     origem: br/decreto/2014/8268
     alvo: br/decreto/2004/5154

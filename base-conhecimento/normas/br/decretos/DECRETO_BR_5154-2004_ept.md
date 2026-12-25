@@ -29,6 +29,8 @@ aliases:
   - "Decreto 5.154/2004"
   - "Decreto 5154/2004"
 fonte_url: "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/decreto/d5154.htm"
+revoga:
+  - "Decreto nº 2.208/1997"
 alterada_por:
   - "Decreto nº 8.268/2014 — arts. 1º, 2º e 3º"
 regulamenta:

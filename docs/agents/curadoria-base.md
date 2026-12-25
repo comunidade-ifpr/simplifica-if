@@ -27,6 +27,8 @@ node scripts/gerar_base.ts
 node scripts/validar_base.ts
 ```
 
+Se mexeu em normas, stubs ou relações, rode também `pnpm exec vp test run --project pacotes packages/kb`. Esses testes acusam o que o `validar_base.ts` não confere: a revogação ou alteração operada pelo texto de uma norma da base ("Ficam revogados", "passa a vigorar") que ainda não está em `relacoes.yaml`, nem em `relacoes`, nem em `descartadas` (`pnpm kb propor-relacoes` lista as pendentes). O ato que só aparece em nota de redação ("Redação dada pela Lei nº...") não precisa de relação ([padrão](../../base-conhecimento/docs/padrao-front-matter-legislacao.md#corpo-da-norma-estrutura-para-o-parser-de-dispositivos)).
+
 Se a mudança afeta o banco (normas, relações, PPCs), compile (`pnpm kb:compilar`) e confira a resposta pelo `pnpm kb` (por exemplo, `pnpm kb ficha-norma <id>` da norma nova).
 
 O formato dos manifestos e índices (CNCT e PPCs) é o Effect Schema de `scripts/base/esquemas.ts`, fonte também dos tipos; depois de alterá-lo, rode `node scripts/validar_base.ts` e `pnpm typecheck`.
