@@ -47,7 +47,7 @@ node scripts/validar_base.ts
 pnpm exec vp test run --project pacotes packages/kb      # se mexeu em normas, stubs ou relações
 ```
 
-O CI roda as mesmas verificações em cada PR.
+O CI roda as mesmas verificações em cada PR, e o PR só entra com ele verde. Mudança de interface leva imagens de antes e depois na descrição ou em comentário do PR.
 
 ## Dados pessoais
 
