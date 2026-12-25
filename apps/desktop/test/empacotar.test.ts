@@ -104,8 +104,19 @@ describe("skills do app no pacote", () => {
     const destino = temporario();
     NodeFS.writeFileSync(NodePath.join(destino, "sobra.txt"), "de um build anterior");
     const copiadas = await copiarSkills(NodePath.join(RAIZ, "catalogo", "skills"), destino);
-    expect(copiadas.map((skill) => skill.nome)).toEqual(["verificar-fundamentacao-normativa"]);
+    expect(copiadas.map((skill) => skill.nome)).toEqual([
+      "planejamento-pedagogico",
+      "verificar-fundamentacao-normativa",
+    ]);
     expect(arquivos(destino)).toEqual([
+      "planejamento-pedagogico/SKILL.md",
+      "planejamento-pedagogico/references/avaliacao.md",
+      "planejamento-pedagogico/references/conferencia.md",
+      "planejamento-pedagogico/references/inclusao.md",
+      "planejamento-pedagogico/references/metodologias.md",
+      "planejamento-pedagogico/references/normas.md",
+      "planejamento-pedagogico/references/plano-de-aula.md",
+      "planejamento-pedagogico/references/plano-de-ensino.md",
       "retiradas.yaml",
       "verificar-fundamentacao-normativa/SKILL.md",
       "verificar-fundamentacao-normativa/references/relatorio.md",
@@ -182,11 +193,17 @@ describe("tarefas do app no pacote", () => {
       destino,
       await copiarSkills(NodePath.join(RAIZ, "catalogo", "skills"), temporario()),
     );
-    expect(ids).toEqual(["conferir-fundamentacao-normativa", "elaborar-calendario-academico", "revisar-ppc"]);
+    expect(ids).toEqual([
+      "conferir-fundamentacao-normativa",
+      "elaborar-calendario-academico",
+      "planejar-ensino",
+      "revisar-ppc",
+    ]);
     expect(arquivos(destino)).toEqual([
       "conferir-fundamentacao-normativa.yaml",
       "contribuidores.yaml",
       "elaborar-calendario-academico.yaml",
+      "planejar-ensino.yaml",
       "revisar-ppc.yaml",
     ]);
   });

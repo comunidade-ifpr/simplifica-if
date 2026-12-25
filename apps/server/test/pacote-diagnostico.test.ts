@@ -429,11 +429,16 @@ layer(camadaComLogs, { excludeTestServices: true })("diagnóstico com logs", (it
       assert.strictEqual(sistema.skills.conjunto, "empacotadas");
       assert.deepStrictEqual(
         sistema.skills.lista.map((skill: { readonly nome: string }) => skill.nome),
-        ["verificar-fundamentacao-normativa"],
+        ["planejamento-pedagogico", "verificar-fundamentacao-normativa"],
       );
       assert.match(sistema.skills.lista[0].versao, /^\d+\.\d+\.\d+$/);
       assert.deepStrictEqual(sistema.tarefas, {
-        catalogo: ["conferir-fundamentacao-normativa", "elaborar-calendario-academico", "revisar-ppc"],
+        catalogo: [
+          "conferir-fundamentacao-normativa",
+          "elaborar-calendario-academico",
+          "planejar-ensino",
+          "revisar-ppc",
+        ],
         fora_do_catalogo: [],
       });
       assert.deepInclude(sistema.ias.claude, { respondeu: true, instalada: true, versao: "0.0.0-teste" });

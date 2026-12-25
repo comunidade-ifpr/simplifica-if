@@ -9,3 +9,9 @@
   nome: DENTEC/PROENS
   tipo: unidade
   descricao: Diretoria de Ensino Técnico · Pró-Reitoria de Ensino (PROENS)
+
+- id: patricia-ramos
+  nome: Patricia Ramos
+  tipo: pessoa
+  descricao: Professora · Campus Foz do Iguaçu
+  email: patricia.ramos@ifpr.edu.br
