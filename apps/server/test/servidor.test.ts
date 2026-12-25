@@ -82,7 +82,7 @@ layer(camada, { excludeTestServices: true })("servidor local", (it) => {
       for (const tarefa of tarefas) {
         assert.isNotEmpty(tarefa.titulo);
         assert.isNotEmpty(tarefa.resumo);
-        assert.isNotEmpty(tarefa.mantenedor.github);
+        assert.isNotEmpty(tarefa.mantenedor.nome);
         assert.strictEqual(tarefa.area, "ensino");
       }
       const conferir = tarefas[0]!.abre;

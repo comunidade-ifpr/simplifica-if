@@ -167,7 +167,7 @@ const EXPLICACOES: Readonly<Record<MotivoDeFora, string>> = {
   descontinuada: "está descontinuada",
   "modulo-ausente": "pede um módulo que este app não tem",
   "skill-ausente": "cita uma skill que não está no catálogo de skills",
-  "contribuidor-ausente": "cita um contribuidor que não está em contribuidores.yaml (ou mantenedor sem github)",
+  "contribuidor-ausente": "cita um contribuidor que não está em contribuidores.yaml",
   "app-antigo": "pede um app mais novo (app_minimo)",
   "base-antiga": "pede uma base mais nova (base_minima)",
 };

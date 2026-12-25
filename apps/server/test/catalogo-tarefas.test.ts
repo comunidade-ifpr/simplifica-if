@@ -167,6 +167,15 @@ describe("catálogo de tarefas", () => {
     ]);
   });
 
+  it("mantenedor sem github: a tarefa entra no catálogo", () => {
+    const { servico, deFora } = CatalogoTarefas.deManifestos(
+      [tarefa("x", LINK, { mantenedor: COMISSAO.id })],
+      AMBIENTE,
+    );
+    assert.deepStrictEqual(deFora, []);
+    assert.deepStrictEqual(servico.listar("beta").tarefas[0]?.mantenedor, COMISSAO);
+  });
+
   it.each([
     ["descontinuada", tarefa("x", MODULO, { situacao: "descontinuada" })],
     ["modulo-ausente", tarefa("x", { modulo: "modulo-do-futuro" })],

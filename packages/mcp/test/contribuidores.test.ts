@@ -74,7 +74,7 @@ describe("contribuidores", () => {
     }),
   );
 
-  it("conferirContribuidores: exige mantenedor cadastrado com github e autores cadastrados sem repetição", () => {
+  it("conferirContribuidores: exige mantenedor e autores cadastrados, sem repetir autor; o github é opcional", () => {
     const porId = new Map<string, Contribuidor>([
       [
         "mantenedor-ok",
@@ -111,7 +111,8 @@ describe("contribuidores", () => {
     assert.deepStrictEqual(autoresDe({}), []);
 
     const semGithub = conferirContribuidores({ id: "t2", mantenedor: "sem-github" }, porId);
-    assert.include(semGithub.erros?.[0], "precisa declarar github");
+    assert.isUndefined(semGithub.erros);
+    assert.strictEqual(semGithub.resolvidos?.mantenedor.id, "sem-github");
 
     const ausentes = conferirContribuidores(
       { id: "t3", mantenedor: "fantasma", autoria: ["sem-github", "sem-github", "outro"] },

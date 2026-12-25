@@ -128,7 +128,7 @@ export const ManifestoTarefa = Schema.Struct({
   resumo: texto,
   area: slug,
   abre: Abertura,
-  /** O `id` de quem mantém a tarefa em `catalogo/contribuidores.yaml` (precisa declarar `github`). */
+  /** O `id` de quem mantém a tarefa em `catalogo/contribuidores.yaml`. */
   mantenedor: slug,
   /** `experimental` só aparece no canal beta; `descontinuada` sai do catálogo e continua nomeando as conversas antigas. */
   situacao: Schema.Literals(SITUACOES),
@@ -317,7 +317,7 @@ export function autoresDe(manifesto: Pick<ManifestoTarefa, "autoria">): Readonly
 
 /**
  * Resolve e confere `mantenedor` e `autoria` contra o mapa de contribuidores (`catalogo/contribuidores.yaml`).
- * O mantenedor precisa existir e declarar `github`; cada autor precisa existir e não se repetir.
+ * O mantenedor precisa existir; cada autor precisa existir e não se repetir.
  */
 export function conferirContribuidores(
   manifesto: Pick<ManifestoTarefa, "id" | "mantenedor" | "autoria">,
@@ -332,10 +332,6 @@ export function conferirContribuidores(
   const mantenedor = porId.get(manifesto.mantenedor);
   if (mantenedor === undefined) {
     erros.push(`tarefa ${manifesto.id}: mantenedor "${manifesto.mantenedor}" não está em ${ARQUIVO_CONTRIBUIDORES}`);
-  } else if (mantenedor.github === undefined) {
-    erros.push(
-      `tarefa ${manifesto.id}: mantenedor "${manifesto.mantenedor}" precisa declarar github em ${ARQUIVO_CONTRIBUIDORES}`,
-    );
   }
   const autoria: Array<Contribuidor> = [];
   const vistos = new Set<string>();

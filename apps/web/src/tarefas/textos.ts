@@ -208,8 +208,8 @@ export function duracaoPorExtenso(duracao: string | undefined): string | undefin
 
 /**
  * Quem responde pela tarefa, em texto corrido: "Escrita por A e mantida por B.", "Escrita e mantida por
- * B." (a mesma pessoa) ou "Mantida por B." (sem autoria declarada). O usuário do GitHub do mantenedor
- * não aparece: é o contato para o relato de erro, não informação para quem usa a tarefa.
+ * B." (a mesma pessoa) ou "Mantida por B." (sem autoria declarada). O usuário do GitHub, opcional no
+ * cadastro, não aparece: não é informação para quem usa a tarefa.
  */
 export function creditoDaTarefa(tarefa: {
   readonly autoria?: ReadonlyArray<{ readonly nome: string }> | undefined;

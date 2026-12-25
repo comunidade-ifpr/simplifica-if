@@ -38,7 +38,7 @@ export const Contribuidor = Schema.Struct({
       Schema.isPattern(EMAIL_INSTITUCIONAL, { message: "esperava um e-mail institucional (@ifpr.edu.br)" }),
     ),
   ),
-  /** Usuário do GitHub, sem `@`; obrigatório quando o contribuidor é `mantenedor` de alguma tarefa. */
+  /** Usuário do GitHub, sem `@`, para quem tem um. */
   github: Schema.optionalKey(
     Schema.String.check(Schema.isPattern(USUARIO_GITHUB, { message: "esperava um usuário do GitHub, sem @" })),
   ),
