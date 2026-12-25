@@ -1,0 +1,23 @@
+id: planejar-ensino
+titulo: Planejar disciplinas, aulas e avaliações
+resumo: Cria, melhora ou analisa plano de ensino, aula, avaliação e recuperação, com base no PPC e nas normas. Também tira dúvidas.
+area: ensino
+publico: [docente, pedagogia, coordenacao-curso]
+situacao: experimental
+mantenedor: patricia-ramos
+autoria: patricia-ramos
+limites: "Não altera a ementa, não lança nada no SUAP e não decide por você. Tudo o que você escreve ou anexa vai para a IA: antes de começar, retire nomes, laudos, Plano de Trabalho do Estudante e qualquer dado que identifique estudantes."
+app_minimo: 0.2.0
+abre:
+  conversa:
+    skill: planejamento-pedagogico
+    pedido: |-
+      {necessidade}
+      Curso e campus: {curso}
+      Componente curricular: {componente}
+      Plano atual, na pasta da tarefa: {plano}
+    entradas:
+      - { id: necessidade, tipo: texto, rotulo: "O que você precisa (plano, aula, avaliação, parecer, dúvida…)" }
+      - { id: curso, tipo: curso, rotulo: "Curso e campus", opcional: true }
+      - { id: componente, tipo: texto, rotulo: "Componente curricular", opcional: true }
+      - { id: plano, tipo: arquivo, rotulo: "Plano de ensino ou de aula atual, sem dados de estudantes", opcional: true, aceita: [.docx, .odt, .pdf, .md, .txt] }

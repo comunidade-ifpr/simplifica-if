@@ -75,6 +75,7 @@ layer(camada, { excludeTestServices: true })("servidor local", (it) => {
         [
           ["conferir-fundamentacao-normativa", "conversa"],
           ["elaborar-calendario-academico", "link"],
+          ["planejar-ensino", "conversa"],
           ["revisar-ppc", "modulo"],
         ],
       );
