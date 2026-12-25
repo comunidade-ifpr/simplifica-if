@@ -1,5 +1,8 @@
 # Integração contínua.
 #
+# - mudancas: num PR que só muda documentação (Markdown da raiz e de docs/, README de app ou pacote),
+#   dispensa a verificação, porque nenhum teste nem validador lê o conteúdo deles. Markdown da base, do
+#   catálogo e das skills é dado e passa por tudo. A `main` roda sempre inteira.
 # - verificacao (Linux x64): formatação, lint, tipos, testes (os de navegador do apps/web no Chromium
 #   headless do Playwright), banco, smoke do MCP contra a base real, validação da base e os gabaritos
 #   que não dependem do macOS.
@@ -12,7 +15,10 @@
 name: CI
 
 on:
+  # Só a main e as tags: a branch de um PR já roda pelo `pull_request`.
   push:
+    branches: [main]
+    tags: ["**"]
   pull_request:
   workflow_dispatch:
 
@@ -24,8 +30,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mudancas:
+    name: Mudanças
+    # Só com a main de base: trocar a base de um PR não dispara o CI de novo, e o check pulado sobre outra
+    # branch continuaria valendo quando o PR passasse a trazer o código dela.
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      so_documentacao: ${{ steps.detectar.outputs.so_documentacao }}
+    steps:
+      # O checkout de um PR é o commit de merge: o primeiro pai é a base, e a diferença é a do PR.
+      # Só os nomes dos arquivos interessam, então o conteúdo não é baixado.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: .github
+
+      - name: Só documentação?
+        id: detectar
+        run: |
+          # --no-renames: mover um arquivo da base para docs/ também conta como mudança na base
+          arquivos=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+          # O validar_base confere se os links do README da base existem: apagar ou mover não é só texto.
+          apagados=$(git diff --name-only --no-renames --diff-filter=D HEAD^1 HEAD)
+          echo "$arquivos"
+          if [ -n "$arquivos" ] && [ -z "$apagados" ] && ! grep -qvE '^([^/]+\.md|docs/.+\.md|(apps|packages)/[^/]+/README\.md)$' <<< "$arquivos"; then
+            echo "so_documentacao=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # É o check exigido para o merge. O GitHub aceita como aprovado o job pulado pelo `if`; por isso a
+  # condição só pula com a resposta "true": se `mudancas` falhar, a verificação roda.
   verificacao:
     name: Verificação (Linux)
+    needs: mudancas
+    if: ${{ !cancelled() && needs.mudancas.outputs.so_documentacao != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
