@@ -732,14 +732,14 @@ export function preencherBanco(db: NodeSqlite.DatabaseSync, c: ContextoPreenchim
       "INSERT INTO secoes_fts (rowid, titulo, texto, titulo_radicais, radicais, expansao) VALUES (?, ?, ?, ?, ?, ?)",
     );
     const expansoes = new Map<string, string>();
-    const cache = new Map<string, string>();
+    const cache = new Map<string, readonly string[]>();
     for (const item of itensPpc) {
       const caminhoMd = `${CAMINHOS.base}/${item.path}`;
       const bruto = NodeFS.readFileSync(NodePath.join(raiz, caminhoMd), "utf-8");
       const markdown = bruto.replace(/\r\n?/g, "\n");
-      cache.clear();
-      cache.set(item.path, markdown);
       const linhas = markdown.split("\n");
+      cache.clear();
+      cache.set(item.path, linhas);
       const ppcId = `ppc:${item.id}`;
       const idCurso = `curso:${item.campus_id}/${item.curso_slug}`;
       const cursoId = idsCursos.has(idCurso) ? idCurso : null;
