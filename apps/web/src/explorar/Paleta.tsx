@@ -459,8 +459,11 @@ function Paleta({
     document.getElementById(idOpcao(atual))?.scrollIntoView({ block: "nearest" });
   });
 
-  let indice = 0;
+  // a posição de cada seção em `itens`, na mesma ordem em que ele junta as opções
+  const inicioDaSecao = (n: number) => secoes.slice(0, n).reduce((soma, s) => soma + s.opcoes.length, 0);
   const total = itens.length;
+  // "Perguntar à IA" é a última
+  const iPergunta = total - 1;
   // o anúncio conta as opções locais e os resultados da busca, não as comparações oferecidas
   const resultados = lida === null ? 0 : lida.grupos.reduce((n, g) => n + g.resultados.length, 0);
   const daLista = locais.reduce((n, s) => n + s.opcoes.length, 0);
@@ -525,7 +528,8 @@ function Paleta({
           {fase === "pronta" ? (achados === 0 ? "Nenhum resultado" : `${achados} resultados`) : ""}
         </p>
         <div id={idLista} role="listbox" aria-label="Resultados" className="min-h-0 overflow-y-auto px-2 pb-2">
-          {secoes.map((g) => {
+          {secoes.map((g, n) => {
+            const inicio = inicioDaSecao(n);
             const idGrupo = `${idLista}-${g.chave}`;
             const Icone = g.Icone;
             return (
@@ -540,8 +544,8 @@ function Paleta({
                   {g.titulo}
                   <span aria-hidden className="ml-1 h-px flex-1 bg-border" />
                 </p>
-                {g.opcoes.map((o) => {
-                  const i = indice++;
+                {g.opcoes.map((o, k) => {
+                  const i = inicio + k;
                   const r = textosDaOpcao(o);
                   return (
                     <div
@@ -595,35 +599,30 @@ function Paleta({
           })}
           {!comPergunta ? null : (
             <div role="group" aria-label="Perguntar à IA" className="border-border border-t pt-1">
-              {(() => {
-                const i = indice++;
-                return (
-                  <div
-                    id={idOpcao(i)}
-                    role="option"
-                    aria-selected={i === atual}
-                    aria-keyshortcuts={ariaAtalho("J")}
-                    tabIndex={-1}
-                    onMouseMove={() => {
-                      if (i !== atual) escolher(CHAVE_PERGUNTAR);
-                    }}
-                    onClick={perguntar}
-                    className={cn(
-                      "flex cursor-pointer items-baseline gap-2 rounded-lg px-2 py-1.5 text-sm",
-                      i === atual ? "bg-accent text-accent-foreground" : "",
-                    )}
-                  >
-                    <MessageSquareIcon aria-hidden className="size-3.5 shrink-0 self-center text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-medium">Perguntar à IA</span>{" "}
-                      <span className="text-muted-foreground" data-conteudo>
-                        “{texto}”
-                      </span>
-                    </span>
-                    <kbd className="shrink-0 font-sans text-micro text-muted-foreground">{ATALHO_CONVERSAR}</kbd>
-                  </div>
-                );
-              })()}
+              <div
+                id={idOpcao(iPergunta)}
+                role="option"
+                aria-selected={iPergunta === atual}
+                aria-keyshortcuts={ariaAtalho("J")}
+                tabIndex={-1}
+                onMouseMove={() => {
+                  if (iPergunta !== atual) escolher(CHAVE_PERGUNTAR);
+                }}
+                onClick={perguntar}
+                className={cn(
+                  "flex cursor-pointer items-baseline gap-2 rounded-lg px-2 py-1.5 text-sm",
+                  iPergunta === atual ? "bg-accent text-accent-foreground" : "",
+                )}
+              >
+                <MessageSquareIcon aria-hidden className="size-3.5 shrink-0 self-center text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">Perguntar à IA</span>{" "}
+                  <span className="text-muted-foreground" data-conteudo>
+                    “{texto}”
+                  </span>
+                </span>
+                <kbd className="shrink-0 font-sans text-micro text-muted-foreground">{ATALHO_CONVERSAR}</kbd>
+              </div>
             </div>
           )}
           {erroLocal === undefined ? null : (
