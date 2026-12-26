@@ -154,7 +154,7 @@ it("“Isto está errado” (M1.12): do 👎 ao relato revisado, publicado no Gi
   await expect
     .element(previa.getByText(/> O estágio é obrigatório\? Pergunte a `@coordenacao`, como na issue `#4`\./))
     .toBeVisible();
-  await expect.element(previa.getByText(/- IA: Claude \(Claude Code\) \(versão 2\.1\.30\)/)).toBeVisible();
+  await expect.element(previa.getByText(/- IA: Claude \(Claude Code\) \(versão 2\.1\.326\)/)).toBeVisible();
   await expect.element(previa.getByText("relato-do-app", { exact: true })).toBeVisible();
   // Perto do botão, o texto fixo: a issue é pública.
   const publica = relato.getByRole("alert", { name: "O relato fica público" });

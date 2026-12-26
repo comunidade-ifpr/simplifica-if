@@ -37,16 +37,19 @@ export const URL_LOGIN_GOOGLE = "https://accounts.google.com/o/oauth2/v2/auth?de
 export const URL_LOGIN_OPENAI = "https://auth.openai.com/oauth/authorize?demonstracao=simplifica-if";
 const TOTAL_DOWNLOAD = 48 * 1_048_576;
 
+/** Sem o Claude Code, com um mais antigo que o mínimo do app, ou com um que serve e com login. */
+export type EstadoClaude = "ausente" | "antigo" | "atual";
+
 export interface OpcoesDemonstracao {
   /** Quanto o login do Antigravity fica em `aguardando` (padrão: 2 s). */
   readonly atrasoLogin?: Duration.Input;
   /** O intervalo entre os passos da instalação e do texto (padrão: 60 ms). */
   readonly passo?: Duration.Input;
   /**
-   * O Claude Code está instalado e com login só quando isto diz que sim: simula a pessoa instalando pelo
-   * instalador oficial enquanto o app espera o "Já fiz, conferir" (M1.8). Sem a opção, sempre está.
+   * O Claude Code do computador: simula a pessoa instalando ou atualizando pelo instalador oficial enquanto
+   * o app espera o "Já fiz, conferir" (M1.8). Sem a opção, `atual`: instalado e com login.
    */
-  readonly claudePresente?: () => boolean;
+  readonly claude?: () => EstadoClaude;
 }
 
 /** Um inciso da DCN da EPT de 2026 e uma seção do PPC de Enfermagem, do banco de fixture. */
@@ -80,15 +83,17 @@ export const layer = (opcoes: OpcoesDemonstracao = {}) => {
 
   const detectar = (provider: Motor.Provider) =>
     Effect.sync((): Motor.DeteccaoProvider => {
-      if (provider === "claude" && opcoes.claudePresente !== undefined) {
-        const presente = opcoes.claudePresente();
-        estado.claude = { instalado: presente, autenticado: presente };
+      if (provider === "claude" && opcoes.claude !== undefined) {
+        const claude = opcoes.claude();
+        const serve = claude === "atual";
+        estado.claude = { instalado: serve, autenticado: serve };
+        if (claude === "antigo") return { provider, ...estado.claude, versao: "2.1.30", versaoMinima: "2.1.326" };
       }
       return {
         provider,
         instalado: estado[provider].instalado,
         autenticado: estado[provider].autenticado,
-        ...(estado[provider].instalado ? { versao: provider === "claude" ? "2.1.30" : "1.5.9" } : {}),
+        ...(estado[provider].instalado ? { versao: provider === "claude" ? "2.1.326" : "1.5.9" } : {}),
         ...(estado[provider].autenticado && provider === "claude"
           ? { plano: "max", metodo: "claude.ai", modelos: MODELOS_CLAUDE }
           : {}),

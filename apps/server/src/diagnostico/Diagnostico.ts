@@ -374,6 +374,8 @@ export const make = Effect.fn("Diagnostico.make")(function* (opcoes: OpcoesDiagn
             instalada: estado.instalado,
             conectada: estado.autenticado,
             versao: estado.versao ?? null,
+            // só com a versão instalada antiga demais: aí o login não é conferido
+            versao_minima: estado.versaoMinima ?? null,
             origem: estado.origem ?? null,
           }),
         }),

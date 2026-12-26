@@ -51,6 +51,8 @@ function Comando({ comando, rotulo }: { readonly comando: string; readonly rotul
 
 /** O que falta, em linguagem simples, depois de "Já fiz, conferir". */
 function falta(estado: EstadoProvider): string | undefined {
+  if (estado.versaoMinima !== undefined)
+    return `O Claude Code deste computador ainda é o ${estado.versao}. Confira se o comando do passo 1 terminou sem erro no Terminal e tente de novo.`;
   if (!estado.instalado)
     return "Ainda não encontramos o Claude Code neste computador. Confira se o comando de instalação terminou sem erro no Terminal e tente de novo.";
   if (!estado.autenticado)
@@ -71,22 +73,29 @@ export function PassoClaude({
   readonly aoConferir: () => void;
 }) {
   const mensagem = conferiu && !conferindo ? falta(estado) : undefined;
+  const antiga = estado.versaoMinima !== undefined;
   return (
     <div className="flex flex-col gap-3 text-sm" data-passo-claude>
       <p className="text-muted-foreground">
         Para usar o Claude, o Simplifica IF precisa do <strong>Claude Code</strong>, o programa oficial da Anthropic, e
-        de uma conta Claude Pro, Max, Team ou Enterprise (ou uma chave de API da Anthropic). São dois passos, feitos uma
-        vez só:
+        de uma conta Claude Pro, Max, Team ou Enterprise (ou uma chave de API da Anthropic).
+        {antiga ? null : " São dois passos, feitos uma vez só:"}
       </p>
       <ol className="flex list-decimal flex-col gap-3 pl-5">
         <li className={estado.instalado ? "text-muted-foreground" : undefined}>
-          <span className="font-medium">Instale o Claude Code.</span>{" "}
+          <span className="font-medium">{antiga ? "Atualize o Claude Code." : "Instale o Claude Code."}</span>{" "}
           {estado.instalado ? (
             <span className="inline-flex items-center gap-1 text-success">
               <CheckIcon className="size-3.5" /> Feito
             </span>
           ) : (
             <span className="flex flex-col gap-2 pt-1">
+              {antiga ? (
+                <span>
+                  Este computador tem o Claude Code {estado.versao}, e o app precisa do {estado.versaoMinima} ou mais
+                  novo. O instalador oficial também atualiza.
+                </span>
+              ) : null}
               <span>
                 Abra a página oficial, copie o comando de instalação do seu sistema e cole no Terminal (no Windows, no
                 PowerShell). O comando é este:
@@ -108,6 +117,7 @@ export function PassoClaude({
           <span className="font-medium">Entre na sua conta.</span>{" "}
           <span className="flex flex-col gap-2 pt-1">
             <span>
+              {antiga ? "Se você já entrou nela pelo Claude Code, pule este passo. " : ""}
               Num Terminal novo, digite o comando abaixo, escolha entrar com a conta Claude e conclua no navegador.
               Quando o Claude Code abrir, pode fechar o Terminal.
             </span>

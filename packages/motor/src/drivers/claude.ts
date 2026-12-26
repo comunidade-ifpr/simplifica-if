@@ -1,5 +1,5 @@
 /**
- * Driver do Claude pelo Agent SDK (`@anthropic-ai/claude-agent-sdk`, a mesma versão do T3), com o
+ * Driver do Claude pelo Agent SDK (`@anthropic-ai/claude-agent-sdk`), com o
  * `claude` instalado pelo usuário e o login dele (Keychain ou `~/.claude`).
  *
  * - Uma sessão é um `query()` com entrada em stream: cada `enviar` empurra uma mensagem do usuário.
@@ -31,6 +31,7 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -56,6 +57,7 @@ import {
 import { type Ambiente, limparAmbiente, localizar, primeiraLinha } from "../processo.ts";
 import { resolveClaudeSdkExecutablePath } from "../t3/ClaudeExecutable.ts";
 import * as ClaudeHome from "../t3/ClaudeHome.ts";
+import { compareSemverVersions } from "../t3/semver.ts";
 
 /** `mcp__ifpr__buscar_norma` → `ifpr.buscar_norma`; ferramentas nativas ficam como vieram. */
 export function nomeFerramentaClaude(nome: string): string {
@@ -277,10 +279,6 @@ async function* nuncaEntrega(sinal: AbortSignal): AsyncGenerator<SDKUserMessage>
   await new Promise<void>((resolver) => sinal.addEventListener("abort", () => resolver(), { once: true }));
 }
 
-/**
- * A versão na primeira linha do `claude --version`, se ela tem a forma do Claude Code
- * (`2.1.30 (Claude Code)`); senão, `undefined`.
- */
 /** As ferramentas nativas de web do Claude Code: a busca e a leitura de página. */
 export const FERRAMENTAS_WEB_CLAUDE = ["WebSearch", "WebFetch"] as const;
 
@@ -289,8 +287,22 @@ export function opcoesWebClaude(politica: Politica): { disallowedTools?: Array<s
   return buscaWebLigada(politica) ? {} : { disallowedTools: [...FERRAMENTAS_WEB_CLAUDE] };
 }
 
+/**
+ * O Claude Code mais antigo que o app usa. O Agent SDK entrega os `mcpServers` na mensagem de
+ * inicialização (`mcpServersDelivery: "initialize"`, o padrão desde o 0.3.333) e encerra a sessão com erro
+ * se o Claude Code é anterior a esta versão, que não os lê. Conferir a versão antes dá à pessoa o que
+ * fazer (atualizar), em vez da falha do SDK. A entrega `"argv"` aceita qualquer versão, mas põe os
+ * cabeçalhos dos servidores, com o token do `ifpr`, na linha de comando. Conferir ao subir o SDK.
+ */
+export const VERSAO_MINIMA_CLAUDE = "2.1.326";
+
+/**
+ * A versão na primeira linha do `claude --version`, se ela tem a forma do Claude Code
+ * (`2.1.30 (Claude Code)`); senão, `undefined`. O sufixo é só o do semver: noutro, a comparação com a
+ * versão mínima seria por texto, em que `2.1.9rc1` passa de `2.1.326`.
+ */
 export function versaoClaudeValida(linha: string): string | undefined {
-  return /^(\d+\.\d+\.\d+\S*) \(Claude Code\)\s*$/.exec(linha.trim())?.[1];
+  return /^(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?) \(Claude Code\)\s*$/.exec(linha.trim())?.[1];
 }
 
 export const make = Effect.fn("DriverClaude.make")(function* (opcoes: { readonly ambiente: Ambiente }) {
@@ -318,36 +330,67 @@ export const make = Effect.fn("DriverClaude.make")(function* (opcoes: { readonly
     return achados;
   });
   /**
-   * O primeiro candidato que responde ao `--version` como o Claude Code (`versaoClaudeValida`): um
-   * arquivo `claude` qualquer no PATH não conta como instalado.
+   * O primeiro candidato que responde ao `--version` como o Claude Code (`versaoClaudeValida`), da
+   * `VERSAO_MINIMA_CLAUDE` em diante: um arquivo `claude` qualquer no PATH não conta como instalado, e um
+   * Claude Code antigo no PATH não esconde o novo da pasta do instalador. Só com antigos, a versão do
+   * primeiro deles vai em `versaoAntiga`.
    */
   const localizarExecutavel = Effect.gen(function* () {
+    let versaoAntiga: string | undefined;
     for (const candidato of yield* candidatos) {
       const resolvido = yield* resolveClaudeSdkExecutablePath(candidato, limparAmbiente(opcoes.ambiente));
       const linha = yield* primeiraLinha(resolvido, ["--version"], opcoes.ambiente);
-      if (Option.isSome(linha) && versaoClaudeValida(linha.value) !== undefined) return resolvido;
+      const versao = Option.isSome(linha) ? versaoClaudeValida(linha.value) : undefined;
+      if (versao === undefined) continue;
+      if (compareSemverVersions(versao, VERSAO_MINIMA_CLAUDE) >= 0) return { executavel: resolvido, versao };
+      versaoAntiga ??= versao;
     }
-    return undefined;
+    return { executavel: undefined, versaoAntiga };
   });
-  const servicosLocalizar = yield* Effect.context<Effect.Services<typeof localizarExecutavel>>();
-  let executavel = yield* localizarExecutavel;
+  // Só os serviços: o contexto inteiro levaria o `Scope` e o span da montagem a cada `detectar`.
+  const servicosLocalizar = Context.pick(
+    FileSystem.FileSystem,
+    Path.Path,
+    ChildProcessSpawner.ChildProcessSpawner,
+  )(yield* Effect.context<Effect.Services<typeof localizarExecutavel>>());
+  let achado = yield* localizarExecutavel;
+  const procurar = localizarExecutavel.pipe(
+    Effect.provideContext(servicosLocalizar),
+    Effect.tap((novo) =>
+      Effect.sync(() => {
+        achado = novo;
+      }),
+    ),
+  );
   /**
-   * O executável achado e conferido. Enquanto não acha, ou se o guardado deixou de existir (a pessoa
-   * desinstalou ou trocou de instalação), procura de novo a cada pedido, sem reiniciar o app.
+   * O executável achado e conferido. Enquanto não acha um que sirva, ou se o guardado deixou de existir (a pessoa
+   * desinstalou ou trocou de instalação), procura de novo a cada pedido, sem reiniciar o app. O `detectar`
+   * sempre procura: a versão no mesmo caminho pode ter mudado.
    */
   const executavelAtual = Effect.gen(function* () {
-    if (executavel !== undefined && (yield* sistemaArquivos.exists(executavel).pipe(Effect.orElseSucceed(() => false))))
-      return executavel;
-    executavel = yield* localizarExecutavel.pipe(Effect.provideContext(servicosLocalizar));
-    return executavel;
+    if (
+      achado.executavel !== undefined &&
+      (yield* sistemaArquivos.exists(achado.executavel).pipe(Effect.orElseSucceed(() => false)))
+    )
+      return achado;
+    return yield* procurar;
   });
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const fs = yield* FileSystem.FileSystem;
   const aleatorio = yield* SecureRandom.SecureRandom;
 
   const detectar: Driver["detectar"] = Effect.gen(function* () {
-    const executavel = yield* executavelAtual;
+    const { executavel, versao, versaoAntiga } = yield* procurar;
     if (executavel === undefined) {
+      if (versaoAntiga !== undefined) {
+        return {
+          provider: PROVIDER,
+          instalado: false,
+          autenticado: false,
+          versao: versaoAntiga,
+          versaoMinima: VERSAO_MINIMA_CLAUDE,
+          mensagem: `Claude Code ${versaoAntiga}: versão antiga, o app precisa da ${VERSAO_MINIMA_CLAUDE} ou mais nova`,
+        } satisfies DeteccaoProvider;
+      }
       return {
         provider: PROVIDER,
         instalado: false,
@@ -355,7 +398,6 @@ export const make = Effect.fn("DriverClaude.make")(function* (opcoes: { readonly
         mensagem: "CLI `claude` não encontrada no PATH",
       } satisfies DeteccaoProvider;
     }
-    const versao = Option.getOrUndefined(yield* primeiraLinha(executavel, ["--version"], opcoes.ambiente));
     // @effect-diagnostics-next-line abortControllerInEffect:off -- o Agent SDK recebe um AbortController, não um AbortSignal
     const abortar = new AbortController();
     const conta = yield* Effect.tryPromise({
@@ -380,7 +422,7 @@ export const make = Effect.fn("DriverClaude.make")(function* (opcoes: { readonly
       provider: PROVIDER,
       instalado: true,
       autenticado,
-      ...(versao ? { versao } : {}),
+      versao,
       ...(info?.tokenSource ? { metodo: info.tokenSource } : info?.apiKeySource ? { metodo: "apiKey" } : {}),
       ...(info?.subscriptionType ? { plano: info.subscriptionType } : {}),
       ...(autenticado ? {} : { mensagem: "Claude sem login: rode `claude` no Terminal e entre na conta" }),
@@ -394,13 +436,14 @@ export const make = Effect.fn("DriverClaude.make")(function* (opcoes: { readonly
     } satisfies DeteccaoProvider;
   }).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(FileSystem.FileSystem, sistemaArquivos),
   );
 
   const iniciar = Effect.fn("DriverClaude.iniciar")(function* (config: ConfigSessao, politica: Politica) {
-    const executavel = yield* executavelAtual;
+    const { executavel, versaoAntiga } = yield* executavelAtual;
     if (executavel === undefined) {
-      return yield* new FalhaProvider({ provider: PROVIDER, operacao: "iniciar", tipo: "cliAusente" });
+      const tipo = versaoAntiga === undefined ? "cliAusente" : "versao";
+      return yield* new FalhaProvider({ provider: PROVIDER, operacao: "iniciar", tipo });
     }
     const canal = yield* Canal.comPolitica(politica, config.pastaTrabalho);
     const gravar = yield* Gravador;

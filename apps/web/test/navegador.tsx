@@ -27,8 +27,8 @@ declare module "vite-plus/test/browser" {
     editarArquivoDeTarefa: (caminho: string, texto: string) => Promise<void>;
     /** Apaga um arquivo de uma pasta de tarefa, como a pessoa fora da conversa. */
     apagarArquivoDeTarefa: (caminho: string) => Promise<void>;
-    /** Faz o Claude Code do servidor de teste "aparecer" (instalado e com login). */
-    simularInstalacaoClaude: (sinal: string) => Promise<void>;
+    /** Faz o Claude Code do servidor de teste "aparecer" (instalado e com login), ou em versão antiga. */
+    simularInstalacaoClaude: (sinal: string, versao: "antigo" | "atual") => Promise<void>;
     /** Liga ou desliga, na página, o pedido de menos movimento do sistema. */
     reduzirMovimento: (reduzir: boolean) => Promise<void>;
   }
@@ -39,7 +39,8 @@ declare module "vite-plus/test/browser" {
  * com o processo dos testes, nunca no fim do arquivo: os arquivos rodam em paralelo (`vite.config.ts`).
  */
 export const iniciarServidorTeste = (opcoes: OpcoesServidorTeste = {}) => commands.iniciarServidorTeste(opcoes);
-export const simularInstalacaoClaude = (sinal: string) => commands.simularInstalacaoClaude(sinal);
+export const simularInstalacaoClaude = (sinal: string, versao: "antigo" | "atual" = "atual") =>
+  commands.simularInstalacaoClaude(sinal, versao);
 export const editarArquivoDeTarefa = (caminho: string, texto: string) => commands.editarArquivoDeTarefa(caminho, texto);
 export const apagarArquivoDeTarefa = (caminho: string) => commands.apagarArquivoDeTarefa(caminho);
 export const reduzirMovimento = (reduzir: boolean) => commands.reduzirMovimento(reduzir);

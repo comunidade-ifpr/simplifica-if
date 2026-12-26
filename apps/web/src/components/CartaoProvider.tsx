@@ -249,27 +249,36 @@ export function CartaoProvider({
               <Badge variant="success">
                 <CheckCircle2Icon /> Instalado
               </Badge>
-            ) : (
+            ) : deteccao.estado.versaoMinima === undefined ? (
               <Badge variant="outline">
                 <CircleDashedIcon /> Não instalado
+              </Badge>
+            ) : (
+              <Badge variant="warning">
+                <CircleAlertIcon /> Versão antiga
               </Badge>
             )}
             {deteccao.estado.origem === "gerenciada" ? (
               <span className="text-muted-foreground text-micro">cópia do app</span>
             ) : null}
           </dd>
-          <dt className="text-muted-foreground">Login</dt>
-          <dd>
-            {deteccao.estado.autenticado ? (
-              <Badge variant="success">
-                <CheckCircle2Icon /> Conectado
-              </Badge>
-            ) : (
-              <Badge variant="warning">
-                <CircleAlertIcon /> Sem login
-              </Badge>
-            )}
-          </dd>
+          {/* com a versão antiga, o login não é conferido */}
+          {deteccao.estado.versaoMinima !== undefined ? null : (
+            <>
+              <dt className="text-muted-foreground">Login</dt>
+              <dd>
+                {deteccao.estado.autenticado ? (
+                  <Badge variant="success">
+                    <CheckCircle2Icon /> Conectado
+                  </Badge>
+                ) : (
+                  <Badge variant="warning">
+                    <CircleAlertIcon /> Sem login
+                  </Badge>
+                )}
+              </dd>
+            </>
+          )}
           {deteccao.estado.versao === undefined ? null : (
             <>
               <dt className="text-muted-foreground">Versão</dt>

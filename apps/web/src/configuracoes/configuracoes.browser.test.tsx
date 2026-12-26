@@ -30,7 +30,7 @@ it("Sua IA: os três providers, instalar, entrar, não usar no app e o aviso de 
   await expect.element(aviso.getByText(/não um serviço do IFPR/)).toBeVisible();
   await expect.element(aviso.getByText(/o que vai junto com a pergunta/)).toBeVisible();
   await expect.element(claude.getByText("max")).toBeVisible();
-  await expect.element(claude.getByText("2.1.30")).toBeVisible();
+  await expect.element(claude.getByText("2.1.326")).toBeVisible();
   // A marca de cada IA ao lado do nome, só decoração.
   for (const provider of ["claude", "codex", "antigravity"]) {
     const marca = document.querySelector(`section [data-marca-ia="${provider}"]`);

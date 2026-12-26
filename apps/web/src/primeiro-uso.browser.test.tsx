@@ -69,6 +69,16 @@ it("Boas-vindas: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa de
   await claude.getByRole("button", { name: "Já fiz, conferir" }).click();
   await expect.element(claude.getByText(/Ainda não encontramos o Claude Code/)).toBeVisible();
   await capturar("11-boas-vindas-claude");
+  // Um Claude Code antigo demais: o mesmo passo, agora para atualizar, e nada se afirma do login.
+  await simularInstalacaoClaude(comClaudeAusente.sinalClaude, "antigo");
+  await claude.getByRole("button", { name: "Já fiz, conferir" }).click();
+  await expect.element(claude.getByText("Versão antiga")).toBeVisible();
+  await expect.element(claude.getByText(/tem o Claude Code 2\.1\.30, e o app precisa do 2\.1\.326/)).toBeVisible();
+  await expect.element(claude.getByText(/ainda é o 2\.1\.30/)).toBeVisible();
+  await expect.element(claude.getByLabelText("Comando de instalação")).toBeVisible();
+  expect(claude.getByText("Sem login").query()).toBeNull();
+  semIngles();
+  await capturar("11-boas-vindas-claude-antigo");
   // A pessoa instala e entra; o app confere e segue.
   await simularInstalacaoClaude(comClaudeAusente.sinalClaude);
   await claude.getByRole("button", { name: "Já fiz, conferir" }).click();
