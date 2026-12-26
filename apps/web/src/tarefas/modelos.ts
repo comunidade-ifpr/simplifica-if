@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import type { Api } from "../conexao/api.ts";
 import { useApi } from "../contexto.tsx";
 import { detectarIa } from "../deteccao.ts";
-import { PROVIDERS } from "../providers.ts";
+import { iaPronta, PROVIDERS } from "../providers.ts";
 
 /** A IA da tarefa e, quando a pessoa escolhe, o modelo e o esforço (`EntradaIniciar`). */
 export interface EscolhaDaIa {
@@ -105,14 +105,9 @@ export function useIasProntas(): ReadonlyArray<Provider> | undefined {
   const [prontas, setProntas] = useState<ReadonlyArray<Provider>>();
   useEffect(() => {
     let vale = true;
-    void Promise.all(
-      PROVIDERS.map((provider) =>
-        detectarIa(api, provider).then(
-          (estado) => estado.instalado && estado.autenticado,
-          () => false,
-        ),
-      ),
-    ).then((estados) => vale && setProntas(PROVIDERS.filter((_, indice) => estados[indice] === true)));
+    void Promise.all(PROVIDERS.map((provider) => detectarIa(api, provider).then(iaPronta, () => false))).then(
+      (estados) => vale && setProntas(PROVIDERS.filter((_, indice) => estados[indice] === true)),
+    );
     return () => {
       vale = false;
     };

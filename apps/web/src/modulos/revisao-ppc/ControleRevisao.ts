@@ -26,7 +26,7 @@ import type { Acompanhamento, Api } from "../../conexao/api.ts";
 import { explicarErro, type MensagemErro } from "../../conexao/erros.ts";
 import { detectarIa } from "../../deteccao.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
-import { DESCRICOES, PROVIDERS } from "../../providers.ts";
+import { DESCRICOES, iaPronta, PROVIDERS } from "../../providers.ts";
 import { arquivoPedido, obterArquivo, pedeArquivoDeNovo, textoMesmoArquivo } from "./arquivo.ts";
 import { blocosProntos, leiturasPorTerminar, textoConclusao } from "./ia.ts";
 import { chavesNovas, textoArquivoNovo } from "./lista.ts";
@@ -707,14 +707,7 @@ export class ControleRevisao {
 
   private async carregarUsaveis(): Promise<ReadonlyArray<Provider>> {
     const [prontas, preferencias] = await Promise.all([
-      Promise.all(
-        PROVIDERS.map((provider) =>
-          detectarIa(this.api, provider).then(
-            (estado) => estado.instalado && estado.autenticado,
-            () => false,
-          ),
-        ),
-      ),
+      Promise.all(PROVIDERS.map((provider) => detectarIa(this.api, provider).then(iaPronta, () => false))),
       this.api.chamar((c) => c["preferencias.ler"]({})).catch(() => undefined),
     ]);
     const desligadas = preferencias?.iasDesligadas ?? [];
