@@ -39,12 +39,19 @@ export const aplicarPatch = (anterior: Uint8Array, patch: Uint8Array, limite: nu
     catch: (cause) => new PacoteInvalido({ pacote: "patch da base", motivo: "não aplica sobre a base em uso", cause }),
   });
 
-export const sha256 = (dados: Uint8Array): Effect.Effect<string> =>
+const resumir = (algoritmo: "SHA-256" | "SHA-512", dados: Uint8Array): Effect.Effect<Buffer> =>
   Effect.promise(async () => {
     const copia = new Uint8Array(dados.byteLength);
     copia.set(dados);
-    return Buffer.from(await globalThis.crypto.subtle.digest("SHA-256", copia)).toString("hex");
+    return Buffer.from(await globalThis.crypto.subtle.digest(algoritmo, copia));
   });
+
+export const sha256 = (dados: Uint8Array): Effect.Effect<string> =>
+  Effect.map(resumir("SHA-256", dados), (resumo) => resumo.toString("hex"));
+
+/** Em base64, como o `latest*.yml` do electron-builder o traz. */
+export const sha512 = (dados: Uint8Array): Effect.Effect<string> =>
+  Effect.map(resumir("SHA-512", dados), (resumo) => resumo.toString("base64"));
 
 const CODIGO_WORKER = `
 const { parentPort, workerData } = require("node:worker_threads");
