@@ -7,8 +7,8 @@
  *   e o catálogo de tarefas pendentes. A troca é na próxima abertura (`local.ts`); "Aplicar agora" e "Voltar" pedem ao
  *   desktop para reiniciar o servidor, e se recusam (adiam) enquanto há trabalho em andamento no servidor
  *   (`Opcoes.ocupado`: uma revisão de PPC, uma conversa respondendo, uma operação na pasta da tarefa).
- * - **Desligado** quando a política não tem feed ou chave pública (a hospedagem e a chave de produção
- *   ainda não estão no app) ou quando a base vem de fora (`SIMPLIFICA_KB`): o estado diz o motivo.
+ * - **Desligado** sem feed ou chave pública válidos, ou quando a base vem de fora (`SIMPLIFICA_KB`): o
+ *   estado diz o motivo.
  */
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

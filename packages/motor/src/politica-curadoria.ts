@@ -4,8 +4,8 @@
  *
  * - `repositorio`: o `dono/repo` do GitHub onde a curadoria recebe os relatos como issue. O app não
  *   guarda token do GitHub: monta a página `issues/new` já preenchida e a abre no navegador do sistema,
- *   onde a pessoa revisa e envia com a própria conta. Fica `null` enquanto o repositório não é público
- *   (como o feed da atualização): o app oferece só "Salvar o relato" e "Copiar".
+ *   onde a pessoa revisa e envia com a própria conta. Fica `null` enquanto o repositório não é público:
+ *   o app oferece só "Salvar o relato" e "Copiar".
  * - `rotulos`: os rótulos da issue (o GitHub só os aplica se existirem no repositório e se quem envia
  *   puder rotular; senão, ignora).
  */

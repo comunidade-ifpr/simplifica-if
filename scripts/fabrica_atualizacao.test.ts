@@ -416,14 +416,12 @@ describe("publicar-app", () => {
 });
 
 describe("a política da atualização do app", () => {
-  it("as chaves públicas se leem e são distintas; com o feed, há a principal e a reserva", () => {
+  it("o feed é o dos releases do repositório, e as chaves, a principal e a reserva, se leem e são distintas", () => {
     const { feed, chavesPublicas, canal, canaisPublicados } = ATUALIZACAO_FABRICA;
     const ids = chavesPublicas.map((chave) => idHex(lerChavePublica(chave).id));
     expect(new Set(ids).size).toBe(ids.length);
-    if (feed !== null) {
-      expect(feed).toBe(feedGitHub("comunidade-ifpr/simplifica-if"));
-      expect(ids.length).toBeGreaterThanOrEqual(2);
-    }
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    expect(feed).toBe(feedGitHub("comunidade-ifpr/simplifica-if"));
     expect(canaisPublicados).toContain(canal);
   });
 });

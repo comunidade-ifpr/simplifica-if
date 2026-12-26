@@ -74,7 +74,7 @@ export const EsquemaEstadoGravado = Schema.Struct({
    * volta as skills nem o catálogo.
    */
   ultimoManifesto: Schema.optionalKey(Schema.String),
-  /** O `gerado_em` do último manifesto conferido: mais de 14 dias, e a tela avisa que não confirmou a base. */
+  /** O `gerado_em` do último manifesto conferido: velho demais, a tela avisa que não confirmou a base. */
   manifestoGeradoEm: Schema.optionalKey(Schema.String),
 });
 export type EstadoGravado = Types.Mutable<typeof EsquemaEstadoGravado.Type>;

@@ -80,7 +80,7 @@ export function Atualizacoes() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [erro, setErro] = useState<MensagemErro | null>(null);
   const [confirmandoVolta, setConfirmandoVolta] = useState(false);
-  // A hora da abertura da seção, para o aviso de 14 dias (o render não lê o relógio).
+  // A hora da abertura da seção, para o `avisoSemConfirmacao` (o render não lê o relógio).
   const [agora] = useState(() => Date.now());
 
   useEffect(() => {

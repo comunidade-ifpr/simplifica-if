@@ -51,7 +51,7 @@ export const EstadoAtualizacao = Schema.Struct({
   skillsPendentes: Schema.NullOr(Schema.String),
   /** ISO 8601 da última conferência do manifesto que respondeu. */
   ultimaConferencia: Schema.NullOr(Schema.String),
-  /** O `gerado_em` do último manifesto conferido: mais de 14 dias, e a tela avisa que não confirmou a base. */
+  /** O `gerado_em` do último manifesto conferido: velho demais, a tela avisa que não confirmou a base. */
   manifestoGeradoEm: Schema.NullOr(Schema.String),
   /** As novidades da base aplicada que a pessoa ainda não viu (o aviso "Base atualizada"). */
   novidades: Schema.NullOr(Schema.Struct({ versao: Schema.String, itens: Schema.Array(NovidadeBase) })),

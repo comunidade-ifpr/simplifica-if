@@ -197,7 +197,7 @@ Com `--pasta-atualizacao <pasta do app>` (o desktop passa no app instalado), a C
 | `--chave-atualizacao` | `SIMPLIFICA_ATUALIZACAO_CHAVE` | chave pública minisign no lugar das da política; várias, separadas por vírgula |
 | `--versao-app` | | a versão do app, para o `app_minimo` do manifesto |
 
-Sem feed ou sem chave (a política ainda não tem os de produção), o estado diz o motivo e nada sai para a rede. O mecanismo, a fábrica e o passo a passo de produção estão em [`packages/atualizacao`](../../packages/atualizacao/README.md). Teste: `test/atualizacao.test.ts` (o servidor de verdade pelo RPC, com um canal gerado pela fábrica e servido em 127.0.0.1).
+Sem feed ou sem chave válidos, o estado diz o motivo e nada sai para a rede. O mecanismo, a fábrica e o passo a passo de produção estão em [`packages/atualizacao`](../../packages/atualizacao/README.md). Teste: `test/atualizacao.test.ts` (o servidor de verdade pelo RPC, com um canal gerado pela fábrica e servido em 127.0.0.1).
 
 ## Revisão prévia de PPC (M1.11, etapa 3)
 
