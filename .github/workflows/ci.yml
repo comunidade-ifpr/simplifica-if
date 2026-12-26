@@ -15,10 +15,11 @@
 name: CI
 
 on:
-  # Só a main e as tags: a branch de um PR já roda pelo `pull_request`.
+  # Só a main e as tags: a branch de um PR já roda pelo `pull_request`. As tags que a fábrica cria ao
+  # publicar (`pnpm fabrica publicar` e `publicar-app`) ficam de fora: o commit delas já passou na main.
   push:
     branches: [main]
-    tags: ["**"]
+    tags: ["**", "!base-*", "!canal-*", "!app-v*"]
   pull_request:
   workflow_dispatch:
 
