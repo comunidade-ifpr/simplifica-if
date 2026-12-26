@@ -148,10 +148,11 @@ export function configuracaoBuilder(opcoes: {
       shortcutName: NOME_PRODUTO,
       uninstallDisplayName: NOME_PRODUTO,
       artifactName: `${nomeArquivo}-\${version}-\${arch}-instalador.\${ext}`,
-      // O instalador e o desinstalador em português (M1.14), sem a escolha de língua.
+      // O instalador e o desinstalador em português (M1.14), sem a escolha de língua: com
+      // `multiLanguageInstaller: false`, o electron-builder ignora a lista e usa só o inglês.
       language: "1046",
       installerLanguages: ["pt_BR"],
-      multiLanguageInstaller: false,
+      multiLanguageInstaller: true,
     },
   };
 }
