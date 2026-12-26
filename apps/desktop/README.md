@@ -178,6 +178,6 @@ Nenhum teste abre janela. O T3 tem um smoke do app empacotado (`scripts/smoke-de
 
 - **Assinatura de código e notarização** (macOS: Developer ID e notarização; Windows: certificado). Sem elas, o macOS pede "Abrir mesmo assim" e o Windows mostra o SmartScreen.
 - **Instaladores no CI** (macOS e Windows), com o `kb.sqlite` da fábrica e um smoke do app empacotado, como o `smoke-desktop-app.ts` do T3.
-- **Windows:** o `dist --win` e o app no Windows ainda não foram testados; ali o cordão do servidor é só o stdin (o `awaitLauncherLoss` do T3 não age no Windows).
+- **Windows:** o instalador da 0.2.0, gerado no macOS com `dist --win --base-dev`, passou em 25/12/2026 num teste manual no Windows 11 x64: instalação silenciosa sem administrador, abertura até as boas-vindas, fechamento normal, queda forçada do processo principal (o servidor saiu sozinho) e reabertura. O cordão do servidor ali é só o stdin (o `awaitLauncherLoss` do T3 não age no Windows). Falta testar o aviso do SmartScreen num download pelo navegador, a desinstalação e o app além das boas-vindas (entrada na IA, conversa, tarefas e anexos).
 - **Atualização do app ligada:** depende da assinatura de código (acima) e do feed na política (repositório público); ver `packages/atualizacao/README.md`, "O que falta para ligar em produção".
 - **Tamanho:** o instalador leva a base inteira e o Electron com as línguas pt-BR e en-US.
