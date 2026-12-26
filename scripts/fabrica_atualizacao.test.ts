@@ -24,6 +24,7 @@ import {
   comandoFabrica,
   comandosPublicacao,
   comandosPublicacaoApp,
+  instaladorPublicavel,
   compilarBase,
   conferirDescendencia,
   ENTRADA_COMPILAR,
@@ -93,6 +94,18 @@ describe("comandos gh da publicação", () => {
       "gh release create canal-estavel",
       "gh release upload canal-estavel",
     ]);
+  });
+
+  it("app: só publica os instaladores da versão, nunca os de teste", () => {
+    const nomes = [
+      "Simplifica-IF-0.2.0-arm64.dmg",
+      "Simplifica-IF-0.2.0-x64-instalador.exe",
+      "Simplifica-IF-0.2.0-x64-instalador.exe.blockmap",
+      "Simplifica-IF-teste-0.2.0-arm64.dmg",
+      "Simplifica-IF-0.1.0-arm64.dmg",
+      "builder-debug.yml",
+    ];
+    expect(nomes.filter((nome) => instaladorPublicavel(nome, "0.2.0"))).toEqual(nomes.slice(0, 3));
   });
 
   it("app: instaladores no release app-v<versao> e os yml no release do canal", () => {

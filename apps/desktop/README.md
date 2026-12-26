@@ -46,6 +46,7 @@ pnpm --filter @simplifica-if/desktop dist           # o instalador desta platafo
 pnpm --filter @simplifica-if/desktop dist --dir  # só o app, sem dmg (dist/pacotes/mac-arm64/Simplifica IF.app)
 pnpm --filter @simplifica-if/desktop dist --win  # Windows (NSIS por usuário), a partir de outra máquina
 pnpm --filter @simplifica-if/desktop dist --base-dev  # build local, com a base de desenvolvimento (dev-<hash>)
+pnpm --filter @simplifica-if/desktop dist --assinar  # macOS: assinado com o Developer ID e notarizado pela Apple
 ```
 
 O `build` gera:
@@ -60,11 +61,22 @@ O `build` gera:
 | `dist/recursos/servidor/` | o servidor (`apps/server/src/bin.ts`) em ESM, com as dependências dentro, menos `bufferutil` e `utf-8-validate` (opcionais do `ws`, que segue sem eles) e o `undici`, copiado em `node_modules/` ao lado (o `effect` o carrega por `import()` e usa os exports nomeados do CommonJS, que o bundle não reproduz) |
 | `dist/recursos/LICENCAS.md` | a licença do app e a de cada pacote de terceiros que o bundler pôs no processo principal, no servidor, nos Workers e na interface (`scripts/licencas.ts`; a interface pelo `build.license` do `apps/web`), mais o `undici` copiado; no pacote, `Resources/LICENCAS.md`. O Electron e o Chromium trazem os próprios arquivos de licença |
 
-O `dist` acrescenta a base (`dist/recursos/base/kb.sqlite`, de `SIMPLIFICA_KB` ou `tmp/kb.sqlite`) e chama o electron-builder (`scripts/empacotar.ts`), sem assinatura e sem publicação. A base precisa ter a versão da fábrica (`SIMPLIFICA_KB=tmp/fabrica/bases/<versao>.sqlite`): o `dist` recusa, antes de construir, a base de desenvolvimento (`dev-<hash>`, a do `pnpm kb:compilar`), que perde para qualquer baixada e não faz patch; `--base-dev` a aceita, para um instalador local que não se distribui.
+O `dist` acrescenta a base (`dist/recursos/base/kb.sqlite`, de `SIMPLIFICA_KB` ou `tmp/kb.sqlite`) e chama o electron-builder (`scripts/empacotar.ts`), sem publicação e, salvo com `--assinar`, sem assinatura. A base precisa ter a versão da fábrica (`SIMPLIFICA_KB=tmp/fabrica/bases/<versao>.sqlite`): o `dist` recusa, antes de construir, a base de desenvolvimento (`dev-<hash>`, a do `pnpm kb:compilar`), que perde para qualquer baixada e não faz patch; `--base-dev` a aceita, para um instalador local que não se distribui.
 
 - macOS: dmg e zip; Windows: NSIS por usuário (`oneClick`, sem pedir administrador);
 - o processo principal, o preload e a interface vão no `app.asar`; o servidor, a base, as skills e as tarefas vão fora dele, em `Resources/servidor`, `Resources/base`, `Resources/skills` e `Resources/tarefas`: o servidor roda no Node do Electron como módulos ES, e o SQLite precisa de um arquivo de verdade;
 - o ícone é `recursos/icone.icns` (macOS) e `recursos/icone.ico` (Windows), gerados com o resto da marca por `node scripts/gerar-marca.ts` (veja [`docs/marca/`](../../docs/marca/README.md)).
+
+### Assinatura no macOS
+
+O instalador do macOS com a base da fábrica, o que se distribui, só sai com `--assinar`. Com `--base-dev`, qualquer pessoa gera um pacote local sem certificado, e `--assinar --base-dev` ensaia a assinatura; o nome dos dois leva `teste`, e a fábrica não os publica. `--assinar` pede:
+
+- o certificado **Developer ID Application** com a chave privada nas Chaves (`security find-identity -v -p codesigning`);
+- o acesso à notarização, guardado uma vez com `xcrun notarytool store-credentials simplifica-if --apple-id <conta> --team-id <equipe>`, com uma senha de app (outro nome de perfil: `APPLE_KEYCHAIN_PROFILE`).
+
+Se faltar um deles, o `dist` para antes do build: o electron-builder só avisaria e entregaria um app que o macOS bloqueia. Depois de notarizar, confere o `.app` com `codesign`, `stapler` e `spctl` (o Gatekeeper), antes de montar o dmg e o zip. O arquivo `.dmg` em si não é assinado: quem o macOS confere é o app dentro dele. Só valem o certificado e o perfil acima: as variáveis `APPLE_*` e `CSC_*` do ambiente que trocariam um ou outro são ignoradas. A notarização envia o app à Apple e costuma levar alguns minutos.
+
+O app roda com o hardened runtime e uma permissão só, a do JIT (`recursos/entitlements.mac.plist`). Uma dependência nativa de terceiros ou o uso do microfone pediria outra, e o teste `empacotar.test.ts` trava a lista para a mudança ser deliberada. O certificado, a chave e as senhas nunca entram no repositório.
 
 ## Partida e encerramento
 
@@ -176,8 +188,8 @@ Nenhum teste abre janela. O T3 tem um smoke do app empacotado (`scripts/smoke-de
 
 ## Pendências
 
-- **Assinatura de código e notarização** (macOS: Developer ID e notarização; Windows: certificado). Sem elas, o macOS pede "Abrir mesmo assim" e o Windows mostra o SmartScreen.
+- **Assinatura de código no Windows** (certificado). Sem ela, o Windows mostra o SmartScreen. No macOS, o `dist --assinar` assina e notariza.
 - **Instaladores no CI** (macOS e Windows), com o `kb.sqlite` da fábrica e um smoke do app empacotado, como o `smoke-desktop-app.ts` do T3.
 - **Windows:** o instalador da 0.2.0, gerado no macOS com `dist --win --base-dev`, passou em 25/12/2026 num teste manual no Windows 11 x64: instalação silenciosa sem administrador, abertura até as boas-vindas, fechamento normal, queda forçada do processo principal (o servidor saiu sozinho) e reabertura. O cordão do servidor ali é só o stdin (o `awaitLauncherLoss` do T3 não age no Windows). Falta testar o aviso do SmartScreen num download pelo navegador, a desinstalação e o app além das boas-vindas (entrada na IA, conversa, tarefas e anexos).
-- **Atualização do app ligada:** depende da assinatura de código (acima) e do feed na política (repositório público); ver `packages/atualizacao/README.md`, "O que falta para ligar em produção".
+- **Atualização do app ligada:** depende da assinatura de código no Windows (acima) e do feed na política (repositório público); ver `packages/atualizacao/README.md`, "O que falta para ligar em produção".
 - **Tamanho:** o instalador leva a base inteira e o Electron com as línguas pt-BR e en-US.

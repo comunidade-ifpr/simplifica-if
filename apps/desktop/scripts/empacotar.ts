@@ -2,18 +2,24 @@
 /**
  * O instalador local do app, com o electron-builder (a configuração segue o `createBuildConfig` do
  * `scripts/build-desktop-artifact.ts` do T3, reduzida): constrói os bundles (`construir.ts`), copia a
- * base e empacota, sem assinatura.
+ * base e empacota. Sem `--assinar`, o pacote sai sem assinatura.
  *
  *   node scripts/empacotar.ts                 # a plataforma desta máquina (macOS: dmg e zip; Windows: NSIS)
  *   node scripts/empacotar.ts --dir           # só o app desempacotado (dist/pacotes/mac-arm64/Simplifica IF.app)
  *   node scripts/empacotar.ts --win           # Windows (NSIS por usuário), a partir de outra máquina
  *   node scripts/empacotar.ts --sem-web       # não constrói o apps/web (usa o build que houver)
  *   node scripts/empacotar.ts --base-dev      # build local: aceita a base de desenvolvimento (dev-<hash>)
+ *   node scripts/empacotar.ts --assinar       # macOS: assina com o Developer ID e notariza na Apple
  *
  * A base empacotada é o `kb.sqlite` de `SIMPLIFICA_KB` ou do `tmp/kb.sqlite` (`pnpm kb:compilar`). Ela
  * precisa ter versão publicada (`AAAA.MM.DD`, a da fábrica): a de desenvolvimento perde para qualquer
- * baixada e não faz patch, e só entra com `--base-dev`, num instalador que não se distribui.
+ * baixada e não faz patch, e só entra com `--base-dev`, num instalador que não se distribui: o nome dele
+ * leva `teste`, e a fábrica não o publica. Com a base da fábrica, o instalador do macOS exige `--assinar`.
+ *
+ * `--assinar` pede o certificado "Developer ID Application" nas Chaves e o acesso à notarização guardado
+ * por `xcrun notarytool store-credentials simplifica-if` (outro nome: `APPLE_KEYCHAIN_PROFILE`).
  */
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
@@ -26,18 +32,34 @@ import { construir, DIST, DIST_RECURSOS, PACOTE, RAIZ } from "./construir.ts";
 
 export const NOME_PRODUTO = "Simplifica IF";
 
+/** O perfil do `notarytool` nas Chaves, se `APPLE_KEYCHAIN_PROFILE` não disser outro. */
+const PERFIL_NOTARIZACAO = "simplifica-if";
+
+/** As exceções do app ao hardened runtime. Absoluto: o `codesign` roda na pasta de quem chamou o script. */
+const PERMISSOES_MAC = NodePath.join(PACOTE, "recursos", "entitlements.mac.plist");
+
 const versaoElectron = (): string => {
   const requerer = NodeModule.createRequire(NodePath.join(PACOTE, "package.json"));
   return (JSON.parse(NodeFS.readFileSync(requerer.resolve("electron/package.json"), "utf-8")) as { version: string })
     .version;
 };
 
-/** A configuração do electron-builder (sem assinatura; a publicação é da fábrica). */
-export function configuracaoBuilder(opcoes: { readonly dir: boolean }): Configuration {
+/**
+ * A configuração do electron-builder (a publicação é da fábrica). `assinar` só vale para o macOS, e
+ * `aoAssinar` recebe o `.app` já assinado e notarizado, antes de ele entrar no dmg e no zip.
+ */
+export function configuracaoBuilder(opcoes: {
+  readonly dir: boolean;
+  readonly assinar: boolean;
+  readonly baseDev: boolean;
+  readonly aoAssinar?: (app: string) => void;
+}): Configuration {
+  // A fábrica publica pelo nome (`instaladorPublicavel`, em `scripts/fabrica_atualizacao.ts`).
+  const nomeArquivo = opcoes.baseDev ? "Simplifica-IF-teste" : "Simplifica-IF";
   return {
     appId: ID_DO_APP,
     productName: NOME_PRODUTO,
-    artifactName: "Simplifica-IF-${version}-${arch}.${ext}",
+    artifactName: `${nomeArquivo}-\${version}-\${arch}.\${ext}`,
     electronVersion: versaoElectron(),
     // Como o T3 (`DESKTOP_ELECTRON_LANGUAGES`), só as línguas usadas: o pt-BR e o en-US, que o Chromium
     // exige como reserva. O app só fala português (M1.14): `main.ts` põe o Chromium em pt-BR, e o
@@ -85,6 +107,9 @@ export function configuracaoBuilder(opcoes: { readonly dir: boolean }): Configur
         { recursive: true },
       );
     },
+    afterSign: (contexto) => {
+      opcoes.aoAssinar?.(NodePath.join(contexto.appOutDir, `${contexto.packager.appInfo.productFilename}.app`));
+    },
     // Tudo vai nos bundles: nada a instalar nem a recompilar.
     npmRebuild: false,
     nodeGypRebuild: false,
@@ -92,9 +117,14 @@ export function configuracaoBuilder(opcoes: { readonly dir: boolean }): Configur
       target: opcoes.dir ? ["dir"] : ["dmg", "zip"],
       icon: "icone.icns",
       category: "public.app-category.education",
-      // Sem assinatura nem notarização por enquanto (pendência).
-      identity: null,
-      hardenedRuntime: false,
+      // Sem `identity`, o electron-builder procura o Developer ID nas Chaves; `null` desliga a assinatura.
+      ...(opcoes.assinar ? { forceCodeSigning: true } : { identity: null }),
+      // A notarização exige o hardened runtime. Os processos auxiliares levam as mesmas permissões: sem
+      // `entitlementsInherit`, o electron-builder usa as do modelo dele, mais largas.
+      hardenedRuntime: opcoes.assinar,
+      entitlements: PERMISSOES_MAC,
+      entitlementsInherit: PERMISSOES_MAC,
+      notarize: opcoes.assinar,
       // A língua do pacote (M1.14): com ela e só o `pt_BR.lproj`, o macOS mostra em português o que é
       // dele (Cancelar e Abrir nos diálogos, Ditado e Emoji no menu Editar, "Versão" no painel Sobre).
       extendInfo: { CFBundleDevelopmentRegion: "pt-BR" },
@@ -117,7 +147,7 @@ export function configuracaoBuilder(opcoes: { readonly dir: boolean }): Configur
       perMachine: false,
       shortcutName: NOME_PRODUTO,
       uninstallDisplayName: NOME_PRODUTO,
-      artifactName: "Simplifica-IF-${version}-${arch}-instalador.${ext}",
+      artifactName: `${nomeArquivo}-\${version}-\${arch}-instalador.\${ext}`,
       // O instalador e o desinstalador em português (M1.14), sem a escolha de língua.
       language: "1046",
       installerLanguages: ["pt_BR"],
@@ -162,6 +192,83 @@ export function problemaBaseEmpacotada(origem: string, baseDev: boolean): string
   return undefined;
 }
 
+/**
+ * O problema das opções, ou `undefined`. O instalador do macOS com a base da fábrica é o que se
+ * distribui, e sem assinatura o macOS o bloqueia em quem baixa.
+ */
+export function problemaOpcoes(opcoes: {
+  readonly mac: boolean;
+  readonly win: boolean;
+  readonly dir: boolean;
+  readonly baseDev: boolean;
+  readonly assinar: boolean;
+}): string | undefined {
+  if (opcoes.assinar && (!opcoes.mac || opcoes.win)) {
+    return "--assinar só vale para o pacote do macOS (o do Windows ainda sai sem assinatura)";
+  }
+  if (opcoes.mac && !opcoes.dir && !opcoes.baseDev && !opcoes.assinar) {
+    return "o instalador do macOS com a base da fábrica se distribui assinado: use --assinar (ou --dir, só o app)";
+  }
+  return undefined;
+}
+
+/** Roda uma ferramenta do sistema; devolve se deu certo e o que ela escreveu. */
+function rodar(comando: string, argumentos: ReadonlyArray<string>): { readonly ok: boolean; readonly saida: string } {
+  const r = NodeChildProcess.spawnSync(comando, argumentos, { encoding: "utf-8" });
+  return { ok: r.status === 0, saida: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error?.message ?? ""}`.trim() };
+}
+
+/** O que faria o electron-builder usar outra conta ou outro certificado que não os conferidos aqui. */
+const VARIAVEIS_DE_ASSINATURA = [
+  "APPLE_ID",
+  "APPLE_APP_SPECIFIC_PASSWORD",
+  "APPLE_TEAM_ID",
+  "APPLE_API_KEY",
+  "APPLE_API_KEY_ID",
+  "APPLE_API_ISSUER",
+  "APPLE_KEYCHAIN",
+  "CSC_LINK",
+  "CSC_NAME",
+  "CSC_KEYCHAIN",
+  "CSC_IDENTITY_AUTO_DISCOVERY",
+];
+
+/**
+ * Prepara a assinatura e a notarização, antes do build demorado. O electron-builder só avisa quando
+ * falta o acesso à notarização, e entregaria um app que o macOS bloqueia: aqui a falta é erro.
+ */
+function prepararAssinatura(): void {
+  const identidades = rodar("security", ["find-identity", "-v", "-p", "codesigning"]);
+  if (!identidades.saida.includes('"Developer ID Application: ')) {
+    throw new Error('--assinar: não há certificado "Developer ID Application" válido nas Chaves');
+  }
+  const perfil = process.env.APPLE_KEYCHAIN_PROFILE?.trim() || PERFIL_NOTARIZACAO;
+  const acesso = rodar("xcrun", ["notarytool", "history", "--keychain-profile", perfil]);
+  if (!acesso.ok) {
+    throw new Error(
+      `--assinar: o perfil de notarização "${perfil}" não funcionou ` +
+        `(crie com \`xcrun notarytool store-credentials ${perfil}\`):\n${acesso.saida}`,
+    );
+  }
+  for (const variavel of VARIAVEIS_DE_ASSINATURA) delete process.env[variavel];
+  process.env.APPLE_KEYCHAIN_PROFILE = perfil;
+  // Num ambiente que parece de PR, o electron-builder pularia a assinatura com só um aviso.
+  process.env.CSC_FOR_PULL_REQUEST = "true";
+}
+
+/** Confere o app como o macOS de quem baixa: a assinatura inteira, o tíquete da Apple e o Gatekeeper. */
+function conferirAssinatura(app: string): void {
+  const conferencias: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
+    ["codesign", ["--verify", "--deep", "--strict", app]],
+    ["xcrun", ["stapler", "validate", app]],
+    ["spctl", ["--assess", "--type", "execute", "--verbose", app]],
+  ];
+  for (const [comando, argumentos] of conferencias) {
+    const r = rodar(comando, argumentos);
+    if (!r.ok) throw new Error(`o app assinado não passou em \`${comando} ${argumentos[0]}\`:\n${r.saida}`);
+  }
+}
+
 /** A base que vai no instalador, conferida (`problemaBaseEmpacotada`). */
 function baseConferida(baseDev: boolean): string {
   const origem = process.env.SIMPLIFICA_KB?.trim() || NodePath.join(RAIZ, "tmp", "kb.sqlite");
@@ -187,10 +294,19 @@ if (import.meta.main) {
       win: { type: "boolean" },
       "sem-web": { type: "boolean" },
       "base-dev": { type: "boolean" },
+      assinar: { type: "boolean" },
     },
   });
-  // Antes do build demorado: a base recusada para logo.
-  const base = baseConferida(values["base-dev"] === true);
+  const assinar = values.assinar === true;
+  const baseDev = values["base-dev"] === true;
+  const dir = values.dir === true;
+  const win = values.win === true;
+  const mac = values.mac === true || (!win && process.platform === "darwin");
+  // Antes do build demorado: opções e base recusadas param logo.
+  const problema = problemaOpcoes({ mac, win, dir, baseDev, assinar });
+  if (problema !== undefined) throw new Error(problema);
+  const base = baseConferida(baseDev);
+  if (assinar) prepararAssinatura();
   await construir({ soProcessoPrincipal: false, web: values["sem-web"] !== true });
   copiarBase(base);
   const plataformas = [...(values.mac ? [Platform.MAC] : []), ...(values.win ? [Platform.WINDOWS] : [])];
@@ -198,14 +314,23 @@ if (import.meta.main) {
     plataforma.createTarget(),
   );
   const artefatos = [];
+  let conferido = false;
+  const aoAssinar = (app: string) => {
+    conferirAssinatura(app);
+    conferido = true;
+  };
   for (const alvo of alvos) {
     artefatos.push(
       ...(await build({
         projectDir: PACOTE,
         targets: alvo,
-        config: configuracaoBuilder({ dir: values.dir === true }),
+        config: configuracaoBuilder({ dir, assinar, baseDev, ...(assinar ? { aoAssinar } : {}) }),
       })),
     );
+  }
+  if (assinar) {
+    if (!conferido) throw new Error("--assinar: o electron-builder não assinou o app");
+    process.stderr.write("app assinado, notarizado e aceito pelo Gatekeeper\n");
   }
   process.stderr.write(
     `pacotes em ${NodePath.relative(RAIZ, NodePath.join(DIST, "pacotes"))}\n${artefatos.map((a) => `  ${a}`).join("\n")}\n`,
