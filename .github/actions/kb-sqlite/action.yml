@@ -1,0 +1,38 @@
+name: Banco da base (kb.sqlite)
+description: >-
+  Põe o tmp/kb.sqlite no checkout: do cache, se as fontes dele não mudaram, ou compilado. Requer o
+  ./.github/actions/preparar antes.
+
+inputs:
+  sempre-compilar:
+    description: >-
+      "true" compila mesmo com o banco em cache, e guarda no cache o que faltar. É de um job só: assim
+      toda execução confere a compilação, e os outros não a repetem.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # A chave não vê tudo: o `hashFiles` soma só os conteúdos, e renomear um arquivo da base pode não
+    # mudá-la. Quem fecha essa brecha é o `globalSetup` dos testes (packages/ppc/test/banco-fresco.ts), que
+    # confere as fontes e recompila o banco que não for o deste checkout. As dependências e o Node entram
+    # na chave porque essa conferência não os vê.
+    - name: Banco em cache
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: tmp/kb.sqlite
+        key: kb-sqlite-${{ runner.os }}-${{ hashFiles('base-conhecimento/**', 'packages/kb/src/**', 'packages/kb/dados/**', 'pnpm-lock.yaml', '.node-version') }}
+        lookup-only: ${{ inputs.sempre-compilar == 'true' }}
+
+    - name: Compila o kb.sqlite
+      if: inputs.sempre-compilar == 'true' || steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm kb compilar
+
+    - name: Guarda o banco no cache
+      if: inputs.sempre-compilar == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: tmp/kb.sqlite
+        key: ${{ steps.cache.outputs.cache-primary-key }}

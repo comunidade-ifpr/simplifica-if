@@ -5,7 +5,7 @@
  * - `carregarBaseRevisao(raiz)`: a base da revisão prévia, pela montagem única (`src/base-revisao.ts`)
  *   sobre o `tmp/kb.sqlite` do checkout em `raiz`, como o app a monta. O banco é exigido: a CLI `kb` o
  *   recompila quando falta ou está velho (`KB_SQLITE` e `KB_RECOMPILAR` valem aqui também), e o CI
- *   roda `pnpm kb compilar` antes dos testes. É a borda que leva o Effect aos scripts e aos testes
+ *   o põe no checkout antes dos testes. É a borda que leva o Effect aos scripts e aos testes
  *   síncronos, carregada uma vez por processo.
  * - `ppcsTecnicos(raiz, cncts)`: os PPCs técnicos da base (cursos de nível médio com PPC convertido,
  *   em `base-conhecimento/institucional/ifpr/cursos`), com o CNCT (da base) e a forma de oferta de
