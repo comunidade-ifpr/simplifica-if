@@ -116,7 +116,7 @@ describe("configuração do electron-builder", () => {
     expect(config.nsis).toMatchObject({
       language: "1046",
       installerLanguages: ["pt_BR"],
-      multiLanguageInstaller: false,
+      multiLanguageInstaller: true,
     });
   });
 
