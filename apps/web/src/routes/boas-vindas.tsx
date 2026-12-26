@@ -14,7 +14,7 @@
 import type { EstadoProvider, Provider } from "@simplifica-if/contratos-app";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRightIcon, CheckCircle2Icon, FileSearchIcon, SparklesIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AvisoErro } from "../components/AvisoErro.tsx";
 import { AvisoUso } from "../components/AvisoUso.tsx";
 import { Pagina } from "../components/Pagina.tsx";
@@ -25,11 +25,13 @@ import { Spinner } from "../components/ui/spinner.tsx";
 import { cn } from "../lib/utils.ts";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useApp, useEstadoConexao } from "../contexto.tsx";
-import { DESCRICOES, iaParaAtualizar, iaPronta, PROVIDERS } from "../providers.ts";
+import { detectarIa } from "../deteccao.ts";
+import { DESCRICOES, iaPronta, PROVIDERS } from "../providers.ts";
 import { ROTAS_MODULO } from "../tarefas/abrir.ts";
 import { useCatalogo } from "../tarefas/catalogo.ts";
 import { comecarTarefa } from "../tarefas/comecar.tsx";
 import { type Exemplo, exemplosDoPerfil } from "../tarefas/exemplo.ts";
+import { type IaDoExemplo, iaDoExemplo } from "../tarefas/iaDoExemplo.ts";
 import { usePreferencias } from "../tarefas/perfil.ts";
 import { EsperaPreferencias } from "../components/EsperaPreferencias.tsx";
 import { MarcaIa } from "../components/MarcaIa.tsx";
@@ -37,6 +39,9 @@ import { MarcaIa } from "../components/MarcaIa.tsx";
 export const Route = createFileRoute("/boas-vindas")({
   component: BoasVindas,
 });
+
+/** Antes de qualquer detecção, todas as IAs estão por conferir. */
+const TODAS: ReadonlySet<Provider> = new Set(PROVIDERS);
 
 type Passo = "aviso" | "ia" | "perfil" | "exemplo";
 
@@ -128,12 +133,16 @@ function PassoIa({
   aoEscolher,
   prontas,
   aoMudarEstado,
+  aoContinuar,
   aoSeguir,
 }: {
   readonly escolhida: Provider;
   readonly aoEscolher: (provider: Provider) => void;
   readonly prontas: ReadonlySet<Provider>;
   readonly aoMudarEstado: (estado: EstadoProvider) => void;
+  /** "Continuar" com a IA selecionada, que está pronta. */
+  readonly aoContinuar: () => void;
+  /** "Pular": a IA pré-selecionada não conta como escolha; a que a pessoa clicou, sim. */
   readonly aoSeguir: () => void;
 }) {
   const pronta = prontas.has(escolhida);
@@ -166,7 +175,7 @@ function PassoIa({
       <CartaoProvider key={escolhida} provider={escolhida} aoMudarEstado={aoMudarEstado} />
       <div className="flex flex-wrap items-center gap-2">
         {pronta ? (
-          <Button onClick={aoSeguir}>
+          <Button onClick={aoContinuar}>
             Continuar <ArrowRightIcon />
           </Button>
         ) : null}
@@ -212,8 +221,8 @@ function CartaoExemplo({
 }: {
   readonly exemplo: Exemplo;
   readonly principal: boolean;
-  /** O que fazer antes de um exemplo que depende da IA ("Conecte uma IA"); `undefined` com uma pronta. */
-  readonly faltaIa: string | undefined;
+  /** O que falta para um exemplo que depende da IA; `undefined` com uma pronta. */
+  readonly faltaIa: ReactNode;
   readonly aoFazer: () => Promise<void>;
 }) {
   const [fazendo, setFazendo] = useState(false);
@@ -240,7 +249,7 @@ function CartaoExemplo({
         <span className="font-medium">Estimativa:</span> {exemplo.custo}
       </p>
       {precisaIa && faltaIa !== undefined ? (
-        <p className="text-muted-foreground text-sm">{faltaIa} no passo 1 (ou em Configurações) para fazer este.</p>
+        <p className="flex items-center gap-2 text-muted-foreground text-sm">{faltaIa}</p>
       ) : (
         <Button
           className="self-start"
@@ -266,16 +275,7 @@ function CartaoExemplo({
   );
 }
 
-function PassoExemplo({
-  provider,
-  paraAtualizar,
-  aoTerminar,
-}: {
-  readonly provider: Provider | undefined;
-  /** Entre as IAs abertas no passo 1, sem nenhuma pronta, a que só falta atualizar. */
-  readonly paraAtualizar: Provider | undefined;
-  readonly aoTerminar: () => Promise<unknown>;
-}) {
+function PassoExemplo({ ia, aoTerminar }: { readonly ia: IaDoExemplo; readonly aoTerminar: () => Promise<unknown> }) {
   const api = useApi();
   const { conversas } = useApp();
   const navegar = useNavigate();
@@ -284,11 +284,13 @@ function PassoExemplo({
   const exemplos = exemplosDoPerfil(preferencias?.perfil, catalogo.fase === "pronto" ? catalogo.tarefas : []);
 
   const faltaIa =
-    provider !== undefined
-      ? undefined
-      : paraAtualizar === undefined
-        ? "Conecte uma IA"
-        : `Atualize o ${DESCRICOES[paraAtualizar].programa}`;
+    ia.fase === "pronta" ? undefined : ia.fase === "conferindo" ? (
+      <>
+        <Spinner size="sm" /> Conferindo as suas IAs…
+      </>
+    ) : (
+      `${ia.paraAtualizar === undefined ? "Conecte uma IA" : `Atualize o ${DESCRICOES[ia.paraAtualizar].programa}`} no passo 1 (ou em Configurações) para fazer este.`
+    );
 
   const fazer = async (exemplo: Exemplo) => {
     await aoTerminar();
@@ -296,11 +298,17 @@ function PassoExemplo({
       await navegar({ to: ROTAS_MODULO[exemplo.modulo] });
       return;
     }
-    if (provider === undefined) return;
+    if (ia.fase !== "pronta") return;
     await comecarTarefa(
       api,
       conversas,
-      { titulo: exemplo.pasta, tarefa: exemplo.tarefa, ia: { provider }, anexos: [], texto: exemplo.pedido },
+      {
+        titulo: exemplo.pasta,
+        tarefa: exemplo.tarefa,
+        ia: { provider: ia.provider },
+        anexos: [],
+        texto: exemplo.pedido,
+      },
       (sessao) => navegar({ to: "/conversa", search: { id: sessao } }),
     );
   };
@@ -338,19 +346,44 @@ function PassoExemplo({
 }
 
 function BoasVindas() {
+  const api = useApi();
   const conexao = useEstadoConexao();
   const { conversas } = useApp();
   const { preferencias, aceitarAviso, concluirBoasVindas } = usePreferencias();
   const [passo, setPasso] = useState<Passo>("aviso");
   const [escolhida, setEscolhida] = useState<Provider>(() => conversas.ultimaIa());
-  /** A última detecção de cada IA que a pessoa abriu no passo 1. */
+  /** A `escolhida` começa pré-selecionada; vira escolha com o clique nela ou em "Continuar". */
+  const [escolheu, setEscolheu] = useState(false);
+  /** A última detecção de cada IA: a daqui e, no passo 1, as do cartão. */
   const [estados, setEstados] = useState<ReadonlyMap<Provider, EstadoProvider>>(new Map());
+  const [pendentes, setPendentes] = useState<ReadonlySet<Provider>>(TODAS);
+
+  // Todas as IAs, e não só a do cartão aberto: quem pula o passo 1 pode já ter outra conectada. Só depois do
+  // "Entendi", como o cartão. Cada resultado entra ao chegar: duas detecções da mesma IA nunca correm juntas
+  // (`detectarIa`), então o daqui não passa por cima de um mais novo do cartão.
+  const procurar = passo !== "aviso" && conexao.fase === "conectada";
+  useEffect(() => {
+    if (!procurar) return;
+    let vale = true;
+    for (const provider of PROVIDERS) {
+      void detectarIa(api, provider)
+        .then(
+          (estado) => vale && setEstados((antes) => new Map(antes).set(provider, estado)),
+          () => undefined,
+        )
+        .then(() => vale && setPendentes((antes) => new Set([...antes].filter((outra) => outra !== provider))));
+    }
+    return () => {
+      vale = false;
+      // Na reconexão, confere de novo antes de dizer que falta conectar.
+      setPendentes(TODAS);
+    };
+  }, [api, procurar]);
 
   if (conexao.fase === "sem-servidor") return null;
   if (preferencias === undefined) return <EsperaPreferencias />;
 
-  const detectadas = [...estados.values()];
-  const prontas = new Set(detectadas.filter(iaPronta).map((estado) => estado.provider));
+  const prontas = new Set([...estados.values()].filter(iaPronta).map((estado) => estado.provider));
 
   switch (passo) {
     case "aviso":
@@ -366,11 +399,19 @@ function BoasVindas() {
       return (
         <PassoIa
           escolhida={escolhida}
-          aoEscolher={setEscolhida}
+          aoEscolher={(provider) => {
+            setEscolhida(provider);
+            setEscolheu(true);
+          }}
           prontas={prontas}
           aoMudarEstado={(estado) => setEstados((antes) => new Map(antes).set(estado.provider, estado))}
-          aoSeguir={() => {
+          aoContinuar={() => {
             // A IA conectada vira a escolha padrão das conversas.
+            conversas.escolherIa(escolhida);
+            setEscolheu(true);
+            setPasso("perfil");
+          }}
+          aoSeguir={() => {
             if (prontas.has(escolhida)) conversas.escolherIa(escolhida);
             setPasso("perfil");
           }}
@@ -381,8 +422,13 @@ function BoasVindas() {
     case "exemplo":
       return (
         <PassoExemplo
-          provider={prontas.has(escolhida) ? escolhida : [...prontas][0]}
-          paraAtualizar={iaParaAtualizar(detectadas)?.provider}
+          ia={iaDoExemplo({
+            selecionada: escolhida,
+            escolheu,
+            estados,
+            pendentes,
+            desligadas: preferencias.iasDesligadas,
+          })}
           aoTerminar={concluirBoasVindas}
         />
       );

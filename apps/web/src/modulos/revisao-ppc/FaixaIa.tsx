@@ -414,7 +414,10 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
     return (
       <Caixa rotulo={rotulo}>
         <p className="max-w-[68ch] text-small">
-          {faltamTexto} Para conferi-los, conecte uma IA (Claude, ChatGPT ou Gemini) em Configurações › Sua IA.
+          {faltamTexto} Para conferi-los,{" "}
+          {ia.paraAtualizar === undefined
+            ? "conecte uma IA (Claude, ChatGPT ou Gemini) em Configurações › Sua IA."
+            : `atualize o ${DESCRICOES[ia.paraAtualizar].programa}. Veja como em Configurações › Sua IA.`}
         </p>
         <Link to="/configuracoes" className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}>
           Abrir Configurações

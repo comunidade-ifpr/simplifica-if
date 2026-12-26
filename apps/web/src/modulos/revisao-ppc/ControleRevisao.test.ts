@@ -323,6 +323,39 @@ describe("ControleRevisao", () => {
     controle.encerrar();
   });
 
+  it("sem IA usável, diz qual só falta atualizar, menos a que a pessoa desligou, e percebe a mudança ao reconferir", async () => {
+    let antigo = false;
+    let desligadas: ReadonlyArray<Provider> = [];
+    const { api } = criarApiFake({
+      "revisaoPpc.lista": () => Promise.resolve(criarLista("lista-1", ["p0"])),
+      "preferencias.ler": () => Promise.resolve({ iasDesligadas: desligadas } as Preferencias),
+      "providers.detectar": (entrada) => {
+        const { provider } = entrada as { provider: Provider };
+        return Promise.resolve<EstadoProvider>({
+          provider,
+          instalado: false,
+          autenticado: false,
+          ...(antigo && provider === "claude" ? { versao: "2.1.30", versaoMinima: "2.1.326" } : {}),
+          podeInstalar: false,
+          podeEntrar: false,
+        });
+      },
+    });
+    const controle = new ControleRevisao(api);
+    await controle.abrir("lista-1");
+    await esperar(controle, (e) => e.ia.usaveis !== undefined);
+    expect(controle.obter().ia).toMatchObject({ usaveis: [], paraAtualizar: undefined });
+
+    antigo = true;
+    await controle.atualizarIas();
+    expect(controle.obter().ia).toMatchObject({ usaveis: [], paraAtualizar: "claude" });
+
+    desligadas = ["claude"];
+    await controle.atualizarIas();
+    expect(controle.obter().ia).toMatchObject({ usaveis: [], paraAtualizar: undefined });
+    controle.encerrar();
+  });
+
   it("recarrega uma única vez na conclusão final (sem corrida de recarga dupla) e conta `novas` e `conclusao` com precisão", async () => {
     const listaInicial = criarLista("lista-1", ["p0"]);
     const listaAposB1 = criarLista("lista-1", ["p0", "p1", "p2"], {
