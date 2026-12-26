@@ -206,10 +206,30 @@ export function problemaOpcoes(opcoes: {
   if (opcoes.assinar && (!opcoes.mac || opcoes.win)) {
     return "--assinar só vale para o pacote do macOS (o do Windows ainda sai sem assinatura)";
   }
+  if (opcoes.mac && opcoes.win && !opcoes.dir && !opcoes.baseDev) {
+    return "com a base da fábrica, empacote um sistema por vez: --mac --assinar e, depois, --win";
+  }
   if (opcoes.mac && !opcoes.dir && !opcoes.baseDev && !opcoes.assinar) {
     return "o instalador do macOS com a base da fábrica se distribui assinado: use --assinar (ou --dir, só o app)";
   }
   return undefined;
+}
+
+/**
+ * Apaga de `pasta` os instaladores e o `latest*.yml` de builds anteriores dos sistemas pedidos: a
+ * fábrica publica pelo nome, e um build que falhasse deixaria os antigos no lugar dos novos. Os do outro
+ * sistema ficam, porque os dois se publicam juntos.
+ */
+export function apagarInstaladoresAntigos(
+  pasta: string,
+  sistemas: { readonly mac: boolean; readonly win: boolean },
+): void {
+  if (!NodeFS.existsSync(pasta)) return;
+  for (const nome of NodeFS.readdirSync(pasta)) {
+    const doMac = /^Simplifica-IF-.+\.(dmg|zip)(\.blockmap)?$/.test(nome) || nome === "latest-mac.yml";
+    const doWindows = /^Simplifica-IF-.+\.exe(\.blockmap)?$/.test(nome) || nome === "latest.yml";
+    if ((sistemas.mac && doMac) || (sistemas.win && doWindows)) NodeFS.rmSync(NodePath.join(pasta, nome));
+  }
 }
 
 /** Roda uma ferramenta do sistema; devolve se deu certo e o que ela escreveu. */
@@ -307,6 +327,7 @@ if (import.meta.main) {
   if (problema !== undefined) throw new Error(problema);
   const base = baseConferida(baseDev);
   if (assinar) prepararAssinatura();
+  apagarInstaladoresAntigos(NodePath.join(DIST, "pacotes"), { mac, win: win || process.platform === "win32" });
   await construir({ soProcessoPrincipal: false, web: values["sem-web"] !== true });
   copiarBase(base);
   const plataformas = [...(values.mac ? [Platform.MAC] : []), ...(values.win ? [Platform.WINDOWS] : [])];
