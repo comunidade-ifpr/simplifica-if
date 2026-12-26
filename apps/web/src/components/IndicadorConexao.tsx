@@ -39,7 +39,7 @@ export function IndicadorConexao() {
   const api = useApi();
   const segundos = useSegundosAte(estado.fase === "reconectando" ? estado.proximaEm : undefined);
   return (
-    <div className="shrink-0 lg:min-w-0 lg:shrink" role="status" aria-live="polite" data-fase={estado.fase}>
+    <div className="shrink-0 lg:max-w-60 xl:max-w-none" role="status" aria-live="polite" data-fase={estado.fase}>
       {estado.fase === "conectada" ? null : (
         <div
           className="flex min-w-0 items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-sm"

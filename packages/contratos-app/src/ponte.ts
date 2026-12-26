@@ -185,6 +185,37 @@ export interface PonteDesktop {
    * cabeçalho na barra e reserva o lugar dos botões do sistema. Só existe no desktop.
    */
   janela: JanelaDesktop;
+  /** A atualização do próprio app (a da base é do servidor, pelo RPC `atualizacao.*`). */
+  atualizacaoApp: AtualizacaoAppDesktop;
+}
+
+/**
+ * Onde está a atualização do app (`apps/desktop/src/atualizacaoApp.ts`). O download começa sozinho; a
+ * pessoa só decide quando reiniciar.
+ *
+ * - `desligada`: este app não se atualiza (desenvolvimento, sem feed na política, Linux);
+ * - `em-dia`: nada mais novo, ou ainda não se procurou (`conferidaEm` nulo);
+ * - `pronta`: baixada e conferida, espera o reinício; `falha` diz que a última tentativa não começou;
+ * - `erro`: a procura ou o download falhou; a próxima procura tenta de novo.
+ */
+export type EstadoAtualizacaoApp =
+  | { readonly fase: "desligada" }
+  | { readonly fase: "em-dia"; readonly conferidaEm: string | null }
+  | { readonly fase: "procurando" }
+  | { readonly fase: "baixando"; readonly versao: string; readonly percentual: number }
+  | { readonly fase: "pronta"; readonly versao: string; readonly falha: string | null }
+  | { readonly fase: "reiniciando"; readonly versao: string }
+  | { readonly fase: "erro"; readonly detalhe: string };
+
+/** A atualização do app, na ponte: o mesmo estado para todas as janelas. */
+export interface AtualizacaoAppDesktop {
+  estado(): Promise<EstadoAtualizacaoApp>;
+  /** Avisa cada mudança do estado; devolve a função que para de avisar. */
+  aoMudar(ouvinte: (estado: EstadoAtualizacaoApp) => void): () => void;
+  /** Procura agora, no canal em uso; com versão nova, já baixa. */
+  procurar(): Promise<void>;
+  /** Grava onde a pessoa estava, encerra o servidor, instala a versão pronta e reabre o app. */
+  reiniciar(): Promise<void>;
 }
 
 /** O que uma janela do desktop faz da continuidade (`JanelaDesktop.continuidade`). */
@@ -284,4 +315,9 @@ export const CANAIS = {
   /** Do processo principal para a janela: o app vai fechar; a janela grava e responde em `prontoParaSair`. */
   antesDeSair: "simplifica:antes-de-sair",
   prontoParaSair: "simplifica:pronto-para-sair",
+  atualizacaoAppEstado: "simplifica:atualizacao-app-estado",
+  atualizacaoAppProcurar: "simplifica:atualizacao-app-procurar",
+  atualizacaoAppReiniciar: "simplifica:atualizacao-app-reiniciar",
+  /** Do processo principal para a janela: o estado novo (`EstadoAtualizacaoApp`). */
+  atualizacaoAppMudou: "simplifica:atualizacao-app-mudou",
 } as const;

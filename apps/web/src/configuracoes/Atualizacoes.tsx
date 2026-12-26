@@ -5,7 +5,8 @@
  * - **Base e skills** (servidor, `atualizacao.*`): versões em uso, canal (beta ou estável), "Procurar
  *   agora", "Usar agora" (reinicia o servidor local, que troca a base na abertura; adiado enquanto há
  *   trabalho em andamento) e "Voltar para a versão anterior da base".
- * - **App**: versão instalada (`estado.versaoApp`).
+ * - **App** (desktop, `window.simplifica.atualizacaoApp`): a versão instalada, onde está a atualização e
+ *   "Procurar agora". Ela baixa sozinha; reiniciar é pelo botão do cabeçalho. Segue o mesmo canal.
  */
 import { CanalAtualizacao, type EstadoAtualizacao, type ResultadoTroca } from "@simplifica-if/contratos-app";
 import { DownloadIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
@@ -15,10 +16,12 @@ import { Alert, AlertDescription } from "../components/ui/alert.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Spinner } from "../components/ui/spinner.tsx";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
+import { useAtualizacaoApp } from "../atualizacao-app/useAtualizacaoApp.ts";
 import { useApi } from "../contexto.tsx";
 import { ponteDesktop } from "../ponte-desktop.ts";
 import {
   avisoSemConfirmacao,
+  descreverAtualizacaoApp,
   descreverBase,
   descreverSituacao,
   textoConfirmarVolta,
@@ -32,6 +35,41 @@ async function reiniciar(resultado: ResultadoTroca): Promise<string> {
   if (ponte === undefined) return "Feche e abra o Simplifica IF de novo para trocar a base.";
   await ponte.reiniciarServidor();
   return resultado.mensagem;
+}
+
+/** A falha da procura vira o estado `erro`, que a seção mostra; aqui, só a da ponte (a janela que recarregou). */
+const procurarApp = async (): Promise<void> => {
+  await ponteDesktop()
+    ?.atualizacaoApp.procurar()
+    .catch(() => undefined);
+};
+
+function AtualizacaoDoApp() {
+  const estado = useAtualizacaoApp();
+  if (estado.fase === "desligada") return null;
+  const detalhe = estado.fase === "erro" ? estado.detalhe : estado.fase === "pronta" ? estado.falha : null;
+  return (
+    <>
+      {/* Baixando, a região não é viva: o leitor de tela leria cada ponto percentual. */}
+      <p role={estado.fase === "baixando" ? undefined : "status"} className="text-muted-foreground text-sm">
+        {descreverAtualizacaoApp(estado)}
+      </p>
+      <DetalhesTecnicos detalhe={detalhe ?? undefined} />
+      {estado.fase === "em-dia" || estado.fase === "procurando" || detalhe !== null ? (
+        <div>
+          {/* `aria-disabled`, e não `disabled`: o botão guarda o foco enquanto procura. */}
+          <Button
+            size="sm"
+            variant="outline"
+            aria-disabled={estado.fase === "procurando"}
+            onClick={() => (estado.fase === "procurando" ? undefined : void procurarApp())}
+          >
+            {estado.fase === "procurando" ? <Spinner aria-hidden /> : <RefreshCwIcon />} Procurar versão nova do app
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export function Atualizacoes() {
@@ -71,7 +109,11 @@ export function Atualizacoes() {
   const procurar = () =>
     agir("procurar", async () => setEstado(await api.chamar((cliente) => cliente["atualizacao.procurar"]({}))));
   const trocarCanal = (canal: CanalAtualizacao) =>
-    agir("canal", async () => setEstado(await api.chamar((cliente) => cliente["atualizacao.trocarCanal"]({ canal }))));
+    agir("canal", async () => {
+      setEstado(await api.chamar((cliente) => cliente["atualizacao.trocarCanal"]({ canal })));
+      // O app segue o mesmo canal; sem esperar, que a procura pode baixar uma versão inteira.
+      void procurarApp();
+    });
   const aplicar = () =>
     agir("aplicar", async () =>
       setAviso(await reiniciar(await api.chamar((cliente) => cliente["atualizacao.aplicar"]({})))),
@@ -138,8 +180,9 @@ export function Atualizacoes() {
               ))}
             </fieldset>
             <p className="text-muted-foreground text-small">
-              O beta recebe a base nova primeiro; o estável, depois de alguns dias sem erro confirmado. Trocar para o
-              estável não volta a base: ela fica até sair uma versão estável mais nova.
+              Vale para a base, as tarefas e o app. O beta recebe as versões novas primeiro; o estável, depois de alguns
+              dias sem erro confirmado. Trocar para o estável não volta versões: as que estão em uso ficam até sair uma
+              estável mais nova.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -197,6 +240,7 @@ export function Atualizacoes() {
             App
           </h3>
           <p className="text-sm">Simplifica IF {estado.versaoApp}</p>
+          <AtualizacaoDoApp />
         </section>
       )}
     </section>

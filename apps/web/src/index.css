@@ -44,6 +44,8 @@
   --color-ring: var(--ring);
   --color-placeholder: var(--placeholder);
   --color-info: var(--info);
+  --color-atualizacao: var(--atualizacao);
+  --color-atualizacao-realce: var(--atualizacao-realce);
   --color-info-foreground: var(--info-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
@@ -182,6 +184,9 @@
   --ring: var(--grafite);
   --placeholder: var(--muted-foreground);
   --info: #0277bd;
+  /* O botão "Reiniciar para atualizar", igual nos dois temas: branco sobre ele dá 4,6:1 (AA). */
+  --atualizacao: #2f71e3;
+  --atualizacao-realce: #2964c8;
   --info-foreground: #01579b;
   --success: var(--verde-ok);
   --success-foreground: var(--verde-ok-escuro);

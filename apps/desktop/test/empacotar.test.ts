@@ -85,7 +85,7 @@ describe("configuração do electron-builder", () => {
   });
 
   test("o instalador do macOS com a base da fábrica exige --assinar, que só vale para o macOS", () => {
-    const mac = { mac: true, win: false, dir: false, baseDev: false, assinar: false };
+    const mac = { mac: true, win: false, dir: false, baseDev: false, assinar: false, feed: "https://exemplo.org/" };
     expect(problemaOpcoes(mac)).toContain("use --assinar");
     expect(problemaOpcoes({ ...mac, win: true })).toContain("um sistema por vez");
     expect(problemaOpcoes({ ...mac, assinar: true })).toBeUndefined();
@@ -95,6 +95,20 @@ describe("configuração do electron-builder", () => {
     expect(problemaOpcoes({ ...mac, mac: false, win: true, assinar: true })).toContain(
       "só vale para o pacote do macOS",
     );
+  });
+
+  test("sem o feed na política, só sai o build local: o distribuído nunca receberia outra versão", () => {
+    const win = { mac: false, win: true, dir: false, baseDev: false, assinar: false, feed: null };
+    expect(problemaOpcoes(win)).toContain("sem o feed");
+    expect(problemaOpcoes({ ...win, baseDev: true })).toBeUndefined();
+    expect(problemaOpcoes({ ...win, dir: true })).toBeUndefined();
+  });
+
+  test("o build gera os arquivos do atualizador, sempre como `latest`, sem publicar nada", () => {
+    expect(configuracaoBuilder({ dir: false, assinar: false, baseDev: true }).publish).toMatchObject({
+      provider: "generic",
+      channel: "latest",
+    });
   });
 
   test("um build novo apaga só os instaladores antigos do próprio sistema", () => {

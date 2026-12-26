@@ -5,7 +5,13 @@
  * composição.
  */
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import { CANAIS, type CredenciaisServidor, NOME_PONTE, type PonteDesktop } from "@simplifica-if/contratos-app/ponte";
+import {
+  CANAIS,
+  type CredenciaisServidor,
+  type EstadoAtualizacaoApp,
+  NOME_PONTE,
+  type PonteDesktop,
+} from "@simplifica-if/contratos-app/ponte";
 import { continuidadeDoArgv } from "./janelas.ts";
 import { ponteRevisaoPpc } from "./modulos/revisao-ppc/preload.ts";
 
@@ -99,6 +105,22 @@ const ponte: PonteDesktop = {
       return () => {
         ipcRenderer.removeListener(CANAIS.antesDeSair, aoReceber);
       };
+    },
+  },
+  atualizacaoApp: {
+    estado: () => ipcRenderer.invoke(CANAIS.atualizacaoAppEstado) as Promise<EstadoAtualizacaoApp>,
+    aoMudar: (ouvinte) => {
+      const aoReceber = (_evento: unknown, estado: EstadoAtualizacaoApp) => ouvinte(estado);
+      ipcRenderer.on(CANAIS.atualizacaoAppMudou, aoReceber);
+      return () => {
+        ipcRenderer.removeListener(CANAIS.atualizacaoAppMudou, aoReceber);
+      };
+    },
+    procurar: async () => {
+      await ipcRenderer.invoke(CANAIS.atualizacaoAppProcurar);
+    },
+    reiniciar: async () => {
+      await ipcRenderer.invoke(CANAIS.atualizacaoAppReiniciar);
     },
   },
 };

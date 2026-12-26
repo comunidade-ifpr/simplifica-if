@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { AnunciosAtividades, EmAndamento } from "../atividades/EmAndamento.tsx";
+import { BotaoAtualizacaoApp } from "../atualizacao-app/BotaoAtualizacaoApp.tsx";
 import { type BarraTitulo, useBarraTitulo } from "../barra-titulo.ts";
 import { AvisoConexao } from "../components/AvisoConexao.tsx";
 import { EsperaPreferencias } from "../components/EsperaPreferencias.tsx";
@@ -149,12 +150,12 @@ function BotaoBuscar() {
       onClick={() => abrir()}
       aria-keyshortcuts={ariaAtalho("K")}
       title={`Buscar ou ir para… (${ATALHO_PALETA})`}
-      className="flex min-w-0 shrink items-center gap-2 rounded-full border border-border px-3 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground md:w-80"
+      className="flex min-w-10 shrink items-center gap-2 overflow-hidden rounded-full border border-border px-3 py-1 text-muted-foreground text-sm hover:border-input hover:text-foreground md:w-80"
     >
       <SearchIcon aria-hidden className="size-3.5 shrink-0" />
       {/* Em janela estreita, só a lupa; o nome continua para o leitor de tela e na dica. */}
-      <span className="sr-only md:not-sr-only">Buscar ou ir para…</span>
-      <kbd className="ml-auto hidden font-sans text-micro md:inline">{ATALHO_PALETA}</kbd>
+      <span className="sr-only md:not-sr-only md:truncate">Buscar ou ir para…</span>
+      <kbd className="ml-auto hidden shrink-0 font-sans text-micro lg:inline">{ATALHO_PALETA}</kbd>
     </button>
   );
 }
@@ -219,7 +220,7 @@ function useAtalhosDaMoldura(alternarLista: () => void) {
       else if (atalho === "trabalhos") lista();
       else if (atalho === "conversar") conversar();
       else if (atalho === "novaJanela") novaJanela();
-      else abrir();
+      else if (semModal()) abrir();
     });
     return () => {
       window.removeEventListener("keydown", aoTeclar);
@@ -289,7 +290,8 @@ function CabecalhoCompleto({
         barra === undefined ? "py-2" : "drag-region barra-titulo h-12 select-none",
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-x-3">
+      {/* Os lados não encolhem abaixo do que têm: em janela estreita, quem cede espaço é a busca. */}
+      <div className="flex min-w-max flex-1 items-center gap-x-3">
         <button
           type="button"
           // O clique fora da lista por cima e o do painel por cima não contam este botão (que alterna).
@@ -311,9 +313,10 @@ function CabecalhoCompleto({
         </Link>
       </div>
       <BotaoBuscar />
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-x-3">
+      <div className="flex min-w-max flex-1 items-center justify-end gap-x-3">
         <EmAndamento />
         <IndicadorConexao />
+        <BotaoAtualizacaoApp />
         <button
           type="button"
           onClick={controlePainel.alternar}

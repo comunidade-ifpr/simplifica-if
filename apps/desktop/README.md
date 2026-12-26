@@ -96,6 +96,13 @@ A ordem é `SIMPLIFICA_KB`, depois a mais nova entre `<pasta do app>/base/kb.sql
 ## Atualização (M1.10)
 
 - **Base e skills:** o servidor (`packages/atualizacao/README.md`). O desktop só passa `--pasta-atualizacao` e `--versao-app` e oferece `reiniciarServidor`, porque a troca do arquivo só acontece na abertura do servidor (no Windows, um arquivo aberto não se renomeia). No desenvolvimento, a atualização liga só com `SIMPLIFICA_ATUALIZACAO_FEED` (com `SIMPLIFICA_ATUALIZACAO_CHAVE`), para testar contra um feed local.
+- **App:** o próprio desktop, com o `electron-updater` (`src/atualizacaoApp.ts`, o estado e a ordem dos passos, sem Electron; `src/atualizadorEletron.ts`, o adaptador). Procura 15 s depois de abrir, de hora em hora e quando o computador acorda; baixa sozinho; e o cabeçalho mostra "Reiniciar para atualizar". Nada se instala sem o clique, nem ao sair (no macOS, uma versão já preparada por um clique que falhou depois pode entrar na próxima abertura): no Windows, um instalador iniciado enquanto o computador desliga pode parar no meio.
+  - **Ordem ao reiniciar:** preparar (no macOS, o Squirrel extrai e confere a assinatura), gravar a continuidade, encerrar o servidor, instalar e reabrir. Se a instalação não começar, o servidor volta, e o botão vira "Tentar atualizar de novo". No Windows, a troca leva perto de um minuto com o app fechado, e por isso o instalador mostra a janela "Instalando, por favor aguarde…" (e o erro, se falhar no meio); o app só fecha 1,5 s depois de o instalador abrir, para a janela dele nascer por cima do app. Por isso o adaptador abre o instalador ele mesmo, em vez de chamar o `quitAndInstall`, que em parte das falhas fecharia o app sem instalar nada. Um arquivo baixado que sumiu do disco é baixado de novo, com a pílula à vista.
+  - **Rede parada:** um pedido que passa 2 minutos sem receber nada falha, e a próxima procura tenta de novo (`vigiarPedidos`). O prazo do próprio `electron-updater` não funciona sobre o `net` do Electron, e nem o cancelamento dele nem `closeAllConnections` soltam um pedido parado.
+  - **Feed:** a mesma pasta do canal da base (`latest-mac.yml`, `latest.yml`), pelo provider `generic`; o canal é o que o servidor gravou no `atualizacao.json`. Só `https`, ou `http` nesta máquina. Sem o feed na política, no desenvolvimento e no Linux, fica desligada, e o `dist` recusa o instalador distribuído: quem o instalasse nunca receberia outra versão.
+  - **O que se confere:** no macOS, a assinatura do app instalado; no Windows, enquanto não há certificado, só o sha512 que vem do próprio feed. Quem controlar os releases do repositório controla o que o Windows instala. Ao assinar, o `publisherName` passa a ser exigido, e trocar de certificado pede uma versão de transição.
+  - **Privacidade:** o identificador de instalação que o `electron-updater` mandaria em cada pedido vai com um valor igual para todos.
+  - **Testar sem publicar:** dois `dist` de versões diferentes, um servidor HTTP em `127.0.0.1` com `canal-beta/` (os yml passados por `reescreverLatestYml`) e `app-v<versao>/`, e o app da versão menor aberto com `SIMPLIFICA_ATUALIZACAO_FEED=http://127.0.0.1:<porta>/canal-{canal}/`. No macOS, os dois assinados com o Developer ID (a notarização não faz falta). O app reaberto não herda essa variável e usa o perfil de verdade.
 - **Proxy:** antes de iniciar o servidor, o processo principal resolve a proxy do sistema para a URL do feed (`session.resolveProxy`) e a passa em `HTTPS_PROXY` e `HTTP_PROXY`, salvo se o ambiente já as tem (`src/proxy.ts`, `proxyParaServidor`).
 
 ## Preload (`window.simplifica`)
@@ -114,6 +121,7 @@ interface PonteDesktop {
   reiniciarServidor(): Promise<void>;                          // reinicia o servidor (troca da base, M1.10)
   registrarErro(texto: string): Promise<void>;                 // grava um erro da interface no log do app
   janela: JanelaDesktop;                                       // a janela: barra de título, várias janelas, avisos
+  atualizacaoApp: AtualizacaoAppDesktop;                       // a atualização do app: estado, procurar, reiniciar
 }
 ```
 
@@ -153,6 +161,7 @@ No desenvolvimento, a janela carrega o dev server sem CSP: o Vite precisa de scr
 - `src/modulos/revisao-ppc/`: a ponte do módulo da revisão de PPC (`ipc.ts`, `preload.ts` e `seguranca.ts`, sem Electron).
 - `src/registro.ts`: o arquivo de log, com o giro em 5 MB; sem Electron.
 - `src/vigiaDev.ts`: só no desenvolvimento, reinicia o servidor quando o código dele muda; sem Electron.
+- `src/atualizacaoApp.ts`: a atualização do app (estado, horários, ordem dos passos, feed e canal), sem Electron; `src/atualizadorEletron.ts`: o `electron-updater` por trás dela.
 - `src/reinicio.ts`: a troca do servidor, uma de cada vez; sem Electron.
 - `src/preload.ts`: a ponte (o contrato está em `@simplifica-if/contratos-app/ponte`), com a parte de cada módulo.
 - `src/avisos.ts`: o aviso do sistema (`Notification`, só com todas as janelas sem foco; o clique traz a janela que mostra a rota) e o selo do Dock.
@@ -190,6 +199,6 @@ Nenhum teste abre janela. O T3 tem um smoke do app empacotado (`scripts/smoke-de
 
 - **Assinatura de código no Windows** (certificado). Sem ela, o Windows mostra o SmartScreen. No macOS, o `dist --assinar` assina e notariza.
 - **Instaladores no CI** (macOS e Windows), com o `kb.sqlite` da fábrica e um smoke do app empacotado, como o `smoke-desktop-app.ts` do T3.
-- **Windows:** o instalador da 0.2.0, gerado no macOS com `dist --win --base-dev`, passou em 25/12/2026 num teste manual no Windows 11 x64: instalação silenciosa sem administrador, abertura até as boas-vindas, fechamento normal, queda forçada do processo principal (o servidor saiu sozinho) e reabertura. O cordão do servidor ali é só o stdin (o `awaitLauncherLoss` do T3 não age no Windows). Falta testar o aviso do SmartScreen num download pelo navegador, a desinstalação e o app além das boas-vindas (entrada na IA, conversa, tarefas e anexos).
-- **Atualização do app ligada:** depende da assinatura de código no Windows (acima) e do feed na política (repositório público); ver `packages/atualizacao/README.md`, "O que falta para ligar em produção".
+- **Windows:** o instalador da 0.2.0, gerado no macOS com `dist --win --base-dev`, passou em 25/12/2026 num teste manual no Windows 11 x64: instalação silenciosa sem administrador, abertura até as boas-vindas, fechamento normal, queda forçada do processo principal (o servidor saiu sozinho) e reabertura. O cordão do servidor ali é só o stdin (o `awaitLauncherLoss` do T3 não age no Windows). A atualização da 0.2.0 para a 0.2.1 passou no mesmo computador em 26/12/2026, com um feed local: o download parcial baixou 1% do arquivo e o app reabriu sozinho em cerca de 40 s; com um arquivo preso por outro programa, a troca falhou e a versão antiga ficou inteira. Falta testar o aviso do SmartScreen num download pelo navegador, a desinstalação e o app além das boas-vindas (entrada na IA, conversa, tarefas e anexos).
+- **Atualização do app ligada:** depende só do feed na política e do primeiro release do canal; ver `packages/atualizacao/README.md`, "O que falta para ligar em produção".
 - **Tamanho:** o instalador leva a base inteira e o Electron com as línguas pt-BR e en-US.

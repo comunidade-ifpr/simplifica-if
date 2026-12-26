@@ -14,6 +14,7 @@ import {
   CANAIS,
   type CredenciaisServidor,
   cortarRegistro,
+  type EstadoAtualizacaoApp,
 } from "@simplifica-if/contratos-app/ponte";
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from "electron";
 import {
@@ -61,6 +62,12 @@ export interface ContextoIpc {
   abrirJanela(rota: string, referencia: BrowserWindow): void;
   /** A janela gravou o que pedia antes de fechar (`antesDeSair.ts`); só vale a resposta da que recebeu o pedido. */
   prontoParaSair(janela: BrowserWindow, pedido: unknown): void;
+  /** A atualização do próprio app (`atualizacaoApp.ts`). */
+  readonly atualizacaoApp: {
+    estado(): EstadoAtualizacaoApp;
+    procurar(): Promise<void>;
+    reiniciar(): Promise<void>;
+  };
 }
 
 /** Registra os canais do IPC. Chamado uma vez, na partida do processo principal. */
@@ -111,6 +118,10 @@ export function registrarIpc(contexto: ContextoIpc): void {
   tratar(CANAIS.prontoParaSair, (janela, pedido) => {
     contexto.prontoParaSair(janela, pedido);
   });
+
+  tratar(CANAIS.atualizacaoAppEstado, () => contexto.atualizacaoApp.estado());
+  tratar(CANAIS.atualizacaoAppProcurar, () => contexto.atualizacaoApp.procurar());
+  tratar(CANAIS.atualizacaoAppReiniciar, () => contexto.atualizacaoApp.reiniciar());
 
   // A janela nova sai só por aqui (o `window.open` é negado), numa rota do app.
   tratar(CANAIS.abrirJanela, (janela, rota) => {
