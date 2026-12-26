@@ -24,6 +24,17 @@ describe("classificarFalha", () => {
     // CLI ausente
     ["iniciar", "CLI `claude` ausente", "cliAusente"],
     ["abrir app-server", "spawn codex ENOENT", "cliAusente"],
+    // Claude Code antigo demais para o Agent SDK (as duas mensagens do `sdk.mjs`)
+    [
+      "ler mensagens",
+      "This Claude Code (version 2.1.30) is too old to read MCP servers over stdin, which is how this SDK sends them by default, so the session was ended",
+      "versao",
+    ],
+    [
+      "ler mensagens",
+      "Claude Code process exited with code 1. This SDK sends MCP servers over stdin by default (--await-initialize), which needs Claude Code 2.1.326 or newer: update the Claude Code you start",
+      "versao",
+    ],
     // MCP que não subiu
     ["", "servidor MCP ifpr não iniciou: connection refused", "mcp"],
     [

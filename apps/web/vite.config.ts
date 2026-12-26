@@ -173,10 +173,10 @@ const navegador = {
       commands: {
         iniciarServidorTeste: async ({ page }, opcoes: OpcoesServidorTeste) =>
           iniciarServidorTeste(new URL(page.url()).origin, opcoes),
-        /** A pessoa instalou o Claude Code e entrou na conta (o sinal do servidor de teste). */
-        simularInstalacaoClaude: async (_contexto, sinal: string) => {
+        /** A pessoa instalou o Claude Code (o `antigo` não serve ao app) e entrou na conta: o sinal do servidor de teste. */
+        simularInstalacaoClaude: async (_contexto, sinal: string, versao: "antigo" | "atual") => {
           if (!sinal.endsWith(`${NodePath.sep}claude-instalado`)) throw new Error(`não é o sinal do Claude: ${sinal}`);
-          NodeFS.writeFileSync(sinal, "");
+          NodeFS.writeFileSync(sinal, versao);
         },
         /** Simula a pessoa editando no Word um arquivo de uma pasta de tarefa (só dentro de "Simplifica IF/"). */
         editarArquivoDeTarefa: async (_contexto, caminho: string, texto: string) => {

@@ -153,8 +153,12 @@ NodeFS.writeFileSync(parecer, "# Parecer\n\nO estágio é obrigatório, conforme
 /** Uma imagem para anexar às conversas. */
 const imagem = NodePath.join(pasta, "Captura.png");
 NodeFS.copyFileSync(NodePath.resolve(import.meta.dirname, "../../../docs/imagens/inicio.png"), imagem);
-/** Com `--claude-ausente`, o Claude Code "aparece" quando este arquivo existe. */
+/** Com `--claude-ausente`, o Claude Code "aparece" quando este arquivo existe; o conteúdo diz se é o antigo. */
 const sinalClaude = NodePath.join(pasta, "claude-instalado");
+const claudeDoSinal = (): Demonstracao.EstadoClaude => {
+  if (!NodeFS.existsSync(sinalClaude)) return "ausente";
+  return NodeFS.readFileSync(sinalClaude, "utf8") === "antigo" ? "antigo" : "atual";
+};
 /** A raiz das pastas de tarefa (no app, Documentos/Simplifica IF). */
 const pastaTrabalhos = NodePath.join(diretorioTemporario("simplifica-web-tarefas-"), "Simplifica IF");
 
@@ -250,7 +254,7 @@ const camada = Servidor.layer({
     Demonstracao.layer({
       atrasoLogin: Duration.millis(Number(opcoes["atraso-login"])),
       passo: Duration.millis(Number(opcoes.passo)),
-      ...(opcoes["claude-ausente"] ? { claudePresente: () => NodeFS.existsSync(sinalClaude) } : {}),
+      ...(opcoes["claude-ausente"] ? { claude: claudeDoSinal } : {}),
     }),
   ),
   Layer.provide(NodeServices.layer),

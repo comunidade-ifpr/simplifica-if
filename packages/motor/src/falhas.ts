@@ -37,7 +37,8 @@ export type TipoFalha = typeof TipoFalha.Type;
  * SDK, as mensagens do app-server do Codex (o `codexErrorInfo` não chega ao motor, só a mensagem) e
  * as do agy por ACP. A ordem importa:
  *
- * - a queda e o limite de passos do app primeiro, porque trazem palavras dos outros tipos;
+ * - o Claude Code antigo demais para o SDK antes de tudo, porque a mensagem fala de queda e de MCP;
+ * - a queda e o limite de passos do app logo depois, porque trazem palavras dos outros tipos;
  * - a recusa pelas regras de uso antes da cota ("usage policy" não é "usage limit");
  * - o MCP e o modelo antes do login e da CLI ausente ("MCP server not found" e "model not found" não
  *   são CLI ausente);
@@ -45,6 +46,8 @@ export type TipoFalha = typeof TipoFalha.Type;
  * - o tempo esgotado antes da rede ("connect ETIMEDOUT" é tempo).
  */
 const PADROES: ReadonlyArray<readonly [TipoFalha, RegExp]> = [
+  // O Claude Agent SDK com um Claude Code antigo: as duas mensagens trazem "process exited" ou "MCP".
+  ["versao", /claude code \d[\d.]* or newer|claude code\b[^\n]* is too old/i],
   // O processo do provider morreu (o servidor reabre a sessão pela retomada na próxima mensagem).
   // As frases dos protocolos copiados do T3 (`effect-acp`, `effect-codex-app-server`) também: o fim do
   // stdin/stdout ou do protocolo e a escrita que falhou são o processo que caiu.

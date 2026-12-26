@@ -41,6 +41,11 @@ export const DeteccaoProvider = Schema.Struct({
   instalado: Schema.Boolean,
   origem: Schema.optionalKey(Origem),
   versao: Schema.optionalKey(Schema.String),
+  /**
+   * A versão mínima que o app usa, só quando a instalada (`versao`) é mais antiga que ela: aí
+   * `instalado` é `false`, e o login não é conferido.
+   */
+  versaoMinima: Schema.optionalKey(Schema.String),
   autenticado: Schema.Boolean,
   /** Como está logado: `claude.ai`, `chatgpt`, `apiKey`, `oauth-personal`… */
   metodo: Schema.optionalKey(Schema.String),
