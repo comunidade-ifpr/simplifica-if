@@ -14,11 +14,16 @@ import {
   montarApp,
   montarAppComOrigem,
   semIngles,
+  simularInstalacaoClaude,
 } from "../test/navegador.tsx";
 import { ponteDoServidor, ponteTeste } from "../test/ponte.ts";
 import { ALTURA_BARRA_TITULO } from "./barra-titulo.ts";
 
-const servidor = await iniciarServidorTeste();
+const [servidor, semIa] = await Promise.all([
+  iniciarServidorTeste(),
+  // Só do teste do aviso: nenhuma IA pronta até o teste atualizar o Claude Code ou conectar outra.
+  iniciarServidorTeste({ atrasoLogin: 120, claudeAusente: true }),
+]);
 
 const cabecalho = page.getByRole("banner");
 
@@ -183,4 +188,65 @@ it("Avisos de conexão, sem inglês nem jargão (M1.14)", async () => {
   await expect.element(page.getByText("O app continua tentando.", { exact: false })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Tentar agora" })).toBeVisible();
   semIngles();
+});
+
+it("Início sem IA pronta: pede para conectar ou, com um Claude Code antigo, para atualizar; com outra IA pronta, nada", async () => {
+  await page.viewport(1280, 860);
+  await using app = await montarApp(semIa, "/");
+  const conectar = page.getByText("Conecte uma IA para começar");
+  const atualizar = page.getByText("Atualize o Claude Code para começar");
+  const irPara = async (rota: "/" | "/boas-vindas" | "/configuracoes") => {
+    await app.roteador.navigate({ to: rota });
+  };
+
+  // Nenhuma IA: o convite para conectar.
+  await expect.element(conectar).toBeVisible();
+  expect(atualizar.query()).toBeNull();
+  await capturar("17-inicio-sem-ia");
+
+  // Só um Claude Code antigo: a pessoa já conectou, falta atualizar.
+  await simularInstalacaoClaude(semIa.sinalClaude, "antigo");
+  await irPara("/configuracoes");
+  await expect.element(page.getByRole("region", { name: "Claude" }).getByText("Versão antiga")).toBeVisible();
+  await irPara("/");
+  await expect.element(atualizar).toBeVisible();
+  await expect.element(page.getByText(/tem o Claude Code 2\.1\.30, e o app precisa do 2\.1\.326/)).toBeVisible();
+  expect(conectar.query()).toBeNull();
+  await expect.element(page.getByRole("link", { name: "Ir para Sua IA" })).toBeVisible();
+  semIngles();
+  await capturar("18-inicio-claude-antigo");
+
+  // O Claude que a pessoa deixou de usar no app não é o que falta: volta o convite para conectar.
+  const claude = page.getByRole("region", { name: "Claude" });
+  await irPara("/configuracoes");
+  await claude.getByRole("button", { name: "Não usar no app" }).click();
+  await expect.element(claude.getByRole("button", { name: "Voltar a usar no app" })).toBeVisible();
+  await irPara("/");
+  await expect.element(conectar).toBeVisible();
+  expect(atualizar.query()).toBeNull();
+  await irPara("/configuracoes");
+  await claude.getByRole("button", { name: "Voltar a usar no app" }).click();
+  await expect.element(claude.getByRole("button", { name: "Não usar no app" })).toBeVisible();
+
+  // As boas-vindas, revistas: o exemplo que depende da IA pede o mesmo.
+  await irPara("/boas-vindas");
+  await page.getByRole("button", { name: "Entendi, continuar" }).click();
+  await expect.element(page.getByRole("region", { name: "Claude" }).getByText("Versão antiga")).toBeVisible();
+  await page.getByRole("button", { name: "Pular, conecto depois" }).click();
+  await page.getByRole("button", { name: "Pular", exact: true }).click();
+  await expect.element(page.getByText(/^Atualize o Claude Code no passo 1/).first()).toBeVisible();
+  semIngles();
+  await capturar("19-boas-vindas-exemplo-claude-antigo");
+
+  // Com o ChatGPT pronto, nenhum aviso, mesmo com o Claude Code antigo.
+  await irPara("/configuracoes");
+  const codex = page.getByRole("region", { name: "ChatGPT (Codex)" });
+  await codex.getByRole("button", { name: "Instalar" }).click();
+  await codex.getByRole("button", { name: "Entrar" }).click();
+  await expect.element(codex.getByText("Conectado")).toBeVisible();
+  await irPara("/");
+  // A caixa troca para o ChatGPT quando as mesmas detecções do aviso terminam: só então a ausência vale.
+  await expect.element(page.getByRole("combobox", { name: "IA: ChatGPT" })).toBeVisible();
+  expect(conectar.query()).toBeNull();
+  expect(atualizar.query()).toBeNull();
 });

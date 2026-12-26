@@ -2,7 +2,13 @@
  * Os três providers como a interface os apresenta: o nome que a pessoa conhece, a conta de que precisa
  * e o texto de cada fase da instalação e do login.
  */
-import type { EstadoInstalacao, EstadoLogin, Provider, TipoFalhaEstado } from "@simplifica-if/contratos-app";
+import type {
+  EstadoInstalacao,
+  EstadoLogin,
+  EstadoProvider,
+  Provider,
+  TipoFalhaEstado,
+} from "@simplifica-if/contratos-app";
 import { numeroMegabytes } from "./lib/formato.ts";
 
 export const PROVIDERS: ReadonlyArray<Provider> = ["claude", "codex", "antigravity"];
@@ -33,6 +39,16 @@ export const DESCRICOES: Readonly<Record<Provider, DescricaoProvider>> = {
   },
   antigravity: { nome: "Gemini (Antigravity)", curto: "Gemini", programa: "Antigravity", conta: "Conta do Google" },
 };
+
+/** A IA serve para uma conversa: instalada (na versão que o app usa) e com login. */
+export const iaPronta = (estado: EstadoProvider): boolean => estado.instalado && estado.autenticado;
+
+/**
+ * A IA que só falta atualizar, quando nenhuma está pronta: a pessoa já tem o programa, e pedir para
+ * "conectar uma IA" não diria o que fazer.
+ */
+export const iaParaAtualizar = (estados: ReadonlyArray<EstadoProvider>): EstadoProvider | undefined =>
+  estados.some(iaPronta) ? undefined : estados.find((estado) => estado.versaoMinima !== undefined);
 
 const FASES_INSTALACAO: Readonly<Record<EstadoInstalacao["fase"], string>> = {
   parada: "Aguardando",
