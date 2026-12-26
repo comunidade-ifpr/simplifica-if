@@ -2,13 +2,14 @@
  * "Configurações › Atualizações" (M1.10): a seção `#atualizacoes` da tela de Configurações do Modo
  * Servidor (M1.9, `routes/configuracoes.tsx`).
  *
- * - **Base e skills** (servidor, `atualizacao.*`): versões em uso, canal (beta ou estável), "Procurar
- *   agora", "Usar agora" (reinicia o servidor local, que troca a base na abertura; adiado enquanto há
- *   trabalho em andamento) e "Voltar para a versão anterior da base".
+ * - **Base e skills** (servidor, `atualizacao.*`): versões em uso, o canal (só com mais de um publicado:
+ *   `canaisPublicados`, na política), "Procurar agora", "Usar agora" (reinicia o servidor local, que troca a
+ *   base na abertura; adiado enquanto há trabalho em andamento) e "Voltar para a versão anterior da base".
  * - **App** (desktop, `window.simplifica.atualizacaoApp`): a versão instalada, onde está a atualização e
  *   "Procurar agora". Ela baixa sozinha; reiniciar é pelo botão do cabeçalho. Segue o mesmo canal.
  */
-import { CanalAtualizacao, type EstadoAtualizacao, type ResultadoTroca } from "@simplifica-if/contratos-app";
+import type { CanalAtualizacao, EstadoAtualizacao, ResultadoTroca } from "@simplifica-if/contratos-app";
+import { ATUALIZACAO_FABRICA } from "@simplifica-if/motor/politica-atualizacao";
 import { DownloadIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AvisoErro, DetalhesTecnicos } from "../components/AvisoErro.tsx";
@@ -165,25 +166,29 @@ export function Atualizacoes() {
                 <AlertDescription>{avisoSemConfirmacao(estado, agora)}</AlertDescription>
               </Alert>
             ) : null}
-            <fieldset className="flex flex-wrap items-center gap-2" disabled={ocupado !== null}>
-              <legend className="mb-1 text-sm">Canal</legend>
-              {CanalAtualizacao.literals.map((canal) => (
-                <Button
-                  key={canal}
-                  size="sm"
-                  variant={estado.canal === canal ? "default" : "outline"}
-                  aria-pressed={estado.canal === canal}
-                  onClick={() => trocarCanal(canal)}
-                >
-                  {canal === "beta" ? "Beta (piloto)" : "Estável"}
-                </Button>
-              ))}
-            </fieldset>
-            <p className="text-muted-foreground text-small">
-              Vale para a base, as tarefas e o app. O beta recebe as versões novas primeiro; o estável, depois de alguns
-              dias sem erro confirmado. Trocar para o estável não volta versões: as que estão em uso ficam até sair uma
-              estável mais nova.
-            </p>
+            {ATUALIZACAO_FABRICA.canaisPublicados.length > 1 ? (
+              <>
+                <fieldset className="flex flex-wrap items-center gap-2" disabled={ocupado !== null}>
+                  <legend className="mb-1 text-sm">Canal</legend>
+                  {ATUALIZACAO_FABRICA.canaisPublicados.map((canal) => (
+                    <Button
+                      key={canal}
+                      size="sm"
+                      variant={estado.canal === canal ? "default" : "outline"}
+                      aria-pressed={estado.canal === canal}
+                      onClick={() => trocarCanal(canal)}
+                    >
+                      {canal === "beta" ? "Beta (piloto)" : "Estável"}
+                    </Button>
+                  ))}
+                </fieldset>
+                <p className="text-muted-foreground text-small">
+                  Vale para a base, as tarefas e o app. O beta recebe as versões novas primeiro; o estável, depois de
+                  alguns dias sem erro confirmado. Trocar para o estável não volta versões: as que estão em uso ficam
+                  até sair uma estável mais nova.
+                </p>
+              </>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"

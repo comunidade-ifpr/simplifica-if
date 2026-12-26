@@ -9,11 +9,14 @@
  *   `https://github.com/<dono>/<repo>/releases/download/canal-{canal}/`). Fica `null` enquanto o
  *   repositório não é público: a atualização fica desligada, salvo `SIMPLIFICA_ATUALIZACAO_FEED`.
  * - `canal`: o padrão, `beta` no piloto; a pessoa troca em "Configurações › Atualizações".
+ * - `canaisPublicados`: os canais que já têm manifesto, os que a tela oferece. O `estavel` entra aqui
+ *   quando a primeira promoção sair; antes, quem o escolhesse só veria erro.
  * - `chavePublica`: a linha base64 da chave pública minisign da fábrica (`pnpm fabrica gerar-chave`);
  *   `null` até a chave de produção existir.
  */
 export const ATUALIZACAO_FABRICA = {
   feed: null as string | null,
   canal: "beta" as "beta" | "estavel",
+  canaisPublicados: ["beta"] as ReadonlyArray<"beta" | "estavel">,
   chavePublica: null as string | null,
 };
