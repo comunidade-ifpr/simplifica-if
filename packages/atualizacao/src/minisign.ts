@@ -4,7 +4,8 @@
  * BLAKE2b do `@noble/hashes` (o Node do Electron usa o BoringSSL, que não tem `blake2b512`).
  *
  * - **No app:** só `lerChavePublica` e `verificar`. O manifesto do canal vem com a assinatura ao
- *   lado (`beta.json.minisig`), e a chave pública vem embutida na política de fábrica.
+ *   lado (`beta.json.minisig`), e as chaves públicas aceitas (a principal e a reserva) vêm embutidas na
+ *   política de fábrica.
  * - **Na fábrica:** `gerarChaves`, `lerChaveSecreta` e `assinar`. A chave secreta nunca entra no
  *   repositório: o script a lê de um arquivo fora do git (`SIMPLIFICA_MINISIGN_CHAVE`).
  *
@@ -116,13 +117,17 @@ export function lerAssinatura(texto: string): Assinatura {
 const iguais = (a: Uint8Array, b: Uint8Array) => a.length === b.length && NodeCrypto.timingSafeEqual(a, b);
 
 /**
- * Confere `dados` com a assinatura e a chave. Devolve o comentário confiável; lança `ErroMinisign`
- * se a chave for outra, a assinatura não bater ou o comentário confiável tiver sido trocado.
+ * Confere `dados` com a assinatura e a chave que a fez, que tem de estar entre as `chaves` aceitas (a
+ * assinatura traz o id dela). Devolve o comentário confiável; lança `ErroMinisign` se a chave for outra, a
+ * assinatura não bater ou o comentário confiável tiver sido trocado.
  */
-export function verificar(dados: Uint8Array, assinaturaTexto: string, chave: ChavePublica): string {
+export function verificar(dados: Uint8Array, assinaturaTexto: string, chaves: ReadonlyArray<ChavePublica>): string {
+  if (chaves.length === 0) throw new ErroMinisign("nenhuma chave pública aceita");
   const assinatura = lerAssinatura(assinaturaTexto);
-  if (!iguais(assinatura.id, chave.id)) {
-    throw new ErroMinisign(`assinatura de outra chave (${idHex(assinatura.id)}; esperava ${idHex(chave.id)})`);
+  const chave = chaves.find((aceita) => iguais(assinatura.id, aceita.id));
+  if (chave === undefined) {
+    const aceitas = chaves.map((aceita) => idHex(aceita.id)).join(" ou ");
+    throw new ErroMinisign(`assinatura de outra chave (${idHex(assinatura.id)}; esperava ${aceitas})`);
   }
   const publica = objetoPublico(chave.chave);
   const mensagem = blake2b(dados, { dkLen: 64 });
@@ -186,6 +191,10 @@ const fluxoScrypt = (senha: string, sal: Uint8Array, opslimit: number, memlimit:
 };
 
 const xor = (a: Uint8Array, b: Uint8Array) => a.map((byte, i) => byte ^ b[i]!);
+
+/** Se a chave secreta (o texto do arquivo) pede senha. */
+export const estaCifrada = (texto: string): boolean =>
+  latin(linhaDeDados(texto, "chave secreta").subarray(2, 4)) === KDF_SCRYPT;
 
 /** Lê uma chave secreta do minisign (cifrada com senha, ou sem senha, `minisign -G -W`). */
 export function lerChaveSecreta(texto: string, senha?: string): ChaveSecreta {

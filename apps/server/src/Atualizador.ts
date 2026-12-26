@@ -42,7 +42,7 @@ export interface Opcoes {
   readonly desligada: string | null;
   /** O feed da política (URL com `{canal}` ou pasta). */
   readonly feed: string | null;
-  readonly chave: ChavePublica | null;
+  readonly chaves: ReadonlyArray<ChavePublica>;
   readonly canalPadrao: CanalAtualizacao;
   /** A pasta do app (`atualizacao.json`, `base/`, `skills/`). */
   readonly pasta: string;
@@ -182,15 +182,14 @@ export const make = Effect.fn("Atualizador.make")(function* (opcoes: Opcoes) {
   });
 
   const conferir = Effect.gen(function* () {
-    if (opcoes.desligada !== null || opcoes.feed === null || opcoes.chave === null) return;
+    if (opcoes.desligada !== null || opcoes.feed === null) return;
     const canal = yield* canalAtual;
     const feed = opcoes.feed;
-    const chave = opcoes.chave;
     yield* Ref.set(memoria, { situacao: "conferindo", erro: null, aviso: null });
     const resultado = yield* atualizarUmaVez({
       feed,
       canal,
-      chave,
+      chaves: opcoes.chaves,
       pasta: opcoes.pasta,
       versaoApp: opcoes.versaoApp,
       abertura: opcoes.abertura,

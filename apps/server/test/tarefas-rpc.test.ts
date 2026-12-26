@@ -80,7 +80,7 @@ const rpcDoServidor = Effect.gen(function* () {
 const atualizacaoSemFeed = (banco: string): Servidor.OpcoesAtualizacao => ({
   desligada: "teste: sem feed",
   feed: null,
-  chave: null,
+  chaves: [],
   canalPadrao: "beta",
   pasta: diretorioTemporario("simplifica-atualizacao-"),
   bancoEmpacotado: banco,

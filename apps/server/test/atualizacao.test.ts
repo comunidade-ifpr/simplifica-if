@@ -90,7 +90,7 @@ it.live("atualização pelo RPC: confere, baixa, adia com o servidor ocupado e t
               atualizacao: {
                 desligada: null,
                 feed: `${url}{canal}/`,
-                chave: lerChavePublica(escreverChavePublica(chave)),
+                chaves: [lerChavePublica(escreverChavePublica(chave))],
                 canalPadrao: "beta",
                 pasta: pastaApp,
                 bancoEmpacotado: empacotada,
@@ -168,7 +168,7 @@ it.live("sem pasta de tarefas nem de skills, valem o catálogo e as skills que a
       atualizacao: {
         desligada: "sem feed neste teste",
         feed: null,
-        chave: null,
+        chaves: [],
         canalPadrao: "beta",
         pasta: NodePath.join(raiz, "app"),
         bancoEmpacotado: empacotada,
@@ -211,7 +211,7 @@ it.live("sem pasta de skills nem skills baixadas, as retiradas que a atualizaç�
       atualizacao: {
         desligada: "sem feed neste teste",
         feed: null,
-        chave: null,
+        chaves: [],
         canalPadrao: "beta",
         pasta: NodePath.join(raiz, "app"),
         bancoEmpacotado: empacotada,

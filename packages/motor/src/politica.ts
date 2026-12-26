@@ -69,7 +69,7 @@ export const Politica = Schema.Struct({
   atualizacao: Schema.Struct({
     feed: Schema.NullOr(Schema.String),
     canal: Schema.Literals(["beta", "estavel"]),
-    chavePublica: Schema.NullOr(Schema.String),
+    chavesPublicas: Schema.Array(Schema.String),
     canaisPublicados: Schema.Array(Schema.Literals(["beta", "estavel"])),
   }),
   /** "Isto está errado" (M1.12): o repositório da curadoria (`dono/repo`), `null` até ele abrir. Ver `politica-curadoria.ts`. */

@@ -304,9 +304,19 @@ function conferirAssinatura(app: string): void {
   }
 }
 
+/**
+ * O caminho da base: `SIMPLIFICA_KB`, relativo à pasta de quem chamou o pnpm (`INIT_CWD`; o `--filter` roda
+ * o script em `apps/desktop`), ou o `tmp/kb.sqlite` do checkout.
+ */
+export function caminhoDaBase(ambiente: Readonly<Record<string, string | undefined>>): string {
+  const pedida = ambiente.SIMPLIFICA_KB?.trim();
+  if (!pedida) return NodePath.join(RAIZ, "tmp", "kb.sqlite");
+  return NodePath.resolve(ambiente.INIT_CWD ?? process.cwd(), pedida);
+}
+
 /** A base que vai no instalador, conferida (`problemaBaseEmpacotada`). */
 function baseConferida(baseDev: boolean): string {
-  const origem = process.env.SIMPLIFICA_KB?.trim() || NodePath.join(RAIZ, "tmp", "kb.sqlite");
+  const origem = caminhoDaBase(process.env);
   if (!NodeFS.existsSync(origem)) {
     throw new Error(`sem a base em ${origem}: rode \`pnpm kb:compilar\` ou passe SIMPLIFICA_KB`);
   }

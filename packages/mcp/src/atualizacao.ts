@@ -9,7 +9,7 @@
  * - Depois, confere o feed na abertura e a cada 24 h, em segundo plano. A versão nova entra na próxima
  *   vez que o cliente MCP iniciar o servidor: o processo nunca troca o arquivo aberto.
  *
- * O feed e a chave pública vêm de `--feed-atualizacao` e `--chave-atualizacao` (ou
+ * O feed e as chaves públicas vêm de `--feed-atualizacao` e `--chave-atualizacao` (ou
  * `SIMPLIFICA_ATUALIZACAO_FEED` e `SIMPLIFICA_ATUALIZACAO_CHAVE`): fora do app, não há política
  * embutida. Sem os dois, só a troca pendente e a escolha da base valem.
  */
@@ -31,7 +31,8 @@ interface OpcoesAtualizacaoMcp {
   /** O `--banco` (a base instalada), se houver. */
   readonly banco: string | undefined;
   readonly feed: string | undefined;
-  readonly chave: string | undefined;
+  /** As chaves públicas aceitas, separadas por vírgula. */
+  readonly chaves: string | undefined;
   readonly canal: Canal;
 }
 
@@ -41,7 +42,7 @@ const avisar = (texto: string) => Console.error(`simplifica-mcp: ${texto}`);
 const conferir = Effect.fn("simplifica-mcp.conferirAtualizacao")(
   function* (
     opcoes: OpcoesAtualizacaoMcp,
-    feed: { readonly feed: string; readonly chave: ChavePublica },
+    feed: { readonly feed: string; readonly chaves: ReadonlyArray<ChavePublica> },
     abertura: Abertura,
     quando = "; entra na próxima vez que o servidor iniciar",
   ) {
@@ -75,11 +76,11 @@ export const prepararAtualizacao = Effect.fn("simplifica-mcp.prepararAtualizacao
   let abertura = yield* abrir;
   for (const evento of abertura.eventos) yield* avisar(`atualização: ${evento}`);
   const politica =
-    opcoes.feed === undefined || opcoes.chave === undefined
+    opcoes.feed === undefined || opcoes.chaves === undefined
       ? undefined
-      : opcoesDaPolitica({ feed: opcoes.feed, chave: opcoes.chave });
+      : opcoesDaPolitica({ feed: opcoes.feed, chaves: opcoes.chaves.split(",") });
   if (politica?.desligada != null) yield* avisar(`atualização desligada: ${politica.desligada}`);
-  const feed = politica?.desligada === null ? { feed: politica.feed, chave: politica.chave } : undefined;
+  const feed = politica?.desligada === null ? { feed: politica.feed, chaves: politica.chaves } : undefined;
   if (feed === undefined) return { banco: abertura.banco, umaVez: Effect.void, periodica: Effect.void };
   if (abertura.info === null) {
     yield* avisar("nenhuma base instalada; baixando a do canal antes de abrir…");

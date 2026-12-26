@@ -1379,6 +1379,7 @@ describe("fábrica contra o publicado: versão, data do commit, promoção e reg
           de: "beta",
           para: "estavel",
           chave: c.chave,
+          chaves: [c.chave],
           agora: DateTime.toDateUtc(DateTime.makeUnsafe("2026-11-26T12:00:00Z")),
           publicado: gerado.manifesto,
         }),

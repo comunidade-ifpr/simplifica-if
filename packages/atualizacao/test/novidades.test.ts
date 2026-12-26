@@ -177,6 +177,7 @@ describe("promover beta → estável", () => {
       de: "beta",
       para: "estavel",
       chave,
+      chaves: [chave],
       agora: new Date(1000),
     });
     expect(manifesto.canal).toBe("estavel");
@@ -186,7 +187,7 @@ describe("promover beta → estável", () => {
     expect(manifesto.skills_retiradas).toEqual(beta.skills_retiradas);
     expect(arquivos.map(([nome]) => nome)).toEqual(["estavel.json", "estavel.json.minisig"]);
     const [[, textoNovo], [, assinaturaNova]] = arquivos as [[string, string], [string, string]];
-    expect(() => verificar(Buffer.from(textoNovo), assinaturaNova, chave)).not.toThrow();
+    expect(() => verificar(Buffer.from(textoNovo), assinaturaNova, [chave])).not.toThrow();
     expect(decodificarManifesto(textoNovo)).toMatchObject({
       canal: "estavel",
       tarefas: beta.tarefas,
@@ -199,6 +200,7 @@ describe("promover beta → estável", () => {
         de: "beta",
         para: "estavel",
         chave,
+        chaves: [chave],
         agora: new Date(1000),
       }),
     ).toThrow("assinatura inválida");
@@ -206,14 +208,22 @@ describe("promover beta → estável", () => {
     const semUrl = { ...beta, base: baseSemUrl };
     const [[, t2], [, a2]] = assinarManifesto(semUrl, chave, new Date(0)) as [[string, string], [string, string]];
     expect(() =>
-      promoverManifesto({ texto: t2, assinatura: a2, de: "beta", para: "estavel", chave, agora: new Date(1000) }),
+      promoverManifesto({
+        texto: t2,
+        assinatura: a2,
+        de: "beta",
+        para: "estavel",
+        chave,
+        chaves: [chave],
+        agora: new Date(1000),
+      }),
     ).toThrow("não têm url");
   });
 });
 
 describe("política da atualização", () => {
   it("feed que não é URL desliga a atualização em vez de derrubar a conferência", () => {
-    const politica = opcoesDaPolitica({ feed: "isto não é url", chave: null });
+    const politica = opcoesDaPolitica({ feed: "isto não é url", chaves: [] });
     expect(politica.desligada).toBe("o endereço das atualizações é inválido");
   });
 });

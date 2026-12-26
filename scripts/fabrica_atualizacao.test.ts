@@ -11,10 +11,22 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Command from "effect/cli/Command";
 import type { Manifesto } from "@simplifica-if/atualizacao/manifesto";
-import { gerarChaves, lerChaveSecreta } from "@simplifica-if/atualizacao/minisign";
-import { cenario } from "@simplifica-if/atualizacao/testes/cenario";
+import { feedGitHub } from "@simplifica-if/atualizacao/hospedagem";
+import {
+  escreverChavePublica,
+  gerarChaves,
+  idHex,
+  lerChavePublica,
+  lerChaveSecreta,
+} from "@simplifica-if/atualizacao/minisign";
+import { ATUALIZACAO_FABRICA } from "@simplifica-if/motor/politica-atualizacao";
+import { type Cenario, cenario } from "@simplifica-if/atualizacao/testes/cenario";
 import * as Option from "effect/Option";
 import { criarCheckoutMinimo } from "@simplifica-if/kb/testes/checkout-minimo";
 import { RAIZ_PROJETO } from "./config.ts";
@@ -22,25 +34,33 @@ import * as Configuracao from "./configuracao.ts";
 import {
   arvoreDoCommit,
   comandoFabrica,
+  type ContextoFabrica,
   comandosPublicacao,
   comandosPublicacaoApp,
   instaladorPublicavel,
   compilarBase,
   conferirDescendencia,
   ENTRADA_COMPILAR,
-  conferirPrimeiraPublicacao,
   gerarChave,
   proximaVersao,
   skillsDoApp,
   manifestoPublicado,
   registrosAnteriores,
+  type ReleaseNoGitHub,
+  retomarRelease,
   skillsRetiradas,
   tarefasDoCatalogo,
+  TemTerminal,
   textoComando,
 } from "./fabrica_atualizacao.ts";
 import * as Git from "./git.ts";
 
-const servicos = Layer.mergeAll(NodeServices.layer, Configuracao.layerAmbiente({ HOME: "/home/falso" }));
+const SENHA = "senha de teste";
+const servicos = Layer.mergeAll(
+  Layer.succeed(TemTerminal, false),
+  NodeServices.layer,
+  Configuracao.layerAmbiente({ HOME: "/home/falso", SIMPLIFICA_MINISIGN_SENHA: SENHA }),
+);
 
 const pastaTemporaria = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -54,6 +74,19 @@ const contribuidoresYaml =
 const tarefaYaml = (id: string, abre: string) =>
   `id: ${id}\ntitulo: Tarefa ${id}\nresumo: Resumo.\narea: ensino\nsituacao: estavel\nmantenedor: pessoa-de-teste\nabre: ${abre}\n`;
 
+/** A fábrica em `raiz`, sem chave na política nem canal, salvo o que `outros` der. */
+const rodarFabrica = (raiz: string, outros: Partial<ContextoFabrica> = {}) =>
+  Command.runWith(
+    comandoFabrica({
+      raiz,
+      node: process.execPath,
+      chavesPublicas: [],
+      feed: () => "http://127.0.0.1:1/{canal}/",
+      ...outros,
+    }),
+    { version: "teste" },
+  );
+
 /** Console que guarda o que o programa escreve no stdout. */
 const capturarSaida = (saida: string[]) => {
   const ignorar = () => {};
@@ -64,6 +97,25 @@ const capturarSaida = (saida: string[]) => {
     log: (...partes: ReadonlyArray<unknown>) => saida.push(partes.join(" ")),
   });
 };
+
+/** Põe em `tmp/fabrica/beta-<versao>/` de `raiz`, como o `canal`, os arquivos de uma versão que `c` gerou. */
+const porNaSaida = Effect.fnUntraced(function* (
+  raiz: string,
+  c: Cenario,
+  { gerado }: ReturnType<Cenario["publicar"]>,
+  versao: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const saida = path.join(raiz, "tmp", "fabrica", `beta-${versao}`);
+  yield* fs.makeDirectory(saida, { recursive: true });
+  for (const nome of gerado.arquivos) {
+    yield* fs.copyFile(path.join(c.raiz, "servido", "beta", nome), path.join(saida, nome));
+  }
+  return saida;
+});
+
+const cenarioAberto = Effect.acquireRelease(Effect.promise(cenario), (c) => Effect.promise(() => c.fechar()));
 
 describe("comandos gh da publicação", () => {
   it("base: release da versão, release do canal (pode já existir) e o manifesto trocado nele", () => {
@@ -120,6 +172,259 @@ describe("comandos gh da publicação", () => {
       '$ gh release create app-v0.2.0 /p/Simplifica-IF-0.2.0-arm64.dmg --repo dono/repo --title "Simplifica IF 0.2.0" --notes "Instaladores do app." --latest=false',
       "$ gh release upload canal-beta /s/latest-mac.yml --clobber --repo dono/repo",
     ]);
+  });
+});
+
+describe("retomar uma publicação interrompida", () => {
+  const release = { tag: "app-v0.2.0", repositorio: "dono/repo", arquivos: [] };
+  const local = (nome: string, conteudo: string) => ({
+    caminho: `/p/${nome}`,
+    nome,
+    tamanho: conteudo.length,
+    sha256: conteudo.repeat(3),
+  });
+  const mac = local("mac.dmg", "aaaa");
+  const win = local("win.exe", "bbbb");
+  const noGitHub = (arquivo: typeof mac, digest: string | null = `sha256:${arquivo.sha256}`) => ({
+    name: arquivo.nome,
+    size: arquivo.tamanho,
+    state: "uploaded",
+    digest,
+  });
+
+  it("publicado: só envia o que falta, sem trocar nada; completo, não faz nada", () => {
+    expect(retomarRelease(release, { isDraft: false, assets: [noGitHub(mac)] }, [mac, win])).toEqual({
+      comandos: [["gh", "release", "upload", "app-v0.2.0", "/p/win.exe", "--repo", "dono/repo"]],
+      diferentes: [],
+    });
+    expect(
+      retomarRelease(release, { isDraft: false, assets: [noGitHub(mac), noGitHub(win, null)] }, [mac, win]),
+    ).toEqual({ comandos: [], diferentes: [] });
+  });
+
+  it("publicado com outro conteúdo: recusa pelo hash ou, sem ele, pelo tamanho, e não envia nem o que falta", () => {
+    const outroHash = { ...noGitHub(mac), digest: "sha256:outro" };
+    const outroTamanho = { ...noGitHub(mac, null), size: 1 };
+    for (const publicado of [outroHash, outroTamanho]) {
+      expect(retomarRelease(release, { isDraft: false, assets: [publicado] }, [mac, win])).toEqual({
+        comandos: [],
+        diferentes: ["mac.dmg"],
+      });
+    }
+  });
+
+  it("publicado com um arquivo que chegou pela metade: refaz só ele e o que falta, mesmo com o tamanho certo", () => {
+    const metade = { ...noGitHub(win, null), state: "starter" };
+    expect(retomarRelease(release, { isDraft: false, assets: [noGitHub(mac), metade] }, [mac, win])).toEqual({
+      comandos: [["gh", "release", "upload", "app-v0.2.0", "/p/win.exe", "--clobber", "--repo", "dono/repo"]],
+      diferentes: [],
+    });
+  });
+
+  it("rascunho (o envio parou no meio): envia tudo de novo e publica", () => {
+    const { comandos, diferentes } = retomarRelease(
+      release,
+      { isDraft: true, assets: [{ name: "mac.dmg", size: 1, state: "starter" }] },
+      [mac, win],
+    );
+    expect(diferentes).toEqual([]);
+    expect(comandos.map(textoComando)).toEqual([
+      "$ gh release upload app-v0.2.0 /p/mac.dmg /p/win.exe --clobber --repo dono/repo",
+      "$ gh release edit app-v0.2.0 --draft=false --latest=false --repo dono/repo",
+    ]);
+  });
+
+  /** Um `gh` de mentira: só o release `base-2026.11.20` existe, com `assets`; guarda os comandos. */
+  const ghFalso = (assets: ReleaseNoGitHub["assets"], rodados: string[]) =>
+    Layer.succeed(
+      ChildProcessSpawner.ChildProcessSpawner,
+      ChildProcessSpawner.make((comando) =>
+        Effect.sync(() => {
+          const args = ChildProcess.isStandardCommand(comando) ? comando.args : [];
+          rodados.push(args.slice(0, 3).join(" "));
+          const existe = args[1] !== "create";
+          const resposta = args[1] === "view" ? JSON.stringify({ isDraft: false, assets }) : "";
+          return ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(existe ? 0 : 1)),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            unref: Effect.succeed(Effect.void),
+            stdin: Sink.drain,
+            stdout: Stream.encodeText(Stream.make(resposta)),
+            stderr: Stream.empty,
+            all: Stream.empty,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+          });
+        }),
+      ),
+    );
+
+  it.live(
+    "publicar --executar: repetido, chega ao manifesto; pacote trocado ou versão antiga, para antes do canal",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const raiz = yield* pastaTemporaria;
+          const c = yield* cenarioAberto;
+          const saida = yield* porNaSaida(raiz, c, c.publicar({ versao: "2026.11.20" }), "2026.11.20");
+          const pacotes = (yield* fs.readDirectory(saida)).filter((nome) => !nome.startsWith("beta.json"));
+          const assets = yield* Effect.forEach(pacotes, (name) =>
+            Effect.map(fs.stat(path.join(saida, name)), ({ size }) => ({
+              name,
+              size: Number(size),
+              state: "uploaded",
+            })),
+          );
+          const publicar = (noGitHub: ReleaseNoGitHub["assets"], rodados: string[]) =>
+            rodarFabrica(raiz, { chavesPublicas: [escreverChavePublica(c.chave)], feed: () => c.feed })([
+              "publicar",
+              "--versao",
+              "2026.11.20",
+              "--repositorio",
+              "dono/repo",
+              "--executar",
+            ]).pipe(capturarSaida([]), Effect.provide(ghFalso(noGitHub, rodados)));
+          // O canal já tem a própria 2026.11.20: repetir é inofensivo.
+          const rodados: string[] = [];
+          yield* publicar(assets, rodados);
+          expect(rodados).toEqual([
+            "release view base-2026.11.20",
+            "release create canal-beta",
+            "release upload canal-beta",
+          ]);
+
+          const trocado: string[] = [];
+          expect(
+            yield* Effect.flip(
+              publicar(
+                assets.map((asset) => ({ ...asset, size: 1 })),
+                trocado,
+              ),
+            ),
+          ).toMatchObject({ _tag: "ConferenciaRecusada", conferencia: "release", itens: pacotes });
+          expect(trocado).toEqual(["release view base-2026.11.20"]);
+
+          yield* Effect.sync(() => c.publicar({ versao: "2026.11.21" }));
+          const antiga: string[] = [];
+          const recusa = yield* Effect.flip(publicar(assets, antiga));
+          expect(recusa).toMatchObject({ _tag: "ConferenciaRecusada", conferencia: "publicado" });
+          expect(recusa.message).toContain("2026.11.21");
+          expect(antiga).toEqual([]);
+
+          // Também quando o manifesto mais novo é de um formato que este checkout não conhece.
+          const noCanal = path.join(c.raiz, "servido", "beta", "beta.json");
+          const { contribuidores: _, ...outroFormato } = JSON.parse(yield* fs.readFileString(noCanal)) as Manifesto;
+          yield* fs.writeFileString(noCanal, JSON.stringify(outroFormato));
+          expect(yield* Effect.flip(publicar(assets, antiga))).toMatchObject({
+            _tag: "ConferenciaRecusada",
+            conferencia: "publicado",
+          });
+          expect(antiga).toEqual([]);
+        }),
+      ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("publicar --executar: a troca do manifesto que caiu no meio se refaz com o mesmo comando", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const raiz = yield* pastaTemporaria;
+        const c = yield* cenarioAberto;
+        const noCanal = path.join(c.raiz, "servido", "beta", "beta.json");
+        const guardar = Effect.all({
+          manifesto: fs.readFileString(noCanal),
+          assinatura: fs.readFileString(`${noCanal}.minisig`),
+        });
+        yield* Effect.sync(() => c.publicar({ versao: "2026.11.20" }));
+        const velho = yield* guardar;
+        yield* porNaSaida(raiz, c, c.publicar({ versao: "2026.11.21" }), "2026.11.21");
+        const novo = yield* guardar;
+        // O `gh release upload --clobber` apaga cada arquivo e o envia de novo: o canal pode ficar em
+        // qualquer destes estados, e nenhum tem manifesto e assinatura que se confiram.
+        const estados = {
+          "o novo sem a assinatura": { manifesto: novo.manifesto },
+          "o velho com a assinatura do novo": { manifesto: velho.manifesto, assinatura: novo.assinatura },
+          "o velho sem a assinatura": { manifesto: velho.manifesto },
+          "só a assinatura": { assinatura: velho.assinatura },
+          "o manifesto pela metade": { manifesto: novo.manifesto.slice(0, 40), assinatura: velho.assinatura },
+        };
+        for (const [estado, { manifesto, assinatura }] of Object.entries<{ manifesto?: string; assinatura?: string }>(
+          estados,
+        )) {
+          yield* fs.remove(noCanal, { force: true });
+          yield* fs.remove(`${noCanal}.minisig`, { force: true });
+          if (manifesto !== undefined) yield* fs.writeFileString(noCanal, manifesto);
+          if (assinatura !== undefined) yield* fs.writeFileString(`${noCanal}.minisig`, assinatura);
+          const rodados: string[] = [];
+          const exit = yield* rodarFabrica(raiz, {
+            chavesPublicas: [escreverChavePublica(c.chave)],
+            feed: () => c.feed,
+          })(["publicar", "--versao", "2026.11.21", "--repositorio", "dono/repo", "--executar"]).pipe(
+            capturarSaida([]),
+            Effect.provide(ghFalso([], rodados)),
+            Effect.exit,
+          );
+          expect(Exit.isSuccess(exit), estado).toBe(true);
+          expect(rodados.at(-1), estado).toBe("release upload canal-beta");
+        }
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+});
+
+describe("publicar-app", () => {
+  it.live("um latest*.yml recusado não apaga os da mesma versão já gerados", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const raiz = yield* pastaTemporaria;
+        const pacotes = path.join(raiz, "apps", "desktop", "dist", "pacotes");
+        const saida = path.join(raiz, "tmp", "fabrica", "app-beta-0.2.0");
+        const instalador = "Simplifica-IF-0.2.0-arm64.zip";
+        yield* fs.makeDirectory(pacotes, { recursive: true });
+        yield* fs.writeFileString(path.join(pacotes, instalador), "instalador");
+        const yml = (versao: string) =>
+          `version: ${versao}\nfiles:\n  - url: ${instalador}\n    sha512: abc\n    size: 10\npath: ${instalador}\nsha512: abc\nreleaseDate: '2026-11-20T00:00:00.000Z'\n`;
+        const publicarApp = rodarFabrica(raiz)([
+          "publicar-app",
+          "--versao",
+          "0.2.0",
+          "--repositorio",
+          "dono/repo",
+        ]).pipe(capturarSaida([]));
+
+        yield* fs.writeFileString(path.join(pacotes, "latest-mac.yml"), yml("0.2.0"));
+        yield* publicarApp;
+        const gerado = yield* fs.readFileString(path.join(saida, "latest-mac.yml"));
+
+        yield* fs.writeFileString(path.join(pacotes, "latest-mac.yml"), yml("0.1.0"));
+        expect(yield* Effect.flip(publicarApp)).toMatchObject({
+          _tag: "EtapaFalhou",
+          etapa: "reescrever latest-mac.yml",
+        });
+        expect(yield* fs.readDirectory(saida)).toEqual(["latest-mac.yml"]);
+        expect(yield* fs.readFileString(path.join(saida, "latest-mac.yml"))).toBe(gerado);
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+});
+
+describe("a política da atualização do app", () => {
+  it("as chaves públicas se leem e são distintas; com o feed, há a principal e a reserva", () => {
+    const { feed, chavesPublicas, canal, canaisPublicados } = ATUALIZACAO_FABRICA;
+    const ids = chavesPublicas.map((chave) => idHex(lerChavePublica(chave).id));
+    expect(new Set(ids).size).toBe(ids.length);
+    if (feed !== null) {
+      expect(feed).toBe(feedGitHub("comunidade-ifpr/simplifica-if"));
+      expect(ids.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(canaisPublicados).toContain(canal);
   });
 });
 
@@ -380,38 +685,47 @@ describe("fábrica da atualização", () => {
   it.live("publicar sem --executar só mostra os comandos gh, com os pacotes da saída do canal", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const raiz = yield* pastaTemporaria;
-        const saidaCanal = path.join(raiz, "tmp", "fabrica", "beta-2026.11.20");
-        yield* fs.makeDirectory(saidaCanal, { recursive: true });
-        for (const nome of ["beta.json", "beta.json.minisig", "base-2026.11.20.sqlite.zst"]) {
-          yield* fs.writeFileString(path.join(saidaCanal, nome), "x");
-        }
+        const c = yield* cenarioAberto;
+        const gerada = c.publicar({ versao: "2026.11.20" });
+        const saidaCanal = yield* porNaSaida(raiz, c, gerada, "2026.11.20");
+        const pacote = gerada.gerado.arquivos.find((nome) => nome.endsWith(".zst"))!;
         const saida: string[] = [];
-        const executar = (argv: ReadonlyArray<string>) =>
-          Command.runWith(comandoFabrica({ raiz, node: "node" }), { version: "teste" })(argv).pipe(
-            capturarSaida(saida),
-            Effect.exit,
-          );
+        const aceita = [escreverChavePublica(c.chave)];
+        const executar = (argv: ReadonlyArray<string>, chavesPublicas = aceita) =>
+          rodarFabrica(raiz, { chavesPublicas })(argv).pipe(capturarSaida(saida), Effect.exit);
 
         const exit = yield* executar(["publicar", "--versao", "2026.11.20", "--repositorio", "dono/repo"]);
 
         expect(Exit.isSuccess(exit)).toBe(true);
         expect(saida).toEqual([
-          `$ gh release create base-2026.11.20 ${path.join(saidaCanal, "base-2026.11.20.sqlite.zst")} --repo dono/repo --title "Base 2026.11.20" --notes "Base de conhecimento 2026.11.20." --latest=false`,
+          `$ gh release create base-2026.11.20 ${path.join(saidaCanal, pacote)} --repo dono/repo --title "Base 2026.11.20" --notes "Base de conhecimento 2026.11.20." --latest=false`,
           '$ gh release create canal-beta --repo dono/repo --prerelease --latest=false --title "Canal beta" --notes "Manifesto do canal. Não apague: o app procura aqui."',
           `$ gh release upload canal-beta ${path.join(saidaCanal, "beta.json")} ${path.join(saidaCanal, "beta.json.minisig")} --clobber --repo dono/repo`,
           "\n(só mostrei os comandos; rode de novo com --executar para publicar)",
         ]);
 
-        // Repositório inválido e canal sem saída são recusados antes de qualquer comando.
+        // Recusados antes de qualquer comando: repositório inválido, versão sem saída, manifesto de outra
+        // versão na pasta e chave que o app não aceita (ou nenhuma aceita).
         saida.length = 0;
-        expect(Exit.isFailure(yield* executar(["publicar", "--versao", "2026.11.20", "--repositorio", "x"]))).toBe(
-          true,
-        );
-        const semSaida = yield* executar(["publicar", "--versao", "2000.01.01", "--repositorio", "dono/repo"]);
-        expect(semSaida).toMatchObject({ _tag: "Failure" });
+        yield* porNaSaida(raiz, c, gerada, "2026.11.22");
+        const publicar = (versao: string, repositorio = "dono/repo") => [
+          "publicar",
+          "--versao",
+          versao,
+          "--repositorio",
+          repositorio,
+        ];
+        for (const recusado of [
+          executar(publicar("2026.11.20", "x")),
+          executar(publicar("2000.01.01")),
+          executar(publicar("2026.11.22")),
+          executar(publicar("2026.11.20"), [escreverChavePublica(gerarChaves())]),
+          executar(publicar("2026.11.20"), []),
+        ]) {
+          expect(Exit.isFailure(yield* recusado)).toBe(true);
+        }
         expect(saida.filter((linha) => linha.startsWith("$ gh"))).toEqual([]);
       }),
     ).pipe(Effect.provide(servicos)),
@@ -430,9 +744,20 @@ describe("fábrica da atualização", () => {
 
         const secreta = path.join(pasta, "simplifica-fabrica.key");
         expect(((yield* fs.stat(secreta)).mode & 0o777).toString(8)).toBe("600");
-        expect(lerChaveSecreta(yield* fs.readFileString(secreta)).chave).toHaveLength(32);
-        expect(saida[0]).toBe(`chave secreta: ${secreta} (sem senha)`);
+        const texto = yield* fs.readFileString(secreta);
+        expect(lerChaveSecreta(texto, SENHA).chave).toHaveLength(32);
+        expect(() => lerChaveSecreta(texto)).toThrow("falta a senha");
+        expect(saida[0]).toBe(`chave secreta: ${secreta} (cifrada com a senha)`);
         expect(saida[2]).toBe((yield* fs.readFileString(path.join(pasta, "simplifica-fabrica.pub"))).split("\n")[1]);
+
+        // Sem senha e sem terminal para pedi-la: recusa, sem deixar nada na pasta.
+        const semSenha = path.join(yield* pastaTemporaria, "sem-senha");
+        expect(
+          yield* Effect.flip(
+            gerarChave(semSenha, raiz).pipe(Effect.provide(Configuracao.layerAmbiente({ HOME: "/home/falso" }))),
+          ),
+        ).toMatchObject({ _tag: "ChaveIndisponivel", motivo: "sem-senha" });
+        expect(yield* fs.exists(semSenha)).toBe(false);
 
         expect(yield* Effect.flip(gerarChave(pasta, raiz))).toMatchObject({
           _tag: "ChaveIndisponivel",
@@ -460,7 +785,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           arquivo: Option.none<string>(),
           url: Option.none<string>(),
           primeiraPublicacao: false,
-          chave: c.chave,
+          chaves: [c.chave],
           canal: "beta" as const,
         };
         const doArquivo = yield* manifestoPublicado({ ...base, arquivo: Option.some(arquivo) });
@@ -477,9 +802,12 @@ describe("fábrica contra o manifesto publicado do canal", () => {
         expect(vazio).toMatchObject({ _tag: "SemManifestoPublicado", motivo: "canal-vazio" });
         expect(vazio.message).toContain("--primeira-publicacao");
         expect(yield* manifestoPublicado({ ...base, primeiraPublicacao: true })).toEqual(Option.none());
+        // A reserva assume: o publicado, da principal, ainda se confere, porque a política tem as duas.
+        const comReserva = { ...base, arquivo: Option.some(arquivo), chaves: [gerarChaves(), c.chave] };
+        expect(Option.isSome(yield* manifestoPublicado(comReserva))).toBe(true);
         // Assinado por outra chave: recusado.
         expect(
-          yield* Effect.flip(manifestoPublicado({ ...base, arquivo: Option.some(arquivo), chave: gerarChaves() })),
+          yield* Effect.flip(manifestoPublicado({ ...base, arquivo: Option.some(arquivo), chaves: [gerarChaves()] })),
         ).toMatchObject({ _tag: "EtapaFalhou", etapa: "ler o manifesto publicado" });
       }),
     ).pipe(Effect.provide(servicos)),
@@ -526,15 +854,15 @@ describe("fábrica contra o manifesto publicado do canal", () => {
         const ambiente = Configuracao.layerAmbiente({
           HOME: "/home/falso",
           SIMPLIFICA_MINISIGN_CHAVE: path.join(pastaChave, "simplifica-fabrica.key"),
+          SIMPLIFICA_MINISIGN_SENHA: SENHA,
         });
         const canal = (...args: string[]) =>
-          Command.runWith(comandoFabrica({ raiz: repo, node: process.execPath }), { version: "teste" })([
-            "canal",
-            "--versao",
-            "2026.11.20",
-            ...args,
-          ]).pipe(capturarSaida([]), Effect.provide(ambiente), Effect.flip);
-        const fabrica = path.join(repo, "tmp", "fabrica");
+          rodarFabrica(repo)(["canal", "--versao", "2026.11.20", ...args]).pipe(
+            capturarSaida([]),
+            Effect.provide(ambiente),
+            Effect.flip,
+          );
+        const fabrica = path.join(repo, "tmp", "fabrica", "ensaio");
         const bases = path.join(fabrica, "bases");
         const listar = (pasta: string) =>
           Effect.map(fs.exists(pasta), (existe) => existe).pipe(
@@ -556,9 +884,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
         yield* escrever("catalogo/tarefas/conferir.yaml", tarefaYaml("conferir", "{ modulo: revisao-ppc }"));
         yield* git("commit", "-q", "-am", "y");
         const saida: string[] = [];
-        const exit = yield* Command.runWith(comandoFabrica({ raiz: repo, node: process.execPath }), {
-          version: "teste",
-        })(["canal", "--versao", "2026.11.20", "--primeira-publicacao"]).pipe(
+        const exit = yield* rodarFabrica(repo)(["canal", "--versao", "2026.11.20", "--primeira-publicacao"]).pipe(
           capturarSaida(saida),
           Effect.provide(ambiente),
           Effect.exit,
@@ -600,32 +926,21 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           const ambiente = Configuracao.layerAmbiente({
             HOME: "/home/falso",
             SIMPLIFICA_MINISIGN_CHAVE: path.join(pastaChave, "simplifica-fabrica.key"),
+            SIMPLIFICA_MINISIGN_SENHA: SENHA,
           });
           const rodar = (...args: string[]) =>
-            Command.runWith(comandoFabrica({ raiz: repo, node: process.execPath }), { version: "teste" })(args).pipe(
-              capturarSaida([]),
-              Effect.provide(ambiente),
-            );
+            rodarFabrica(repo)(args).pipe(capturarSaida([]), Effect.provide(ambiente));
           const canal = (...args: string[]) => rodar("canal", ...args).pipe(Effect.flip);
-          const bases = path.join(repo, "tmp", "fabrica", "bases");
+          const ensaio = path.join(repo, "tmp", "fabrica", "ensaio");
+          const bases = path.join(ensaio, "bases");
 
           yield* rodar("canal", "--versao", "2026.11.20", "--primeira-publicacao");
           // O publicado: o manifesto que saiu, com a assinatura, fora da pasta da fábrica.
           const publicado = path.join(yield* pastaTemporaria, "beta.json");
-          yield* fs.copyFile(path.join(repo, "tmp", "fabrica", "beta-2026.11.20", "beta.json"), publicado);
-          yield* fs.copyFile(
-            path.join(repo, "tmp", "fabrica", "beta-2026.11.20", "beta.json.minisig"),
-            `${publicado}.minisig`,
-          );
+          yield* fs.copyFile(path.join(ensaio, "beta-2026.11.20", "beta.json"), publicado);
+          yield* fs.copyFile(path.join(ensaio, "beta-2026.11.20", "beta.json.minisig"), `${publicado}.minisig`);
 
-          // --primeira-publicacao: não com as bases já geradas (sem --repositorio), nem com o manifesto publicado.
-          const comBases = yield* canal("--versao", "2026.11.21", "--primeira-publicacao", "--mesmas-fontes");
-          expect(comBases).toMatchObject({ _tag: "PrimeiraPublicacaoRecusada", motivo: "bases-com-versoes" });
-          // A mensagem diz o que fazer, sem mandar de volta para --primeira-publicacao.
-          expect(comBases.message).toContain("--repositorio dono/repo");
-          expect(comBases.message).toContain("mova ou apague tmp/fabrica/bases/");
-          // Com --repositorio, o 404 do canal é a prova: as bases guardadas não barram.
-          yield* conferirPrimeiraPublicacao(repo, "beta", true);
+          // --primeira-publicacao não vai com o manifesto publicado.
           expect(
             yield* canal("--versao", "2026.11.21", "--primeira-publicacao", "--manifesto-publicado", publicado),
           ).toMatchObject({ _tag: "PrimeiraPublicacaoRecusada", motivo: "com-manifesto-publicado" });
@@ -648,7 +963,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
             "--mesmas-fontes",
           );
           expect(malformado).toMatchObject({ _tag: "EtapaFalhou" });
-          expect(malformado.message).toContain("tmp/fabrica/bases/2026.11.19.json");
+          expect(malformado.message).toContain("tmp/fabrica/ensaio/bases/2026.11.19.json");
           yield* fs.remove(path.join(bases, "2026.11.19.json"));
 
           // Um commit que não descende do publicado (o histórico reescrito) é recusado.
@@ -674,14 +989,6 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           expect(
             yield* Effect.flip(conferirDescendencia({ ...manifesto, commit: "0123456789abcdef" }, "HEAD", repo)),
           ).toMatchObject({ _tag: "CommitPublicadoAusente", commit: "0123456789abcdef" });
-
-          // promover também se confere contra o publicado do destino: sem fonte, recusa.
-          expect(
-            yield* Effect.flip(rodar("promover", "--de", "beta", "--para", "estavel", "--versao", "2026.11.20")),
-          ).toMatchObject({
-            _tag: "SemManifestoPublicado",
-            motivo: "sem-fonte",
-          });
         }),
       ).pipe(Effect.provide(servicos)),
   );
@@ -698,7 +1005,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           arquivo: Option.none<string>(),
           url: Option.some(`${c.servidor.url}beta/beta.json`),
           primeiraPublicacao: false,
-          chave: c.chave,
+          chaves: [c.chave],
           canal: "beta" as const,
         };
         expect(yield* Effect.flip(manifestoPublicado({ ...base, primeiraPublicacao: true }))).toMatchObject({
@@ -734,6 +1041,112 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           _tag: "EtapaFalhou",
           etapa: "baixar o manifesto publicado e a assinatura dele",
         });
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("para publicar: só da origin/main e com chave do app; o ensaio não interfere; a promoção segue o canal", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const repo = yield* pastaTemporaria;
+        const pastaChave = path.join(yield* pastaTemporaria, "chave");
+        yield* gerarChave(pastaChave, repo).pipe(capturarSaida([]));
+        const arquivoChave = path.join(pastaChave, "simplifica-fabrica.key");
+        const doApp = yield* fs.readFileString(path.join(pastaChave, "simplifica-fabrica.pub"));
+        const c = yield* cenarioAberto;
+        const git = (...args: string[]) =>
+          Git.executar(["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
+        yield* git("init", "-q");
+        const fontes = {
+          "base-conhecimento/novidades.yaml": "versoes: []\n",
+          [ENTRADA_COMPILAR]: COMPILAR,
+          "catalogo/contribuidores.yaml": contribuidoresYaml,
+          "catalogo/tarefas/conferir.yaml": tarefaYaml("conferir", "{ modulo: revisao-ppc }"),
+        };
+        for (const [caminho, texto] of Object.entries(fontes)) {
+          yield* fs.makeDirectory(path.dirname(path.join(repo, caminho)), { recursive: true });
+          yield* fs.writeFileString(path.join(repo, caminho), texto);
+        }
+        yield* git("add", ".");
+        yield* git("commit", "-q", "-m", "na main");
+        const rodar = (chavesPublicas: ReadonlyArray<string>, args: ReadonlyArray<string>, chave = arquivoChave) =>
+          rodarFabrica(repo, { chavesPublicas, feed: () => c.feed })(args).pipe(
+            capturarSaida([]),
+            Effect.provide(
+              Configuracao.layerAmbiente({
+                HOME: "/home/falso",
+                SIMPLIFICA_MINISIGN_CHAVE: chave,
+                SIMPLIFICA_MINISIGN_SENHA: SENHA,
+              }),
+            ),
+          );
+        const paraPublicar = ["--repositorio", "dono/repo"];
+        const canal = (chavesPublicas: ReadonlyArray<string>, args: ReadonlyArray<string>, chave = arquivoChave) =>
+          rodar(chavesPublicas, ["canal", "--versao", "2026.11.20", "--primeira-publicacao", ...args], chave);
+
+        const semMain = yield* Effect.flip(canal([doApp], paraPublicar));
+        expect(semMain).toMatchObject({ _tag: "ConferenciaRecusada", conferencia: "main" });
+        expect(semMain.message).toContain("git fetch");
+
+        yield* git("update-ref", "refs/remotes/origin/main", "HEAD");
+        yield* git("commit", "-q", "--allow-empty", "-m", "só na branch");
+        const naBranch = yield* Effect.flip(canal([doApp], paraPublicar));
+        expect(naBranch).toMatchObject({ _tag: "ConferenciaRecusada", conferencia: "main" });
+        expect(naBranch.message).toContain("não está na origin/main");
+
+        // O commit na main, mesmo com a origin/main já à frente: passa. A chave de fora da política, não.
+        yield* git("update-ref", "refs/remotes/origin/main", "HEAD");
+        yield* git("reset", "-q", "--hard", "HEAD~1");
+        for (const politica of [[], [escreverChavePublica(gerarChaves())]]) {
+          expect(yield* Effect.flip(canal(politica, paraPublicar))).toMatchObject({
+            _tag: "ChaveIndisponivel",
+            motivo: "fora-da-politica",
+          });
+        }
+        // Um arquivo de chave ilegível é erro com a etapa, não defeito.
+        const vazia = path.join(pastaChave, "vazia.key");
+        yield* fs.writeFileString(vazia, "");
+        expect(yield* Effect.flip(canal([doApp], [], vazia))).toMatchObject({
+          _tag: "EtapaFalhou",
+          etapa: "ler a chave secreta",
+        });
+
+        // Um ensaio das mesmas fontes fica à parte: o publicar não o acha, e a primeira publicação sai igual.
+        yield* canal([], []);
+        const publicar = rodarFabrica(repo, { chavesPublicas: [doApp] })([
+          "publicar",
+          "--versao",
+          "2026.11.20",
+          ...paraPublicar,
+        ]).pipe(capturarSaida([]));
+        expect(yield* Effect.flip(publicar)).toMatchObject({ _tag: "PreRequisitoAusente" });
+        yield* canal([doApp], paraPublicar);
+        yield* publicar;
+        const saida = yield* fs.readDirectory(path.join(repo, "tmp", "fabrica", "beta-2026.11.20"));
+        expect(saida.filter((nome) => nome.includes("patch"))).toEqual([]);
+
+        // A promoção pede o repositório e se confere contra o canal de destino, que aqui começa vazio.
+        const promover = ["promover", "--de", "beta", "--para", "estavel", "--versao", "2026.11.20"];
+        expect(Exit.isFailure(yield* Effect.exit(rodar([doApp], [...promover, "--primeira-publicacao"])))).toBe(true);
+        expect(yield* Effect.flip(rodar([doApp], [...promover, ...paraPublicar]))).toMatchObject({
+          _tag: "SemManifestoPublicado",
+        });
+        yield* rodar([doApp], [...promover, ...paraPublicar, "--primeira-publicacao"]);
+        const promovido = path.join(repo, "tmp", "fabrica", "estavel-2026.11.20");
+        expect((yield* fs.readDirectory(promovido)).sort()).toEqual(["estavel.json", "estavel.json.minisig"]);
+        yield* fs.copy(promovido, path.join(c.raiz, "servido", "estavel"));
+        expect(yield* Effect.flip(rodar([doApp], [...promover, ...paraPublicar]))).toMatchObject({
+          _tag: "EtapaFalhou",
+          cause: { message: expect.stringContaining("não é maior que a 2026.11.20") },
+        });
+
+        // O estável só se publica depois da promoção, e a mensagem diz o comando certo.
+        const semPromocao = yield* Effect.flip(
+          rodar([doApp], ["publicar", "--canal", "estavel", "--versao", "2026.11.21", ...paraPublicar]),
+        );
+        expect(semPromocao.message).toContain("pnpm fabrica promover --de beta --para estavel --versao 2026.11.21");
       }),
     ).pipe(Effect.provide(servicos)),
   );

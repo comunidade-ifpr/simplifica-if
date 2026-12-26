@@ -26,7 +26,7 @@ describe("Atualizador (serviço)", () => {
     return yield* Atualizador.make({
       desligada: null,
       feed: c.feed,
-      chave: c.chave,
+      chaves: [c.chave],
       canalPadrao: "beta",
       pasta: c.pastaApp,
       bancoEmpacotado: c.empacotada,
@@ -171,7 +171,7 @@ describe("Atualizador (serviço)", () => {
       const atualizador = yield* Atualizador.make({
         desligada: null,
         feed: c.feed,
-        chave: c.chave,
+        chaves: [c.chave],
         canalPadrao: "beta",
         pasta: c.pastaApp,
         bancoEmpacotado: c.empacotada,
@@ -188,7 +188,7 @@ describe("Atualizador (serviço)", () => {
       const depois = yield* Atualizador.make({
         desligada: null,
         feed: c.feed,
-        chave: c.chave,
+        chaves: [c.chave],
         canalPadrao: "beta",
         pasta: c.pastaApp,
         bancoEmpacotado: c.empacotada,
@@ -345,7 +345,7 @@ describe("Atualizador (serviço)", () => {
       const atualizador = yield* Atualizador.make({
         desligada: "a atualização não foi configurada neste servidor",
         feed: null,
-        chave: null,
+        chaves: [],
         canalPadrao: "beta",
         pasta: "",
         bancoEmpacotado: c.empacotada,
@@ -371,7 +371,7 @@ describe("Atualizador (serviço)", () => {
       const atualizador = yield* Atualizador.make({
         desligada: "a hospedagem do feed ainda não está no app",
         feed: null,
-        chave: null,
+        chaves: [],
         canalPadrao: "beta",
         pasta: c.pastaApp,
         bancoEmpacotado: c.empacotada,

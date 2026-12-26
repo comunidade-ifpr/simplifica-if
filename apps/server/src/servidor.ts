@@ -156,7 +156,7 @@ export interface Opcoes {
 export interface OpcoesAtualizacao {
   readonly desligada: string | null;
   readonly feed: string | null;
-  readonly chave: ChavePublica | null;
+  readonly chaves: ReadonlyArray<ChavePublica>;
   readonly canalPadrao: CanalDistribuicao;
   readonly pasta: string;
   readonly bancoEmpacotado: string;
@@ -214,7 +214,7 @@ const layerAtualizador = (opcoes: Opcoes) =>
         ...(a ?? {
           desligada: "a atualização não foi configurada neste servidor",
           feed: null,
-          chave: null,
+          chaves: [],
           canalPadrao: "beta",
           pasta: "",
           bancoEmpacotado: opcoes.banco,

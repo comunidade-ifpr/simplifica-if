@@ -168,18 +168,18 @@ export function conferirVersoesSkills(
 }
 
 /**
- * O manifesto publicado do canal, lido de um texto e da assinatura dele: confere a assinatura com a chave
- * da fábrica, o formato e o canal. É a referência da fábrica para as guardas (as retiradas só crescem, a
+ * O manifesto publicado do canal, lido de um texto e da assinatura dele: confere a assinatura com as
+ * chaves da fábrica, o formato e o canal. É a referência da fábrica para as guardas (as retiradas só crescem, a
  * versão das skills não desce, a mesma versão tem o mesmo conteúdo), que assim não dependem do computador
  * de quem publica.
  */
 export function lerManifestoPublicado(opcoes: {
   readonly texto: string;
   readonly assinatura: string;
-  readonly chave: ChavePublica;
+  readonly chaves: ReadonlyArray<ChavePublica>;
   readonly canal: Canal;
 }): Manifesto {
-  verificar(Buffer.from(opcoes.texto, "utf8"), opcoes.assinatura, opcoes.chave);
+  verificar(Buffer.from(opcoes.texto, "utf8"), opcoes.assinatura, opcoes.chaves);
   const manifesto = decodificarManifesto(opcoes.texto);
   if (manifesto.canal !== opcoes.canal) {
     throw new Error(`o manifesto publicado é do canal ${manifesto.canal}, não do ${opcoes.canal}`);
@@ -428,6 +428,8 @@ export function promoverManifesto(opcoes: {
   readonly de: Canal;
   readonly para: Canal;
   readonly chave: ChaveSecreta;
+  /** As chaves aceitas na assinatura do manifesto de origem: a que assina agora pode não ser a dele. */
+  readonly chaves: ReadonlyArray<ChavePublica>;
   readonly agora: Date;
   /**
    * O manifesto publicado do canal de destino (`lerManifestoPublicado`), contra o qual a promoção se
@@ -435,7 +437,7 @@ export function promoverManifesto(opcoes: {
    */
   readonly publicado?: Manifesto;
 }): { readonly manifesto: Manifesto; readonly arquivos: ReadonlyArray<readonly [string, string]> } {
-  verificar(Buffer.from(opcoes.texto, "utf8"), opcoes.assinatura, opcoes.chave);
+  verificar(Buffer.from(opcoes.texto, "utf8"), opcoes.assinatura, opcoes.chaves);
   const origem = decodificarManifesto(opcoes.texto);
   if (origem.canal !== opcoes.de) throw new Error(`o manifesto é do canal ${origem.canal}, não do ${opcoes.de}`);
   if (opcoes.de === opcoes.para) throw new Error("promover pede dois canais diferentes");

@@ -17,7 +17,8 @@
  * a URL do manifesto de cada canal é estável e não depende de qual release foi criado por último; o
  * manifesto aponta para os pacotes no release imutável da versão por URL relativa
  * (`../base-2026.11.13/<arquivo>`), e o mesmo vale para o `latest-mac.yml` do `electron-updater`
- * (provider `generic`, não o `github`, que consulta a API).
+ * (provider `generic`, não o `github`, que escolhe a versão pelas tags do repositório, onde as da base e as
+ * dos canais se misturam às do app).
  */
 import { parse, stringify } from "yaml";
 
