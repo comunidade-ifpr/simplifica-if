@@ -1,4 +1,4 @@
-import type { JanelaDesktop, PonteDesktop } from "@simplifica-if/contratos-app/ponte";
+import type { AtualizacaoAppDesktop, JanelaDesktop, PonteDesktop } from "@simplifica-if/contratos-app/ponte";
 import type { ServidorTeste } from "../vite.config.ts";
 
 const JANELA_PADRAO: JanelaDesktop = {
@@ -15,6 +15,13 @@ const JANELA_PADRAO: JanelaDesktop = {
   antesDeSair: () => () => {},
 };
 
+const ATUALIZACAO_PADRAO: AtualizacaoAppDesktop = {
+  estado: async () => ({ fase: "desligada" }),
+  aoMudar: () => () => {},
+  procurar: async () => {},
+  reiniciar: async () => {},
+};
+
 /** Os métodos do núcleo, sem efeito. */
 const PADRAO: Partial<PonteDesktop> = {
   conexao: () => Promise.reject(new Error("sem servidor")),
@@ -27,6 +34,7 @@ const PADRAO: Partial<PonteDesktop> = {
   reiniciarServidor: async () => {},
   registrarErro: async () => {},
   janela: JANELA_PADRAO,
+  atualizacaoApp: ATUALIZACAO_PADRAO,
 };
 
 /**

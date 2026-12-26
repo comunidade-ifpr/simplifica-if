@@ -3,6 +3,7 @@
  * dos componentes para o teste de unidade.
  */
 import type { EstadoAtualizacao, NovidadeBase } from "@simplifica-if/contratos-app";
+import type { EstadoAtualizacaoApp } from "@simplifica-if/contratos-app/ponte";
 import { dataCurta, dataHora, diaDe } from "../lib/formato.ts";
 
 const VERSAO_DATADA = /^(\d{4})\.(\d{2})\.(\d{2})(?:\.(\d+))?$/;
@@ -53,6 +54,30 @@ export function descreverSituacao(estado: EstadoAtualizacao): string {
       return estado.ultimaConferencia === null
         ? "Ainda não procurou atualizações."
         : `Em dia. Última procura: ${dataHora(estado.ultimaConferencia)}.`;
+  }
+}
+
+/** Onde está a atualização do app; o motivo de uma falha fica em "Detalhes técnicos". */
+export function descreverAtualizacaoApp(estado: EstadoAtualizacaoApp): string {
+  switch (estado.fase) {
+    case "desligada":
+      return "";
+    case "em-dia":
+      return estado.conferidaEm === null
+        ? "Ainda não procurou uma versão nova."
+        : `Em dia. Última procura: ${dataHora(estado.conferidaEm)}.`;
+    case "procurando":
+      return "Procurando uma versão nova…";
+    case "baixando":
+      return `Baixando a versão ${estado.versao} (${estado.percentual}%). Pode continuar usando o app.`;
+    case "pronta":
+      return estado.falha === null
+        ? `A versão ${estado.versao} está pronta. Use o botão azul no alto da janela para reiniciar e atualizar.`
+        : `A versão ${estado.versao} não foi instalada, e o app continua na de antes. Tente de novo pelo botão azul no alto da janela.`;
+    case "reiniciando":
+      return `Reiniciando para instalar a versão ${estado.versao}…`;
+    case "erro":
+      return "Não foi possível procurar ou baixar uma versão nova. O app tenta de novo sozinho mais tarde.";
   }
 }
 

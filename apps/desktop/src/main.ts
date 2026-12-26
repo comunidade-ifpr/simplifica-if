@@ -27,6 +27,7 @@ import {
   Menu,
   nativeTheme,
   Notification,
+  powerMonitor,
   screen,
   session,
   shell,
@@ -34,6 +35,8 @@ import {
 } from "electron";
 import { ATUALIZACAO_FABRICA } from "@simplifica-if/motor/politica-atualizacao";
 import { resolverConfiguracao, VARIAVEIS, type Configuracao } from "./configuracao.ts";
+import { canalGravado, criarAtualizacaoApp, feedDoApp } from "./atualizacaoApp.ts";
+import { criarAtualizadorEletron } from "./atualizadorEletron.ts";
 import { criarGravacaoAoSair, fecharDepoisDeGravar } from "./antesDeSair.ts";
 import { contagemValida, criarAvisos, ID_DO_APP, textoDoSelo } from "./avisos.ts";
 import { registrarIpc } from "./ipc.ts";
@@ -471,6 +474,12 @@ registrarIpc({
   selo: definirSelo,
   abrirJanela,
   prontoParaSair: (janela, pedido) => gravacaoAoSair.pronto(janela, pedido),
+  // Funções, e não o objeto: ele nasce mais abaixo, com o ciclo de vida.
+  atualizacaoApp: {
+    estado: () => atualizacaoApp.estado(),
+    procurar: () => atualizacaoApp.procurar(),
+    reiniciar: () => atualizacaoApp.reiniciar(),
+  },
   // Um teto defensivo: uma janela em laço não enche o log.
   registrarInterface: limitarRegistros({
     maximo: 120,
@@ -483,28 +492,62 @@ registrarIpc({
 
 /* ============================================================ ciclo de vida */
 
-/** Encerra o servidor (stdin fechado, depois SIGTERM e SIGKILL) e sai. */
+/** Grava onde a pessoa estava e encerra o servidor (stdin fechado, depois SIGTERM e SIGKILL). Nunca rejeita. */
+async function encerrarParaSair(): Promise<void> {
+  saindo = true;
+  try {
+    // A interface grava com o servidor ainda de pé. Uma troca em curso termina antes (a seguinte não
+    // começa: `saindo`), para o servidor dela não ficar órfão.
+    await gravacaoAoSair.pedir();
+    await reinicio.ocioso();
+    registrar(`servidor encerrado (${(await servidor?.encerrar()) ?? "ja-saira"})`);
+  } catch (erro) {
+    registrar(`falha ao encerrar o servidor: ${String(erro)}`);
+  }
+  encerrado = true;
+}
+
 function sair(): void {
   if (saindo) return;
-  saindo = true;
   pararVigia?.();
-  // A interface grava onde a pessoa estava, com o servidor ainda de pé. Uma troca em curso termina antes (a
-  // seguinte não começa: `saindo`), para o servidor dela não ficar órfão.
-  const fim = gravacaoAoSair
-    .pedir()
-    .then(() => reinicio.ocioso())
-    .then(() => {
-      const atual = servidor;
-      return atual === undefined ? ("ja-saira" as const) : atual.encerrar();
-    });
-  void fim
-    .then((como) => registrar(`servidor encerrado (${como})`))
-    .catch(() => undefined)
-    .finally(() => {
-      encerrado = true;
-      app.quit();
-    });
+  void encerrarParaSair().then(() => app.quit());
 }
+
+/* ============================================================ atualização do app (`atualizacaoApp.ts`) */
+
+const feedApp = (): string | undefined =>
+  feedDoApp(
+    process.env[VARIAVEIS.feed]?.trim() || ATUALIZACAO_FABRICA.feed,
+    canalGravado(configuracao.pastaAtualizacao, ATUALIZACAO_FABRICA.canal),
+  );
+
+const atualizacaoApp = criarAtualizacaoApp({
+  // Só o app instalado se atualiza, e só há instalador para macOS e Windows.
+  atualizador:
+    app.isPackaged && process.platform !== "linux" && feedApp() !== undefined
+      ? criarAtualizadorEletron(registrar)
+      : undefined,
+  feed: () => feedApp() ?? "",
+  aoMudar: (estado) => {
+    for (const aberta of janelas.todas()) aberta.webContents.send(CANAIS.atualizacaoAppMudou, estado);
+  },
+  // Com `encerrado`, o `before-quit` e o fechamento das janelas não seguram a saída que a instalação pede.
+  encerrar: async () => {
+    if (saindo) throw new Error("o app já está saindo");
+    await encerrarParaSair();
+  },
+  retomar: async () => {
+    encerrado = false;
+    saindo = false;
+    await reinicio.pedir();
+  },
+  registrar,
+  agora: () => new Date(),
+  adiar: (acao, ms) => {
+    const espera = setTimeout(acao, ms);
+    return () => clearTimeout(espera);
+  },
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -558,6 +601,8 @@ if (!app.requestSingleInstanceLock()) {
         `skills: ${configuracao.pastaSkills ?? "nenhuma"}; tarefas: ${configuracao.pastaTarefas ?? "nenhuma"}; atualização: ${configuracao.pastaAtualizacao ?? "desligada"}`,
     );
     await reinicio.pedir();
+    atualizacaoApp.iniciar();
+    powerMonitor.on("resume", () => atualizacaoApp.aoAcordar());
     if (DESENVOLVIMENTO && process.env[VARIAVEL_SEM_REINICIO] !== "1" && !saindo)
       pararVigia = vigiarCodigoDoServidor({
         raizRepositorio: RAIZ_REPOSITORIO,

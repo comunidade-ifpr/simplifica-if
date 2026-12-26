@@ -48,6 +48,7 @@ import {
 import { Spinner } from "../components/ui/spinner.tsx";
 import { type MensagemErro, mensagemDeErro } from "../conexao/erros.ts";
 import { useApi, useApp } from "../contexto.tsx";
+import { haDialogoAberto } from "../lib/camadas.ts";
 import { ariaAtalho, ATALHO_CONVERSAR, ATALHO_PAINEL, eComando } from "../lib/teclado.ts";
 import { abrirEmNovaJanela, ondeDoClique, useAbrirLink } from "../painel/abrirLink.ts";
 import { contextoParaConversar, juntarPedidos } from "../painel/conversar.ts";
@@ -211,6 +212,7 @@ export function ProvedorPaleta({ children }: { readonly children: ReactNode }) {
     const aoTeclar = (evento: globalThis.KeyboardEvent) => {
       if (eComando(evento, "k")) {
         evento.preventDefault();
+        if (haDialogoAberto()) return;
         setAberta((atual) => atual ?? { consulta: "", aoLado: false });
       }
     };

@@ -26,6 +26,7 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { lerInfoBanco } from "@simplifica-if/atualizacao/local";
 import { ehVersaoDev } from "@simplifica-if/atualizacao/manifesto";
+import { ATUALIZACAO_FABRICA } from "@simplifica-if/motor/politica-atualizacao";
 import { build, type Configuration, Platform } from "electron-builder";
 import { ID_DO_APP } from "../src/avisos.ts";
 import { construir, DIST, DIST_RECURSOS, PACOTE, RAIZ } from "./construir.ts";
@@ -109,6 +110,14 @@ export function configuracaoBuilder(opcoes: {
     },
     afterSign: (contexto) => {
       opcoes.aoAssinar?.(NodePath.join(contexto.appOutDir, `${contexto.packager.appInfo.productFilename}.app`));
+    },
+    // Faz o build gerar o `latest.yml` e o `latest-mac.yml`, que a fábrica publica, e o `app-update.yml`, de
+    // que o `electron-updater` tira a pasta de downloads. O endereço em uso é o que o app põe em cada
+    // procura (`src/atualizadorEletron.ts`), e o electron-builder não publica nada (`generic`).
+    publish: {
+      provider: "generic",
+      url: (ATUALIZACAO_FABRICA.feed ?? "https://sem-feed.invalid/").replaceAll("{canal}", ATUALIZACAO_FABRICA.canal),
+      channel: "latest",
     },
     // Tudo vai nos bundles: nada a instalar nem a recompilar.
     npmRebuild: false,
@@ -203,7 +212,12 @@ export function problemaOpcoes(opcoes: {
   readonly dir: boolean;
   readonly baseDev: boolean;
   readonly assinar: boolean;
+  /** O feed da política de fábrica. */
+  readonly feed: string | null;
 }): string | undefined {
+  if (!opcoes.dir && !opcoes.baseDev && opcoes.feed === null) {
+    return "sem o feed na política (packages/motor/src/politica-atualizacao.ts), quem instalar nunca recebe outra versão";
+  }
   if (opcoes.assinar && (!opcoes.mac || opcoes.win)) {
     return "--assinar só vale para o pacote do macOS (o do Windows ainda sai sem assinatura)";
   }
@@ -324,7 +338,7 @@ if (import.meta.main) {
   const win = values.win === true;
   const mac = values.mac === true || (!win && process.platform === "darwin");
   // Antes do build demorado: opções e base recusadas param logo.
-  const problema = problemaOpcoes({ mac, win, dir, baseDev, assinar });
+  const problema = problemaOpcoes({ mac, win, dir, baseDev, assinar, feed: ATUALIZACAO_FABRICA.feed });
   if (problema !== undefined) throw new Error(problema);
   const base = baseConferida(baseDev);
   if (assinar) prepararAssinatura();
