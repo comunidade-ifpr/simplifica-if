@@ -36,10 +36,9 @@ import {
   type Manifesto,
   maisNova,
   type Novidade,
-  SUFIXO_ASSINATURA,
   type TarefaDoCanal,
 } from "./manifesto.ts";
-import { assinar, type ChavePublica, type ChaveSecreta, verificar } from "./minisign.ts";
+import { assinar, type ChavePublica, type ChaveSecreta, SUFIXO_ASSINATURA, verificar } from "./minisign.ts";
 import { type ArquivoSkill, empacotarSkill } from "./pacote-skill.ts";
 import { comprimir, criarPatch } from "./zstd.ts";
 

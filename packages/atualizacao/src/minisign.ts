@@ -3,9 +3,10 @@
  * Minisign (https://jedisct1.github.io/minisign/) em JS, sobre o Ed25519 do `node:crypto` e o
  * BLAKE2b do `@noble/hashes` (o Node do Electron usa o BoringSSL, que não tem `blake2b512`).
  *
- * - **No app:** só `lerChavePublica` e `verificar`. O manifesto do canal vem com a assinatura ao
- *   lado (`beta.json.minisig`), e as chaves públicas aceitas (a principal e a reserva) vêm embutidas na
- *   política de fábrica.
+ * - **No app:** só `lerChavePublica` e `verificar`. O manifesto do canal e o anúncio da versão do app vêm
+ *   com a assinatura ao lado (`beta.json.minisig`, `latest.yml.minisig`), e as chaves públicas aceitas (a
+ *   principal e a reserva) vêm embutidas na política de fábrica. O processo principal do desktop importa
+ *   este módulo: aqui não entra o Effect.
  * - **Na fábrica:** `gerarChaves`, `lerChaveSecreta` e `assinar`. A chave secreta nunca entra no
  *   repositório: o script a lê de um arquivo fora do git (`SIMPLIFICA_MINISIGN_CHAVE`).
  *
@@ -26,6 +27,9 @@ const ALG_ED = "Ed";
 const ALG_PREHASH = "ED";
 const KDF_SCRYPT = "Sc";
 const CHK_B2 = "B2";
+
+/** A assinatura fica ao lado do arquivo, com este sufixo no nome. */
+export const SUFIXO_ASSINATURA = ".minisig";
 
 export class ErroMinisign extends Error {
   override readonly name = "ErroMinisign";

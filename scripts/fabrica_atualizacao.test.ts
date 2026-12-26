@@ -11,13 +11,15 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import type { PlatformError } from "effect/PlatformError";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Command from "effect/cli/Command";
 import type { Manifesto } from "@simplifica-if/atualizacao/manifesto";
-import { feedGitHub } from "@simplifica-if/atualizacao/hospedagem";
+import { assinarAnuncio, conferirAnuncio } from "@simplifica-if/atualizacao/anuncio-app";
+import { feedGitHub, lerAnuncio } from "@simplifica-if/atualizacao/hospedagem";
 import {
   escreverChavePublica,
   gerarChaves,
@@ -26,6 +28,8 @@ import {
   lerChaveSecreta,
 } from "@simplifica-if/atualizacao/minisign";
 import { ATUALIZACAO_FABRICA } from "@simplifica-if/motor/politica-atualizacao";
+import { sha512 } from "@simplifica-if/atualizacao/pesado";
+import { servirPasta } from "@simplifica-if/atualizacao/testes/apoio";
 import { type Cenario, cenario } from "@simplifica-if/atualizacao/testes/cenario";
 import * as Option from "effect/Option";
 import { criarCheckoutMinimo } from "@simplifica-if/kb/testes/checkout-minimo";
@@ -122,6 +126,33 @@ const porNaSaida = Effect.fnUntraced(function* (
 
 const cenarioAberto = Effect.acquireRelease(Effect.promise(cenario), (c) => Effect.promise(() => c.fechar()));
 
+/** Um `gh` de mentira: só o release da versão existe, com `assets`; guarda os comandos. */
+const ghFalso = (assets: ReleaseNoGitHub["assets"], rodados: string[]) =>
+  Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make((comando) =>
+      Effect.sync(() => {
+        const args = ChildProcess.isStandardCommand(comando) ? comando.args : [];
+        rodados.push(args.slice(0, 3).join(" "));
+        const existe = args[1] !== "create";
+        const resposta = args[1] === "view" ? JSON.stringify({ isDraft: false, assets }) : "";
+        return ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(1),
+          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(existe ? 0 : 1)),
+          isRunning: Effect.succeed(false),
+          kill: () => Effect.void,
+          unref: Effect.succeed(Effect.void),
+          stdin: Sink.drain,
+          stdout: Stream.encodeText(Stream.make(resposta)),
+          stderr: Stream.empty,
+          all: Stream.empty,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+        });
+      }),
+    ),
+  );
+
 describe("comandos gh da publicação", () => {
   it("base: release da versão, release do canal (pode já existir) e o manifesto trocado nele", () => {
     const comandos = comandosPublicacao({
@@ -165,17 +196,17 @@ describe("comandos gh da publicação", () => {
     expect(nomes.filter((nome) => instaladorPublicavel(nome, "0.2.0"))).toEqual(nomes.slice(0, 3));
   });
 
-  it("app: instaladores no release app-v<versao> e os yml no release do canal", () => {
+  it("app: instaladores no release app-v<versao> e os anúncios assinados no release do canal", () => {
     const comandos = comandosPublicacaoApp({
       canal: "beta",
       versao: "0.2.0",
       repositorio: "dono/repo",
       instaladores: ["/p/Simplifica-IF-0.2.0-arm64.dmg"],
-      ymls: ["/s/latest-mac.yml"],
+      anuncios: ["/s/latest-mac.yml", "/s/latest-mac.yml.minisig"],
     });
     expect(comandos.map((comando) => textoComando(comando.args))).toEqual([
       '$ gh release create app-v0.2.0 /p/Simplifica-IF-0.2.0-arm64.dmg --repo dono/repo --title "Simplifica IF 0.2.0" --notes "Instaladores do app." --latest=false',
-      "$ gh release upload canal-beta /s/latest-mac.yml --clobber --repo dono/repo",
+      "$ gh release upload canal-beta /s/latest-mac.yml /s/latest-mac.yml.minisig --clobber --repo dono/repo",
     ]);
   });
 });
@@ -238,33 +269,6 @@ describe("retomar uma publicação interrompida", () => {
       "$ gh release edit app-v0.2.0 --draft=false --latest=false --repo dono/repo",
     ]);
   });
-
-  /** Um `gh` de mentira: só o release `base-2026.11.20` existe, com `assets`; guarda os comandos. */
-  const ghFalso = (assets: ReleaseNoGitHub["assets"], rodados: string[]) =>
-    Layer.succeed(
-      ChildProcessSpawner.ChildProcessSpawner,
-      ChildProcessSpawner.make((comando) =>
-        Effect.sync(() => {
-          const args = ChildProcess.isStandardCommand(comando) ? comando.args : [];
-          rodados.push(args.slice(0, 3).join(" "));
-          const existe = args[1] !== "create";
-          const resposta = args[1] === "view" ? JSON.stringify({ isDraft: false, assets }) : "";
-          return ChildProcessSpawner.makeHandle({
-            pid: ChildProcessSpawner.ProcessId(1),
-            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(existe ? 0 : 1)),
-            isRunning: Effect.succeed(false),
-            kill: () => Effect.void,
-            unref: Effect.succeed(Effect.void),
-            stdin: Sink.drain,
-            stdout: Stream.encodeText(Stream.make(resposta)),
-            stderr: Stream.empty,
-            all: Stream.empty,
-            getInputFd: () => Sink.drain,
-            getOutputFd: () => Stream.empty,
-          });
-        }),
-      ),
-    );
 
   it.live(
     "publicar --executar: repetido, chega ao manifesto; pacote trocado ou versão antiga, para antes do canal",
@@ -382,39 +386,312 @@ describe("retomar uma publicação interrompida", () => {
   );
 });
 
-describe("publicar-app", () => {
-  it.live("um latest*.yml recusado não apaga os da mesma versão já gerados", () =>
+describe("anunciar-app e publicar-app", () => {
+  const ZIP = "Simplifica-IF-0.2.0-arm64.zip";
+  const EXE = "Simplifica-IF-0.2.0-x64-instalador.exe";
+
+  /** Um checkout com o `dist` do macOS da 0.2.0, um canal vazio servido nesta máquina e a chave da política. */
+  const montar = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const raiz = yield* pastaTemporaria;
+    const pacotes = path.join(raiz, "apps", "desktop", "dist", "pacotes");
+    const saida = path.join(raiz, "tmp", "fabrica", "app-beta-0.2.0");
+    const noCanal = path.join(yield* pastaTemporaria, "canal-beta");
+    yield* fs.makeDirectory(pacotes, { recursive: true });
+    yield* fs.makeDirectory(noCanal, { recursive: true });
+    const servidor = yield* Effect.acquireRelease(
+      Effect.promise(() => servirPasta(path.dirname(noCanal))),
+      (aberto) => Effect.promise(() => aberto.fechar()),
+    );
+    const pastaChave = path.join(yield* pastaTemporaria, "chave");
+    yield* gerarChave(pastaChave, raiz, CUSTO_DE_TESTE).pipe(capturarSaida([]));
+    const doApp = yield* fs.readFileString(path.join(pastaChave, "simplifica-fabrica.pub"));
+
+    /** O que o `dist` de um sistema deixa: o instalador, o blockmap e o `latest*.yml` com o sha512 dele. */
+    const dist = Effect.fnUntraced(function* (instalador: string, conteudo: string, versao = "0.2.0") {
+      const sha = yield* sha512(new TextEncoder().encode(conteudo));
+      yield* fs.writeFileString(path.join(pacotes, instalador), conteudo);
+      yield* fs.writeFileString(path.join(pacotes, `${instalador}.blockmap`), `blocos de ${conteudo}`);
+      yield* fs.writeFileString(
+        path.join(pacotes, instalador === EXE ? "latest.yml" : "latest-mac.yml"),
+        `version: ${versao}\nfiles:\n  - url: ${instalador}\n    sha512: ${sha}\n    size: 10\npath: ${instalador}\nsha512: ${sha}\nreleaseDate: '2026-11-20T00:00:00.000Z'\n`,
+      );
+    });
+    yield* dist(ZIP, "o app do macOS");
+
+    const rodar = (args: ReadonlyArray<string>, chavesPublicas: ReadonlyArray<string>, mostrado: string[] = []) =>
+      rodarFabrica(raiz, { chavesPublicas, feed: () => `${servidor.url}canal-{canal}/` })([
+        ...args,
+        ...(args.includes("--versao") ? [] : ["--versao", "0.2.0"]),
+      ]).pipe(capturarSaida(mostrado));
+    const comChave = Effect.provide(
+      Configuracao.layerAmbiente({
+        HOME: "/home/falso",
+        SIMPLIFICA_MINISIGN_CHAVE: path.join(pastaChave, "simplifica-fabrica.key"),
+        SIMPLIFICA_MINISIGN_SENHA: SENHA,
+      }),
+    );
+    const paraPublicar = ["--repositorio", "dono/repo"];
+    return {
+      raiz,
+      pacotes,
+      saida,
+      noCanal,
+      dist,
+      doApp,
+      anunciar: (args: ReadonlyArray<string> = paraPublicar, chavesPublicas = [doApp]) =>
+        rodar(["anunciar-app", ...args], chavesPublicas).pipe(comChave),
+      /** Sem chave no ambiente: publicar não a pede. Devolve os comandos `gh` rodados. */
+      publicar: Effect.fnUntraced(function* (
+        args: ReadonlyArray<string> = [],
+        assets: ReleaseNoGitHub["assets"] = [],
+        rodados: string[] = [],
+      ) {
+        yield* rodar(["publicar-app", ...paraPublicar, "--executar", ...args], [doApp]).pipe(
+          Effect.provide(ghFalso(assets, rodados)),
+        );
+        return rodados;
+      }),
+      mostrar: Effect.fnUntraced(function* () {
+        const mostrado: string[] = [];
+        yield* rodar(["publicar-app", ...paraPublicar], [doApp], mostrado);
+        return mostrado;
+      }),
+    };
+  });
+
+  it.live("anunciar assina o yml com o canal dentro; publicar o confere e mostra os comandos, sem chave", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const raiz = yield* pastaTemporaria;
-        const pacotes = path.join(raiz, "apps", "desktop", "dist", "pacotes");
-        const saida = path.join(raiz, "tmp", "fabrica", "app-beta-0.2.0");
-        const instalador = "Simplifica-IF-0.2.0-arm64.zip";
-        yield* fs.makeDirectory(pacotes, { recursive: true });
-        yield* fs.writeFileString(path.join(pacotes, instalador), "instalador");
-        const yml = (versao: string) =>
-          `version: ${versao}\nfiles:\n  - url: ${instalador}\n    sha512: abc\n    size: 10\npath: ${instalador}\nsha512: abc\nreleaseDate: '2026-11-20T00:00:00.000Z'\n`;
-        const publicarApp = rodarFabrica(raiz)([
-          "publicar-app",
-          "--versao",
-          "0.2.0",
-          "--repositorio",
-          "dono/repo",
-        ]).pipe(capturarSaida([]));
-
-        yield* fs.writeFileString(path.join(pacotes, "latest-mac.yml"), yml("0.2.0"));
-        yield* publicarApp;
-        const gerado = yield* fs.readFileString(path.join(saida, "latest-mac.yml"));
-
-        yield* fs.writeFileString(path.join(pacotes, "latest-mac.yml"), yml("0.1.0"));
-        expect(yield* Effect.flip(publicarApp)).toMatchObject({
-          _tag: "EtapaFalhou",
-          etapa: "reescrever latest-mac.yml",
+        const m = yield* montar;
+        yield* m.anunciar();
+        const arquivo = "latest-mac.yml";
+        expect((yield* fs.readDirectory(m.saida)).sort()).toEqual([arquivo, `${arquivo}.minisig`]);
+        const lido = conferirAnuncio({
+          texto: yield* fs.readFileString(path.join(m.saida, arquivo)),
+          assinatura: yield* fs.readFileString(path.join(m.saida, `${arquivo}.minisig`)),
+          chaves: [lerChavePublica(m.doApp)],
+          canal: "beta",
+          arquivo,
+          interpretar: lerAnuncio,
         });
-        expect(yield* fs.readDirectory(saida)).toEqual(["latest-mac.yml"]);
-        expect(yield* fs.readFileString(path.join(saida, "latest-mac.yml"))).toBe(gerado);
+        expect(lido).toMatchObject({ versao: "0.2.0", instaladores: [{ nome: ZIP }] });
+        const naPasta = (pasta: string, ...nomes: string[]) => nomes.map((nome) => path.join(pasta, nome)).join(" ");
+        expect((yield* m.mostrar()).slice(0, 2)).toEqual([
+          `$ gh release create app-v0.2.0 ${naPasta(m.pacotes, ZIP, `${ZIP}.blockmap`)} --repo dono/repo --title "Simplifica IF 0.2.0" --notes "Instaladores do app." --latest=false`,
+          `$ gh release upload canal-beta ${naPasta(m.saida, arquivo, `${arquivo}.minisig`)} --clobber --repo dono/repo`,
+        ]);
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live(
+    "anunciar recusa antes de mexer nos já assinados: yml de outra versão, instalador trocado, chave de fora",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const m = yield* montar;
+          yield* m.anunciar();
+          const ler = Effect.forEach(["latest-mac.yml", "latest-mac.yml.minisig"], (nome) =>
+            fs.readFileString(path.join(m.saida, nome)),
+          );
+          const assinados = yield* ler;
+
+          expect(yield* Effect.flip(m.anunciar(undefined, [escreverChavePublica(gerarChaves())]))).toMatchObject({
+            _tag: "ChaveIndisponivel",
+            motivo: "fora-da-politica",
+          });
+          yield* fs.writeFileString(path.join(m.pacotes, ZIP), "outro app");
+          const trocado = yield* Effect.flip(m.anunciar());
+          expect(trocado).toMatchObject({ _tag: "ConferenciaRecusada", conferencia: "anuncio" });
+          expect(trocado.message).toContain("o sha512 é outro");
+          yield* m.dist(ZIP, "o app do macOS", "0.1.0");
+          expect(yield* Effect.flip(m.anunciar())).toMatchObject({
+            _tag: "EtapaFalhou",
+            etapa: "reescrever latest-mac.yml",
+          });
+          expect(yield* ler).toEqual(assinados);
+        }),
+      ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("a versão que não é X.Y.Z é recusada antes de ler ou apagar qualquer arquivo", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const m = yield* montar;
+        yield* m.anunciar();
+        for (const versao of ["0.2.1-rc.1", "0.2", "0.2.0/.."]) {
+          for (const erro of [
+            yield* Effect.flip(m.anunciar(["--repositorio", "dono/repo", "--versao", versao])),
+            yield* Effect.flip(m.publicar(["--versao", versao])),
+          ])
+            expect(JSON.stringify(erro), versao).toContain("--versao no formato X.Y.Z");
+        }
+        expect((yield* fs.readDirectory(m.saida)).sort()).toEqual(["latest-mac.yml", "latest-mac.yml.minisig"]);
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("sem --repositorio, anunciar é ensaio: aceita qualquer chave, e o publicar não o vê", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const m = yield* montar;
+        yield* m.anunciar([], []);
+        const ensaio = path.join(m.raiz, "tmp", "fabrica", "ensaio", "app-beta-0.2.0");
+        expect((yield* fs.readDirectory(ensaio)).sort()).toEqual(["latest-mac.yml", "latest-mac.yml.minisig"]);
+        expect(yield* Effect.flip(m.publicar())).toMatchObject({ _tag: "PreRequisitoAusente" });
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("publicar recusa, sem rodar o gh, o anúncio que o app recusaria e o que não é o do disco", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const m = yield* montar;
+        const yml = path.join(m.saida, "latest-mac.yml");
+        const casos: Record<
+          string,
+          readonly [estragar: Effect.Effect<void, PlatformError>, args: string[], motivo: string]
+        > = {
+          "sem anúncio": [fs.remove(m.saida, { recursive: true }), [], "pnpm fabrica anunciar-app --canal beta"],
+          "yml sem assinatura": [fs.remove(`${yml}.minisig`), [], "pnpm fabrica anunciar-app --canal beta"],
+          adulterado: [
+            Effect.flatMap(fs.readFileString(yml), (texto) =>
+              fs.writeFileString(yml, texto.replaceAll(/sha512: .+/g, "sha512: abc")),
+            ),
+            [],
+            "assinatura inválida",
+          ],
+          "de outra chave": [
+            Effect.flatMap(fs.readFileString(yml), (texto) =>
+              fs.writeFileString(
+                `${yml}.minisig`,
+                assinarAnuncio(texto, "0.2.0", { canal: "beta", arquivo: "latest-mac.yml" }, gerarChaves()),
+              ),
+            ),
+            [],
+            "outra chave",
+          ],
+          "de outro canal": [
+            fs.copy(m.saida, path.join(m.raiz, "tmp", "fabrica", "app-estavel-0.2.0")),
+            ["--canal", "estavel"],
+            "é do canal beta, e o pedido foi estavel",
+          ],
+          "de outra versão": [
+            fs.copy(m.saida, path.join(m.raiz, "tmp", "fabrica", "app-beta-0.3.0")),
+            ["--versao", "0.3.0"],
+            "é da versão 0.2.0, não da 0.3.0",
+          ],
+          "instalador trocado no disco": [
+            fs.writeFileString(path.join(m.pacotes, ZIP), "outro app"),
+            [],
+            "o sha512 é outro",
+          ],
+          "instalador que sumiu": [fs.remove(path.join(m.pacotes, ZIP)), [], `${ZIP} não está em`],
+          "instalador do outro sistema, sem anúncio": [m.dist(EXE, "o app do Windows"), [], "rode o anunciar-app"],
+          "mais velho que o do canal": [
+            fs.writeFileString(path.join(m.noCanal, "latest-mac.yml"), "version: 0.2.1\n"),
+            [],
+            "já é da 0.2.1",
+          ],
+        };
+        for (const [caso, [estragar, args, motivo]] of Object.entries(casos)) {
+          yield* fs.remove(m.pacotes, { recursive: true });
+          yield* fs.makeDirectory(m.pacotes);
+          yield* fs.remove(path.join(m.noCanal, "latest-mac.yml"), { force: true });
+          yield* m.dist(ZIP, "o app do macOS");
+          yield* m.anunciar();
+          yield* estragar;
+          const rodados: string[] = [];
+          const erro = yield* Effect.flip(m.publicar(args, [], rodados));
+          const causa = erro instanceof Error && erro.cause instanceof Error ? erro.cause.message : "";
+          expect(`${String(erro)} ${causa}`, caso).toContain(motivo);
+          expect(rodados, caso).toEqual([]);
+        }
+        // Também o `anunciar` olha o canal, antes de pedir a senha.
+        expect(yield* Effect.flip(m.anunciar())).toMatchObject({ _tag: "ConferenciaRecusada", conferencia: "anuncio" });
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("a troca que caiu no meio se refaz com o mesmo comando, também sobre um anúncio de antes da assinatura", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const m = yield* montar;
+        yield* m.anunciar();
+        const noAr = path.join(m.noCanal, "latest-mac.yml");
+        const novo = {
+          yml: yield* fs.readFileString(path.join(m.saida, "latest-mac.yml")),
+          assinatura: yield* fs.readFileString(path.join(m.saida, "latest-mac.yml.minisig")),
+        };
+        const velho = "version: 0.1.9\n";
+        const estados: Record<string, { readonly yml?: string; readonly assinatura?: string }> = {
+          "o canal sem o app": {},
+          "o da mesma versão, sem assinatura": { yml: novo.yml },
+          "o velho com a assinatura do novo": { yml: velho, assinatura: novo.assinatura },
+          "só a assinatura": { assinatura: novo.assinatura },
+          "o yml pela metade": { yml: "version: 0.2.0\nfiles:\n  - url: [" },
+          "já publicado": novo,
+        };
+        for (const [estado, { yml, assinatura }] of Object.entries(estados)) {
+          yield* fs.remove(noAr, { force: true });
+          yield* fs.remove(`${noAr}.minisig`, { force: true });
+          if (yml !== undefined) yield* fs.writeFileString(noAr, yml);
+          if (assinatura !== undefined) yield* fs.writeFileString(`${noAr}.minisig`, assinatura);
+          expect(yield* m.publicar(), estado).toEqual([
+            "release view app-v0.2.0",
+            "release upload app-v0.2.0",
+            "release upload canal-beta",
+          ]);
+        }
+      }),
+    ).pipe(Effect.provide(servicos)),
+  );
+
+  it.live("o instalador do outro sistema entra depois na mesma versão, e o que já subiu não se envia de novo", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const m = yield* montar;
+        yield* m.anunciar();
+        yield* m.publicar();
+        const assinaturaMac = path.join(m.saida, "latest-mac.yml.minisig");
+        const antes = yield* fs.readFileString(assinaturaMac);
+        const publicados = yield* Effect.forEach([ZIP, `${ZIP}.blockmap`], (name) =>
+          Effect.map(fs.stat(path.join(m.pacotes, name)), ({ size }) => ({
+            name,
+            size: Number(size),
+            state: "uploaded",
+          })),
+        );
+        yield* m.dist(EXE, "o app do Windows");
+        yield* m.anunciar();
+        expect((yield* fs.readDirectory(m.saida)).sort()).toEqual([
+          "latest-mac.yml",
+          "latest-mac.yml.minisig",
+          "latest.yml",
+          "latest.yml.minisig",
+        ]);
+        // O mesmo anúncio dá a mesma assinatura: o do macOS, no ar, não muda.
+        expect(yield* fs.readFileString(assinaturaMac)).toBe(antes);
+        expect(yield* m.publicar([], publicados)).toEqual([
+          "release view app-v0.2.0",
+          "release upload app-v0.2.0",
+          "release upload canal-beta",
+        ]);
       }),
     ).pipe(Effect.provide(servicos)),
   );

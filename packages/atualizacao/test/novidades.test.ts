@@ -118,7 +118,7 @@ describe("novidades", () => {
 
 describe("hospedagem no GitHub Releases", () => {
   it("feed por link direto, nunca a API, e os yml do app apontando para o release da versão", async () => {
-    const { feedGitHub, reescreverLatestYml, urlPacoteBase } = await import("../src/hospedagem.ts");
+    const { feedGitHub, lerAnuncio, reescreverLatestYml, urlPacoteBase } = await import("../src/hospedagem.ts");
     expect(feedGitHub("ifpr/simplifica-if")).toBe(
       "https://github.com/ifpr/simplifica-if/releases/download/canal-{canal}/",
     );
@@ -130,11 +130,19 @@ describe("hospedagem no GitHub Releases", () => {
     const yml =
       "version: 0.2.0\nfiles:\n  - url: Simplifica-IF-0.2.0-arm64.zip\n    sha512: abc\n    size: 10\npath: Simplifica-IF-0.2.0-arm64.zip\nsha512: abc\n";
     const instaladores = ["Simplifica-IF-0.2.0-arm64.zip"];
-    const reescrito = reescreverLatestYml(yml, "0.2.0", instaladores);
+    const opcoes = { versao: "0.2.0", canal: "beta", arquivo: "latest-mac.yml", instaladores };
+    const reescrito = reescreverLatestYml(yml, opcoes);
     expect(reescrito).toContain("url: ../app-v0.2.0/Simplifica-IF-0.2.0-arm64.zip");
-    expect(reescrito).toContain("sha512: abc");
-    expect(() => reescreverLatestYml(yml, "0.3.0", instaladores)).toThrow("versão");
-    expect(() => reescreverLatestYml(yml, "0.2.0", [])).toThrow("não está entre os instaladores");
+    expect(lerAnuncio(reescrito)).toEqual({
+      versao: "0.2.0",
+      canal: "beta",
+      arquivo: "latest-mac.yml",
+      instaladores: [{ nome: "Simplifica-IF-0.2.0-arm64.zip", sha512: "abc" }],
+    });
+    // Sem reescrever, os arquivos não apontam para o release da versão.
+    expect(() => lerAnuncio(yml)).toThrow("arquivo inesperado");
+    expect(() => reescreverLatestYml(yml, { ...opcoes, versao: "0.3.0" })).toThrow("versão");
+    expect(() => reescreverLatestYml(yml, { ...opcoes, instaladores: [] })).toThrow("não está entre os instaladores");
   });
 });
 

@@ -70,10 +70,9 @@ import {
   maiorVersao,
   type Manifesto,
   maisNova,
-  SUFIXO_ASSINATURA,
   urlDoArquivo,
 } from "./manifesto.ts";
-import { type ChavePublica, lerChavePublica, verificar } from "./minisign.ts";
+import { type ChavePublica, lerChavePublica, SUFIXO_ASSINATURA, verificar } from "./minisign.ts";
 import { desempacotarSkill } from "./pacote-skill.ts";
 import { aplicarPatch, descomprimir, sha256, validarBancoEmWorker } from "./pesado.ts";
 
@@ -190,9 +189,12 @@ export const conferirManifesto = Effect.fn("Atualizacao.conferirManifesto")(func
 });
 
 /** A URL do manifesto de um canal, a partir do feed da política (com `{canal}`) ou de uma pasta. */
-export function urlManifesto(feed: string, canal: Canal): string {
+export const urlManifesto = (feed: string, canal: Canal): string => urlNoCanal(feed, canal, arquivoManifesto(canal));
+
+/** A URL de um arquivo da pasta de um canal, a partir do feed. */
+export function urlNoCanal(feed: string, canal: Canal, arquivo: string): string {
   const comCanal = feed.replaceAll("{canal}", canal);
-  return new URL(arquivoManifesto(canal), comCanal.endsWith("/") ? comCanal : `${comCanal}/`).href;
+  return new URL(arquivo, comCanal.endsWith("/") ? comCanal : `${comCanal}/`).href;
 }
 
 function feedValido(feed: string): boolean {

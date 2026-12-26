@@ -200,7 +200,6 @@ export const APP_MINIMO_PADRAO = "0.1.0";
 
 /** Nome do manifesto do canal: `beta.json`, `estavel.json`. */
 export const arquivoManifesto = (canal: Canal) => `${canal}.json`;
-export const SUFIXO_ASSINATURA = ".minisig";
 
 /** A URL de um arquivo do manifesto. */
 export const urlDoArquivo = (item: { readonly arquivo: string; readonly url?: string }, urlManifesto: string): string =>

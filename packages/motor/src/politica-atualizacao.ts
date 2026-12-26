@@ -11,8 +11,8 @@
  * - `canal`: o padrão, `beta` no piloto; a pessoa troca em "Configurações › Atualizações".
  * - `canaisPublicados`: os canais que já têm manifesto, os que a tela oferece. O `estavel` entra aqui
  *   quando a primeira promoção sair; antes, quem o escolhesse só veria erro.
- * - `chavesPublicas`: a linha base64 de cada chave pública minisign aceita (`pnpm fabrica gerar-chave`): a
- *   principal, que assina, e a reserva, guardada em outro lugar. Perdida a principal, a fábrica assina com
+ * - `chavesPublicas`: a linha base64 de cada chave pública minisign aceita (`pnpm fabrica gerar-chave`), para a
+ *   base e para a versão do app: a principal, que assina, e a reserva, guardada em outro lugar. Perdida a principal, a fábrica assina com
  *   a reserva, e os apps instalados a aceitam. Chave vazada sai da lista, numa versão nova do app.
  */
 export const ATUALIZACAO_FABRICA = {

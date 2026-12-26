@@ -8,6 +8,7 @@
  *   pnpm fabrica promover --de beta --para estavel --versao 2026.11.20 --repositorio dono/repo [--primeira-publicacao]
  *        # só o manifesto, os mesmos pacotes; conferido contra o publicado no canal de destino
  *   pnpm fabrica publicar --canal beta --versao 2026.11.20 --repositorio dono/repo [--executar]
+ *   pnpm fabrica anunciar-app --canal beta --versao 0.2.0 [--repositorio dono/repo]   # assina os latest*.yml do dist
  *   pnpm fabrica publicar-app --canal beta --versao 0.2.0 --repositorio dono/repo [--executar]
  *   pnpm fabrica propor-novidades --de <kb anterior> --para <kb nova> [--versao 2026.11.20]
  *
@@ -34,10 +35,15 @@
  * `SIMPLIFICA_MINISIGN_SENHA`. Ela fica `Redacted` até a leitura da chave, e `gerar-chave` não gera chave
  * sem senha. O script se recusa a ler ou gravar chave dentro do checkout.
  *
- * Com `--repositorio`, o que `canal` e `promover` geram é para publicar: a chave tem de estar entre as que
- * o app aceita (`politica-atualizacao.ts`), e o commit do `canal`, na `main` publicada (`origin/main`). O
- * `canal` sem ele é ensaio: nenhuma das duas conferências se aplica, e tudo fica em `tmp/fabrica/ensaio/`,
- * onde o `promover` e o `publicar` não procuram e a publicação de verdade não vê.
+ * `anunciar-app` está para `publicar-app` como `canal` para `publicar`: assina, com a mesma chave, os
+ * `latest*.yml` do `dist` do desktop em `tmp/fabrica/app-<canal>-<versao>/`, e o `publicar-app` só confere e
+ * publica, sem chave nem senha.
+ *
+ * Com `--repositorio`, o que `canal`, `promover` e `anunciar-app` geram é para publicar: a chave tem de estar
+ * entre as que o app aceita (`politica-atualizacao.ts`), e o commit do `canal`, na `main` publicada
+ * (`origin/main`). O `canal` e o `anunciar-app` sem ele são ensaio: nenhuma das duas conferências se aplica,
+ * e tudo fica em `tmp/fabrica/ensaio/`, onde o `promover`, o `publicar` e o `publicar-app` não procuram e a
+ * publicação de verdade não vê.
  *
  * `publicar` mostra (ou, com `--executar`, roda) os comandos `gh release` da hospedagem decidida
  * (GitHub Releases do próprio repositório; ver `packages/atualizacao/src/hospedagem.ts`). O `gh` é ferramenta de quem
@@ -86,14 +92,18 @@ import {
   type PublicacaoAnterior,
   type SkillDaFabrica,
 } from "@simplifica-if/atualizacao/fabrica";
+import { ARQUIVOS_ANUNCIO, assinarAnuncio, conferirAnuncio } from "@simplifica-if/atualizacao/anuncio-app";
 import {
+  type AnuncioLido,
   feedGitHub,
+  lerAnuncio,
   reescreverLatestYml,
   TAG_APP,
   TAG_BASE,
   TAG_CANAL,
   urlPacoteBase,
   validarRepositorio,
+  versaoAnunciada,
 } from "@simplifica-if/atualizacao/hospedagem";
 import { fontesNaoClassificadas } from "@simplifica-if/atualizacao/fontes";
 import { lerInfoBanco } from "@simplifica-if/atualizacao/local";
@@ -101,17 +111,17 @@ import {
   arquivoManifesto,
   type Canal,
   codificarManifesto,
+  atende,
   compararVersoes,
   LIMITE_MANIFESTO,
   type Manifesto,
   problemaDataCommit,
   Semver,
-  SUFIXO_ASSINATURA,
   VersaoBase,
 } from "@simplifica-if/atualizacao/manifesto";
 import type { ChavePublica } from "@simplifica-if/atualizacao/minisign";
-import { sha256 } from "@simplifica-if/atualizacao/pesado";
-import { baixar, conferirManifesto, layerHttp, urlManifesto } from "@simplifica-if/atualizacao/remoto";
+import { sha256, sha512 } from "@simplifica-if/atualizacao/pesado";
+import { baixar, conferirManifesto, layerHttp, urlManifesto, urlNoCanal } from "@simplifica-if/atualizacao/remoto";
 import {
   escreverChavePublica,
   escreverChaveSecreta,
@@ -120,6 +130,7 @@ import {
   idHex,
   lerChavePublica,
   lerChaveSecreta,
+  SUFIXO_ASSINATURA,
 } from "@simplifica-if/atualizacao/minisign";
 import {
   lerNovidades,
@@ -177,12 +188,12 @@ export class ChaveIndisponivel extends Schema.TaggedError<ChaveIndisponivel>()("
       case "senhas-diferentes":
         return "as duas senhas digitadas são diferentes; rode de novo";
       case "fora-da-politica":
-        return `a chave ${this.id ?? ""} não está entre as que o app aceita (chavesPublicas, em packages/motor/src/politica-atualizacao.ts): os apps instalados recusariam o manifesto`;
+        return `a chave ${this.id ?? ""} não está entre as que o app aceita (chavesPublicas, em packages/motor/src/politica-atualizacao.ts): os apps instalados recusariam o que ela assina`;
     }
   }
 }
 
-/** Falta o que um passo anterior gera (a saída do canal, o manifesto, os `latest*.yml` do app). */
+/** Falta o que um passo anterior gera (a saída do canal, o manifesto, os `latest*.yml` do app ou a assinatura deles). */
 export class PreRequisitoAusente extends Schema.TaggedError<PreRequisitoAusente>()("PreRequisitoAusente", {
   falta: Schema.String,
   caminho: Schema.String,
@@ -206,6 +217,7 @@ export class ConferenciaRecusada extends Schema.TaggedError<ConferenciaRecusada>
     "data",
     "main",
     "release",
+    "anuncio",
   ]),
   itens: Schema.Array(Schema.String),
 }) {
@@ -218,6 +230,8 @@ export class ConferenciaRecusada extends Schema.TaggedError<ConferenciaRecusada>
         return this.itens.join("; ");
       case "release":
         return `o release já publicado tem outro conteúdo nestes arquivos, e release publicado não se troca (suba a versão):\n  ${this.itens.join("\n  ")}`;
+      case "anuncio":
+        return `o anúncio da versão do app não se publica:\n  ${this.itens.join("\n  ")}`;
       case "fontes":
         return `fontes não classificadas como publicáveis entrariam no pacote:\n  ${this.itens.join("\n  ")}`;
       case "skills":
@@ -519,15 +533,16 @@ export const instaladorPublicavel = (nome: string, versao: string): boolean =>
   nome.startsWith(`Simplifica-IF-${versao}-`) && /\.(dmg|zip|exe|blockmap)$/.test(nome);
 
 /**
- * Publicação do app: os instaladores no release imutável `app-v<versao>` e os `latest*.yml`, já
- * reescritos para apontar para ele, no release fixo do canal, onde o `electron-updater` procura.
+ * Publicação do app: os instaladores no release imutável `app-v<versao>` e os anúncios (`latest*.yml`, que
+ * apontam para ele, e as assinaturas) no release fixo do canal, onde o app procura.
  */
 export function comandosPublicacaoApp(opcoes: {
   readonly canal: Canal;
   readonly versao: string;
   readonly repositorio: string;
   readonly instaladores: ReadonlyArray<string>;
-  readonly ymls: ReadonlyArray<string>;
+  /** Caminhos dos anúncios e das assinaturas deles. */
+  readonly anuncios: ReadonlyArray<string>;
 }): ReadonlyArray<ComandoGh> {
   const repo = ["--repo", opcoes.repositorio];
   return [
@@ -547,7 +562,7 @@ export function comandosPublicacaoApp(opcoes: {
       ],
       imutavel: { tag: TAG_APP(opcoes.versao), repositorio: opcoes.repositorio, arquivos: opcoes.instaladores },
     },
-    { args: ["gh", "release", "upload", TAG_CANAL(opcoes.canal), ...opcoes.ymls, "--clobber", ...repo] },
+    { args: ["gh", "release", "upload", TAG_CANAL(opcoes.canal), ...opcoes.anuncios, "--clobber", ...repo] },
   ];
 }
 
@@ -980,8 +995,11 @@ const novidades = Effect.fn("fabrica_atualizacao.novidades")(function* (
   return itens;
 });
 
-/** O texto do manifesto que está em `url`, sem conferir a assinatura; `None` se responde 404 (o canal vazio). */
-const baixarSemConferir = Effect.fn("fabrica_atualizacao.baixarSemConferir")(function* (url: string) {
+/** O texto do manifesto ou do anúncio que está em `url`, sem conferir a assinatura; `None` se responde 404. */
+const baixarSemConferir = Effect.fn("fabrica_atualizacao.baixarSemConferir")(function* (
+  url: string,
+  oQue = "o manifesto publicado",
+) {
   return yield* baixar(url, LIMITE_MANIFESTO).pipe(
     Effect.map((dados) => Option.some(dados.toString("utf8"))),
     Effect.provide(layerHttp()),
@@ -989,7 +1007,7 @@ const baixarSemConferir = Effect.fn("fabrica_atualizacao.baixarSemConferir")(fun
       FalhaDownload: (cause) =>
         cause.categoria === "status" && cause.status === 404
           ? Effect.succeed(Option.none<string>())
-          : Effect.fail(new EtapaFalhou({ etapa: "baixar o manifesto publicado", cause })),
+          : Effect.fail(new EtapaFalhou({ etapa: `baixar ${oQue}`, cause })),
     }),
   );
 });
@@ -1515,10 +1533,157 @@ const publicar = Effect.fn("fabrica_atualizacao.publicar")(function* (
   yield* executarComandos(comandos, opcoes.executar);
 });
 
+/** Onde o `dist` do desktop deixa os instaladores e os `latest*.yml`. */
+const pastaPacotes = (path: Path.Path, raiz: string) => path.join(raiz, "apps", "desktop", "dist", "pacotes");
+
+const instaladoresDoDisco = Effect.fn("fabrica_atualizacao.instaladoresDoDisco")(function* (
+  pacotes: string,
+  versao: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  if (!(yield* fs.exists(pacotes))) return [];
+  return (yield* fs.readDirectory(pacotes)).filter((nome) => instaladorPublicavel(nome, versao)).sort();
+});
+
 /**
- * O app: os instaladores de `apps/desktop/dist/pacotes` (de `pnpm --filter @simplifica-if/desktop dist`,
- * em cada sistema; no macOS, com `--assinar`) vão para o release imutável `app-v<versao>`, e os `latest*.yml`, reescritos para
- * apontar para ele, para o release fixo do canal, onde o `electron-updater` (feed `generic`) procura.
+ * Os instaladores do disco são os que os anúncios citam: o sha512 de cada um bate, e nenhum fica sem
+ * anúncio (o do outro sistema, gerado depois do `anunciar-app`: publicado assim, ele iria ao release
+ * imutável sem ninguém o receber). O `.blockmap` não se cita: acompanha o instalador, e o que se baixa com
+ * ele passa pelo sha512 do instalador.
+ */
+const conferirInstaladores = Effect.fn("fabrica_atualizacao.conferirInstaladores")(function* (
+  pacotes: string,
+  instaladores: ReadonlyArray<string>,
+  anunciados: AnuncioLido["instaladores"],
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const diferentes = yield* Effect.filter(
+    anunciados.filter(({ nome }) => instaladores.includes(nome)),
+    Effect.fnUntraced(function* (anunciado) {
+      // por arquivo: o span é o de `conferirInstaladores`
+      return (yield* sha512(yield* fs.readFile(path.join(pacotes, anunciado.nome)))) !== anunciado.sha512;
+    }),
+  );
+  const nomes = new Set(anunciados.map(({ nome }) => nome));
+  const problemas = [
+    ...anunciados
+      .filter(({ nome }) => !instaladores.includes(nome))
+      .map(({ nome }) => `${nome} não está em ${pacotes}`),
+    ...diferentes.map(({ nome }) => `${nome} não é o do anúncio (o sha512 é outro): refaça o dist e o anunciar-app`),
+    ...instaladores
+      .filter((nome) => !nomes.has(nome.replace(/\.blockmap$/, "")))
+      .map((nome) => `${nome} não está em nenhum anúncio: rode o anunciar-app de novo`),
+  ];
+  if (problemas.length > 0) return yield* new ConferenciaRecusada({ conferencia: "anuncio", itens: problemas });
+});
+
+/**
+ * O canal não anuncia, para o mesmo sistema, uma versão mais nova que esta. Do que está no ar só interessa a
+ * versão, sem a assinatura, como em `conferirPublicacao`: a troca que caiu no meio se conserta repetindo o
+ * `publicar-app`, e os anúncios de antes da assinatura não a têm.
+ */
+const conferirNoCanal = Effect.fn("fabrica_atualizacao.conferirNoCanal")(function* (
+  feed: string,
+  canal: Canal,
+  versao: string,
+  nome: string,
+) {
+  const noAr = yield* baixarSemConferir(urlNoCanal(feed, canal, nome), `o ${nome} publicado`);
+  if (Option.isNone(noAr)) return;
+  const publicada = versaoAnunciada(noAr.value);
+  if (publicada === undefined) {
+    yield* Console.log(`o ${nome} no canal ${canal} está ilegível (envio que caiu no meio?): vai ser trocado`);
+    return;
+  }
+  if (!atende(publicada, versao)) {
+    return yield* new ConferenciaRecusada({
+      conferencia: "anuncio",
+      itens: [
+        `o ${nome} do canal ${canal} já é da ${publicada}, mais nova que a ${versao}; para tirar do ar uma versão ruim, ` +
+          'veja "Desfazer uma publicação ruim" em packages/atualizacao/README.md',
+      ],
+    });
+  }
+});
+
+const pastaDoAnuncio = (path: Path.Path, raiz: string, canal: Canal, versao: string, paraPublicar: boolean) =>
+  path.join(pastaFabrica(path, raiz, paraPublicar), `app-${canal}-${versao}`);
+
+/**
+ * Assina o anúncio de uma versão do app: os `latest*.yml` de `apps/desktop/dist/pacotes` (de
+ * `pnpm --filter @simplifica-if/desktop dist`, em cada sistema; no macOS, com `--assinar`), reescritos para o
+ * release imutável `app-v<versao>`, com o canal dentro, e conferidos contra os instaladores do disco. Tudo se
+ * confere antes de pedir a senha e de mexer na pasta de saída, que pode guardar os que estão no ar.
+ */
+const anunciarApp = Effect.fn("fabrica_atualizacao.anunciarApp")(function* (
+  contexto: ContextoFabrica,
+  opcoes: {
+    readonly canal: Canal;
+    readonly versao: string;
+    /** Sem ele, é ensaio: aceita chave fora da política e grava em `tmp/fabrica/ensaio/`. */
+    readonly repositorio: Option.Option<string>;
+  },
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { canal, versao } = opcoes;
+  const pacotes = pastaPacotes(path, contexto.raiz);
+  const nomes = yield* Effect.filter(ARQUIVOS_ANUNCIO, (nome) => fs.exists(path.join(pacotes, nome)));
+  if (nomes.length === 0) {
+    return yield* new PreRequisitoAusente({
+      falta: "latest*.yml",
+      caminho: pacotes,
+      comoGerar: "rode o dist (sem --dir) antes",
+    });
+  }
+  const instaladores = yield* instaladoresDoDisco(pacotes, versao);
+  const anuncios = yield* Effect.forEach(
+    nomes,
+    Effect.fnUntraced(function* (nome) {
+      // por anúncio: o span é o de `anunciarApp`
+      const original = yield* fs.readFileString(path.join(pacotes, nome));
+      const texto = yield* etapa(`reescrever ${nome}`, () =>
+        reescreverLatestYml(original, { versao, canal, arquivo: nome, instaladores }),
+      );
+      const lido = yield* etapa(`ler ${nome}`, () => lerAnuncio(texto));
+      return { nome, texto, instaladores: lido.instaladores };
+    }),
+  );
+  yield* conferirInstaladores(
+    pacotes,
+    instaladores,
+    anuncios.flatMap((anuncio) => anuncio.instaladores),
+  );
+  const paraPublicar = Option.isSome(opcoes.repositorio);
+  if (Option.isSome(opcoes.repositorio)) {
+    const feed = contexto.feed(opcoes.repositorio.value);
+    for (const { nome } of anuncios) yield* conferirNoCanal(feed, canal, versao, nome);
+  }
+  const { chave } = yield* lerChave(contexto, paraPublicar);
+  const saida = pastaDoAnuncio(path, contexto.raiz, canal, versao, paraPublicar);
+  yield* fs.remove(saida, { recursive: true, force: true });
+  yield* fs.makeDirectory(saida, { recursive: true });
+  for (const { nome, texto } of anuncios) {
+    yield* fs.writeFileString(path.join(saida, nome), texto);
+    yield* fs.writeFileString(
+      path.join(saida, `${nome}${SUFIXO_ASSINATURA}`),
+      assinarAnuncio(texto, versao, { canal, arquivo: nome }, chave),
+    );
+  }
+  yield* Console.log(`anúncio da ${versao} no canal ${canal} (${nomes.join(", ")}) em ${saida}`);
+  if (Option.isSome(opcoes.repositorio)) {
+    yield* Console.log(
+      `publique com: pnpm fabrica publicar-app --canal ${canal} --versao ${versao} --repositorio ${opcoes.repositorio.value}`,
+    );
+  }
+});
+
+/**
+ * Publica o que o `anunciar-app` assinou, sem chave nem senha: confere cada anúncio como o app o confere
+ * (chave da política, canal, arquivo), a versão, os instaladores do disco e, com `executar`, que o canal não
+ * tem versão mais nova. Os instaladores vão para o release imutável `app-v<versao>`, e os anúncios, com as
+ * assinaturas, para o release fixo do canal, onde o app procura. Uma queda se conserta repetindo o comando.
  */
 const publicarApp = Effect.fn("fabrica_atualizacao.publicarApp")(function* (
   contexto: ContextoFabrica,
@@ -1526,38 +1691,54 @@ const publicarApp = Effect.fn("fabrica_atualizacao.publicarApp")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const pacotes = path.join(contexto.raiz, "apps", "desktop", "dist", "pacotes");
-  const ymls = yield* Effect.filter(["latest-mac.yml", "latest.yml"], (nome) => fs.exists(path.join(pacotes, nome)));
-  if (ymls.length === 0) {
+  const { canal, versao, repositorio } = opcoes;
+  const saida = pastaDoAnuncio(path, contexto.raiz, canal, versao, true);
+  const nomes = yield* Effect.filter(ARQUIVOS_ANUNCIO, (nome) => fs.exists(path.join(saida, nome)));
+  const semAssinatura = yield* Effect.filter(nomes, (nome) =>
+    Effect.map(fs.exists(path.join(saida, `${nome}${SUFIXO_ASSINATURA}`)), (existe) => !existe),
+  );
+  if (nomes.length === 0 || semAssinatura.length > 0) {
     return yield* new PreRequisitoAusente({
-      falta: "latest*.yml",
-      caminho: pacotes,
-      comoGerar: "rode o dist (sem --dir) antes",
+      falta: "o anúncio assinado do app",
+      caminho: saida,
+      comoGerar: `rode antes: pnpm fabrica anunciar-app --canal ${canal} --versao ${versao} --repositorio ${repositorio}`,
     });
   }
-  const instaladores = (yield* fs.readDirectory(pacotes))
-    .filter((nome) => instaladorPublicavel(nome, opcoes.versao))
-    .sort();
-  const saida = path.join(pastaFabrica(path, contexto.raiz, true), `app-${opcoes.canal}-${opcoes.versao}`);
-  // Todos conferidos antes de mexer na pasta: ela pode guardar os que estão no ar.
-  const reescritos = yield* Effect.forEach(ymls, (nome) =>
-    Effect.gen(function* () {
-      const original = yield* fs.readFileString(path.join(pacotes, nome));
-      const texto = yield* etapa(`reescrever ${nome}`, () =>
-        reescreverLatestYml(original, opcoes.versao, instaladores),
+  const chaves = yield* chavesDoApp(contexto.chavesPublicas);
+  const lidos = yield* Effect.forEach(
+    nomes,
+    Effect.fnUntraced(function* (nome) {
+      // por anúncio: o span é o de `publicarApp`
+      const texto = yield* fs.readFileString(path.join(saida, nome));
+      const assinatura = yield* fs.readFileString(path.join(saida, `${nome}${SUFIXO_ASSINATURA}`));
+      const lido = yield* etapa("conferir o anúncio a publicar", () =>
+        conferirAnuncio({ texto, assinatura, chaves, canal, arquivo: nome, interpretar: lerAnuncio }),
       );
-      return { nome, texto };
+      if (lido.versao !== versao) {
+        return yield* new ConferenciaRecusada({
+          conferencia: "anuncio",
+          itens: [`o ${nome} assinado é da versão ${lido.versao}, não da ${versao}`],
+        });
+      }
+      return lido;
     }),
   );
-  yield* fs.remove(saida, { recursive: true, force: true });
-  yield* fs.makeDirectory(saida, { recursive: true });
-  for (const { nome, texto } of reescritos) yield* fs.writeFileString(path.join(saida, nome), texto);
+  const pacotes = pastaPacotes(path, contexto.raiz);
+  const instaladores = yield* instaladoresDoDisco(pacotes, versao);
+  yield* conferirInstaladores(
+    pacotes,
+    instaladores,
+    lidos.flatMap((lido) => lido.instaladores),
+  );
+  if (opcoes.executar) {
+    for (const nome of nomes) yield* conferirNoCanal(contexto.feed(repositorio), canal, versao, nome);
+  }
   const comandos = comandosPublicacaoApp({
-    canal: opcoes.canal,
-    versao: opcoes.versao,
-    repositorio: opcoes.repositorio,
+    canal,
+    versao,
+    repositorio,
     instaladores: instaladores.map((nome) => path.join(pacotes, nome)),
-    ymls: ymls.map((nome) => path.join(saida, nome)),
+    anuncios: nomes.flatMap((nome) => [path.join(saida, nome), path.join(saida, `${nome}${SUFIXO_ASSINATURA}`)]),
   });
   yield* executarComandos(comandos, opcoes.executar);
 });
@@ -1585,6 +1766,14 @@ const flagCanal = (nome: string, padrao: Canal) =>
   ).pipe(Flag.withDefault(padrao));
 
 const flagVersao = Flag.String("versao");
+
+const flagVersaoApp = flagVersao.pipe(
+  Flag.withDescription("X.Y.Z (a do apps/desktop/package.json)"),
+  Flag.filter(
+    (versao) => /^\d+\.\d+\.\d+$/.test(versao),
+    () => "--versao no formato X.Y.Z",
+  ),
+);
 
 const repositorioValido = (repositorio: string): boolean => {
   try {
@@ -1686,15 +1875,24 @@ export const comandoFabrica = (contexto: ContextoFabrica) =>
         (opcoes) => publicar(contexto, opcoes),
       ).pipe(Command.withDescription("mostra ou roda os comandos gh que publicam a base")),
       Command.make(
+        "anunciar-app",
+        { canal: flagCanal("canal", "beta"), versao: flagVersaoApp, repositorio: flagRepositorio.pipe(Flag.optional) },
+        (opcoes) => anunciarApp(contexto, opcoes),
+      ).pipe(
+        Command.withDescription(
+          "assina os latest*.yml do dist do app (sem --repositorio, um ensaio com qualquer chave)",
+        ),
+      ),
+      Command.make(
         "publicar-app",
         {
           canal: flagCanal("canal", "beta"),
-          versao: flagVersao.pipe(Flag.withDescription("X.Y.Z (a do apps/desktop/package.json)")),
+          versao: flagVersaoApp,
           repositorio: flagRepositorio,
           executar: flagExecutar,
         },
         (opcoes) => publicarApp(contexto, opcoes),
-      ).pipe(Command.withDescription("mostra ou roda os comandos gh que publicam o app")),
+      ).pipe(Command.withDescription("confere o anúncio assinado e mostra ou roda os comandos gh que publicam o app")),
       Command.make(
         "propor-novidades",
         {
