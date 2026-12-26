@@ -49,7 +49,7 @@ describe("configuração do electron-builder", () => {
     const config = configuracaoBuilder({ dir: false, assinar: false, baseDev: false });
     expect(config.appId).toBe("io.github.comunidade-ifpr.simplifica");
     expect(config.productName).toBe("Simplifica IF");
-    expect(config.electronVersion).toBe("44.10.1");
+    expect(config.electronVersion).toBe("45.8.2");
     expect(config.mac).toMatchObject({ target: ["dmg", "zip"], identity: null });
     expect(config.win).toMatchObject({ target: [{ target: "nsis", arch: ["x64"] }] });
     expect(config.nsis).toMatchObject({ oneClick: true, perMachine: false });

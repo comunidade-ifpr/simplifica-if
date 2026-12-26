@@ -13,19 +13,19 @@
     "servidor:teste": "node test/servidor-teste.ts --origem http://localhost:5190 --origem http://127.0.0.1:5190"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
-    "@fontsource-variable/hanken-grotesk": "5.3.0",
-    "@fontsource-variable/source-serif-4": "5.3.1",
+    "@base-ui/react": "1.10.0",
+    "@fontsource-variable/hanken-grotesk": "5.3.1",
+    "@fontsource-variable/source-serif-4": "5.3.2",
     "@simplifica-if/contratos-app": "workspace:*",
-    "@tanstack/react-router": "1.170.10",
+    "@tanstack/react-router": "1.172.1",
     "class-variance-authority": "0.7.1",
     "effect": "catalog:",
-    "lucide-react": "0.564.0",
+    "lucide-react": "1.96.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "10.1.0",
     "remark-gfm": "catalog:",
-    "tailwind-merge": "3.6.0"
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
@@ -33,13 +33,13 @@
     "@simplifica-if/motor": "workspace:*",
     "@simplifica-if/server": "workspace:*",
     "@tailwindcss/vite": "catalog:",
-    "@tanstack/router-plugin": "1.168.13",
+    "@tanstack/router-plugin": "1.170.3",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "6.1.2",
-    "@vitest/browser-playwright": "5.0.5",
-    "playwright": "1.65.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.66.1",
     "tailwindcss": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

@@ -23,8 +23,8 @@
     "@simplifica-if/server": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",
-    "electron": "44.10.1",
-    "electron-builder": "26.16.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
     "electron-updater": "6.8.9",
     "vite-plus": "catalog:"
   },

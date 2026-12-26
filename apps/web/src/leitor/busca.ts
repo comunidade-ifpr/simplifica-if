@@ -30,12 +30,7 @@ function dobrar(c: string): string {
   if (dobrado === undefined) {
     dobrado = ESPACO.test(c)
       ? " "
-      : c
-          .replace(/[“”]/g, '"')
-          .replace(/[‘’]/g, "'")
-          .normalize("NFD")
-          .replace(/\p{M}/gu, "")
-          .toLowerCase();
+      : c.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
     dobrados.set(c, dobrado);
   }
   return dobrado;

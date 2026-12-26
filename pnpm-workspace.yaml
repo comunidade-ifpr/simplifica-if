@@ -9,18 +9,18 @@ catalog:
   "@effect/openapi-generator": 4.1.2
   "@effect/platform-node": 4.1.2
   "@effect/vitest": 4.1.2
-  "@tailwindcss/vite": 4.3.3
-  "@types/node": 24.12.4
-  "@types/react": 19.3.0
+  "@tailwindcss/vite": 4.3.5
+  "@types/node": 24.19.5
+  "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
   effect: 4.1.3
-  fflate: 0.8.3
-  react: 19.3.0
-  react-dom: 19.3.0
+  fflate: 0.8.4
+  react: 19.3.1
+  react-dom: 19.3.1
   remark-gfm: 4.0.1
-  tailwindcss: 4.3.3
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
+  tailwindcss: 4.3.5
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   yaml: 2.9.1
 
 # Copiados do T3: uma só cópia de vite, vite-plus, @types/node e effect no workspace; o
@@ -45,6 +45,11 @@ overrides:
   effect: "catalog:"
   vite: "catalog:"
   vite-plus: "catalog:"
+  # Alertas do `pnpm audit` em dependências do electron-builder, que ainda pede as versões antigas. Saem
+  # quando ele pedir as corrigidas. O `minimatch` anterior ao 7 fica: não tem alerta, e quem o usa
+  # (`glob` 7, `@electron/asar`, `dir-compare`) o chama como função, que as versões novas não exportam.
+  tar: ^8.0.2
+  "minimatch@>=7": ^11.0.8
 
 # Como no T3: o patch faz o @effect/vitest importar vite-plus/test.
 packageExtensions:
@@ -64,7 +69,7 @@ peerDependencyRules:
   allowedVersions:
     vite: "*"
 
-# Como no T3: o Electron 44 não tem script de instalação (o `garantir-electron` do apps/desktop roda o
+# Como no T3: o Electron não tem script de instalação (o `garantir-electron` do apps/desktop roda o
 # install.js), e o electron-winstaller não é usado (o instalador do Windows é o NSIS).
 allowBuilds:
   electron: false

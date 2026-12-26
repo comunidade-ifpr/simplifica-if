@@ -13,9 +13,9 @@
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "dependencies": {
-    "@noble/hashes": "1.8.0",
+    "@noble/hashes": "2.5.1",
     "@simplifica-if/kb": "workspace:*",
-    "undici": "8.12.4",
+    "undici": "8.14.1",
     "yaml": "catalog:"
   },
   "peerDependencies": {
