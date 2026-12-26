@@ -209,11 +209,17 @@ As suítes de `test/transversal/` cobrem todas as ferramentas de `FERRAMENTAS`, 
 
 ## CI
 
-O workflow `.github/workflows/ci.yml` roda em todo push e PR, sem segredos e sem acesso a sistemas com login. O preparo é o mesmo nos dois jobs (`.github/actions/preparar`): o Node de `.node-version`, o pnpm de `packageManager` pelo corepack (o corepack 0.36.0, instalado à parte), o cache do store do pnpm e `pnpm install --frozen-lockfile`.
+O workflow `.github/workflows/ci.yml` roda em todo PR, em todo push na `main`, nas tags (menos as que a fábrica cria ao publicar) e por disparo manual, sem segredos e sem acesso a sistemas com login. O preparo é o mesmo em todos os jobs que rodam código (`.github/actions/preparar`): o Node de `.node-version`, o pnpm de `packageManager` pelo corepack (o corepack 0.36.0, instalado à parte), o cache do store do pnpm e `pnpm install --frozen-lockfile`.
 
-| Job | Runner | Passos | Tempo estimado |
-|---|---|---|---|
-| `verificacao` | `ubuntu-24.04` | `pnpm fmt:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm kb compilar`, `pnpm mcp:smoke`, `validar_base.ts` (que confere também os arquivos gerados da base) | 6 a 8 min |
-| `executavel` | `macos-15` (arm64), `ubuntu-24.04` (x64), `windows-2025` (x64) | `pnpm mcp:executavel`; `sem-repositorio.test.ts` e `pasta-de-trabalho.test.ts` contra o executável; o executável como artefato `simplifica-mcp-<alvo>`, por 14 dias | 3 a 6 min cada |
+Os jobs da verificação rodam em paralelo, e o tempo dela é o do mais demorado. O `verificacao` junta os resultados e é o check exigido para o merge: um job novo só conta se entrar no `needs` e nos `RESULTADOS` dele. O `tmp/kb.sqlite` vem do `.github/actions/kb-sqlite`: o `estatica` o compila sempre e o guarda em cache pelo conteúdo das fontes; `testes` e `base` usam o do cache ou, se as fontes mudaram, compilam o seu.
+
+| Job | Runner | Passos |
+|---|---|---|
+| `estatica` | `ubuntu-24.04` | `pnpm fmt:check`, `pnpm lint`, `pnpm typecheck`, `pnpm kb compilar`, `pnpm mcp:smoke`, `validar_base.ts` (que confere também os arquivos gerados da base) |
+| `testes` (3 partes) | `ubuntu-24.04` | `pnpm test --shard=<parte>/3` |
+| `base` (2 partes) | `ubuntu-24.04` | `pnpm test:base --shard=<parte>/2` |
+| `navegador` (3 partes) | `ubuntu-24.04` | `pnpm test:browser --shard=<parte>/3` |
+| `verificacao` | `ubuntu-24.04` | falha se algum dos de cima não passou |
+| `executavel` | `macos-15` (arm64), `ubuntu-24.04` (x64), `windows-2025` (x64) | `pnpm mcp:executavel`; `sem-repositorio.test.ts` e `pasta-de-trabalho.test.ts` contra o executável; o executável como artefato `simplifica-mcp-<alvo>`, por 14 dias |
 
 Para validar o workflow, use o `actionlint` (com o `shellcheck`, se houver): `actionlint` na raiz do repositório.

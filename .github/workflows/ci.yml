@@ -3,9 +3,13 @@
 # - mudancas: num PR que só muda documentação (Markdown da raiz e de docs/, README de app ou pacote),
 #   dispensa a verificação, porque nenhum teste nem validador lê o conteúdo deles. Markdown da base, do
 #   catálogo e das skills é dado e passa por tudo. A `main` roda sempre inteira.
-# - verificacao (Linux x64): formatação, lint, tipos, testes (os de navegador do apps/web no Chromium
-#   headless do Playwright), banco, smoke do MCP contra a base real, validação da base e os gabaritos
-#   que não dependem do macOS.
+# - estatica, testes, base e navegador (Linux x64), em paralelo:
+#   - estatica: formatação, lint, tipos, a compilação do banco, smoke do MCP contra a base real e a
+#     validação da base;
+#   - testes: o `pnpm test`, em três partes;
+#   - base: os testes sobre a base completa e os gabaritos que não dependem do macOS, em duas partes;
+#   - navegador: os testes do apps/web no Chromium headless do Playwright, em três partes.
+# - verificacao: junta o resultado deles num check só, o exigido para o merge.
 # - executavel (macOS arm64, Linux x64, Windows x64): o executável simplifica-mcp no runner nativo,
 #   as suítes "sem repositório", "determinismo" e "pasta de trabalho" contra ele, e o executável como
 #   artefato.
@@ -61,14 +65,13 @@ jobs:
             echo "so_documentacao=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # É o check exigido para o merge. O GitHub aceita como aprovado o job pulado pelo `if`; por isso a
-  # condição só pula com a resposta "true": se `mudancas` falhar, a verificação roda.
-  verificacao:
-    name: Verificação (Linux)
+  # Só pulam com a resposta "true": se `mudancas` falhar ou não rodar, a verificação roda.
+  estatica:
+    name: Código e base
     needs: mudancas
     if: ${{ !cancelled() && needs.mudancas.outputs.so_documentacao != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
@@ -87,6 +90,88 @@ jobs:
 
       - name: Tipos
         run: pnpm typecheck
+
+      - uses: ./.github/actions/kb-sqlite
+        with:
+          sempre-compilar: "true"
+
+      - name: Smoke do MCP (suítes transversais na base real)
+        run: pnpm mcp:smoke
+
+      - name: Valida a base
+        run: node scripts/validar_base.ts
+
+  testes:
+    name: Testes (${{ matrix.parte }} de 3)
+    needs: mudancas
+    if: ${{ !cancelled() && needs.mudancas.outputs.so_documentacao != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      # As partes vão até o fim: uma falha não esconde as da outra.
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - uses: ./.github/actions/preparar
+
+      # Antes dos testes: os do `packages/ppc` leem a base da revisão do `tmp/kb.sqlite`, como o app.
+      - uses: ./.github/actions/kb-sqlite
+
+      - name: Testes
+        run: pnpm test --shard=${{ matrix.parte }}/3
+
+  base:
+    name: Base completa (${{ matrix.parte }} de 2)
+    needs: mudancas
+    if: ${{ !cancelled() && needs.mudancas.outputs.so_documentacao != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - uses: ./.github/actions/preparar
+
+      - uses: ./.github/actions/kb-sqlite
+
+      - name: Testes sobre a base completa (PPCs)
+        run: pnpm test:base --shard=${{ matrix.parte }}/2
+
+  navegador:
+    name: Navegador (${{ matrix.parte }} de 3)
+    needs: mudancas
+    if: ${{ !cancelled() && needs.mudancas.outputs.so_documentacao != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - uses: ./.github/actions/preparar
 
       # Os testes de navegador do apps/web (projeto `navegador`) rodam no Chromium headless do
       # Playwright. Como no T3: só o headless shell, em cache pela versão do Playwright, e as
@@ -114,24 +199,36 @@ jobs:
             node apps/web/node_modules/playwright/cli.js install-deps chromium
           fi
 
-      # Antes dos testes: os do `packages/ppc` leem a base da revisão do `tmp/kb.sqlite`, como o app.
-      - name: Compila o kb.sqlite
-        run: pnpm kb compilar
-
-      - name: Testes
-        run: pnpm test
-
-      - name: Testes sobre a base completa (PPCs)
-        run: pnpm test:base
-
       - name: Testes de navegador (Playwright)
-        run: pnpm test:browser
+        run: pnpm test:browser --shard=${{ matrix.parte }}/3
 
-      - name: Smoke do MCP (suítes transversais na base real)
-        run: pnpm mcp:smoke
-
-      - name: Valida a base
-        run: node scripts/validar_base.ts
+  # O check exigido para o merge (ruleset "Proteger main"): o nome não muda sem mudar lá. Roda sempre,
+  # porque o GitHub aceita como aprovado um job pulado: sem o `always()`, uma falha nos de cima o pularia
+  # e liberaria o merge. Só aceita job pulado quando `mudancas` disse que o PR é só documentação.
+  verificacao:
+    name: Verificação (Linux)
+    needs: [mudancas, estatica, testes, base, navegador]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Todos os jobs passaram?
+        env:
+          SO_DOCUMENTACAO: ${{ needs.mudancas.outputs.so_documentacao }}
+          RESULTADOS: >-
+            estatica=${{ needs.estatica.result }}
+            testes=${{ needs.testes.result }}
+            base=${{ needs.base.result }}
+            navegador=${{ needs.navegador.result }}
+        run: |
+          aceito=success
+          if [ "$SO_DOCUMENTACAO" = "true" ]; then aceito=skipped; fi
+          falhou=0
+          for resultado in $RESULTADOS; do
+            echo "$resultado"
+            if [ "${resultado#*=}" != "$aceito" ]; then falhou=1; fi
+          done
+          exit "$falhou"
 
   executavel:
     name: Executável (${{ matrix.alvo }})
