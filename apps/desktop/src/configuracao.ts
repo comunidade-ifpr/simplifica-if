@@ -37,6 +37,8 @@ export const VARIAVEIS = {
   banco: "SIMPLIFICA_KB",
   /** O feed da atualização no lugar do da política; no desenvolvimento, liga a atualização. */
   feed: "SIMPLIFICA_ATUALIZACAO_FEED",
+  /** As chaves públicas da atualização no lugar das da política, com vírgula entre elas; vale também no servidor. */
+  chaves: "SIMPLIFICA_ATUALIZACAO_CHAVE",
   /** A raiz das pastas de tarefa, no lugar de `Documentos/Simplifica IF`. */
   trabalhos: "SIMPLIFICA_TRABALHOS",
   /** O que vai para `traces.jsonl` no desenvolvimento: `completo`, `caixa-preta` ou `desligado`. */

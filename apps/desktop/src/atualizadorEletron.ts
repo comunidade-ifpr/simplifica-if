@@ -1,18 +1,23 @@
 // @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- processo principal do Electron, sem runtime Effect (ver README)
 /**
- * O `electron-updater` por trás de `atualizacaoApp.ts`. O feed é `generic` (links diretos, nunca a API do
- * GitHub; `packages/atualizacao/src/hospedagem.ts`), posto a cada procura, porque o canal muda na tela.
+ * O `electron-updater` por trás de `atualizacaoApp.ts`. O feed são links diretos, nunca a API do GitHub
+ * (`packages/atualizacao/src/hospedagem.ts`), posto a cada procura, porque o canal muda na tela.
  *
- * O que cada sistema confere antes de instalar: no macOS, o Squirrel exige a mesma assinatura do app
- * instalado; no Windows, sem `publisherName` no `app-update.yml` (o app ainda não é assinado), só o
- * sha512 do `latest.yml`.
+ * Nos dois sistemas, a versão só se oferece com o anúncio assinado pela fábrica (`provedorAssinado.ts`), e o
+ * arquivo tem de ter o sha512 que está nele: ao baixar e de novo ao instalar. No macOS, o Squirrel exige
+ * ainda a mesma assinatura do app instalado; no Windows, sem `publisherName` no `app-update.yml` (o app ainda
+ * não tem certificado), não há outra conferência.
  */
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeStreamPromises from "node:stream/promises";
 import { app, autoUpdater as squirrel, type ClientRequest, type IncomingMessage } from "electron";
-import { autoUpdater } from "electron-updater";
-import type { Atualizador } from "./atualizacaoApp.ts";
+import { autoUpdater, type UpdateInfo } from "electron-updater";
+import { lerChavePublica } from "@simplifica-if/atualizacao/minisign";
+import type { Atualizador, CanalApp } from "./atualizacaoApp.ts";
+import { feedAssinado } from "./provedorAssinado.ts";
 
 /** O Squirrel do macOS copia, extrai e confere o app inteiro. */
 const ESPERA_SQUIRREL_MS = 3 * 60_000;
@@ -71,6 +76,18 @@ function instalarNoWindows(instalador: string, aoFalhar: (erro: unknown) => void
   });
 }
 
+/**
+ * Confere o arquivo que vai ser instalado, e não só os bytes que chegaram da rede: entre o download e o
+ * clique em "Reiniciar para atualizar" podem passar dias, e no Windows ninguém mais o confere.
+ */
+async function conferirNoDisco(arquivo: string, { files }: UpdateInfo): Promise<void> {
+  const resumo = NodeCrypto.createHash("sha512");
+  await NodeStreamPromises.pipeline(NodeFS.createReadStream(arquivo), resumo);
+  const sha512 = resumo.digest("base64");
+  if (!files.some((anunciado) => anunciado.sha512 === sha512))
+    throw new Error("o arquivo baixado não é o que a fábrica assinou");
+}
+
 /** O `httpExecutor` do `electron-updater`: todo pedido dele nasce aqui. */
 interface CriadorDePedidos {
   createRequest(opcoes: unknown, aoResponder: (resposta: IncomingMessage) => void): ClientRequest;
@@ -109,7 +126,14 @@ function vigiarPedidos(executor: CriadorDePedidos): void {
   };
 }
 
-export function criarAtualizadorEletron(registrar: (mensagem: string) => void): Atualizador {
+export function criarAtualizadorEletron(opcoes: {
+  /** A pasta de um canal, com `https`, ou `http` nesta máquina (`feedDoApp`). */
+  readonly feed: (canal: CanalApp) => string;
+  /** A linha base64 de cada chave pública aceita. Lidas na procura: uma ilegível é falha dela, não do app. */
+  readonly chaves: ReadonlyArray<string>;
+  readonly registrar: (mensagem: string) => void;
+}): Atualizador {
+  const { registrar } = opcoes;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowDowngrade = false;
@@ -124,7 +148,8 @@ export function criarAtualizadorEletron(registrar: (mensagem: string) => void): 
   vigiarPedidos((autoUpdater as unknown as { readonly httpExecutor: CriadorDePedidos }).httpExecutor);
   // Sem ouvinte, o evento `error` derrubaria o processo; quem trata a falha é quem fez o pedido.
   autoUpdater.on("error", () => undefined);
-  let versaoAchada: string | undefined;
+  /** O anúncio, já conferido, da versão que a última procura achou. */
+  let achada: UpdateInfo | undefined;
   let arquivoBaixado: string | undefined;
   /** A versão que o Squirrel recebeu por último e a que ele terminou de conferir (macOS). */
   let versaoEntregue: string | undefined;
@@ -134,13 +159,12 @@ export function criarAtualizadorEletron(registrar: (mensagem: string) => void): 
   if (process.platform === "darwin") squirrel.on("update-downloaded", () => (versaoPreparada = versaoEntregue));
 
   return {
-    procurar: async (feed) => {
-      // `latest` sempre: o nosso canal é a pasta do feed, não o nome do yml. Um intervalo por pedido: o
-      // GitHub Releases recusa vários (501), e o download parcial viraria o do arquivo inteiro.
-      autoUpdater.setFeedURL({ provider: "generic", url: feed, channel: "latest", useMultipleRangeRequest: false });
+    procurar: async (canal) => {
+      const chaves = opcoes.chaves.map(lerChavePublica);
+      autoUpdater.setFeedURL(feedAssinado({ url: opcoes.feed(canal), canal, chaves }));
       const resultado = await autoUpdater.checkForUpdates();
-      versaoAchada = resultado?.isUpdateAvailable === true ? resultado.updateInfo.version : undefined;
-      return versaoAchada;
+      achada = resultado?.isUpdateAvailable === true ? resultado.updateInfo : undefined;
+      return achada?.version;
     },
     baixar: async (aoAvancar) => {
       // Baixada de novo depois de não instalar, a mesma versão precisa de outra entrega.
@@ -154,11 +178,20 @@ export function criarAtualizadorEletron(registrar: (mensagem: string) => void): 
       }
     },
     baixada: () =>
-      (versaoPreparada !== undefined && versaoPreparada === versaoAchada) ||
+      (versaoPreparada !== undefined && versaoPreparada === achada?.version) ||
       (arquivoBaixado !== undefined && NodeFS.existsSync(arquivoBaixado)),
     preparar: async () => {
-      if (process.platform !== "darwin" || versaoPreparada === versaoAchada) return;
-      versaoEntregue = versaoAchada;
+      if (achada === undefined || arquivoBaixado === undefined) throw new Error("nenhuma versão foi baixada");
+      if (versaoPreparada === achada.version) return;
+      try {
+        await conferirNoDisco(arquivoBaixado, achada);
+      } catch (erro) {
+        // Com ele no disco, o `electron-updater` o devolveria como já baixado, sem conferir de novo.
+        await NodeFS.promises.rm(arquivoBaixado, { force: true }).catch(() => undefined);
+        throw erro;
+      }
+      if (process.platform !== "darwin") return;
+      versaoEntregue = achada.version;
       await entregarAoSquirrel();
     },
     instalar: (aoFalhar) => {

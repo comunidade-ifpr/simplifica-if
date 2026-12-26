@@ -194,7 +194,7 @@ Com `--pasta-atualizacao <pasta do app>` (o desktop passa no app instalado), a C
 |---|---|---|
 | `--pasta-atualizacao` | | liga a atualização, gravando nesta pasta |
 | `--feed-atualizacao` | `SIMPLIFICA_ATUALIZACAO_FEED` | feed no lugar do da política (com `{canal}`) |
-| `--chave-atualizacao` | `SIMPLIFICA_ATUALIZACAO_CHAVE` | chave pública minisign no lugar das da política; várias, separadas por vírgula |
+| `--chave-atualizacao` | `SIMPLIFICA_ATUALIZACAO_CHAVE` | chave pública minisign no lugar das da política; várias, separadas por vírgula. A variável vale também para a atualização do app, no desktop |
 | `--versao-app` | | a versão do app, para o `app_minimo` do manifesto |
 
 Sem feed ou sem chave válidos, o estado diz o motivo e nada sai para a rede. O mecanismo, a fábrica e o passo a passo de produção estão em [`packages/atualizacao`](../../packages/atualizacao/README.md). Teste: `test/atualizacao.test.ts` (o servidor de verdade pelo RPC, com um canal gerado pela fábrica e servido em 127.0.0.1).

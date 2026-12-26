@@ -3,9 +3,12 @@
  * O adaptador, com o Electron, o `electron-updater` e a abertura de processos de mentira: o que
  * ele faz quando o instalador não abre só aparece ali, e não há como provocar isso no instalador de verdade.
  */
+import * as NodeCrypto from "node:crypto";
 import * as NodeEvents from "node:events";
-import * as NodeURL from "node:url";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import {
   criarAtualizadorEletron,
   ESPERA_JANELA_INSTALADOR_MS,
@@ -40,8 +43,11 @@ vi.mock("electron-updater", async () => {
   return { autoUpdater: falsos.updater };
 });
 
-/** Um arquivo que existe, no lugar do instalador: este teste. */
-const INSTALADOR = NodeURL.fileURLToPath(import.meta.url);
+const pasta = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "simplifica-atualizador-"));
+/** Um arquivo que existe, no lugar do instalador. */
+const INSTALADOR = NodePath.join(pasta, "instalador.exe");
+NodeFS.writeFileSync(INSTALADOR, "instalador");
+afterAll(() => NodeFS.rmSync(pasta, { recursive: true, force: true }));
 const plataforma = Object.getOwnPropertyDescriptor(process, "platform")!;
 
 beforeEach(() => {
@@ -56,12 +62,14 @@ afterEach(() => {
   Object.defineProperty(process, "platform", plataforma);
 });
 
+const criar = () => criarAtualizadorEletron({ feed: () => "https://exemplo.org/", chaves: [], registrar: () => {} });
+
 /** Baixa e manda instalar; devolve o processo do instalador, que ainda não abriu nem falhou. */
 async function instalar() {
   const processo = Object.assign(new NodeEvents.EventEmitter(), { unref: vi.fn() });
   falsos.spawn.mockReturnValue(processo);
   const aoFalhar = vi.fn();
-  const atualizador = criarAtualizadorEletron(() => {});
+  const atualizador = criar();
   await atualizador.baixar(() => {});
   atualizador.instalar(aoFalhar);
   return { processo, aoFalhar };
@@ -99,7 +107,7 @@ test("o instalador que não abre não fecha o app, seja qual for o erro", async 
 });
 
 test("a versão baixada só vale enquanto o arquivo está no disco", async () => {
-  const atualizador = criarAtualizadorEletron(() => {});
+  const atualizador = criar();
   expect(atualizador.baixada()).toBe(false);
   await atualizador.baixar(() => {});
   expect(atualizador.baixada()).toBe(true);
@@ -110,10 +118,16 @@ test("a versão baixada só vale enquanto o arquivo está no disco", async () =>
 
 test("no macOS, a versão conferida não se entrega duas vezes; baixada de novo, sim", async () => {
   Object.defineProperty(process, "platform", { value: "darwin" });
-  falsos.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
+  falsos.checkForUpdates.mockResolvedValue({
+    isUpdateAvailable: true,
+    updateInfo: {
+      version: "0.2.1",
+      files: [{ sha512: NodeCrypto.hash("sha512", "instalador", "base64") }],
+    },
+  });
   falsos.entregar.mockImplementation(() => (falsos.squirrel as NodeEvents.EventEmitter).emit("update-downloaded"));
-  const atualizador = criarAtualizadorEletron(() => {});
-  await atualizador.procurar("https://exemplo.org/");
+  const atualizador = criar();
+  await atualizador.procurar("beta");
   await atualizador.baixar(() => {});
   await atualizador.preparar();
   await atualizador.preparar();
@@ -128,7 +142,7 @@ test("o pedido sem resposta, ou que para no meio, falha no prazo; o que terminou
   const { httpExecutor } = falsos.updater as {
     httpExecutor: { createRequest: (opcoes: unknown, aoResponder: () => void) => NodeEvents.EventEmitter };
   };
-  criarAtualizadorEletron(() => {});
+  criar();
   /** Um pedido como o do `net`: o `abort` avisa, mas não é erro. */
   const pedir = () => {
     const pedido = Object.assign(new NodeEvents.EventEmitter(), { abort: () => void pedido.emit("abort") });

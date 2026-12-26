@@ -17,6 +17,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@simplifica-if/atualizacao": "workspace:*",
     "@simplifica-if/contratos-app": "workspace:*",
     "@simplifica-if/mcp": "workspace:*",
     "@simplifica-if/motor": "workspace:*",
