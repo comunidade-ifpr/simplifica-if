@@ -209,7 +209,8 @@ describe("segmentação", () => {
   });
 
   test("o texto é o Markdown do corpo, com rótulos e cabeçalhos de página", () => {
-    for (const secao of secoes) expect(textoDaSecao(ppc, secao.linhaInicio, secao.linhaFim)).toBe(secao.texto);
+    const linhas = ppc.split("\n");
+    for (const secao of secoes) expect(textoDaSecao(linhas, secao.linhaInicio, secao.linhaFim)).toBe(secao.texto);
     expect(secoes[2]!.texto).toBe("Texto da justificativa.\n## Campus Curitiba do IFPR\ncontinua a justificativa");
     expect(secoes[5]!.texto).toBe("## EMENTA:\nEmenta de química.\n## BIBLIOGRAFIA BÁSICA\n- Livro.");
     expect(secoes[5]!.numeracao).toBeNull();
@@ -301,13 +302,13 @@ describe("título do ementário", () => {
 });
 
 describe("texto integral pelas linhas", () => {
-  const md = "---\nid: ppc:a/b\n---\n## 1 Objetivos\n\nLinha um.\nLinha dois.\n\n## 2 Ementário\n";
+  const linhas = "---\nid: ppc:a/b\n---\n## 1 Objetivos\n\nLinha um.\nLinha dois.\n\n## 2 Ementário\n".split("\n");
   test("devolve o corpo, com ou sem o título, e recusa linhas inválidas", () => {
-    expect(textoDaSecao(md, 4, 7)).toBe("Linha um.\nLinha dois.");
-    expect(textoDaSecao(md, 4, 7, { incluirTitulo: true })).toBe("## 1 Objetivos\nLinha um.\nLinha dois.");
-    expect(textoDaSecao(md, 9, 9)).toBe("");
-    expect(() => textoDaSecao(md, 7, 4)).toThrow(RangeError);
-    expect(() => textoDaSecao(md, 4, 99)).toThrow(RangeError);
+    expect(textoDaSecao(linhas, 4, 7)).toBe("Linha um.\nLinha dois.");
+    expect(textoDaSecao(linhas, 4, 7, { incluirTitulo: true })).toBe("## 1 Objetivos\nLinha um.\nLinha dois.");
+    expect(textoDaSecao(linhas, 9, 9)).toBe("");
+    expect(() => textoDaSecao(linhas, 7, 4)).toThrow(RangeError);
+    expect(() => textoDaSecao(linhas, 4, 99)).toThrow(RangeError);
   });
 });
 

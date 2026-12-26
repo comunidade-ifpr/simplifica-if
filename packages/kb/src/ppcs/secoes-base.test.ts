@@ -16,8 +16,9 @@ describe("texto integral das seções da base", () => {
     let total = 0;
     for (const ppc of ppcs) {
       const md = NodeFS.readFileSync(NodePath.join(caminhoBase(raiz), ppc.path), "utf-8");
+      const linhas = md.split("\n");
       for (const secao of segmentarPpc(md, taxonomiaDoNivel(ppc.nivel), palavras)) {
-        expect(textoDaSecao(md, secao.linhaInicio, secao.linhaFim)).toBe(secao.texto);
+        expect(textoDaSecao(linhas, secao.linhaInicio, secao.linhaFim)).toBe(secao.texto);
         total += 1;
       }
     }

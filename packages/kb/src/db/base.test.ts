@@ -972,7 +972,7 @@ layer(layerTeste, { timeout: "300 seconds" })((it) => {
         doIndice.sort((a, b) => a.linha_inicio - b.linha_inicio || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         expect(doIndice.length).toBeGreaterThan(10);
         expect((yield* ppcs.indiceSecoesDoPpc(PPC)).map((s) => s.id)).toEqual(doIndice.map((s) => s.id));
-        const cache = new Map<string, string>();
+        const cache = new Map<string, readonly string[]>();
         for (const [i, esperada] of doIndice.entries()) {
           const lida = (yield* ppcs.lerSecao(esperada.id))!;
           expect({

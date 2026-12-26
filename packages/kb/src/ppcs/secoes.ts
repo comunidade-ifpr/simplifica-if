@@ -620,13 +620,14 @@ export function previewSecao(secao: Pick<SecaoPpc, "textoLimpo">, limite = LIMIT
 }
 
 /**
- * Texto integral de uma seção a partir do Markdown do PPC e das linhas do índice (`linha_inicio`,
+ * Texto integral de uma seção a partir das linhas do Markdown do PPC e das do índice (`linha_inicio`,
  * `linha_fim`, contadas desde 1 no arquivo, com o front matter): o corpo depois da linha do título,
  * sem linhas vazias nas pontas. Com `incluirTitulo`, a linha do título vem junto. É o mesmo texto
- * de `SecaoPpc.texto`.
+ * de `SecaoPpc.texto`. Quem lê várias seções do mesmo PPC divide o Markdown uma vez e reaproveita as
+ * linhas: são centenas de seções por documento.
  */
 export function textoDaSecao(
-  markdown: string,
+  linhas: readonly string[],
   linhaInicio: number,
   linhaFim: number,
   opcoes: { incluirTitulo?: boolean } = {},
@@ -634,7 +635,6 @@ export function textoDaSecao(
   if (!Number.isInteger(linhaInicio) || !Number.isInteger(linhaFim) || linhaInicio < 1 || linhaFim < linhaInicio) {
     throw new RangeError(`linhas inválidas: ${linhaInicio}-${linhaFim}`);
   }
-  const linhas = markdown.split("\n");
   if (linhaFim > linhas.length) throw new RangeError(`linha_fim ${linhaFim} além do fim do arquivo (${linhas.length})`);
   const corpo = linhas.slice(linhaInicio, linhaFim);
   let primeira = 0;

@@ -25,15 +25,17 @@ export function caminhoBase(raiz: string): string {
  */
 export function lerTextoSecao(
   secao: { path: string; linha_inicio: number; linha_fim: number },
-  opcoes: { raiz: string; incluirTitulo?: boolean; cache?: Map<string, string> },
+  opcoes: { raiz: string; incluirTitulo?: boolean; cache?: Map<string, readonly string[]> },
 ): string {
-  // `cache` (caminho → texto) evita reler o mesmo PPC a cada seção, como na compilação do kb.sqlite.
-  let texto = opcoes.cache?.get(secao.path);
-  if (texto === undefined) {
-    texto = NodeFS.readFileSync(NodePath.join(caminhoBase(opcoes.raiz), secao.path), "utf-8").replace(/\r\n?/g, "\n");
-    opcoes.cache?.set(secao.path, texto);
+  // `cache` (caminho → linhas) evita reler e dividir o mesmo PPC a cada seção, como na compilação do kb.sqlite.
+  let linhas = opcoes.cache?.get(secao.path);
+  if (linhas === undefined) {
+    linhas = NodeFS.readFileSync(NodePath.join(caminhoBase(opcoes.raiz), secao.path), "utf-8")
+      .replace(/\r\n?/g, "\n")
+      .split("\n");
+    opcoes.cache?.set(secao.path, linhas);
   }
-  return textoDaSecao(texto, secao.linha_inicio, secao.linha_fim, { incluirTitulo: opcoes.incluirTitulo ?? false });
+  return textoDaSecao(linhas, secao.linha_inicio, secao.linha_fim, { incluirTitulo: opcoes.incluirTitulo ?? false });
 }
 
 /** Itens de `ppcs/index.json`, ordenados por id. */
