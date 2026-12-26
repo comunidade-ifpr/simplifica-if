@@ -11,12 +11,14 @@
  * - `canal`: o padrão, `beta` no piloto; a pessoa troca em "Configurações › Atualizações".
  * - `canaisPublicados`: os canais que já têm manifesto, os que a tela oferece. O `estavel` entra aqui
  *   quando a primeira promoção sair; antes, quem o escolhesse só veria erro.
- * - `chavePublica`: a linha base64 da chave pública minisign da fábrica (`pnpm fabrica gerar-chave`);
- *   `null` até a chave de produção existir.
+ * - `chavesPublicas`: a linha base64 de cada chave pública minisign aceita (`pnpm fabrica gerar-chave`): a
+ *   principal, que assina, e a reserva, guardada em outro lugar. Perdida a principal, a fábrica assina com
+ *   a reserva, e os apps instalados a aceitam. Chave vazada sai da lista, numa versão nova do app. Vazia
+ *   até as chaves de produção existirem.
  */
 export const ATUALIZACAO_FABRICA = {
   feed: null as string | null,
   canal: "beta" as "beta" | "estavel",
   canaisPublicados: ["beta"] as ReadonlyArray<"beta" | "estavel">,
-  chavePublica: null as string | null,
+  chavesPublicas: [] as ReadonlyArray<string>,
 };

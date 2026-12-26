@@ -156,7 +156,7 @@ const servidor = Command.make(
     ),
     chaveAtualizacao: Flag.String("chave-atualizacao").pipe(
       Flag.withDescription(
-        "chave pública minisign no lugar da da política, a linha base64 (ou SIMPLIFICA_ATUALIZACAO_CHAVE)",
+        "chave pública minisign no lugar das da política, a linha base64; várias, com vírgula (ou SIMPLIFICA_ATUALIZACAO_CHAVE)",
       ),
       Flag.withFallbackConfig(Config.String("SIMPLIFICA_ATUALIZACAO_CHAVE")),
       Flag.optional,
@@ -212,7 +212,7 @@ const servidor = Command.make(
               tarefasDoCheckout:
                 opcoes.tarefasDoCheckout || (pastaTarefasDada === undefined && pastaTarefas !== undefined),
               feed: Option.getOrUndefined(opcoes.feedAtualizacao),
-              chave: Option.getOrUndefined(opcoes.chaveAtualizacao),
+              chaves: Option.getOrUndefined(opcoes.chaveAtualizacao),
               versaoApp: opcoes.versaoApp,
             });
       if (atualizacao !== undefined) {
@@ -303,7 +303,7 @@ const servidor = Command.make(
 );
 
 /**
- * As opções da atualização: a troca pendente atendida agora (antes de abrir a base), o feed e a chave da
+ * As opções da atualização: a troca pendente atendida agora (antes de abrir a base), o feed e as chaves da
  * política ou dos argumentos, e o motivo quando falta um deles.
  */
 const montarAtualizacao = Effect.fn("cli.montarAtualizacao")(function* (entrada: {
@@ -314,7 +314,8 @@ const montarAtualizacao = Effect.fn("cli.montarAtualizacao")(function* (entrada:
   /** A pasta de tarefas é a do checkout: o catálogo dela vence sempre o baixado (`OrigemCatalogo`). */
   readonly tarefasDoCheckout: boolean;
   readonly feed: string | undefined;
-  readonly chave: string | undefined;
+  /** As chaves públicas aceitas no lugar das da política, separadas por vírgula. */
+  readonly chaves: string | undefined;
   readonly versaoApp: string;
 }) {
   const politica = POLITICA_FABRICA.atualizacao;
@@ -323,14 +324,14 @@ const montarAtualizacao = Effect.fn("cli.montarAtualizacao")(function* (entrada:
     bancoEmpacotado: entrada.bancoEmpacotado,
     catalogoEmpacotado: yield* lerOrigemCatalogo(entrada.pastaTarefas, { checkout: entrada.tarefasDoCheckout }),
   });
-  const { desligada, feed, chave } = opcoesDaPolitica({
+  const { desligada, feed, chaves } = opcoesDaPolitica({
     feed: entrada.feed ?? politica.feed,
-    chave: entrada.chave ?? politica.chavePublica,
+    chaves: entrada.chaves?.split(",") ?? politica.chavesPublicas,
   });
   return {
     desligada,
     feed,
-    chave,
+    chaves,
     canalPadrao: politica.canal,
     pasta: entrada.pasta,
     bancoEmpacotado: entrada.bancoEmpacotado,

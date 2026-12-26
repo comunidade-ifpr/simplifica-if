@@ -92,7 +92,9 @@ const comando = Command.make(
       Flag.optional,
     ),
     chaveAtualizacao: Flag.String("chave-atualizacao").pipe(
-      Flag.withDescription("chave pública minisign da fábrica, a linha base64 (ou SIMPLIFICA_ATUALIZACAO_CHAVE)"),
+      Flag.withDescription(
+        "chave pública minisign da fábrica, a linha base64; várias, com vírgula (ou SIMPLIFICA_ATUALIZACAO_CHAVE)",
+      ),
       Flag.withFallbackConfig(Config.String("SIMPLIFICA_ATUALIZACAO_CHAVE")),
       Flag.optional,
     ),
@@ -116,7 +118,7 @@ const comando = Command.make(
         pasta: expandirCaminho(path, opcoes.pastaAtualizacao.value),
         banco: bancoDado,
         feed: Option.getOrUndefined(opcoes.feedAtualizacao),
-        chave: Option.getOrUndefined(opcoes.chaveAtualizacao),
+        chaves: Option.getOrUndefined(opcoes.chaveAtualizacao),
         canal: opcoes.canalAtualizacao,
       });
       caminho = atualizacao.banco;

@@ -113,7 +113,7 @@ export async function cenario(): Promise<Cenario> {
           bancoEmpacotado: empacotada,
           ...(opcoes.catalogoEmpacotado === undefined ? {} : { catalogoEmpacotado: opcoes.catalogoEmpacotado }),
         });
-        const manifesto = yield* conferirManifesto({ urlManifesto: url, canal, chave, prazo: "5 seconds" });
+        const manifesto = yield* conferirManifesto({ urlManifesto: url, canal, chaves: [chave], prazo: "5 seconds" });
         return yield* baixarAtualizacao(manifesto, url, {
           pasta: pastaApp,
           versaoApp: opcoes.versaoApp ?? VERSAO_APP,

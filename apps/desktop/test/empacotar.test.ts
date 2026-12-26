@@ -16,6 +16,7 @@ import { afterAll, describe, expect, test } from "vite-plus/test";
 import { EXTERNOS_SERVIDOR } from "../scripts/construir.ts";
 import {
   apagarInstaladoresAntigos,
+  caminhoDaBase,
   configuracaoBuilder,
   deixarSoPortugues,
   problemaBaseEmpacotada,
@@ -43,6 +44,15 @@ const arquivos = (pasta: string): Array<string> =>
       NodePath.relative(pasta, NodePath.join(entrada.parentPath, entrada.name)).split(NodePath.sep).join("/"),
     )
     .sort();
+
+test("a base pedida se resolve da pasta de quem chamou o pnpm, que roda o script em apps/desktop", () => {
+  const base = "tmp/fabrica/bases/2026.12.26.sqlite";
+  expect(caminhoDaBase({ SIMPLIFICA_KB: base, INIT_CWD: RAIZ })).toBe(NodePath.join(RAIZ, base));
+  expect(caminhoDaBase({ SIMPLIFICA_KB: NodePath.join(RAIZ, base), INIT_CWD: "/outra" })).toBe(
+    NodePath.join(RAIZ, base),
+  );
+  expect(caminhoDaBase({})).toBe(NodePath.join(RAIZ, "tmp", "kb.sqlite"));
+});
 
 describe("configuração do electron-builder", () => {
   test("nome, identificador e instaladores sem assinatura", () => {

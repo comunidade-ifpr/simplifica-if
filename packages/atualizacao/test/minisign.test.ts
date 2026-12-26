@@ -22,19 +22,23 @@ describe("minisign", () => {
     const publica = lerChavePublica(escreverChavePublica(chave));
     const assinatura = assinar(dados, chave, "timestamp:1\tfile:beta.json");
     expect(assinatura.split("\n")[2]).toBe("trusted comment: timestamp:1\tfile:beta.json");
-    expect(verificar(dados, assinatura, publica)).toBe("timestamp:1\tfile:beta.json");
+    expect(verificar(dados, assinatura, [publica])).toBe("timestamp:1\tfile:beta.json");
   });
 
   it("recusa dado alterado, outra chave e comentário confiável trocado", () => {
     const chave = gerarChaves();
     const assinatura = assinar(dados, chave, "versao:2026.11.13");
-    expect(() => verificar(Buffer.from("outro"), assinatura, chave)).toThrow("assinatura inválida");
-    expect(() => verificar(dados, assinatura, gerarChaves())).toThrow("outra chave");
+    expect(() => verificar(Buffer.from("outro"), assinatura, [chave])).toThrow("assinatura inválida");
+    expect(() => verificar(dados, assinatura, [gerarChaves()])).toThrow("outra chave");
     const outraMesmoId = { ...gerarChaves(), id: chave.id };
-    expect(() => verificar(dados, assinatura, outraMesmoId)).toThrow("assinatura inválida");
+    expect(() => verificar(dados, assinatura, [outraMesmoId])).toThrow("assinatura inválida");
     const trocada = assinatura.replace("versao:2026.11.13", "versao:2099.01.01");
-    expect(() => verificar(dados, trocada, chave)).toThrow("comentário confiável adulterado");
-    expect(() => verificar(dados, "lixo", chave)).toThrow();
+    expect(() => verificar(dados, trocada, [chave])).toThrow("comentário confiável adulterado");
+    expect(() => verificar(dados, "lixo", [chave])).toThrow();
+    // Com a principal e a reserva aceitas, vale a assinatura de qualquer uma, e só a delas.
+    const reserva = gerarChaves();
+    expect(verificar(dados, assinar(dados, reserva, "r"), [chave, reserva])).toBe("r");
+    expect(() => verificar(dados, assinar(dados, gerarChaves(), "x"), [chave, reserva])).toThrow("outra chave");
   });
 
   it("recusa a assinatura legada (Ed, sem pré-hash)", () => {
@@ -57,7 +61,7 @@ describe("minisign", () => {
       `trusted comment: ${comentario}`,
       global.toString("base64"),
     ].join("\n");
-    expect(() => verificar(dados, texto, chave)).toThrow("legada");
+    expect(() => verificar(dados, texto, [chave])).toThrow("legada");
   });
 
   it("lê a chave secreta sem senha e cifrada (scrypt), e recusa a senha errada", () => {
@@ -67,7 +71,7 @@ describe("minisign", () => {
     const cifrada = escreverChaveSecreta(chave, { senha: "segredo", opslimit: 32768, memlimit: 8 * 1024 * 1024 });
     expect(cifrada).toContain("encrypted");
     const lida = lerChaveSecreta(cifrada, "segredo");
-    expect(verificar(dados, assinar(dados, lida, "c"), chave)).toBe("c");
+    expect(verificar(dados, assinar(dados, lida, "c"), [chave])).toBe("c");
     expect(() => lerChaveSecreta(cifrada, "errada")).toThrow("senha errada");
     expect(() => lerChaveSecreta(cifrada)).toThrow("falta a senha");
   });
@@ -82,8 +86,8 @@ describe("minisign", () => {
     const chave = lerChavePublica(NodeFS.readFileSync(NodePath.join(pasta, "minisign-0.12.pub"), "utf8"));
     const arquivo = NodeFS.readFileSync(NodePath.join(pasta, "beta.json"));
     const assinatura = NodeFS.readFileSync(NodePath.join(pasta, "beta.json.minisig"), "utf8");
-    expect(verificar(arquivo, assinatura, chave)).toBe("vetor do minisign 0.12");
-    expect(() => verificar(Buffer.concat([arquivo, Buffer.from(" ")]), assinatura, chave)).toThrow(
+    expect(verificar(arquivo, assinatura, [chave])).toBe("vetor do minisign 0.12");
+    expect(() => verificar(Buffer.concat([arquivo, Buffer.from(" ")]), assinatura, [chave])).toThrow(
       "assinatura inválida",
     );
   });

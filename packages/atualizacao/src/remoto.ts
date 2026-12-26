@@ -167,13 +167,14 @@ const conferirHash = Effect.fn("Atualizacao.conferirHash")(function* (
 export const conferirManifesto = Effect.fn("Atualizacao.conferirManifesto")(function* (opcoes: {
   readonly urlManifesto: string;
   readonly canal: Canal;
-  readonly chave: ChavePublica;
+  /** As chaves públicas aceitas: a assinatura de qualquer uma delas vale. */
+  readonly chaves: ReadonlyArray<ChavePublica>;
   readonly prazo?: Duration.Input;
 }) {
   const dados = yield* baixar(opcoes.urlManifesto, LIMITE_MANIFESTO, opcoes.prazo);
   const assinatura = yield* baixar(`${opcoes.urlManifesto}${SUFIXO_ASSINATURA}`, 64 * 1024, opcoes.prazo);
   yield* Effect.try({
-    try: () => verificar(dados, Buffer.from(assinatura).toString("utf8"), opcoes.chave),
+    try: () => verificar(dados, Buffer.from(assinatura).toString("utf8"), opcoes.chaves),
     catch: (cause) => new ManifestoRecusado({ motivo: (cause as Error).message, cause }),
   });
   const manifesto = yield* Effect.try({
@@ -204,20 +205,21 @@ function feedValido(feed: string): boolean {
 }
 
 /**
- * A política da atualização: o feed e a chave pública (o texto da linha base64), da política de fábrica
- * ou dos argumentos. Desligada, com o motivo, quando falta um deles ou a chave não se lê. O servidor do
+ * A política da atualização: o feed e as chaves públicas aceitas (o texto da linha base64 de cada uma),
+ * da política de fábrica ou dos argumentos. Desligada, com o motivo, quando falta o feed, não há chave ou
+ * uma delas não se lê. O servidor do
  * app e o `simplifica-mcp` leem a política por aqui.
  */
 export function opcoesDaPolitica(entrada: {
   readonly feed: string | null;
-  readonly chave: string | null;
+  readonly chaves: ReadonlyArray<string>;
 }):
-  | { readonly desligada: null; readonly feed: string; readonly chave: ChavePublica }
-  | { readonly desligada: string; readonly feed: string | null; readonly chave: ChavePublica | null } {
-  let chave: ChavePublica | null = null;
+  | { readonly desligada: null; readonly feed: string; readonly chaves: ReadonlyArray<ChavePublica> }
+  | { readonly desligada: string; readonly feed: string | null; readonly chaves: ReadonlyArray<ChavePublica> } {
+  let chaves: ReadonlyArray<ChavePublica> = [];
   let problemaChave: string | null = null;
   try {
-    chave = entrada.chave === null ? null : lerChavePublica(entrada.chave);
+    chaves = entrada.chaves.map(lerChavePublica);
   } catch (erro) {
     problemaChave = `a chave pública da atualização é inválida (${(erro as Error).message})`;
   }
@@ -225,21 +227,21 @@ export function opcoesDaPolitica(entrada: {
     return {
       desligada: "o endereço das atualizações ainda não está no app (hospedagem a configurar)",
       feed: null,
-      chave,
+      chaves,
     };
   }
   // `urlManifesto` usa `new URL`, que lança: um feed inválido desliga aqui, não vira defeito na conferência
   if (!feedValido(entrada.feed)) {
-    return { desligada: "o endereço das atualizações é inválido", feed: entrada.feed, chave };
+    return { desligada: "o endereço das atualizações é inválido", feed: entrada.feed, chaves };
   }
-  if (chave === null) {
+  if (chaves.length === 0) {
     return {
       desligada: problemaChave ?? "a chave pública da fábrica ainda não está no app",
       feed: entrada.feed,
-      chave,
+      chaves,
     };
   }
-  return { desligada: null, feed: entrada.feed, chave };
+  return { desligada: null, feed: entrada.feed, chaves };
 }
 
 export interface Contexto {
@@ -608,14 +610,14 @@ const baixarBase = Effect.fn("Atualizacao.baixarBase")(function* (
  * conferência. O `Atualizador` do servidor e o `simplifica-mcp` fora do app usam o mesmo caminho.
  */
 export const atualizarUmaVez = Effect.fn("Atualizacao.atualizarUmaVez")(function* (
-  opcoes: Contexto & { readonly feed: string; readonly canal: Canal; readonly chave: ChavePublica },
+  opcoes: Contexto & { readonly feed: string; readonly canal: Canal; readonly chaves: ReadonlyArray<ChavePublica> },
 ) {
   if (!(yield* trava(opcoes.pasta))) return yield* new OutroProcessoAtualizando();
   const url = urlManifesto(opcoes.feed, opcoes.canal);
   const manifesto = yield* conferirManifesto({
     urlManifesto: url,
     canal: opcoes.canal,
-    chave: opcoes.chave,
+    chaves: opcoes.chaves,
     ...(opcoes.prazo === undefined ? {} : { prazo: opcoes.prazo }),
   });
   const agora = DateTime.formatIso(yield* DateTime.now);

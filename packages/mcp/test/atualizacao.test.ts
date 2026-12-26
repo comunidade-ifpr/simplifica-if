@@ -59,7 +59,7 @@ describe("simplifica-mcp com --pasta-atualizacao", () => {
         pasta: NodePath.join(raiz, "pasta"),
         banco: undefined,
         feed: `${url}{canal}/`,
-        chave: escreverChavePublica(chave),
+        chaves: escreverChavePublica(chave),
         canal: "beta" as const,
       };
       const primeira = yield* prepararAtualizacao(opcoes);
