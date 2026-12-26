@@ -129,10 +129,12 @@ describe("hospedagem no GitHub Releases", () => {
     ).toBe("https://github.com/o/r/releases/download/base-2026.11.20/base.zst");
     const yml =
       "version: 0.2.0\nfiles:\n  - url: Simplifica-IF-0.2.0-arm64.zip\n    sha512: abc\n    size: 10\npath: Simplifica-IF-0.2.0-arm64.zip\nsha512: abc\n";
-    const reescrito = reescreverLatestYml(yml, "0.2.0");
+    const instaladores = ["Simplifica-IF-0.2.0-arm64.zip"];
+    const reescrito = reescreverLatestYml(yml, "0.2.0", instaladores);
     expect(reescrito).toContain("url: ../app-v0.2.0/Simplifica-IF-0.2.0-arm64.zip");
     expect(reescrito).toContain("sha512: abc");
-    expect(() => reescreverLatestYml(yml, "0.3.0")).toThrow("versão");
+    expect(() => reescreverLatestYml(yml, "0.3.0", instaladores)).toThrow("versão");
+    expect(() => reescreverLatestYml(yml, "0.2.0", [])).toThrow("não está entre os instaladores");
   });
 });
 

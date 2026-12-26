@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 import { EXTERNOS_SERVIDOR } from "../scripts/construir.ts";
 import {
+  apagarInstaladoresAntigos,
   configuracaoBuilder,
   deixarSoPortugues,
   problemaBaseEmpacotada,
@@ -86,7 +87,7 @@ describe("configuração do electron-builder", () => {
   test("o instalador do macOS com a base da fábrica exige --assinar, que só vale para o macOS", () => {
     const mac = { mac: true, win: false, dir: false, baseDev: false, assinar: false };
     expect(problemaOpcoes(mac)).toContain("use --assinar");
-    expect(problemaOpcoes({ ...mac, win: true })).toContain("use --assinar");
+    expect(problemaOpcoes({ ...mac, win: true })).toContain("um sistema por vez");
     expect(problemaOpcoes({ ...mac, assinar: true })).toBeUndefined();
     expect(problemaOpcoes({ ...mac, baseDev: true })).toBeUndefined();
     expect(problemaOpcoes({ ...mac, dir: true })).toBeUndefined();
@@ -94,6 +95,18 @@ describe("configuração do electron-builder", () => {
     expect(problemaOpcoes({ ...mac, mac: false, win: true, assinar: true })).toContain(
       "só vale para o pacote do macOS",
     );
+  });
+
+  test("um build novo apaga só os instaladores antigos do próprio sistema", () => {
+    const doMac = ["Simplifica-IF-0.1.0-arm64.dmg", "Simplifica-IF-teste-0.2.0-arm64.zip.blockmap", "latest-mac.yml"];
+    const doWindows = ["Simplifica-IF-0.2.0-x64-instalador.exe", "latest.yml"];
+    const outros = ["builder-debug.yml"];
+    const pasta = temporario();
+    for (const nome of [...doMac, ...doWindows, ...outros]) NodeFS.writeFileSync(NodePath.join(pasta, nome), "");
+    apagarInstaladoresAntigos(pasta, { mac: true, win: false });
+    expect(NodeFS.readdirSync(pasta).sort()).toEqual([...doWindows, ...outros].sort());
+    apagarInstaladoresAntigos(pasta, { mac: false, win: true });
+    expect(NodeFS.readdirSync(pasta)).toEqual(outros);
   });
 
   test("em português: o pacote do macOS e o instalador do Windows (M1.14)", () => {

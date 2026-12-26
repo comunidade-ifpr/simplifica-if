@@ -1267,23 +1267,24 @@ const publicarApp = Effect.fn("fabrica_atualizacao.publicarApp")(function* (
       comoGerar: "rode o dist (sem --dir) antes",
     });
   }
+  const instaladores = (yield* fs.readDirectory(pacotes))
+    .filter((nome) => instaladorPublicavel(nome, opcoes.versao))
+    .sort();
   const saida = path.join(pastaFabrica(path, contexto.raiz), `app-${opcoes.canal}-${opcoes.versao}`);
   yield* fs.remove(saida, { recursive: true, force: true });
   yield* fs.makeDirectory(saida, { recursive: true });
   for (const nome of ymls) {
     const original = yield* fs.readFileString(path.join(pacotes, nome));
-    const reescrito = yield* etapa(`reescrever ${nome}`, () => reescreverLatestYml(original, opcoes.versao));
+    const reescrito = yield* etapa(`reescrever ${nome}`, () =>
+      reescreverLatestYml(original, opcoes.versao, instaladores),
+    );
     yield* fs.writeFileString(path.join(saida, nome), reescrito);
   }
-  const instaladores = (yield* fs.readDirectory(pacotes))
-    .filter((nome) => instaladorPublicavel(nome, opcoes.versao))
-    .sort()
-    .map((nome) => path.join(pacotes, nome));
   const comandos = comandosPublicacaoApp({
     canal: opcoes.canal,
     versao: opcoes.versao,
     repositorio: opcoes.repositorio,
-    instaladores,
+    instaladores: instaladores.map((nome) => path.join(pacotes, nome)),
     ymls: ymls.map((nome) => path.join(saida, nome)),
   });
   yield* executarComandos(comandos, opcoes.executar);

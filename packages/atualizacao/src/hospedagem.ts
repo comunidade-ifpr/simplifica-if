@@ -51,14 +51,17 @@ export const urlInstalador = (versao: string, arquivo: string) => `../${TAG_APP(
  * O `latest-mac.yml` / `latest.yml` do electron-builder com os arquivos apontando para o release
  * imutável da versão (`../app-v<versao>/<arquivo>`), para ir ao release fixo do canal. O
  * `electron-updater` resolve a URL relativa ao feed (`canal-beta/`), e o `sha512` continua o do
- * arquivo: um instalador trocado no caminho é recusado por ele.
+ * arquivo: um instalador trocado no caminho é recusado por ele. Só aceita arquivo que está em
+ * `instaladores` (os nomes que vão ao release): outro daria um link quebrado a quem atualiza.
  */
-export function reescreverLatestYml(texto: string, versao: string): string {
+export function reescreverLatestYml(texto: string, versao: string, instaladores: ReadonlyArray<string>): string {
   const lido = parse(texto) as { version?: unknown; path?: unknown; files?: Array<{ url?: unknown }> };
   if (lido.version !== versao) throw new Error(`o yml é da versão ${String(lido.version)}, e a publicação, ${versao}`);
   const relativo = (arquivo: unknown) => {
     if (typeof arquivo !== "string" || arquivo.includes("/"))
       throw new Error(`arquivo inesperado no yml: ${String(arquivo)}`);
+    if (!instaladores.includes(arquivo))
+      throw new Error(`o yml cita ${arquivo}, que não está entre os instaladores a publicar: refaça o dist`);
     return urlInstalador(versao, arquivo);
   };
   return stringify({
