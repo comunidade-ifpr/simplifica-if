@@ -6,6 +6,7 @@ import type { EstadoAtualizacaoApp } from "@simplifica-if/contratos-app/ponte";
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
   type Atualizador,
+  type CanalApp,
   canalGravado,
   criarAtualizacaoApp,
   ESPERA_INSTALAR_MS,
@@ -19,10 +20,10 @@ function montar(sobrescrito: Partial<Atualizador> = {}) {
   const passos: Array<string> = [];
   const estados: Array<EstadoAtualizacaoApp> = [];
   const agendados: Array<{ readonly acao: () => void; readonly ms: number }> = [];
-  const controle = { feed: "https://exemplo.org/canal-beta/", falhar: (_erro: unknown) => {} };
+  const controle = { canal: "beta" as CanalApp, falhar: (_erro: unknown) => {} };
   const atualizador: Atualizador = {
-    procurar: async (feed) => {
-      passos.push(`procurar ${feed}`);
+    procurar: async (canal) => {
+      passos.push(`procurar ${canal}`);
       return "0.2.1";
     },
     baixar: async (aoAvancar) => {
@@ -39,7 +40,7 @@ function montar(sobrescrito: Partial<Atualizador> = {}) {
   };
   const app = criarAtualizacaoApp({
     atualizador,
-    feed: () => controle.feed,
+    canal: () => controle.canal,
     aoMudar: (estado) => estados.push(estado),
     encerrar: async () => void passos.push("encerrar"),
     retomar: async () => void passos.push("retomar"),
@@ -71,7 +72,7 @@ describe("a atualização do app", () => {
       { fase: "baixando", versao: "0.2.1", percentual: 100 },
       { fase: "pronta", versao: "0.2.1", falha: null },
     ]);
-    expect(passos).toEqual(["procurar https://exemplo.org/canal-beta/", "baixar"]);
+    expect(passos).toEqual(["procurar beta", "baixar"]);
     expect(agendados.map((a) => a.ms)).toEqual([INTERVALO_MS]);
     // Pronta, a procura seguinte não baixa de novo, e o ciclo continua.
     agendados.pop()!.acao();
@@ -93,9 +94,9 @@ describe("a atualização do app", () => {
 
   test("o canal trocado durante o download descarta a versão e procura no canal novo", async () => {
     const m = montar({
-      procurar: async (feed) => (feed.includes("beta") ? "0.3.0" : undefined),
+      procurar: async (canal) => (canal === "beta" ? "0.3.0" : undefined),
       baixar: async () => {
-        m.controle.feed = "https://exemplo.org/canal-estavel/";
+        m.controle.canal = "estavel";
       },
     });
     await m.app.procurar();
@@ -105,11 +106,11 @@ describe("a atualização do app", () => {
   test("o canal trocado com uma versão pronta procura de novo", async () => {
     const m = montar();
     await m.app.procurar();
-    m.controle.feed = "https://exemplo.org/canal-estavel/";
+    m.controle.canal = "estavel";
     await m.app.procurar();
-    expect(m.passos).toContain("procurar https://exemplo.org/canal-estavel/");
+    expect(m.passos).toContain("procurar estavel");
     // Trocado antes do clique, por outra janela: não instala a do canal antigo.
-    m.controle.feed = "https://exemplo.org/canal-beta/";
+    m.controle.canal = "beta";
     await m.app.reiniciar();
     expect(m.passos).not.toContain("instalar");
   });
@@ -177,7 +178,7 @@ describe("a atualização do app", () => {
     expect(app.estado()).toEqual({ fase: "pronta", versao: "0.2.1", falha: "assinatura diferente" });
     // Trocado o canal no meio da procura, a do canal antigo não volta.
     const procura = app.procurar();
-    controle.feed = "https://exemplo.org/canal-estavel/";
+    controle.canal = "estavel";
     await procura;
     expect(app.estado().fase).toBe("erro");
   });
@@ -201,7 +202,7 @@ describe("a atualização do app", () => {
     const agendados: Array<number> = [];
     const app = criarAtualizacaoApp({
       atualizador: undefined,
-      feed: () => "",
+      canal: () => "beta",
       aoMudar: () => {},
       encerrar: async () => {},
       retomar: async () => {},

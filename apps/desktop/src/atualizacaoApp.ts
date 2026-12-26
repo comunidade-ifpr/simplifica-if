@@ -25,8 +25,8 @@ export type CanalApp = "beta" | "estavel";
 
 /** O que se usa do `electron-updater`. */
 export interface Atualizador {
-  /** A versão mais nova que a instalada no `feed`, ou `undefined`. */
-  procurar(feed: string): Promise<string | undefined>;
+  /** A versão mais nova que a instalada, anunciada e assinada no `canal`, ou `undefined`. */
+  procurar(canal: CanalApp): Promise<string | undefined>;
   /** Baixa e confere a versão achada na última procura. */
   baixar(aoAvancar: (percentual: number) => void): Promise<void>;
   /** O arquivo da versão baixada segue no disco (um antivírus pode tê-lo apagado). */
@@ -40,8 +40,8 @@ export interface Atualizador {
 export interface DependenciasAtualizacaoApp {
   /** `undefined`: este app não se atualiza. */
   readonly atualizador: Atualizador | undefined;
-  /** O feed do canal em uso, lido a cada procura: a pessoa troca o canal na tela. */
-  readonly feed: () => string;
+  /** O canal em uso, lido a cada procura: a pessoa o troca na tela. */
+  readonly canal: () => CanalApp;
   readonly aoMudar: (estado: EstadoAtualizacaoApp) => void;
   /** Grava onde a pessoa estava e encerra o servidor; rejeita se o app já está saindo. */
   readonly encerrar: () => Promise<void>;
@@ -71,8 +71,8 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
   const { atualizador, registrar } = dependencias;
   let estado: EstadoAtualizacaoApp =
     atualizador === undefined ? { fase: "desligada" } : { fase: "em-dia", conferidaEm: null };
-  /** O feed de onde veio a versão pronta: trocado o canal, ela não vale mais. */
-  let feedDaPronta: string | undefined;
+  /** O canal de onde veio a versão pronta: trocado, ela não vale mais. */
+  let canalDaPronta: CanalApp | undefined;
   let emCurso: Promise<void> | undefined;
   let cancelarProxima = () => {};
 
@@ -88,10 +88,10 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
 
   /** Uma procura e o download; devolve `false` se o canal mudou no meio e é preciso procurar de novo. */
   const conferir = async (nativo: Atualizador): Promise<boolean> => {
-    const feed = dependencias.feed();
+    const canal = dependencias.canal();
     mudar({ fase: "procurando" });
-    const versao = await nativo.procurar(feed);
-    if (dependencias.feed() !== feed) return false;
+    const versao = await nativo.procurar(canal);
+    if (dependencias.canal() !== canal) return false;
     if (versao === undefined) {
       mudar({ fase: "em-dia", conferidaEm: dependencias.agora().toISOString() });
       return true;
@@ -103,8 +103,8 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
       // Um aviso por ponto percentual, não um por pedaço baixado.
       if (estado.fase === "baixando" && percentual > estado.percentual) mudar({ fase: "baixando", versao, percentual });
     });
-    if (dependencias.feed() !== feed) return false;
-    feedDaPronta = feed;
+    if (dependencias.canal() !== canal) return false;
+    canalDaPronta = canal;
     registrar(`atualização do app: a versão ${versao} está pronta`);
     mudar({ fase: "pronta", versao, falha: null });
     return true;
@@ -114,7 +114,7 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
     if (atualizador === undefined || estado.fase === "reiniciando") return Promise.resolve();
     if (emCurso !== undefined) return emCurso;
     // Uma pronta que não instalou pode já ter sido corrigida por outra versão.
-    if (estado.fase === "pronta" && estado.falha === null && feedDaPronta === dependencias.feed()) {
+    if (estado.fase === "pronta" && estado.falha === null && canalDaPronta === dependencias.canal()) {
       agendar(INTERVALO_MS);
       return Promise.resolve();
     }
@@ -126,7 +126,7 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
       } catch (erro) {
         registrar(`atualização do app: falhou: ${texto(erro)}`);
         // Começado outro download, o arquivo da anterior já não está garantido.
-        const vale = estado.fase === "procurando" && feedDaPronta === dependencias.feed();
+        const vale = estado.fase === "procurando" && canalDaPronta === dependencias.canal();
         mudar(anterior !== undefined && vale ? anterior : { fase: "erro", detalhe: texto(erro) });
       } finally {
         emCurso = undefined;
@@ -146,7 +146,7 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
   const reiniciar = async (): Promise<void> => {
     if (atualizador === undefined || estado.fase !== "pronta") return;
     // O canal trocado em outra janela: a versão pronta é do canal antigo.
-    if (feedDaPronta !== dependencias.feed()) return procurar();
+    if (canalDaPronta !== dependencias.canal()) return procurar();
     const { versao } = estado;
     if (!atualizador.baixada()) {
       // Baixa de novo com a pílula à vista, em vez de esperar o download atrás de "Reiniciando…".
@@ -199,8 +199,8 @@ export function criarAtualizacaoApp(dependencias: DependenciasAtualizacaoApp): A
 
 /**
  * O feed do app no canal, a mesma pasta do manifesto da base (`latest-mac.yml` e `latest.yml`), ou
- * `undefined` se o modelo não serve: só `https`, ou `http` nesta máquina (os testes). O instalador só se
- * confere pelo hash que vem do próprio feed, então o caminho até ele precisa ser autenticado.
+ * `undefined` se o modelo não serve: só `https`, ou `http` nesta máquina (os testes). A assinatura do anúncio
+ * impede uma versão falsa, mas não que alguém no caminho sirva um anúncio antigo e segure a pessoa nele.
  */
 export function feedDoApp(modelo: string | null | undefined, canal: CanalApp): string | undefined {
   if (modelo === null || modelo === undefined || !URL.canParse(modelo)) return undefined;

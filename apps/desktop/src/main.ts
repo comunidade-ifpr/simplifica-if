@@ -136,12 +136,15 @@ function descreverSaida(saida: Saida): string {
   return saida.sinal === null ? `código ${saida.codigo ?? "?"}` : `sinal ${saida.sinal}`;
 }
 
+/** O endereço dos canais, com `{canal}`. */
+const modeloFeed = () => process.env[VARIAVEIS.feed]?.trim() || ATUALIZACAO_FABRICA.feed;
+
 /**
  * A proxy da rede para o servidor baixar a base (M1.10) e as CLIs gerenciadas dos providers:
  * a que o Electron resolve como o navegador do sistema. Se a resolução falhar, nada muda.
  */
 async function ambienteComProxy(): Promise<NodeJS.ProcessEnv> {
-  const feed = process.env[VARIAVEIS.feed]?.trim() || ATUALIZACAO_FABRICA.feed;
+  const feed = modeloFeed();
   const url =
     configuracao.pastaAtualizacao !== undefined && feed !== null
       ? new URL(feed.replaceAll("{canal}", ATUALIZACAO_FABRICA.canal)).href
@@ -515,19 +518,20 @@ function sair(): void {
 
 /* ============================================================ atualização do app (`atualizacaoApp.ts`) */
 
-const feedApp = (): string | undefined =>
-  feedDoApp(
-    process.env[VARIAVEIS.feed]?.trim() || ATUALIZACAO_FABRICA.feed,
-    canalGravado(configuracao.pastaAtualizacao, ATUALIZACAO_FABRICA.canal),
-  );
+const canalApp = () => canalGravado(configuracao.pastaAtualizacao, ATUALIZACAO_FABRICA.canal);
 
 const atualizacaoApp = criarAtualizacaoApp({
   // Só o app instalado se atualiza, e só há instalador para macOS e Windows.
   atualizador:
-    app.isPackaged && process.platform !== "linux" && feedApp() !== undefined
-      ? criarAtualizadorEletron(registrar)
+    app.isPackaged && process.platform !== "linux" && feedDoApp(modeloFeed(), canalApp()) !== undefined
+      ? criarAtualizadorEletron({
+          feed: (canal) => feedDoApp(modeloFeed(), canal) ?? "",
+          chaves:
+            (process.env[VARIAVEIS.chaves]?.trim() || undefined)?.split(",") ?? ATUALIZACAO_FABRICA.chavesPublicas,
+          registrar,
+        })
       : undefined,
-  feed: () => feedApp() ?? "",
+  canal: canalApp,
   aoMudar: (estado) => {
     for (const aberta of janelas.todas()) aberta.webContents.send(CANAIS.atualizacaoAppMudou, estado);
   },
