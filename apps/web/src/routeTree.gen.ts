@@ -9,54 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TarefasRouteImport } from './routes/tarefas'
-import { Route as RevisaoPpcRouteImport } from './routes/revisao-ppc'
-import { Route as ExplorarRouteImport } from './routes/explorar'
-import { Route as ConversaRouteImport } from './routes/conversa'
-import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
-import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
-import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AjudaRouteImport } from './routes/ajuda'
+import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
+import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
+import { Route as ConversaRouteImport } from './routes/conversa'
+import { Route as ExplorarRouteImport } from './routes/explorar'
+import { Route as RevisaoPpcRouteImport } from './routes/revisao-ppc'
+import { Route as TarefasRouteImport } from './routes/tarefas'
 import { Route as ExplorarIndexRouteImport } from './routes/explorar/index'
-import { Route as TarefaNomeRouteImport } from './routes/tarefa/$nome'
-import { Route as ExplorarVerRouteImport } from './routes/explorar/ver'
-import { Route as ExplorarReuniaoRouteImport } from './routes/explorar/reuniao'
-import { Route as ExplorarPpcsRouteImport } from './routes/explorar/ppcs'
-import { Route as ExplorarNormasRouteImport } from './routes/explorar/normas'
-import { Route as ExplorarCursosRouteImport } from './routes/explorar/cursos'
-import { Route as ExplorarConsepeRouteImport } from './routes/explorar/consepe'
-import { Route as ExplorarCompararRouteImport } from './routes/explorar/comparar'
-import { Route as ExplorarCnctRouteImport } from './routes/explorar/cnct'
 import { Route as ExplorarCampiRouteImport } from './routes/explorar/campi'
+import { Route as ExplorarCnctRouteImport } from './routes/explorar/cnct'
+import { Route as ExplorarCompararRouteImport } from './routes/explorar/comparar'
+import { Route as ExplorarConsepeRouteImport } from './routes/explorar/consepe'
+import { Route as ExplorarCursosRouteImport } from './routes/explorar/cursos'
+import { Route as ExplorarNormasRouteImport } from './routes/explorar/normas'
+import { Route as ExplorarPpcsRouteImport } from './routes/explorar/ppcs'
+import { Route as ExplorarReuniaoRouteImport } from './routes/explorar/reuniao'
+import { Route as ExplorarVerRouteImport } from './routes/explorar/ver'
+import { Route as TarefaNomeRouteImport } from './routes/tarefa/$nome'
 
-const TarefasRoute = TarefasRouteImport.update({
-  id: '/tarefas',
-  path: '/tarefas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RevisaoPpcRoute = RevisaoPpcRouteImport.update({
-  id: '/revisao-ppc',
-  path: '/revisao-ppc',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExplorarRoute = ExplorarRouteImport.update({
-  id: '/explorar',
-  path: '/explorar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConversaRoute = ConversaRouteImport.update({
-  id: '/conversa',
-  path: '/conversa',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
-  id: '/configuracoes',
-  path: '/configuracoes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BoasVindasRoute = BoasVindasRouteImport.update({
-  id: '/boas-vindas',
-  path: '/boas-vindas',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AjudaRoute = AjudaRouteImport.update({
@@ -64,9 +39,34 @@ const AjudaRoute = AjudaRouteImport.update({
   path: '/ajuda',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const BoasVindasRoute = BoasVindasRouteImport.update({
+  id: '/boas-vindas',
+  path: '/boas-vindas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConversaRoute = ConversaRouteImport.update({
+  id: '/conversa',
+  path: '/conversa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExplorarRoute = ExplorarRouteImport.update({
+  id: '/explorar',
+  path: '/explorar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevisaoPpcRoute = RevisaoPpcRouteImport.update({
+  id: '/revisao-ppc',
+  path: '/revisao-ppc',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TarefasRoute = TarefasRouteImport.update({
+  id: '/tarefas',
+  path: '/tarefas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExplorarIndexRoute = ExplorarIndexRouteImport.update({
@@ -74,44 +74,9 @@ const ExplorarIndexRoute = ExplorarIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ExplorarRoute,
 } as any)
-const TarefaNomeRoute = TarefaNomeRouteImport.update({
-  id: '/tarefa/$nome',
-  path: '/tarefa/$nome',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ExplorarVerRoute = ExplorarVerRouteImport.update({
-  id: '/ver',
-  path: '/ver',
-  getParentRoute: () => ExplorarRoute,
-} as any)
-const ExplorarReuniaoRoute = ExplorarReuniaoRouteImport.update({
-  id: '/reuniao',
-  path: '/reuniao',
-  getParentRoute: () => ExplorarRoute,
-} as any)
-const ExplorarPpcsRoute = ExplorarPpcsRouteImport.update({
-  id: '/ppcs',
-  path: '/ppcs',
-  getParentRoute: () => ExplorarRoute,
-} as any)
-const ExplorarNormasRoute = ExplorarNormasRouteImport.update({
-  id: '/normas',
-  path: '/normas',
-  getParentRoute: () => ExplorarRoute,
-} as any)
-const ExplorarCursosRoute = ExplorarCursosRouteImport.update({
-  id: '/cursos',
-  path: '/cursos',
-  getParentRoute: () => ExplorarRoute,
-} as any)
-const ExplorarConsepeRoute = ExplorarConsepeRouteImport.update({
-  id: '/consepe',
-  path: '/consepe',
-  getParentRoute: () => ExplorarRoute,
-} as any)
-const ExplorarCompararRoute = ExplorarCompararRouteImport.update({
-  id: '/comparar',
-  path: '/comparar',
+const ExplorarCampiRoute = ExplorarCampiRouteImport.update({
+  id: '/campi',
+  path: '/campi',
   getParentRoute: () => ExplorarRoute,
 } as any)
 const ExplorarCnctRoute = ExplorarCnctRouteImport.update({
@@ -119,10 +84,45 @@ const ExplorarCnctRoute = ExplorarCnctRouteImport.update({
   path: '/cnct',
   getParentRoute: () => ExplorarRoute,
 } as any)
-const ExplorarCampiRoute = ExplorarCampiRouteImport.update({
-  id: '/campi',
-  path: '/campi',
+const ExplorarCompararRoute = ExplorarCompararRouteImport.update({
+  id: '/comparar',
+  path: '/comparar',
   getParentRoute: () => ExplorarRoute,
+} as any)
+const ExplorarConsepeRoute = ExplorarConsepeRouteImport.update({
+  id: '/consepe',
+  path: '/consepe',
+  getParentRoute: () => ExplorarRoute,
+} as any)
+const ExplorarCursosRoute = ExplorarCursosRouteImport.update({
+  id: '/cursos',
+  path: '/cursos',
+  getParentRoute: () => ExplorarRoute,
+} as any)
+const ExplorarNormasRoute = ExplorarNormasRouteImport.update({
+  id: '/normas',
+  path: '/normas',
+  getParentRoute: () => ExplorarRoute,
+} as any)
+const ExplorarPpcsRoute = ExplorarPpcsRouteImport.update({
+  id: '/ppcs',
+  path: '/ppcs',
+  getParentRoute: () => ExplorarRoute,
+} as any)
+const ExplorarReuniaoRoute = ExplorarReuniaoRouteImport.update({
+  id: '/reuniao',
+  path: '/reuniao',
+  getParentRoute: () => ExplorarRoute,
+} as any)
+const ExplorarVerRoute = ExplorarVerRouteImport.update({
+  id: '/ver',
+  path: '/ver',
+  getParentRoute: () => ExplorarRoute,
+} as any)
+const TarefaNomeRoute = TarefaNomeRouteImport.update({
+  id: '/tarefa/$nome',
+  path: '/tarefa/$nome',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -267,46 +267,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/tarefas': {
-      id: '/tarefas'
-      path: '/tarefas'
-      fullPath: '/tarefas'
-      preLoaderRoute: typeof TarefasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/revisao-ppc': {
-      id: '/revisao-ppc'
-      path: '/revisao-ppc'
-      fullPath: '/revisao-ppc'
-      preLoaderRoute: typeof RevisaoPpcRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/explorar': {
-      id: '/explorar'
-      path: '/explorar'
-      fullPath: '/explorar'
-      preLoaderRoute: typeof ExplorarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/conversa': {
-      id: '/conversa'
-      path: '/conversa'
-      fullPath: '/conversa'
-      preLoaderRoute: typeof ConversaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/configuracoes': {
-      id: '/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof ConfiguracoesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/boas-vindas': {
-      id: '/boas-vindas'
-      path: '/boas-vindas'
-      fullPath: '/boas-vindas'
-      preLoaderRoute: typeof BoasVindasRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ajuda': {
@@ -316,11 +281,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AjudaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/boas-vindas': {
+      id: '/boas-vindas'
+      path: '/boas-vindas'
+      fullPath: '/boas-vindas'
+      preLoaderRoute: typeof BoasVindasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracoes': {
+      id: '/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof ConfiguracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conversa': {
+      id: '/conversa'
+      path: '/conversa'
+      fullPath: '/conversa'
+      preLoaderRoute: typeof ConversaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explorar': {
+      id: '/explorar'
+      path: '/explorar'
+      fullPath: '/explorar'
+      preLoaderRoute: typeof ExplorarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revisao-ppc': {
+      id: '/revisao-ppc'
+      path: '/revisao-ppc'
+      fullPath: '/revisao-ppc'
+      preLoaderRoute: typeof RevisaoPpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tarefas': {
+      id: '/tarefas'
+      path: '/tarefas'
+      fullPath: '/tarefas'
+      preLoaderRoute: typeof TarefasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/explorar/': {
@@ -330,60 +330,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExplorarIndexRouteImport
       parentRoute: typeof ExplorarRoute
     }
-    '/tarefa/$nome': {
-      id: '/tarefa/$nome'
-      path: '/tarefa/$nome'
-      fullPath: '/tarefa/$nome'
-      preLoaderRoute: typeof TarefaNomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/explorar/ver': {
-      id: '/explorar/ver'
-      path: '/ver'
-      fullPath: '/explorar/ver'
-      preLoaderRoute: typeof ExplorarVerRouteImport
-      parentRoute: typeof ExplorarRoute
-    }
-    '/explorar/reuniao': {
-      id: '/explorar/reuniao'
-      path: '/reuniao'
-      fullPath: '/explorar/reuniao'
-      preLoaderRoute: typeof ExplorarReuniaoRouteImport
-      parentRoute: typeof ExplorarRoute
-    }
-    '/explorar/ppcs': {
-      id: '/explorar/ppcs'
-      path: '/ppcs'
-      fullPath: '/explorar/ppcs'
-      preLoaderRoute: typeof ExplorarPpcsRouteImport
-      parentRoute: typeof ExplorarRoute
-    }
-    '/explorar/normas': {
-      id: '/explorar/normas'
-      path: '/normas'
-      fullPath: '/explorar/normas'
-      preLoaderRoute: typeof ExplorarNormasRouteImport
-      parentRoute: typeof ExplorarRoute
-    }
-    '/explorar/cursos': {
-      id: '/explorar/cursos'
-      path: '/cursos'
-      fullPath: '/explorar/cursos'
-      preLoaderRoute: typeof ExplorarCursosRouteImport
-      parentRoute: typeof ExplorarRoute
-    }
-    '/explorar/consepe': {
-      id: '/explorar/consepe'
-      path: '/consepe'
-      fullPath: '/explorar/consepe'
-      preLoaderRoute: typeof ExplorarConsepeRouteImport
-      parentRoute: typeof ExplorarRoute
-    }
-    '/explorar/comparar': {
-      id: '/explorar/comparar'
-      path: '/comparar'
-      fullPath: '/explorar/comparar'
-      preLoaderRoute: typeof ExplorarCompararRouteImport
+    '/explorar/campi': {
+      id: '/explorar/campi'
+      path: '/campi'
+      fullPath: '/explorar/campi'
+      preLoaderRoute: typeof ExplorarCampiRouteImport
       parentRoute: typeof ExplorarRoute
     }
     '/explorar/cnct': {
@@ -393,12 +344,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExplorarCnctRouteImport
       parentRoute: typeof ExplorarRoute
     }
-    '/explorar/campi': {
-      id: '/explorar/campi'
-      path: '/campi'
-      fullPath: '/explorar/campi'
-      preLoaderRoute: typeof ExplorarCampiRouteImport
+    '/explorar/comparar': {
+      id: '/explorar/comparar'
+      path: '/comparar'
+      fullPath: '/explorar/comparar'
+      preLoaderRoute: typeof ExplorarCompararRouteImport
       parentRoute: typeof ExplorarRoute
+    }
+    '/explorar/consepe': {
+      id: '/explorar/consepe'
+      path: '/consepe'
+      fullPath: '/explorar/consepe'
+      preLoaderRoute: typeof ExplorarConsepeRouteImport
+      parentRoute: typeof ExplorarRoute
+    }
+    '/explorar/cursos': {
+      id: '/explorar/cursos'
+      path: '/cursos'
+      fullPath: '/explorar/cursos'
+      preLoaderRoute: typeof ExplorarCursosRouteImport
+      parentRoute: typeof ExplorarRoute
+    }
+    '/explorar/normas': {
+      id: '/explorar/normas'
+      path: '/normas'
+      fullPath: '/explorar/normas'
+      preLoaderRoute: typeof ExplorarNormasRouteImport
+      parentRoute: typeof ExplorarRoute
+    }
+    '/explorar/ppcs': {
+      id: '/explorar/ppcs'
+      path: '/ppcs'
+      fullPath: '/explorar/ppcs'
+      preLoaderRoute: typeof ExplorarPpcsRouteImport
+      parentRoute: typeof ExplorarRoute
+    }
+    '/explorar/reuniao': {
+      id: '/explorar/reuniao'
+      path: '/reuniao'
+      fullPath: '/explorar/reuniao'
+      preLoaderRoute: typeof ExplorarReuniaoRouteImport
+      parentRoute: typeof ExplorarRoute
+    }
+    '/explorar/ver': {
+      id: '/explorar/ver'
+      path: '/ver'
+      fullPath: '/explorar/ver'
+      preLoaderRoute: typeof ExplorarVerRouteImport
+      parentRoute: typeof ExplorarRoute
+    }
+    '/tarefa/$nome': {
+      id: '/tarefa/$nome'
+      path: '/tarefa/$nome'
+      fullPath: '/tarefa/$nome'
+      preLoaderRoute: typeof TarefaNomeRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }

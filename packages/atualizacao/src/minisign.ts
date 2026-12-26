@@ -19,7 +19,7 @@
  *   scrypt quando há senha.
  */
 import * as NodeCrypto from "node:crypto";
-import { blake2b } from "@noble/hashes/blake2b";
+import { blake2b } from "@noble/hashes/blake2.js";
 
 const ALG_ED = "Ed";
 const ALG_PREHASH = "ED";

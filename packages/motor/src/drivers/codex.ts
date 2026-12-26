@@ -663,10 +663,12 @@ export const make = Effect.fn("DriverCodex.make")(function* (opcoes: {
         ? yield* cliente
             .request("thread/start", parametros)
             .pipe(Effect.mapError(Canal.falhaDe(PROVIDER, "thread/start")))
-        : yield* cliente
-            // Sem os turnos na resposta: o histórico da interface vem do banco do app.
-            .request("thread/resume", { ...parametros, threadId: config.retomar, excludeTurns: true })
-            .pipe(Effect.mapError(Canal.falhaDe(PROVIDER, "retomar")));
+        : yield* (
+            cliente
+              // Sem os turnos na resposta: o histórico da interface vem do banco do app.
+              .request("thread/resume", { ...parametros, threadId: config.retomar, excludeTurns: true })
+              .pipe(Effect.mapError(Canal.falhaDe(PROVIDER, "retomar")))
+          );
     const threadId = thread.thread.id;
     let turnoCorrente: string | undefined;
 

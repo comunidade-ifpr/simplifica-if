@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- zstd do node:zlib; funções puras, sem runtime Effect
 /**
- * Pacotes e patches da base com o zstd do `node:zlib` (Node 22.15+; o Node 24 do Electron 44 também
+ * Pacotes e patches da base com o zstd do `node:zlib` (Node 22.15+; o Node 24 do Electron também
  * tem), sem binário externo.
  *
  * O patch é o que o `zstd --patch-from` faz: a versão nova comprimida com a anterior como dicionário
