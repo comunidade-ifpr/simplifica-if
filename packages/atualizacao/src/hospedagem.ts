@@ -1,5 +1,5 @@
 /**
- * Hospedagem (decidida em 16/11/2026): **GitHub Releases do próprio repositório**, quando ele ficar
+ * Hospedagem (decidida em 16/11/2026): **GitHub Releases do próprio repositório**, que é
  * público. O app só usa links diretos de download, nunca a API do GitHub: a API sem login tem limite
  * de 60 consultas por hora por IP, e num campus muitos computadores saem pelo mesmo IP. Os links
  * `releases/download/...` redirecionam para o CDN e não contam nesse limite.

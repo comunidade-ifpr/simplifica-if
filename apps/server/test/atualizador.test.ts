@@ -125,7 +125,7 @@ describe("Atualizador (serviço)", () => {
       expect(estadoNoDisco(c.pastaApp).voltar).toBeUndefined();
       const depois = yield* voltou.procurar;
       expect(depois.pendente).toBeNull();
-      // O gerado_em do manifesto conferido vai ao estado (o aviso de 14 dias na tela).
+      // O gerado_em do manifesto conferido vai ao estado (o aviso de base não confirmada na tela).
       expect(depois.manifestoGeradoEm).not.toBeNull();
       yield* Effect.promise(() => c.fechar());
     }).pipe(Effect.scoped, Effect.provide(LAYER_TESTE)),

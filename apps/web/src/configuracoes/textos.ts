@@ -96,11 +96,12 @@ const ROTULOS_NOVIDADE: Record<string, string> = {
 export const rotuloNovidade = (novidade: NovidadeBase) => ROTULOS_NOVIDADE[novidade.tipo] ?? "Novidade";
 
 /** Prazo sem um manifesto novo a partir do qual a tela avisa que não confirmou a base. */
-export const DIAS_SEM_CONFIRMACAO = 14;
+export const DIAS_SEM_CONFIRMACAO = 30;
 
 /**
- * O aviso quando o manifesto conferido por último foi gerado há mais de 14 dias: a fábrica publica
- * a cada poucos dias, e um manifesto velho pode ser rede parada ou um feed que não muda mais.
+ * O aviso quando o manifesto conferido por último foi gerado há mais de `DIAS_SEM_CONFIRMACAO`: pode ser
+ * rede parada ou um feed que não muda mais. O prazo conta da publicação, e não da última conferência; por
+ * isso cobre um mês sem mudança na base, em que não há o que publicar.
  */
 export function avisoSemConfirmacao(estado: EstadoAtualizacao, agora: number): string | null {
   if (estado.desligada !== null || estado.manifestoGeradoEm === null) return null;

@@ -58,14 +58,14 @@ describe("textos da seção Atualizações", () => {
     );
   });
 
-  it("avisa quando o manifesto conferido tem mais de 14 dias", () => {
+  it("avisa quando o manifesto conferido tem mais de 30 dias", () => {
     const agora = Date.parse("2026-12-01T12:00:00Z");
-    expect(avisoSemConfirmacao({ ...estado, manifestoGeradoEm: "2026-11-25T00:00:00Z" }, agora)).toBeNull();
-    expect(avisoSemConfirmacao({ ...estado, manifestoGeradoEm: "2026-11-10T00:00:00Z" }, agora)).toContain(
+    expect(avisoSemConfirmacao({ ...estado, manifestoGeradoEm: "2026-11-02T00:00:00Z" }, agora)).toBeNull();
+    expect(avisoSemConfirmacao({ ...estado, manifestoGeradoEm: "2026-10-31T00:00:00Z" }, agora)).toContain(
       "Não foi possível confirmar que a base está atualizada",
     );
     expect(
-      avisoSemConfirmacao({ ...estado, manifestoGeradoEm: "2026-11-10T00:00:00Z", desligada: "x" }, agora),
+      avisoSemConfirmacao({ ...estado, manifestoGeradoEm: "2026-10-31T00:00:00Z", desligada: "x" }, agora),
     ).toBeNull();
   });
 
