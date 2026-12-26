@@ -10,7 +10,14 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import type { PainelGuardado } from "@simplifica-if/contratos-app";
 import type { AtalhoMenu, ContinuidadeDaJanela } from "@simplifica-if/contratos-app/ponte";
-import { abrirPaleta, conectar, iniciarServidorTeste, montarApp, semIngles } from "../test/navegador.tsx";
+import {
+  abrirPaleta,
+  conectar,
+  iniciarServidorTeste,
+  janelaConfiguracoes,
+  montarApp,
+  semIngles,
+} from "../test/navegador.tsx";
 import { ponteDoServidor } from "../test/ponte.ts";
 import type { Api } from "./conexao/api.ts";
 import { NO_MAC } from "./lib/teclado.ts";
@@ -75,6 +82,14 @@ it("⇧⌘-clique num link da base, num resultado da paleta, ⇧⌘N e o menu ab
   menu.ouvinte?.("novaJanela");
   expect(abrirJanela).toHaveBeenCalledTimes(4);
   expect(abrirJanela.mock.calls[3]![0]).toBe("/explorar/normas");
+
+  // "Configurações…" do menu abre a janela por cima da tela; o menu Ver não mexe no que está por trás dela.
+  menu.ouvinte?.("configuracoes");
+  await expect.element(janelaConfiguracoes()).toBeVisible();
+  menu.ouvinte?.("buscar");
+  await expect.element(dialogo).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(janelaConfiguracoes()).not.toBeInTheDocument();
 
   // A tecla segurada (a repetição do sistema) não abre uma janela por repetição.
   const segurada = { key: "N", shiftKey: true, metaKey: NO_MAC, ctrlKey: !NO_MAC, bubbles: true };

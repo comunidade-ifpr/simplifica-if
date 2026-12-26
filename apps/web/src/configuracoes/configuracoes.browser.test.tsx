@@ -2,24 +2,25 @@
  * Configurações no Chromium, com o app conectado ao `apps/server` de teste (`test/servidor-teste.ts`): Sua IA
  * (os três providers, instalar, entrar, tirar da escolha das conversas e o aviso de uso recolhido), o
  * Diagnóstico (a prévia do pacote, gerar e mostrar na pasta) e a Aparência (o tema escolhido e o de outra
- * janela). O perfil e "Rever as boas-vindas" ficam com o primeiro uso (`primeiro-uso.browser.test.tsx`).
+ * janela). A janela modal fica em `janela.browser.test.tsx`. O perfil e "Rever as boas-vindas" ficam com o primeiro uso (`primeiro-uso.browser.test.tsx`).
  */
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import { capturar, iniciarServidorTeste, montarApp, semIngles } from "../../test/navegador.tsx";
+import { abrirConfiguracoes, capturar, iniciarServidorTeste, montarApp, semIngles } from "../../test/navegador.tsx";
 import { ponteDoServidor } from "../../test/ponte.ts";
 
 const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
 
 it("Sua IA: os três providers, instalar, entrar, não usar no app e o aviso de uso recolhido", async () => {
   await page.viewport(1100, 760);
-  await using _app = await montarApp(servidor, "/configuracoes");
+  await using _app = await montarApp(servidor);
 
   // Conectado, o cabeçalho não mostra nada: a região de estado fica vazia, à espera de uma queda.
   const estado = () => page.getByRole("banner").element().querySelector("[role=status]");
   await expect.poll(() => estado()?.getAttribute("data-fase")).toBe("conectada");
   expect(estado()?.textContent).toBe("");
   expect(page.getByRole("banner").element().textContent).not.toMatch(/Conectado/);
+  await abrirConfiguracoes("Sua IA");
   // Os cartões vêm primeiro; o aviso de uso, recolhido abaixo deles.
   const claude = page.getByRole("region", { name: "Claude" });
   await expect.element(claude.getByText("Conectado")).toBeVisible();
@@ -74,8 +75,8 @@ it("Diagnóstico: a prévia do pacote, gerar e mostrar na pasta", async () => {
   const mostrarArquivoTarefa = vi.fn(async (_caminho: string) => {});
   ponteDoServidor(servidor, { mostrarArquivoTarefa });
   await page.viewport(1440, 900);
-  await using _app = await montarApp(servidor, "/configuracoes");
-  const secao = page.getByRole("region", { name: "Diagnóstico" });
+  await using _app = await montarApp(servidor);
+  const secao = await abrirConfiguracoes("Diagnóstico");
   await expect.element(secao.getByText(/anexe o arquivo ao relatar o problema/)).toBeVisible();
   // "Gerar diagnóstico" só depois de ver a prévia; a região viva já existe, vazia.
   await expect.element(secao.getByRole("button", { name: "Gerar diagnóstico" })).toBeDisabled();
@@ -106,7 +107,7 @@ it("Aparência: as três escolhas de tema pelo nome, a escolhida guardada e a de
   window.localStorage.removeItem("simplifica-if:tema");
   await page.viewport(1100, 760);
   await using _app = await montarApp(servidor);
-  await page.getByRole("link", { name: "Configurações" }).click();
+  await abrirConfiguracoes("Aparência");
   const tema = page.getByRole("radiogroup", { name: "Tema" });
   const escuro = () => document.documentElement.classList.contains("dark");
   const guardado = () => window.localStorage.getItem("simplifica-if:tema");
@@ -114,6 +115,7 @@ it("Aparência: as três escolhas de tema pelo nome, a escolhida guardada e a de
   await tema.getByRole("radio", { name: "Escuro" }).click();
   await expect.poll(escuro).toBe(true);
   expect(guardado()).toBe("escuro");
+  await expect.element(tema.getByRole("radio", { name: "Escuro" })).toBeChecked();
   await capturar("aparencia-escuro");
   await tema.getByRole("radio", { name: "Automático" }).click();
   await expect.poll(escuro).toBe(false);

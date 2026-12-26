@@ -41,7 +41,7 @@ describe("o que volta ao reabrir", () => {
     assert.strictEqual(conferir("/revisao-ppc?id=viva").rota, "/revisao-ppc?id=viva");
     assert.strictEqual(conferir("/revisao-ppc").rota, "/");
     assert.strictEqual(conferir("/tarefa/revisar-ppc").rota, "/");
-    assert.strictEqual(conferir("/configuracoes").rota, "/");
+    assert.strictEqual(conferir("/ajuda").rota, "/");
   });
 
   it("nunca o pedido de abrir uma conversa na origem", () => {

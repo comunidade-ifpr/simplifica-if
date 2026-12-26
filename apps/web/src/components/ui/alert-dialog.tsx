@@ -14,7 +14,11 @@ const AlertDialogClose = AlertDialogPrimitive.Close;
 function AlertDialogContent({ className, children, ...props }: AlertDialogPrimitive.Popup.Props) {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Backdrop className="fixed inset-0 z-[140] bg-black/32 [-webkit-app-region:no-drag]" />
+      {/* `forceRender`: também por cima de outra janela (as Configurações), que o Base UI deixaria sem fundo. */}
+      <AlertDialogPrimitive.Backdrop
+        forceRender
+        className="fixed inset-0 z-[140] bg-black/32 [-webkit-app-region:no-drag]"
+      />
       <AlertDialogPrimitive.Viewport className="fixed inset-0 z-[141] flex items-center justify-center p-4">
         <AlertDialogPrimitive.Popup
           // O arrasto da janela do Electron ignora o z-index; sem isto, a barra de título engole os cliques.

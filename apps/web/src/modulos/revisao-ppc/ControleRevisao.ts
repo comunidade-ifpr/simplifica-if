@@ -26,7 +26,8 @@ import type { Acompanhamento, Api } from "../../conexao/api.ts";
 import { explicarErro, type MensagemErro } from "../../conexao/erros.ts";
 import { detectarIas } from "../../deteccao.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
-import { DESCRICOES, iaParaAtualizar, iaPronta, PROVIDERS } from "../../providers.ts";
+import { DESCRICOES, type IasLigadas, iasLigadas, PROVIDERS } from "../../providers.ts";
+import { lerPreferencias } from "../../tarefas/perfil.ts";
 import { arquivoPedido, obterArquivo, pedeArquivoDeNovo, textoMesmoArquivo } from "./arquivo.ts";
 import { blocosProntos, leiturasPorTerminar, textoConclusao } from "./ia.ts";
 import { chavesNovas, textoArquivoNovo } from "./lista.ts";
@@ -708,17 +709,12 @@ export class ControleRevisao {
 
   /* ---------------------------------------------------------------- leitura com IA */
 
-  private async carregarIas() {
+  private async carregarIas(): Promise<IasLigadas> {
     const [estados, preferencias] = await Promise.all([
       detectarIas(this.api),
-      this.api.chamar((c) => c["preferencias.ler"]({})).catch(() => undefined),
+      lerPreferencias(this.api).catch(() => undefined),
     ]);
-    const desligadas = preferencias?.iasDesligadas ?? [];
-    const ligadas = estados.filter((estado) => !desligadas.includes(estado.provider));
-    return {
-      usaveis: ligadas.filter(iaPronta).map((estado) => estado.provider),
-      paraAtualizar: iaParaAtualizar(ligadas)?.provider,
-    } satisfies Partial<EstadoIaRevisao>;
+    return iasLigadas(estados, preferencias?.iasDesligadas);
   }
 
   private async inicializarIa(lista: ListaPendencias): Promise<void> {
@@ -775,24 +771,19 @@ export class ControleRevisao {
   }
 
   /**
-   * Reconfere as IAs disponíveis (por exemplo, ao voltar de Configurações › Sua IA). Nunca perturba
-   * uma leitura já em andamento ou pausada: nelas, só troca as IAs que a faixa oferece para continuar.
+   * As IAs que a pessoa pode usar mudaram (por exemplo, em Configurações › Sua IA). Nunca perturba uma
+   * leitura já em andamento ou pausada: nelas, só troca as IAs que a faixa oferece para continuar.
    */
-  async atualizarIas(): Promise<void> {
+  atualizarIas(ias: IasLigadas): void {
     const lista = this.estado.lista;
     if (this.estado.fase !== "resultado" || lista === undefined || lista.resultado.leituraIa === "completa") return;
     if (this.estado.ia.carregando) return;
     const situacao = this.estado.ia.estado?.situacao;
     if (situacao === "em_andamento" || situacao === "pausada") {
-      const geracao = this.geracaoIa;
-      const ias = await this.carregarIas();
-      if (this.geracaoIa === geracao && this.estado.lista?.id === lista.id) this.atualizarIa(ias);
+      this.atualizarIa(ias);
       return;
     }
-    const geracao = this.geracaoIa;
-    const ias = await this.carregarIas();
     const { usaveis, paraAtualizar } = ias;
-    if (this.geracaoIa !== geracao || this.estado.lista?.id !== lista.id) return;
     const anteriores = this.estado.ia.usaveis ?? [];
     const mudou =
       usaveis.length !== anteriores.length ||
@@ -839,7 +830,10 @@ export class ControleRevisao {
       const novo = await this.api.chamar((c) => c["revisaoPpc.prepararIa"]({ lista: lista.id, provider, modo }));
       if (this.geracaoIa !== geracao || this.geracaoEstimativa !== est) return false;
       const atual = this.estado.ia.estado?.situacao;
-      if (atual !== undefined && atual !== "preparada") return false;
+      if (atual !== undefined && atual !== "preparada") {
+        this.atualizarIa({ estimando: false });
+        return false;
+      }
       this.atualizarIa({ estimando: false, avisoPendente: false, estado: novo, erro: undefined });
       return true;
     } catch (motivo) {

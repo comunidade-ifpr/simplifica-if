@@ -87,7 +87,7 @@ export function DialogoApagar({
         ) : textos === null && erroPrevia !== undefined ? (
           <>
             <AlertDialogTitle className="font-semibold text-heading">Não foi possível apagar agora</AlertDialogTitle>
-            <AvisoErro erro={erroPrevia} />
+            <AvisoErro erro={erroPrevia} semLinkDiagnostico />
             <div className="flex justify-end">
               <AlertDialogClose render={<Button variant="outline" />}>Fechar</AlertDialogClose>
             </div>
@@ -136,7 +136,7 @@ export function DialogoApagar({
                 <span>{textos.opcaoPasta}</span>
               </label>
             )}
-            {erro === undefined ? null : <AvisoErro erro={erro} />}
+            {erro === undefined ? null : <AvisoErro erro={erro} semLinkDiagnostico />}
             <div className="flex flex-wrap justify-end gap-2">
               <AlertDialogClose render={<Button variant="ghost" disabled={apagando} />}>Cancelar</AlertDialogClose>
               <Button variant="destructive" disabled={apagando} onClick={() => void confirmar()}>

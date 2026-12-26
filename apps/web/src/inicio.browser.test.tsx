@@ -8,8 +8,10 @@ import type { JanelaDesktop } from "@simplifica-if/contratos-app/ponte";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import {
+  abrirConfiguracoes,
   capturar,
   iniciarServidorTeste,
+  janelaConfiguracoes,
   listaDeTrabalhos,
   montarApp,
   montarAppComOrigem,
@@ -102,14 +104,14 @@ it("Ajuda: as perguntas abrem uma por vez, o e-mail abre pelo sistema e as manei
   await expect
     .poll(() => abrirExterno)
     .toHaveBeenLastCalledWith("https://github.com/comunidade-ifpr/simplifica-if/blob/main/CONTRIBUTING.md");
-  await page.getByRole("link", { name: "Configurações › Diagnóstico" }).click();
+  await page.getByRole("button", { name: "Configurações › Diagnóstico" }).click();
   await expect.element(page.getByRole("heading", { name: "Diagnóstico" })).toBeVisible();
 });
 
 it("Barra de título: no navegador, o cabeçalho não é barra de título", async () => {
   await page.viewport(1100, 760);
   await using _app = await montarApp(servidor);
-  await expect.element(page.getByRole("link", { name: "Configurações" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Configurações" })).toBeVisible();
   // Só o logo, sem o rótulo "IFPR" ao lado; o nome vai no texto alternativo.
   const inicio = cabecalho.element().querySelector("a")!;
   expect(inicio.textContent).toBe("");
@@ -131,7 +133,7 @@ it("Barra de título: no desktop (macOS), o cabeçalho arrasta a janela e abre e
   await page.viewport(1100, 760);
   await using _app = await montarApp(servidor);
 
-  await expect.element(page.getByRole("link", { name: "Configurações" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Configurações" })).toBeVisible();
   const header = cabecalho.element();
   const estilo = getComputedStyle(header);
   expect(estilo.getPropertyValue("-webkit-app-region")).toBe("drag");
@@ -157,7 +159,7 @@ it("Barra de título: no desktop (Windows e Linux), o cabeçalho deixa a direita
   desktop("win32");
   await page.viewport(1100, 760);
   await using _app = await montarApp(servidor);
-  await expect.element(page.getByRole("link", { name: "Configurações" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Configurações" })).toBeVisible();
   const estilo = getComputedStyle(cabecalho.element());
   expect(estilo.paddingLeft).toBe("16px");
   // Sem o overlay de verdade, vale a largura reservada de 138px, mais a folga.
@@ -195,8 +197,10 @@ it("Início sem IA pronta: pede para conectar ou, com um Claude Code antigo, par
   await using app = await montarApp(semIa, "/");
   const conectar = page.getByText("Conecte uma IA para começar");
   const atualizar = page.getByText("Atualize o Claude Code para começar");
-  const irPara = async (rota: "/" | "/boas-vindas" | "/configuracoes") => {
-    await app.roteador.navigate({ to: rota });
+  const claude = janelaConfiguracoes().getByRole("region", { name: "Claude", exact: true });
+  const fecharConfiguracoes = async () => {
+    await userEvent.keyboard("{Escape}");
+    await expect.element(janelaConfiguracoes()).not.toBeInTheDocument();
   };
 
   // Nenhuma IA: o convite para conectar.
@@ -206,30 +210,29 @@ it("Início sem IA pronta: pede para conectar ou, com um Claude Code antigo, par
 
   // Só um Claude Code antigo: a pessoa já conectou, falta atualizar.
   await simularInstalacaoClaude(semIa.sinalClaude, "antigo");
-  await irPara("/configuracoes");
-  await expect.element(page.getByRole("region", { name: "Claude" }).getByText("Versão antiga")).toBeVisible();
-  await irPara("/");
+  await abrirConfiguracoes();
+  await expect.element(claude.getByText("Versão antiga")).toBeVisible();
+  await fecharConfiguracoes();
   await expect.element(atualizar).toBeVisible();
   await expect.element(page.getByText(/tem o Claude Code 2\.1\.30, e o app precisa do 2\.1\.326/)).toBeVisible();
   expect(conectar.query()).toBeNull();
-  await expect.element(page.getByRole("link", { name: "Ir para Sua IA" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Ir para Sua IA" })).toBeVisible();
   semIngles();
   await capturar("18-inicio-claude-antigo");
 
   // O Claude que a pessoa deixou de usar no app não é o que falta: volta o convite para conectar.
-  const claude = page.getByRole("region", { name: "Claude" });
-  await irPara("/configuracoes");
+  await abrirConfiguracoes();
   await claude.getByRole("button", { name: "Não usar no app" }).click();
   await expect.element(claude.getByRole("button", { name: "Voltar a usar no app" })).toBeVisible();
-  await irPara("/");
+  await fecharConfiguracoes();
   await expect.element(conectar).toBeVisible();
   expect(atualizar.query()).toBeNull();
-  await irPara("/configuracoes");
+  await abrirConfiguracoes();
   await claude.getByRole("button", { name: "Voltar a usar no app" }).click();
   await expect.element(claude.getByRole("button", { name: "Não usar no app" })).toBeVisible();
 
   // As boas-vindas, revistas: o exemplo que depende da IA pede o mesmo.
-  await irPara("/boas-vindas");
+  await app.roteador.navigate({ to: "/boas-vindas" });
   await page.getByRole("button", { name: "Entendi, continuar" }).click();
   await expect.element(page.getByRole("region", { name: "Claude" }).getByText("Versão antiga")).toBeVisible();
   await page.getByRole("button", { name: "Pular, conecto depois" }).click();
@@ -239,12 +242,13 @@ it("Início sem IA pronta: pede para conectar ou, com um Claude Code antigo, par
   await capturar("19-boas-vindas-exemplo-claude-antigo");
 
   // Com o ChatGPT pronto, nenhum aviso, mesmo com o Claude Code antigo.
-  await irPara("/configuracoes");
-  const codex = page.getByRole("region", { name: "ChatGPT (Codex)" });
+  await app.roteador.navigate({ to: "/" });
+  await abrirConfiguracoes();
+  const codex = janelaConfiguracoes().getByRole("region", { name: "ChatGPT (Codex)" });
   await codex.getByRole("button", { name: "Instalar" }).click();
   await codex.getByRole("button", { name: "Entrar" }).click();
   await expect.element(codex.getByText("Conectado")).toBeVisible();
-  await irPara("/");
+  await fecharConfiguracoes();
   // A caixa troca para o ChatGPT quando as mesmas detecções do aviso terminam: só então a ausência vale.
   await expect.element(page.getByRole("combobox", { name: "IA: ChatGPT" })).toBeVisible();
   expect(conectar.query()).toBeNull();

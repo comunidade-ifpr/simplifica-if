@@ -9,8 +9,10 @@ import * as Effect from "effect/Effect";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import {
+  abrirConfiguracoes,
   capturar,
   iniciarServidorTeste,
+  janelaConfiguracoes,
   montarApp,
   painelAoLado,
   semIngles,
@@ -154,7 +156,7 @@ it("Boas-vindas: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa de
     .toBeVisible();
 
   // Configurações › Seu perfil: o salvo, editar e apagar; "Rever as boas-vindas".
-  await app.roteador.navigate({ to: "/configuracoes" });
+  await abrirConfiguracoes("Seu perfil");
   await expect.element(page.getByText("Salvo: Coordenação de Curso · Campus Curitiba.")).toBeVisible();
   // Com o perfil salvo, o formulário só abre ao editar.
   expect(page.getByRole("radio", { name: "Técnico-administrativo" }).query()).toBeNull();
@@ -164,20 +166,20 @@ it("Boas-vindas: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa de
   await page.getByRole("radio", { name: "Nenhuma das opções" }).click();
   await page.getByRole("button", { name: "Salvar o perfil" }).click();
   await expect.element(page.getByText("Salvo: Pedagogo · Campus Curitiba.")).toBeVisible();
-  await expect.element(page.getByRole("link", { name: "Rever as boas-vindas" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Rever as boas-vindas" })).toBeVisible();
   semIngles();
   await capturar("16-configuracoes");
   await page.getByRole("button", { name: "Apagar o perfil" }).click();
   await expect.element(page.getByText("Nenhum perfil salvo.")).toBeVisible();
-  // "Rever as boas-vindas" abre a mesma tela cheia, agora com "Fechar", que volta às Configurações.
-  await page.getByRole("link", { name: "Rever as boas-vindas" }).click();
+  // "Rever as boas-vindas" abre a mesma tela cheia, agora com "Fechar", que volta à tela em que se estava.
+  await page.getByRole("button", { name: "Rever as boas-vindas" }).click();
   await expect.element(page.getByRole("heading", { name: "Boas-vindas ao Simplifica IF" })).toBeVisible();
   expect(trilho.query()).toBeNull();
   await page.getByRole("button", { name: "Fechar" }).click();
-  await expect.element(page.getByRole("heading", { name: "Configurações", level: 1 })).toBeVisible();
-  expect(app.roteador.state.location.pathname).toBe("/configuracoes");
+  await expect.poll(() => app.roteador.state.location.pathname).toBe("/tarefas");
+  await expect.element(page.getByRole("heading", { name: "Catálogo de tarefas", level: 1 })).toBeVisible();
   await app.roteador.navigate({ to: "/" });
-  await expect.element(page.getByRole("link", { name: /Preencha seu perfil/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Preencha seu perfil/ })).toBeVisible();
 });
 
 it("Boas-vindas revistas: o exemplo usa a IA já conectada, mesmo pulando o passo 1, menos a que a pessoa desligou", async () => {
@@ -228,14 +230,16 @@ it("Boas-vindas revistas: o exemplo usa a IA já conectada, mesmo pulando o pass
 
 it("Primeiro uso por fazer: qualquer rota leva às boas-vindas, sem a moldura", async () => {
   await page.viewport(1280, 860);
-  await using app = await montarApp(porFazer, "/configuracoes");
+  await using app = await montarApp(porFazer, "/tarefas");
   await expect.element(page.getByRole("heading", { name: "Boas-vindas ao Simplifica IF" })).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/boas-vindas");
-  expect(page.getByRole("heading", { name: "Configurações", level: 1 }).query()).toBeNull();
+  expect(page.getByRole("heading", { name: "Catálogo de tarefas", level: 1 }).query()).toBeNull();
   expect(page.getByRole("navigation", { name: "Lugares do app" }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Fechar" }).query()).toBeNull();
-  // A paleta não se abre por cima das boas-vindas.
+  // Nem a paleta nem as Configurações se abrem por cima das boas-vindas.
   await userEvent.keyboard("{Control>}k{/Control}");
+  await userEvent.keyboard("{Control>},{/Control}");
+  expect(janelaConfiguracoes().query()).toBeNull();
   expect(page.getByRole("dialog", { name: "Buscar ou ir para…" }).query()).toBeNull();
   semIngles();
 });

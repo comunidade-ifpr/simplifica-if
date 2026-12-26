@@ -1,6 +1,7 @@
 /**
  * O menu do app, em pt-BR (M1.14); no macOS, com o menu do app antes de Arquivo. O menu Arquivo traz "Abrir
- * em nova janela" (⇧⌘N, Ctrl+Shift+N: a tela da janela em foco numa janela nova). O menu Ver traz os
+ * em nova janela" (⇧⌘N, Ctrl+Shift+N: a tela da janela em foco numa janela nova). "Configurações…" (⌘, ou
+ * Ctrl+,) fica no menu do app no macOS e em Arquivo nos outros. O menu Ver traz os
  * atalhos da interface (Buscar ou ir para…, ⌘K; Mostrar ou esconder o painel, ⌘\; Mostrar ou esconder a
  * lista, ⌘B; Perguntar à IA, ⌘J), que a própria interface atende no teclado. No Windows e no Linux, o
  * menu só os mostra (`registerAccelerator: false`). No macOS, essa opção não vale: a tecla vai primeiro à
@@ -18,6 +19,12 @@ export function menuAplicacao(opcoes: {
 }): Menu {
   const { nome, desenvolvimento, aoAtalho } = opcoes;
   const mac = process.platform === "darwin";
+  const configuracoes: MenuItemConstructorOptions = {
+    label: "Configurações…",
+    accelerator: "CommandOrControl+,",
+    registerAccelerator: false,
+    click: () => aoAtalho("configuracoes"),
+  };
   const modelo: Array<MenuItemConstructorOptions> = [
     ...(mac
       ? [
@@ -25,6 +32,8 @@ export function menuAplicacao(opcoes: {
             label: nome,
             submenu: [
               { role: "about", label: `Sobre o ${nome}` },
+              { type: "separator" },
+              configuracoes,
               { type: "separator" },
               { role: "hide", label: `Ocultar o ${nome}` },
               { role: "hideOthers", label: "Ocultar os outros" },
@@ -44,6 +53,7 @@ export function menuAplicacao(opcoes: {
           registerAccelerator: false,
           click: () => aoAtalho("novaJanela"),
         },
+        ...(mac ? [] : [configuracoes]),
         { type: "separator" },
         mac ? { role: "close", label: "Fechar janela" } : { role: "quit", label: "Sair" },
       ],

@@ -9,10 +9,9 @@
 import type { EstadoInstalacao, EstadoLogin, EstadoProvider, Provider } from "@simplifica-if/contratos-app";
 import { CheckCircle2Icon, CircleAlertIcon, CircleDashedIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
-import type { Api } from "../conexao/api.ts";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi } from "../contexto.tsx";
-import { detectarIa } from "../deteccao.ts";
+import { aoDetectar, detectarIa } from "../deteccao.ts";
 import { abrirExterno } from "../ponte-desktop.ts";
 import {
   DESCRICOES,
@@ -37,13 +36,7 @@ type Deteccao =
   | { readonly fase: "detectado"; readonly estado: EstadoProvider }
   | { readonly fase: "falhou"; readonly erro: MensagemErro };
 
-/** A detecção do provider, com o erro já em texto. */
-function detectar(api: Api, provider: Provider): Promise<Deteccao> {
-  return detectarIa(api, provider).then(
-    (estado): Deteccao => ({ fase: "detectado", estado }),
-    (falha: unknown): Deteccao => ({ fase: "falhou", erro: explicarErro(falha) }),
-  );
-}
+const comFalha = (falha: unknown): Deteccao => ({ fase: "falhou", erro: explicarErro(falha) });
 
 function BarraProgresso({ estado }: { readonly estado: EstadoInstalacao }) {
   const porcentagem = porcentagemInstalacao(estado);
@@ -154,25 +147,29 @@ export function CartaoProvider({
   const [erro, setErro] = useState<MensagemErro | undefined>();
 
   /** A detecção concluída: a tela, a última conhecida (o passo do Claude) e o aviso ao pai. */
-  const aplicar = (resultado: Deteccao) => {
-    setDeteccao(resultado);
-    if (resultado.fase !== "detectado") return;
-    setUltimo(resultado.estado);
-    aoMudarEstado?.(resultado.estado);
-  };
-  const aplicarNoEfeito = useEffectEvent(aplicar);
+  const aplicar = useEffectEvent((estado: EstadoProvider) => {
+    setDeteccao({ fase: "detectado", estado });
+    setUltimo(estado);
+    aoMudarEstado?.(estado);
+  });
 
+  // Toda detecção desta IA chega pelo ouvinte, também a que outro cartão pediu: o login que começou antes de a
+  // pessoa fechar e reabrir as Configurações. Só a falha é de quem pediu.
   useEffect(() => {
     let vivo = true;
-    detectar(api, provider).then((resultado) => vivo && aplicarNoEfeito(resultado));
+    const parar = aoDetectar(api, (detectada, estado) => {
+      if (detectada === provider && estado !== undefined) aplicar(estado);
+    });
+    detectarIa(api, provider).catch((falha: unknown) => vivo && setDeteccao(comFalha(falha)));
     return () => {
       vivo = false;
+      parar();
     };
   }, [api, provider]);
 
   const detectarDeNovo = () => {
     setDeteccao({ fase: "detectando" });
-    detectar(api, provider).then(aplicar);
+    detectarIa(api, provider).catch((falha: unknown) => setDeteccao(comFalha(falha)));
   };
 
   const instalar = () => {

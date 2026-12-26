@@ -276,7 +276,7 @@ describe("ControleRevisao", () => {
 
     // Simula navegar para Configurações/Explorar e voltar para `/revisao-ppc?id=lista-1`.
     await controle.abrir("lista-1");
-    await controle.atualizarIas();
+    controle.atualizarIas({ usaveis: ["claude"], paraAtualizar: undefined });
 
     expect(chamadas.filter((c) => c.metodo === "revisaoPpc.lista")).toHaveLength(1);
     expect(streamsIa).toHaveLength(1);
@@ -294,13 +294,12 @@ describe("ControleRevisao", () => {
       limite: true,
       motivo: "O Claude avisou que o limite de uso do seu plano foi atingido por agora.",
     });
-    let comGemini = false;
     const { api, chamadas } = criarApiFake({
       "revisaoPpc.lista": () => Promise.resolve(lista),
       "revisaoPpc.listarIa": () => Promise.resolve([pausada]),
       "providers.detectar": (entrada) => {
         const { provider } = entrada as { provider: Provider };
-        const pronto = provider === "claude" || (comGemini && provider === "antigravity");
+        const pronto = provider === "claude";
         return Promise.resolve<EstadoProvider>({
           provider,
           instalado: pronto,
@@ -315,27 +314,24 @@ describe("ControleRevisao", () => {
     await esperar(controle, (e) => e.ia.estado?.situacao === "pausada" && e.ia.usaveis !== undefined);
     expect(controle.obter().ia.usaveis).toEqual(["claude"]);
 
-    comGemini = true;
-    await controle.atualizarIas();
+    controle.atualizarIas({ usaveis: ["claude", "antigravity"], paraAtualizar: undefined });
     expect(controle.obter().ia.usaveis).toEqual(["claude", "antigravity"]);
     expect(controle.obter().ia.estado?.situacao).toBe("pausada");
     expect(chamadas.filter((c) => c.metodo === "revisaoPpc.prepararIa")).toHaveLength(0);
     controle.encerrar();
   });
 
-  it("sem IA usável, diz qual só falta atualizar, menos a que a pessoa desligou, e percebe a mudança ao reconferir", async () => {
-    let antigo = false;
-    let desligadas: ReadonlyArray<Provider> = [];
+  it("sem IA usável, diz qual só falta atualizar, e troca quando ela muda em Configurações", async () => {
     const { api } = criarApiFake({
       "revisaoPpc.lista": () => Promise.resolve(criarLista("lista-1", ["p0"])),
-      "preferencias.ler": () => Promise.resolve({ iasDesligadas: desligadas } as Preferencias),
+      "preferencias.ler": () => Promise.resolve({ iasDesligadas: [] as ReadonlyArray<Provider> } as Preferencias),
       "providers.detectar": (entrada) => {
         const { provider } = entrada as { provider: Provider };
         return Promise.resolve<EstadoProvider>({
           provider,
           instalado: false,
           autenticado: false,
-          ...(antigo && provider === "claude" ? { versao: "2.1.30", versaoMinima: "2.1.326" } : {}),
+          ...(provider === "claude" ? { versao: "2.1.30", versaoMinima: "2.1.326" } : {}),
           podeInstalar: false,
           podeEntrar: false,
         });
@@ -344,14 +340,10 @@ describe("ControleRevisao", () => {
     const controle = new ControleRevisao(api);
     await controle.abrir("lista-1");
     await esperar(controle, (e) => e.ia.usaveis !== undefined);
-    expect(controle.obter().ia).toMatchObject({ usaveis: [], paraAtualizar: undefined });
-
-    antigo = true;
-    await controle.atualizarIas();
     expect(controle.obter().ia).toMatchObject({ usaveis: [], paraAtualizar: "claude" });
 
-    desligadas = ["claude"];
-    await controle.atualizarIas();
+    // A pessoa a desligou.
+    controle.atualizarIas({ usaveis: [], paraAtualizar: undefined });
     expect(controle.obter().ia).toMatchObject({ usaveis: [], paraAtualizar: undefined });
     controle.encerrar();
   });

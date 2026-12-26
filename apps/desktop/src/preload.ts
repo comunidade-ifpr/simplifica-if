@@ -70,6 +70,7 @@ const ponte: PonteDesktop = {
           atalho === "painel" ||
           atalho === "trabalhos" ||
           atalho === "conversar" ||
+          atalho === "configuracoes" ||
           atalho === "novaJanela"
         )
           ouvinte(atalho);

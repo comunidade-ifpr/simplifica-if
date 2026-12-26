@@ -12,23 +12,22 @@
  * (`configuracoes/AvisoBaseAtualizada.tsx`), depois que uma versão nova entra. A IA (instalar, entrar)
  * fica em Configurações › Sua IA; aqui, só o aviso quando nenhuma está pronta.
  */
-import type { EstadoProvider } from "@simplifica-if/contratos-app";
-import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useId, useState } from "react";
 import { AvisoErro } from "../components/AvisoErro.tsx";
 import { CaixaPedido } from "../components/CaixaPedido.tsx";
+import { BotaoConfiguracoes } from "../configuracoes/abrir.tsx";
 import { AvisoBaseAtualizada } from "../configuracoes/AvisoBaseAtualizada.tsx";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
 import { buttonVariants } from "../components/ui/button.tsx";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useApp, useContinuidade, useEstadoConexao } from "../contexto.tsx";
-import { detectarIas } from "../deteccao.ts";
 import { DESCRICOES, iaParaAtualizar, iaPronta } from "../providers.ts";
 import { CartaoTarefa } from "../tarefas/CartaoTarefa.tsx";
 import { atalhosDoInicio, useCatalogo } from "../tarefas/catalogo.ts";
 import { Anexos, useAnexos } from "../tarefas/Anexos.tsx";
 import { comecarTarefa, EscolhaIa } from "../tarefas/comecar.tsx";
-import type { EscolhaDaIa } from "../tarefas/modelos.ts";
+import { type EscolhaDaIa, useEstadosDasIas } from "../tarefas/modelos.ts";
 import { linhaDoPerfil, primeiroUsoPendente, usePreferencias } from "../tarefas/perfil.ts";
 import { tituloDoPedido } from "../tarefas/textos.ts";
 import { EsperaPreferencias } from "../components/EsperaPreferencias.tsx";
@@ -53,19 +52,8 @@ const PEDIDOS_DE_EXEMPLO = [
  * demais para o app, o aviso pede para atualizá-lo, salvo se a pessoa deixou de usar essa IA no app.
  */
 function AvisoSemIa() {
-  const api = useApi();
-  const conectado = useEstadoConexao().fase === "conectada";
   const desligadas = usePreferencias().preferencias?.iasDesligadas ?? [];
-  /** O que cada detecção achou (sem as que falharam); `undefined` até todas terminarem. */
-  const [estados, setEstados] = useState<ReadonlyArray<EstadoProvider>>();
-  useEffect(() => {
-    if (!conectado) return;
-    let vale = true;
-    void detectarIas(api).then((achados) => vale && setEstados(achados));
-    return () => {
-      vale = false;
-    };
-  }, [api, conectado]);
+  const estados = useEstadosDasIas();
   if (estados === undefined || estados.some(iaPronta)) return null;
   const antiga = iaParaAtualizar(estados.filter((estado) => !desligadas.includes(estado.provider)));
   const programa = antiga === undefined ? undefined : DESCRICOES[antiga.provider].programa;
@@ -78,9 +66,9 @@ function AvisoSemIa() {
             ? "O Simplifica IF usa a IA da sua conta pessoal (Claude, ChatGPT ou Gemini)."
             : `Este computador tem o ${programa} ${antiga.versao}, e o app precisa do ${antiga.versaoMinima} ou mais novo. Em Sua IA, veja como atualizar ou conecte outra IA.`}
         </p>
-        <Link to="/configuracoes" className={buttonVariants({ size: "sm", variant: "outline" })}>
+        <BotaoConfiguracoes secao="ia" className={buttonVariants({ size: "sm", variant: "outline" })}>
           Ir para Sua IA
-        </Link>
+        </BotaoConfiguracoes>
       </AlertDescription>
     </Alert>
   );
@@ -182,14 +170,14 @@ function TarefasDoInicio() {
       {linha !== undefined ? (
         <p className="text-micro text-muted-foreground">
           Seu perfil: <span data-linha-perfil>{linha}</span> ·{" "}
-          <Link to="/configuracoes" hash="perfil" className="link-grifo">
+          <BotaoConfiguracoes secao="perfil" className="link-grifo">
             Mudar
-          </Link>
+          </BotaoConfiguracoes>
         </p>
       ) : preferencias === undefined ? null : (
-        <Link to="/configuracoes" hash="perfil" className="link-grifo w-fit text-micro text-muted-foreground">
+        <BotaoConfiguracoes secao="perfil" className="link-grifo w-fit text-left text-micro text-muted-foreground">
           Preencha seu perfil para ver primeiro as tarefas da sua função
-        </Link>
+        </BotaoConfiguracoes>
       )}
     </div>
   );

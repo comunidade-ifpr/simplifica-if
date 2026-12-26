@@ -5,6 +5,7 @@
  */
 import {
   ATALHO_BUSCA,
+  ATALHO_CONFIGURACOES,
   ATALHO_CONVERSAR,
   ATALHO_NOVA_JANELA,
   ATALHO_PAINEL,
@@ -103,9 +104,10 @@ export const ATALHOS: ReadonlyArray<Atalho> = [
   { teclas: [ATALHO_CONVERSAR], faz: "Perguntar à IA sobre a tela, na conversa ao lado" },
   { teclas: [ATALHO_TRABALHOS], faz: "Mostrar ou esconder a lista “Seus trabalhos”" },
   { teclas: [ATALHO_PAINEL], faz: "Mostrar ou esconder o painel ao lado" },
+  { teclas: [ATALHO_CONFIGURACOES], faz: "Abrir as Configurações" },
   { teclas: [ATALHO_BUSCA], faz: "Buscar no texto da norma ou do PPC aberto" },
   { teclas: [ATALHO_NOVA_JANELA], faz: "Abrir a tela numa janela nova (no app instalado)" },
-  { teclas: ["Esc"], faz: "Fechar a busca, um aviso ou a lista aberta por cima da tela" },
+  { teclas: ["Esc"], faz: "Fechar a busca, as Configurações, um aviso ou a lista aberta por cima da tela" },
 ];
 
 /** Os atalhos dentro da busca (a janela do primeiro atalho). */

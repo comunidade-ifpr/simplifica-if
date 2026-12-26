@@ -46,6 +46,7 @@ import {
   useState,
 } from "react";
 import { Spinner } from "../components/ui/spinner.tsx";
+import { useAbrirConfiguracoes } from "../configuracoes/abrir.tsx";
 import { type MensagemErro, mensagemDeErro } from "../conexao/erros.ts";
 import { useApi, useApp } from "../contexto.tsx";
 import { haDialogoAberto } from "../lib/camadas.ts";
@@ -245,6 +246,7 @@ function Paleta({
   const navegar = useNavigate();
   const roteador = useRouter();
   const abrirLink = useAbrirLink();
+  const abrirConfiguracoes = useAbrirConfiguracoes();
   // Lido ao abrir: a paleta é modal, e a tela não muda por baixo dela.
   const [aoLado] = useState(() => sempreAoLado || painel.emTelaDeTrabalho());
   const idLista = useId();
@@ -372,7 +374,13 @@ function Paleta({
   const abrirLocal = (destino: Destino, janela: boolean) => {
     switch (destino.tipo) {
       case "lugar": {
-        const { para, hash } = destino.lugar;
+        const { alvo } = destino.lugar;
+        if ("configuracoes" in alvo) {
+          aoFechar();
+          abrirConfiguracoes(alvo.configuracoes);
+          return;
+        }
+        const { para, hash } = alvo;
         irPara(roteador.buildLocation({ to: para, ...(hash === undefined ? {} : { hash }) }).href, janela);
         return;
       }

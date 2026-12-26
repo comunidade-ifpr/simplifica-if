@@ -16,6 +16,7 @@ import {
   semIngles,
 } from "../../test/navegador.tsx";
 import { ponteDoServidor } from "../../test/ponte.ts";
+import { marcarCodigo } from "../conexao/erros.ts";
 
 const [servidor, comCuradoria] = await Promise.all([
   iniciarServidorTeste(),
@@ -230,6 +231,12 @@ it("menu de contexto na lista: arquivar e apagar a conversa aberta (com o Iníci
   const dialogo = page.getByRole("alertdialog", { name: /^Apagar a conversa/ });
   await expect.element(dialogo).toBeVisible();
   semIngles();
+  // A falha fica na confirmação, sem o atalho para o Diagnóstico, que abriria a janela por baixo dela.
+  vi.spyOn(app.contexto.api, "chamar").mockRejectedValueOnce(marcarCodigo(new Error("falhou"), "ABCD1234"));
+  await dialogo.getByRole("button", { name: "Apagar a conversa" }).click();
+  await dialogo.getByText("Detalhes técnicos").click();
+  await expect.element(dialogo.getByText("ABCD1234")).toBeVisible();
+  expect(dialogo.getByRole("button", { name: "Gerar diagnóstico" }).query()).toBeNull();
   await dialogo.getByRole("button", { name: "Apagar a conversa" }).click();
   await expect.element(caixaDoInicio()).toBeVisible();
   expect(app.roteador.state.location.pathname).toBe("/");
