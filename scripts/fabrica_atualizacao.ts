@@ -753,8 +753,13 @@ const lerChave = Effect.fn("fabrica_atualizacao.lerChave")(function* (
 /**
  * Gera o par minisign em `saida` (fora do repositório), cifrado com a senha (pedida duas vezes no
  * terminal), sem sobrescrever uma chave existente. A senha se resolve antes de gravar qualquer arquivo.
+ * `custo` é o do scrypt: sem ele, o do minisign, de propósito caro (1 GiB); só os testes dão um menor.
  */
-export const gerarChave = Effect.fn("fabrica_atualizacao.gerarChave")(function* (saida: string, raiz: string) {
+export const gerarChave = Effect.fn("fabrica_atualizacao.gerarChave")(function* (
+  saida: string,
+  raiz: string,
+  custo?: { readonly opslimit: number; readonly memlimit: number },
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const pasta = yield* expandir(saida);
@@ -772,7 +777,7 @@ export const gerarChave = Effect.fn("fabrica_atualizacao.gerarChave")(function* 
     }),
   );
   const chave = gerarChaves();
-  const texto = escreverChaveSecreta(chave, { senha: Redacted.value(senha) });
+  const texto = escreverChaveSecreta(chave, { ...custo, senha: Redacted.value(senha) });
   yield* fs.makeDirectory(pasta, { recursive: true, mode: 0o700 });
   yield* fs.writeFileString(secreta, texto, { mode: 0o600 });
   const publica = escreverChavePublica(chave);

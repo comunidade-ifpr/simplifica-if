@@ -56,6 +56,11 @@ import {
 import * as Git from "./git.ts";
 
 const SENHA = "senha de teste";
+/**
+ * O scrypt barato, para a chave dos testes que só precisam de uma: cada comando da fábrica a decifra de novo, e com o
+ * custo do minisign (1 GiB) são segundos por comando. O teste do `gerar-chave` fica com o custo de verdade.
+ */
+const CUSTO_DE_TESTE = { opslimit: 32_768, memlimit: 8 * 1024 * 1024 };
 const servicos = Layer.mergeAll(
   Layer.succeed(TemTerminal, false),
   NodeServices.layer,
@@ -747,6 +752,9 @@ describe("fábrica da atualização", () => {
         const texto = yield* fs.readFileString(secreta);
         expect(lerChaveSecreta(texto, SENHA).chave).toHaveLength(32);
         expect(() => lerChaveSecreta(texto)).toThrow("falta a senha");
+        // O custo do scrypt gravado no arquivo é o do minisign (1 GiB): um menor deixaria a chave da fábrica fraca.
+        const gravada = Buffer.from(texto.split("\n")[1]!, "base64");
+        expect([gravada.readBigUInt64LE(38), gravada.readBigUInt64LE(46)]).toEqual([33_554_432n, 1_073_741_824n]);
         expect(saida[0]).toBe(`chave secreta: ${secreta} (cifrada com a senha)`);
         expect(saida[2]).toBe((yield* fs.readFileString(path.join(pasta, "simplifica-fabrica.pub"))).split("\n")[1]);
 
@@ -833,7 +841,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
         const path = yield* Path.Path;
         const repo = yield* pastaTemporaria;
         const pastaChave = path.join(yield* pastaTemporaria, "chave");
-        yield* gerarChave(pastaChave, repo).pipe(capturarSaida([]));
+        yield* gerarChave(pastaChave, repo, CUSTO_DE_TESTE).pipe(capturarSaida([]));
         const git = (...args: string[]) =>
           Git.executar(["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
         const escrever = Effect.fn(function* (caminho: string, texto: string) {
@@ -909,7 +917,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
           const path = yield* Path.Path;
           const repo = yield* pastaTemporaria;
           const pastaChave = path.join(yield* pastaTemporaria, "chave");
-          yield* gerarChave(pastaChave, repo).pipe(capturarSaida([]));
+          yield* gerarChave(pastaChave, repo, CUSTO_DE_TESTE).pipe(capturarSaida([]));
           const git = (...args: string[]) =>
             Git.executar(["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
           const escrever = Effect.fn(function* (caminho: string, texto: string) {
@@ -1052,7 +1060,7 @@ describe("fábrica contra o manifesto publicado do canal", () => {
         const path = yield* Path.Path;
         const repo = yield* pastaTemporaria;
         const pastaChave = path.join(yield* pastaTemporaria, "chave");
-        yield* gerarChave(pastaChave, repo).pipe(capturarSaida([]));
+        yield* gerarChave(pastaChave, repo, CUSTO_DE_TESTE).pipe(capturarSaida([]));
         const arquivoChave = path.join(pastaChave, "simplifica-fabrica.key");
         const doApp = yield* fs.readFileString(path.join(pastaChave, "simplifica-fabrica.pub"));
         const c = yield* cenarioAberto;
