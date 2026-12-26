@@ -6,7 +6,14 @@
  */
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { abrirPaleta, iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../test/navegador.tsx";
+import {
+  abrirPaleta,
+  iniciarServidorTeste,
+  janelaConfiguracoes,
+  montarApp,
+  painelAoLado,
+  semIngles,
+} from "../../test/navegador.tsx";
 import { ATALHO_NOVA_JANELA, ATALHO_PAINEL, ATALHO_PALETA, ATALHO_TRABALHOS } from "../lib/teclado.ts";
 
 const servidor = await iniciarServidorTeste();
@@ -40,9 +47,9 @@ it("com o campo vazio, a paleta mostra as tarefas, os lugares e as ações; ↵ 
   expect(dialogo().element().querySelector('[aria-label="Tarefas"], [aria-label="Ações"]')).toBeNull();
   await userEvent.keyboard("{Enter}");
   await expect.element(dialogo()).not.toBeInTheDocument();
-  await expect.poll(() => app.roteador.state.location.pathname).toBe("/configuracoes");
-  expect(app.roteador.state.location.hash).toBe("atualizacoes");
-  await expect.element(page.getByRole("heading", { level: 2, name: "Atualizações" })).toBeInViewport();
+  // as Configurações abrem na seção, por cima da tela
+  await expect.element(janelaConfiguracoes().getByRole("tabpanel", { name: "Atualizações" })).toBeVisible();
+  expect(app.roteador.state.location.pathname).toBe("/explorar");
 });
 
 it("↵ numa tarefa abre como o cartão: a de módulo na tela dele, a de conversa no formulário", async () => {

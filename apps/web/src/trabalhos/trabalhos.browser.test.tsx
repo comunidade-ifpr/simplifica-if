@@ -80,14 +80,15 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
   await expect
     .element(trilho().getByRole("link", { name: "Início", exact: true }))
     .toHaveAttribute("aria-current", "page");
-  for (const nome of ["Tarefas", "Explorar", "Ajuda", "Configurações"])
+  for (const nome of ["Tarefas", "Explorar", "Ajuda"])
     await expect.element(trilho().getByRole("link", { name: nome, exact: true })).toBeVisible();
+  await expect.element(trilho().getByRole("button", { name: "Configurações", exact: true })).toBeVisible();
   // O cabeçalho ficou com a busca, a conexão, a bandeja e o painel: os lugares saíram dele.
   expect(page.getByRole("banner").element().querySelectorAll("nav")).toHaveLength(0);
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-expanded", "true");
   await expect.element(botaoTrabalhos()).toHaveAttribute("aria-controls", listaDeTrabalhos().element().id);
-  // O trilho só tem lugares: quem mostra e esconde a lista é o botão do cabeçalho.
-  expect(trilho().element().querySelectorAll("button")).toHaveLength(0);
+  // Fora os lugares, o trilho só tem as Configurações: quem mostra e esconde a lista é o botão do cabeçalho.
+  expect(trilho().element().querySelectorAll("button")).toHaveLength(1);
   semIngles();
   // Os rótulos cabem na coluna, sem cortar ("Configurações" é o mais comprido), com a fonte do app.
   await document.fonts.load('600 13px "Hanken Grotesk Variable"');
@@ -103,8 +104,6 @@ it("o trilho: os lugares do app com o rótulo, o lugar da tela marcado e nenhum 
   await expect.poll(marcado).toBe("Tarefas");
   await app.roteador.navigate({ to: "/explorar/normas" });
   await expect.poll(marcado).toBe("Explorar");
-  await trilho().getByRole("link", { name: "Configurações", exact: true }).click();
-  await expect.poll(marcado).toBe("Configurações");
 
   // A conversa (e a revisão) não marca nada no trilho: ela se marca na lista.
   await pedir("Onde está o regulamento de estágio?");

@@ -5,12 +5,13 @@
  * e a conta decide (inclusive a troca de modelo que ela faz por conta própria). Só quando o provider
  * não diz qual é o padrão a interface mostra "Automático". E as IAs que entram na escolha: só as prontas.
  */
-import type { ModeloProvider, NivelEsforco, Provider } from "@simplifica-if/contratos-app";
-import { useEffect, useState } from "react";
+import type { EstadoProvider, ModeloProvider, NivelEsforco, Provider } from "@simplifica-if/contratos-app";
+import { useEffect, useMemo, useState } from "react";
 import type { Api } from "../conexao/api.ts";
-import { useApi } from "../contexto.tsx";
-import { detectarIa, detectarIas } from "../deteccao.ts";
-import { iaPronta } from "../providers.ts";
+import { useApi, useEstadoConexao } from "../contexto.tsx";
+import { aoDetectar, detectarIa, detectarIas } from "../deteccao.ts";
+import { type IasLigadas, iaPronta, iasLigadas, PROVIDERS } from "../providers.ts";
+import { usePreferencias } from "./perfil.ts";
 
 /** A IA da tarefa e, quando a pessoa escolhe, o modelo e o esforço (`EntradaIniciar`). */
 export interface EscolhaDaIa {
@@ -97,22 +98,49 @@ export function modelosDaIa(api: Api, provider: Provider): Promise<ReadonlyArray
 }
 
 /**
- * As IAs prontas para uma conversa (instaladas e com login), por uma detecção nova de cada uma;
- * `undefined` enquanto ela não termina. A IA cuja detecção falha conta como não pronta.
+ * O que a detecção achou de cada IA (sem as que falharam): uma detecção nova ao montar e ao reconectar e, daí
+ * em diante, o resultado de qualquer outra. `undefined` enquanto a primeira de cada uma não termina. A detecção
+ * que falha não desfaz o que já se sabia: uma queda passageira não troca a IA que a pessoa escolheu.
  */
-export function useIasProntas(): ReadonlyArray<Provider> | undefined {
+export function useEstadosDasIas(): ReadonlyArray<EstadoProvider> | undefined {
   const api = useApi();
-  const [prontas, setProntas] = useState<ReadonlyArray<Provider>>();
+  const conectado = useEstadoConexao().fase === "conectada";
+  const [achados, setAchados] = useState<ReadonlyMap<Provider, EstadoProvider | undefined>>(() => new Map());
   useEffect(() => {
-    let vale = true;
-    void detectarIas(api).then(
-      (estados) => vale && setProntas(estados.filter(iaPronta).map((estado) => estado.provider)),
+    if (!conectado) return;
+    const parar = aoDetectar(api, (provider, estado) =>
+      setAchados((anteriores) =>
+        estado === undefined && anteriores.has(provider) ? anteriores : new Map(anteriores).set(provider, estado),
+      ),
     );
-    return () => {
-      vale = false;
-    };
-  }, [api]);
-  return prontas;
+    void detectarIas(api);
+    return parar;
+  }, [api, conectado]);
+  return useMemo(
+    () =>
+      PROVIDERS.every((provider) => achados.has(provider))
+        ? PROVIDERS.flatMap((provider) => achados.get(provider) ?? [])
+        : undefined,
+    [achados],
+  );
+}
+
+/** As IAs prontas para uma conversa (instaladas e com login); `undefined` enquanto não se sabe. */
+export function useIasProntas(): ReadonlyArray<Provider> | undefined {
+  const estados = useEstadosDasIas();
+  return useMemo(() => estados?.filter(iaPronta).map((estado) => estado.provider), [estados]);
+}
+
+/** `iasLigadas` da pessoa; `undefined` enquanto não se sabe. Sem conseguir ler as preferências, todas contam. */
+export function useIasLigadas(): IasLigadas | undefined {
+  const estados = useEstadosDasIas();
+  const { preferencias, erro } = usePreferencias();
+  const desligadas = preferencias?.iasDesligadas;
+  const lidas = preferencias !== undefined || erro !== undefined;
+  return useMemo(
+    () => (lidas && estados !== undefined ? iasLigadas(estados, desligadas) : undefined),
+    [lidas, estados, desligadas],
+  );
 }
 
 /** Os modelos da IA escolhida; vazio enquanto carrega e quando a IA não deixa escolher. */
@@ -124,9 +152,13 @@ export function useModelos(provider: Provider): ReadonlyArray<ModeloProvider> {
   }>();
   useEffect(() => {
     let vale = true;
+    const parar = aoDetectar(api, (detectada, estado) => {
+      if (detectada === provider && estado !== undefined) setModelos({ provider, lista: estado.modelos ?? [] });
+    });
     void modelosDaIa(api, provider).then((lista) => vale && setModelos({ provider, lista }));
     return () => {
       vale = false;
+      parar();
     };
   }, [api, provider]);
   return modelos?.provider === provider ? modelos.lista : [];

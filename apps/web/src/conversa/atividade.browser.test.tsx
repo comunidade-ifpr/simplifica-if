@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import { afterEach, expect, it } from "vite-plus/test";
 import { type Locator, page, userEvent } from "vite-plus/test/browser";
 import {
+  abrirConfiguracoes,
   capturar,
   fakeTimers,
   iniciarServidorTeste,
@@ -244,7 +245,8 @@ it("desligado em Aparência, o personagem não volta, e o texto do que a IA faz 
   await page.viewport(1100, 760);
   const opcao = () => page.getByRole("checkbox", { name: "Mostrar o personagem enquanto a IA trabalha" });
   {
-    await using _app = await montarApp(servidor, "/configuracoes");
+    await using _app = await montarApp(servidor);
+    await abrirConfiguracoes("Aparência");
     await expect.element(opcao()).toBeChecked();
     await opcao().click();
     await expect.element(opcao()).not.toBeChecked();
@@ -252,9 +254,10 @@ it("desligado em Aparência, o personagem não volta, e o texto do que a IA faz 
     await capturar("aparencia-personagem");
   }
   // O app aberto de novo.
-  await using app = await montarApp(servidor, "/configuracoes");
+  await using _app = await montarApp(servidor);
+  await abrirConfiguracoes("Aparência");
   await expect.element(opcao()).not.toBeChecked();
-  await app.roteador.navigate({ to: "/" });
+  await userEvent.keyboard("{Escape}");
   await perguntar("Faça uma pausa na consulta");
   await expect.element(mensagens().getByText("Buscar norma…", { exact: true })).toBeVisible();
   expect(figura()).toBeNull();

@@ -2,11 +2,11 @@
  * Um erro para a pessoa: a frase em português e, quando há, o texto técnico original e o código do erro
  * num "Detalhes técnicos" recolhido (o texto muitas vezes em inglês, da CLI do provider). Com o código,
  * um link discreto leva a "Configurações › Diagnóstico", para gerar o pacote que acompanha o relato
- * (fora da própria seção, que o esconde com `semLinkDiagnostico`).
+ * (`semLinkDiagnostico` o esconde na própria seção, nas confirmações e na bandeja, que ficam por cima das Configurações).
  */
-import { Link } from "@tanstack/react-router";
 import { CircleAlertIcon } from "lucide-react";
 import type { MensagemErro } from "../conexao/erros.ts";
+import { BotaoConfiguracoes } from "../configuracoes/abrir.tsx";
 import { Alert, AlertDescription } from "./ui/alert.tsx";
 
 /**
@@ -20,7 +20,10 @@ export function DetalhesTecnicos({
 }: {
   readonly detalhe: string | undefined;
   readonly codigo?: string | undefined;
-  /** Sem o link "Gerar diagnóstico" (na própria seção Diagnóstico, ele levaria a ela mesma). */
+  /**
+   * Sem o link "Gerar diagnóstico": na própria seção Diagnóstico, ele levaria a ela mesma; numa confirmação
+   * (`AlertDialog`) ou na bandeja "Em andamento", abriria a janela por baixo delas.
+   */
   readonly semLinkDiagnostico?: boolean;
 }) {
   const temDetalhe = detalhe !== undefined && detalhe.length > 0;
@@ -34,9 +37,9 @@ export function DetalhesTecnicos({
           {semLinkDiagnostico ? null : (
             <>
               {" "}
-              <Link to="/configuracoes" hash="diagnostico" className="underline underline-offset-2">
+              <BotaoConfiguracoes secao="diagnostico" className="cursor-pointer underline underline-offset-2">
                 Gerar diagnóstico
-              </Link>
+              </BotaoConfiguracoes>
             </>
           )}
         </p>
@@ -53,7 +56,7 @@ export function AvisoErro({
 }: {
   readonly erro: MensagemErro;
   readonly icone?: boolean;
-  /** Sem o link "Gerar diagnóstico" em "Detalhes técnicos" (na própria seção Diagnóstico). */
+  /** Sem o link "Gerar diagnóstico" em "Detalhes técnicos" (`DetalhesTecnicos`). */
   readonly semLinkDiagnostico?: boolean;
 }) {
   return (

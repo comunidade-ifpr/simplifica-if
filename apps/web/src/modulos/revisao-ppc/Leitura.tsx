@@ -45,7 +45,7 @@ import { dataCurta } from "../../lib/formato.ts";
 import { nomeDoArquivo, plural } from "../../lib/texto.ts";
 import { ondeDoClique, useAbrirLink } from "../../painel/abrirLink.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
-import { useModelos } from "../../tarefas/modelos.ts";
+import { useIasLigadas, useModelos } from "../../tarefas/modelos.ts";
 import { cn } from "~/lib/utils";
 import { textosApagarRevisao } from "./apagar.ts";
 import { chaveDaRolagem, depoisDeApagarRevisao } from "./apagarRevisao.ts";
@@ -215,10 +215,12 @@ export function Leitura({
   const [focarAnterior, setFocarAnterior] = useState<string | null>(estado.focar);
   const dicaTeclado = useId();
 
-  // Ao voltar de Configurações, reconfere as IAs disponíveis sem perturbar uma leitura ativa.
+  // As IAs disponíveis, ao abrir a tela e quando mudam em Configurações, sem perturbar uma leitura ativa.
+  const ias = useIasLigadas();
+  const carregandoIa = estado.ia.carregando;
   useEffect(() => {
-    void revisao.atualizarIas();
-  }, [revisao]);
+    if (ias !== undefined && !carregandoIa) revisao.atualizarIas(ias);
+  }, [revisao, ias, carregandoIa]);
 
   const app = useApp();
   const api = useApi();

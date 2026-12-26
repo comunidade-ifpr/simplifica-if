@@ -1,6 +1,5 @@
 /**
- * "Configurações › Atualizações" (M1.10): a seção `#atualizacoes` da tela de Configurações do Modo
- * Servidor (M1.9, `routes/configuracoes.tsx`).
+ * "Configurações › Atualizações" (M1.10).
  *
  * - **Base e skills** (servidor, `atualizacao.*`): versões em uso, o canal (só com mais de um publicado:
  *   `canaisPublicados`, na política), "Procurar agora", "Usar agora" (reinicia o servidor local, que troca a
@@ -126,10 +125,7 @@ export function Atualizacoes() {
     });
 
   return (
-    <section id="atualizacoes" aria-labelledby="titulo-atualizacoes" className="flex flex-col gap-5">
-      <h2 id="titulo-atualizacoes" className="text-title">
-        Atualizações
-      </h2>
+    <div className="flex flex-col gap-5">
       {erro !== null ? <AvisoErro erro={erro} icone /> : null}
       {aviso !== null ? (
         <Alert variant="info">
@@ -248,6 +244,6 @@ export function Atualizacoes() {
           <AtualizacaoDoApp />
         </section>
       )}
-    </section>
+    </div>
   );
 }

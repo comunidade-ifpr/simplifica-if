@@ -279,7 +279,7 @@ export interface AvisoSistema {
 }
 
 /** Os atalhos do menu que a interface atende. */
-export type AtalhoMenu = "buscar" | "painel" | "trabalhos" | "conversar" | "novaJanela";
+export type AtalhoMenu = "buscar" | "painel" | "trabalhos" | "conversar" | "configuracoes" | "novaJanela";
 
 /** A escolha de tema da interface (`apps/web/src/tema.ts`). */
 export type TemaDoApp = "sistema" | "claro" | "escuro";

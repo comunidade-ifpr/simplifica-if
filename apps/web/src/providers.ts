@@ -50,6 +50,25 @@ export const iaPronta = (estado: EstadoProvider): boolean => estado.instalado &&
 export const iaParaAtualizar = (estados: ReadonlyArray<EstadoProvider>): EstadoProvider | undefined =>
   estados.some(iaPronta) ? undefined : estados.find((estado) => estado.versaoMinima !== undefined);
 
+export interface IasLigadas {
+  /** As prontas. */
+  readonly usaveis: ReadonlyArray<Provider>;
+  /** Sem nenhuma pronta, a que só falta atualizar no computador (`iaParaAtualizar`). */
+  readonly paraAtualizar: Provider | undefined;
+}
+
+/** As IAs que a pessoa não deixou de usar no app (Configurações › Sua IA), pelo que a detecção achou. */
+export function iasLigadas(
+  estados: ReadonlyArray<EstadoProvider>,
+  desligadas: ReadonlyArray<Provider> = [],
+): IasLigadas {
+  const ligadas = estados.filter((estado) => !desligadas.includes(estado.provider));
+  return {
+    usaveis: ligadas.filter(iaPronta).map((estado) => estado.provider),
+    paraAtualizar: iaParaAtualizar(ligadas)?.provider,
+  };
+}
+
 const FASES_INSTALACAO: Readonly<Record<EstadoInstalacao["fase"], string>> = {
   parada: "Aguardando",
   baixando: "Baixando",

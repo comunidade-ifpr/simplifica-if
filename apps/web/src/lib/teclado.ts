@@ -31,6 +31,9 @@ export const eAtalhoTrabalhos = (e: KeyboardEvent) =>
 /** ⌘J ou Ctrl+J: a conversa ao lado (na paleta, com o texto digitado como pergunta). */
 export const ATALHO_CONVERSAR = NO_MAC ? "⌘J" : "Ctrl+J";
 
+/** Abre as Configurações por cima da tela. */
+export const ATALHO_CONFIGURACOES = NO_MAC ? "⌘," : "Ctrl+,";
+
 /** O clique que abre um link no outro lugar (no painel, em vez da tela, ou o contrário). */
 export const CLIQUE_OUTRO_LUGAR = NO_MAC ? "⌥-clique" : "Alt+clique";
 

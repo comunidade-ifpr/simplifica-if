@@ -70,6 +70,15 @@ export function fakeTimers() {
 export const painelAoLado = () => page.getByRole("complementary", { name: "Painel ao lado" });
 export const listaDeTrabalhos = () => page.getByRole("navigation", { name: "Seus trabalhos" });
 
+export const janelaConfiguracoes = () => page.getByRole("dialog", { name: "Configurações" });
+
+/** Abre as Configurações pelo trilho e vai à seção; devolve o painel dela. */
+export async function abrirConfiguracoes(secao = "Sua IA") {
+  await page.getByRole("navigation", { name: "Lugares do app" }).getByRole("button", { name: "Configurações" }).click();
+  await janelaConfiguracoes().getByRole("tab", { name: secao }).click();
+  return janelaConfiguracoes().getByRole("tabpanel", { name: secao });
+}
+
 /** Abre a paleta (Ctrl+K) e devolve o campo dela, já com o foco. */
 export async function abrirPaleta() {
   await userEvent.keyboard("{Control>}k{/Control}");

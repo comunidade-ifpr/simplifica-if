@@ -6,6 +6,7 @@
  */
 import type { ResumoConversa } from "@simplifica-if/contratos-app";
 import { SECAO_ATALHOS } from "../ajuda/conteudo.ts";
+import type { SecaoConfiguracoes } from "../configuracoes/abrir.tsx";
 import { dataHora } from "../lib/formato.ts";
 import { dicaDoLink } from "../tarefas/abrir.ts";
 import type { Catalogo, Tarefa } from "../tarefas/catalogo.ts";
@@ -30,14 +31,20 @@ export type RotaDoApp =
   | "/explorar/campi"
   | "/explorar/cnct"
   | "/explorar/consepe"
-  | "/ajuda"
-  | "/configuracoes";
+  | "/ajuda";
+
+/** Aonde um lugar leva: a uma tela, ou às Configurações, que abrem numa janela por cima dela. */
+export type AlvoDoLugar =
+  | {
+      readonly para: RotaDoApp;
+      /** A seção da tela (o `id` dela). */
+      readonly hash?: string;
+    }
+  | { readonly configuracoes: SecaoConfiguracoes };
 
 export interface Lugar {
   readonly titulo: string;
-  readonly para: RotaDoApp;
-  /** A seção da tela (o `id` dela). */
-  readonly hash?: string;
+  readonly alvo: AlvoDoLugar;
   /** Aparece com a consulta vazia. */
   readonly principal?: true;
   /** Outras palavras que acham o lugar, sem aparecer. */
@@ -48,35 +55,33 @@ export interface Lugar {
 
 /** Os lugares do app, na ordem do trilho; as seções logo depois da tela delas. */
 export const LUGARES: ReadonlyArray<Lugar> = [
-  { titulo: "Início", para: "/", principal: true, termos: "pagina inicial pedido" },
-  { titulo: "Catálogo de tarefas", para: "/tarefas", principal: true },
-  { titulo: "Explorar", para: "/explorar", principal: true, termos: "base" },
-  { titulo: "Explorar › Normas", para: "/explorar/normas", termos: "leis resolucoes" },
-  { titulo: "Explorar › Cursos", para: "/explorar/cursos" },
-  { titulo: "Explorar › PPCs", para: "/explorar/ppcs", termos: "projeto pedagogico" },
-  { titulo: "Explorar › Campi", para: "/explorar/campi", termos: "campus" },
-  { titulo: "Explorar › CNCT", para: "/explorar/cnct", termos: "catalogo nacional de cursos tecnicos" },
-  { titulo: "Explorar › Consepe", para: "/explorar/consepe", termos: "reunioes conselho" },
-  { titulo: "Ajuda", para: "/ajuda", principal: true, termos: "duvidas perguntas contato" },
-  { titulo: "Ajuda › Atalhos de teclado", para: "/ajuda", hash: SECAO_ATALHOS, termos: "teclas" },
-  { titulo: "Configurações", para: "/configuracoes", principal: true, termos: "preferencias" },
-  { titulo: "Configurações › Sua IA", para: "/configuracoes", hash: "ia", termos: "claude chatgpt gemini conta" },
-  { titulo: "Configurações › Seu perfil", para: "/configuracoes", hash: "perfil", termos: "cargo funcao" },
+  { titulo: "Início", alvo: { para: "/" }, principal: true, termos: "pagina inicial pedido" },
+  { titulo: "Catálogo de tarefas", alvo: { para: "/tarefas" }, principal: true },
+  { titulo: "Explorar", alvo: { para: "/explorar" }, principal: true, termos: "base" },
+  { titulo: "Explorar › Normas", alvo: { para: "/explorar/normas" }, termos: "leis resolucoes" },
+  { titulo: "Explorar › Cursos", alvo: { para: "/explorar/cursos" } },
+  { titulo: "Explorar › PPCs", alvo: { para: "/explorar/ppcs" }, termos: "projeto pedagogico" },
+  { titulo: "Explorar › Campi", alvo: { para: "/explorar/campi" }, termos: "campus" },
+  { titulo: "Explorar › CNCT", alvo: { para: "/explorar/cnct" }, termos: "catalogo nacional de cursos tecnicos" },
+  { titulo: "Explorar › Consepe", alvo: { para: "/explorar/consepe" }, termos: "reunioes conselho" },
+  { titulo: "Ajuda", alvo: { para: "/ajuda" }, principal: true, termos: "duvidas perguntas contato" },
+  { titulo: "Ajuda › Atalhos de teclado", alvo: { para: "/ajuda", hash: SECAO_ATALHOS }, termos: "teclas" },
+  { titulo: "Configurações", alvo: { configuracoes: "ia" }, principal: true, termos: "preferencias" },
+  { titulo: "Configurações › Sua IA", alvo: { configuracoes: "ia" }, termos: "claude chatgpt gemini conta" },
+  { titulo: "Configurações › Seu perfil", alvo: { configuracoes: "perfil" }, termos: "cargo funcao" },
   {
     titulo: "Configurações › Aparência",
-    para: "/configuracoes",
-    hash: "aparencia",
+    alvo: { configuracoes: "aparencia" },
     termos: "tema escuro claro personagem animação",
   },
   {
     titulo: "Configurações › Avisos",
-    para: "/configuracoes",
-    hash: "avisos",
+    alvo: { configuracoes: "avisos" },
     termos: "notificacoes",
     soNoDesktop: true,
   },
-  { titulo: "Configurações › Atualizações", para: "/configuracoes", hash: "atualizacoes", termos: "versao" },
-  { titulo: "Configurações › Diagnóstico", para: "/configuracoes", hash: "diagnostico", termos: "erro problema" },
+  { titulo: "Configurações › Atualizações", alvo: { configuracoes: "atualizacoes" }, termos: "versao" },
+  { titulo: "Configurações › Diagnóstico", alvo: { configuracoes: "diagnostico" }, termos: "erro problema" },
 ];
 
 /** As ações da paleta, que a tela executa. */
@@ -254,7 +259,7 @@ export function gruposLocais(
   )
     .slice(0, limite)
     .map((lugar): OpcaoLocal => ({
-      chave: `lugar:${lugar.para}#${lugar.hash ?? ""}`,
+      chave: `lugar:${lugar.titulo}`,
       titulo: lugar.titulo,
       detalhe: null,
       conteudo: false,

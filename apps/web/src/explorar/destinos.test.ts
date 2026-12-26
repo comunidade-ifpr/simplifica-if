@@ -192,7 +192,7 @@ describe("gruposLocais", () => {
 
   it("as chaves são únicas", () => {
     const chaves = gruposLocais("", fontes, 100).flatMap((g) => g.opcoes.map((o) => o.chave));
-    const lugares = LUGARES.map((l) => `lugar:${l.para}#${l.hash ?? ""}`);
+    const lugares = LUGARES.map((l) => l.titulo);
     assert.strictEqual(new Set(chaves).size, chaves.length);
     assert.strictEqual(new Set(lugares).size, lugares.length);
   });

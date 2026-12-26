@@ -149,7 +149,7 @@ function Aprovacao({ atividade }: { readonly atividade: Atividade }) {
           <XIcon /> Negar
         </Button>
       </div>
-      {erro === undefined ? null : <AvisoErro erro={erro} />}
+      {erro === undefined ? null : <AvisoErro erro={erro} semLinkDiagnostico />}
     </div>
   );
 }

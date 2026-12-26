@@ -4,10 +4,12 @@
  * botão do painel; o aviso de conexão; à esquerda, o trilho com os lugares do app (`trabalhos/Trilho.tsx`:
  * Início, Tarefas, Explorar, Ajuda e Configurações) e a lista "Seus trabalhos"
  * (`trabalhos/ListaNaMoldura.tsx`), ao lado ou por cima da tela conforme a largura, que o botão ◧ do canto
- * esquerdo do cabeçalho (o par do botão do painel, no canto direito) e Ctrl/Cmd+B mostram e escondem; a tela da rota e, à direita dela, o painel do app (`painel/PainelDoApp.tsx`), que Ctrl/Cmd+\
- * mostra e esconde; Ctrl/Cmd+J abre a aba Conversar com o contexto da tela. As conversas gravadas se
+ * esquerdo do cabeçalho (o par do botão do painel, no canto direito) e Ctrl/Cmd+B mostram e escondem; a tela
+ * da rota e, à direita dela, o painel do app (`painel/PainelDoApp.tsx`), que Ctrl/Cmd+\ mostra e esconde;
+ * Ctrl/Cmd+J abre a aba Conversar com o contexto da tela. As Configurações abrem numa janela por cima da tela,
+ * sem rota (`configuracoes/JanelaConfiguracoes.tsx`), pelo trilho ou por Ctrl/Cmd+,. As conversas gravadas se
  * carregam uma vez aqui (`trabalhos/ConversasGravadas.tsx`), para a lista e as telas. No desktop, o
- * cabeçalho é a barra de título da janela (`barra-titulo.ts`), os quatro atalhos também vêm do menu Ver, o
+ * cabeçalho é a barra de título da janela (`barra-titulo.ts`), os cinco atalhos também vêm do menu do app, o
  * clique num aviso do sistema leva à rota dele, e "Abrir em nova janela" (menu Arquivo, ⇧⌘N ou
  * Ctrl+Shift+N) abre a tela atual numa janela nova.
  *
@@ -48,12 +50,11 @@ import { AvisoConexao } from "../components/AvisoConexao.tsx";
 import { EsperaPreferencias } from "../components/EsperaPreferencias.tsx";
 import { AvisoContinuidade } from "../continuidade/AvisoContinuidade.tsx";
 import { IndicadorConexao } from "../components/IndicadorConexao.tsx";
-import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
 import { Button } from "../components/ui/button.tsx";
-import { DetalhesTecnicos } from "../components/AvisoErro.tsx";
-import { explicarErro } from "../conexao/erros.ts";
+import { AvisoErroDaTela } from "../components/AvisoErroDaTela.tsx";
+import { useAbrirConfiguracoes, useSairDasConfiguracoes } from "../configuracoes/abrir.tsx";
+import { ProvedorConfiguracoes } from "../configuracoes/JanelaConfiguracoes.tsx";
 import { useApi, useApp, useEstadoConexao, usePainel } from "../contexto.tsx";
-import { registrarErro, textoDoErro } from "../diagnostico.ts";
 import { ProvedorPaleta, usePaleta } from "../explorar/Paleta.tsx";
 import { ContextoMemoria, memoriaDa } from "../leitor/carga.ts";
 import logoEscuro from "../marca/logo-escuro.svg";
@@ -112,29 +113,6 @@ function ErroDaTela(props: ErrorComponentProps) {
   );
 }
 
-function AvisoErroDaTela({ error, reset }: ErrorComponentProps) {
-  const mensagem = explicarErro(error);
-  useEffect(() => {
-    registrarErro(`erro na tela ${window.location.pathname}: ${textoDoErro(error)}`);
-  }, [error]);
-  return (
-    <div className="p-6">
-      <Alert variant="error">
-        <AlertTitle>Algo deu errado nesta tela</AlertTitle>
-        <AlertDescription>
-          <p>{mensagem.texto}</p>
-          <DetalhesTecnicos detalhe={mensagem.detalhe} codigo={mensagem.codigo} />
-          <div>
-            <Button size="sm" variant="outline" onClick={reset}>
-              Tentar de novo
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-    </div>
-  );
-}
-
 // O botão do painel, em ícone, à direita; aberto, com o grifo ao fundo.
 // O ícone não recebe o clique: os botões ◧ e ◨ trocam de ícone ao clicar, e o `svg` que sai da página antes
 // do `click` não seria reconhecido como parte do botão pelo clique fora da lista e do painel.
@@ -174,14 +152,15 @@ function Moldura() {
 
 /**
  * Ctrl/Cmd+\ mostra e esconde o painel; Ctrl/Cmd+B, a lista "Seus trabalhos" (`alternarLista`); Ctrl/Cmd+J
- * leva o contexto da tela à aba Conversar (com `preventDefault`: no Chromium, Ctrl+J abre os downloads). No
- * desktop, o menu Ver manda os quatro atalhos, e ⇧⌘N (Ctrl+Shift+N, também do menu Arquivo) abre a tela
- * atual numa janela nova.
+ * leva o contexto da tela à aba Conversar (com `preventDefault`: no Chromium, Ctrl+J abre os downloads);
+ * Ctrl/Cmd+, abre as Configurações. No desktop, o menu manda esses atalhos e o da paleta, e ⇧⌘N
+ * (Ctrl+Shift+N, também do menu Arquivo) abre a tela atual numa janela nova.
  */
 function useAtalhosDaMoldura(alternarLista: () => void) {
   const app = useApp();
   const { painel } = app;
   const { abrir } = usePaleta();
+  const abrirConfiguracoes = useAbrirConfiguracoes();
   const roteador = useRouter();
   useEffect(() => {
     const novaJanela = () => {
@@ -200,6 +179,9 @@ function useAtalhosDaMoldura(alternarLista: () => void) {
     const lista = () => {
       if (semModal()) alternarLista();
     };
+    const configuracoes = () => {
+      if (semModal()) abrirConfiguracoes();
+    };
     const aoTeclar = (evento: KeyboardEvent) => {
       if (eComando(evento, "\\")) {
         evento.preventDefault();
@@ -210,6 +192,9 @@ function useAtalhosDaMoldura(alternarLista: () => void) {
       } else if (eComando(evento, "j")) {
         evento.preventDefault();
         conversar();
+      } else if (eComando(evento, ",")) {
+        evento.preventDefault();
+        configuracoes();
       } else if (eNovaJanela(evento) && novaJanela()) {
         evento.preventDefault();
       }
@@ -219,6 +204,7 @@ function useAtalhosDaMoldura(alternarLista: () => void) {
       if (atalho === "painel") alternar();
       else if (atalho === "trabalhos") lista();
       else if (atalho === "conversar") conversar();
+      else if (atalho === "configuracoes") configuracoes();
       else if (atalho === "novaJanela") novaJanela();
       else if (semModal()) abrir();
     });
@@ -226,7 +212,7 @@ function useAtalhosDaMoldura(alternarLista: () => void) {
       window.removeEventListener("keydown", aoTeclar);
       pararMenu?.();
     };
-  }, [app, painel, abrir, roteador, alternarLista]);
+  }, [app, painel, abrir, abrirConfiguracoes, roteador, alternarLista]);
 }
 
 /** Voltar onde se estava ao reabrir, e gravar onde se está (também antes de o desktop fechar). */
@@ -243,10 +229,14 @@ function useContinuidadeDaMoldura() {
   }, [roteador, continuidade]);
 }
 
-/** O clique num aviso do sistema (no desktop) leva à rota da conversa ou da revisão (a do painel, a ele). */
+/**
+ * O clique num aviso do sistema (no desktop) leva à rota da conversa ou da revisão (a do painel, a ele), que
+ * ficaria escondida por trás das Configurações abertas.
+ */
 function useRotaDoAviso() {
   const abrirRota = useAbrirRota();
-  useEffect(() => ponteDesktop()?.janela.aoAbrirRota(abrirRota), [abrirRota]);
+  const sair = useSairDasConfiguracoes();
+  useEffect(() => ponteDesktop()?.janela.aoAbrirRota((rota) => sair(() => abrirRota(rota))), [abrirRota, sair]);
 }
 
 /** A tela da rota; o erro dela some ao ir para outra. À parte, a URL não redesenha a moldura nem o painel. */
@@ -367,7 +357,6 @@ function usePrimeiroUso() {
 }
 
 function MolduraDaRota() {
-  useRotaDoAviso();
   useContinuidadeDaMoldura();
   // Aqui, e não em cada moldura: a escuta da tela cheia não se refaz ao trocar de uma para a outra.
   const barra = useBarraTitulo();
@@ -378,11 +367,13 @@ function MolduraDaRota() {
   if (pendente === true || (pendente === undefined && !semComoSaber))
     return <MolduraDasBoasVindas barra={barra} esperando />;
   return (
-    // A paleta (e o ⌘K) só na moldura completa: nada se abre por cima das boas-vindas.
-    // Ela acha também os trabalhos e as tarefas: fica dentro das conversas gravadas.
-    <ProvedorPaleta>
-      <MolduraCompleta barra={barra} />
-    </ProvedorPaleta>
+    // A paleta (e o ⌘K) e as Configurações só na moldura completa: nada se abre por cima das boas-vindas.
+    // A paleta acha também os trabalhos e as tarefas: fica dentro das conversas gravadas.
+    <ProvedorConfiguracoes>
+      <ProvedorPaleta>
+        <MolduraCompleta barra={barra} />
+      </ProvedorPaleta>
+    </ProvedorConfiguracoes>
   );
 }
 
@@ -401,6 +392,7 @@ function MolduraDasBoasVindas({
   readonly revendo?: boolean;
   readonly esperando?: boolean;
 }) {
+  useRotaDoAviso();
   const roteador = useRouter();
   const fechar = () => {
     if (roteador.history.canGoBack()) roteador.history.back();
@@ -438,6 +430,7 @@ function MolduraCompleta({ barra }: { readonly barra: BarraTitulo | undefined })
   const idLista = useId();
   const colunas = useColunasDaMoldura(linha);
   useAtalhosDaMoldura(colunas.alternar);
+  useRotaDoAviso();
   // A janela nunca rola: cada coluna rola sozinha. `relative` contém o que tem posição absoluta (o
   // `sr-only` do trecho citado no leitor), e `overflow-clip`, ao contrário de `overflow-hidden`, não se
   // deixa rolar por código (o `scrollIntoView` até o trecho levava a moldura junto, com o cabeçalho).

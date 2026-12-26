@@ -89,13 +89,19 @@ const lojaDe = (api: Api): LojaPreferencias => {
 };
 
 /**
+ * As preferências lidas agora do servidor, também para as telas: no desktop, a pessoa pode tê-las mudado em
+ * outra janela, que tem a sua cópia.
+ */
+export const lerPreferencias = (api: Api): Promise<Preferencias> => lojaDe(api).lerDeNovo();
+
+/**
  * O aviso do sistema está ligado (`Preferencias.avisosDoSistema`)? Em qualquer tela, mesmo nas que não leem
  * as preferências. Lê do servidor a cada aviso: no desktop, a pessoa pode tê-lo desligado em outra janela,
  * que tem a sua cópia. Sem conseguir ler, desligado (quem desligou não recebe o aviso por engano).
  */
 export async function avisosDoSistemaLigados(api: Api): Promise<boolean> {
   try {
-    return (await lojaDe(api).lerDeNovo()).avisosDoSistema === true;
+    return (await lerPreferencias(api)).avisosDoSistema === true;
   } catch {
     return false;
   }

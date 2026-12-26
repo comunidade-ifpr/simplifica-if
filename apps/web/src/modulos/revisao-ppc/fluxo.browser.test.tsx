@@ -8,14 +8,16 @@ import { page, userEvent } from "vite-plus/test/browser";
 import {
   abrirPaleta,
   capturar,
+  conectar,
   iniciarServidorTeste,
+  janelaConfiguracoes,
   montarApp,
   painelAoLado,
   semIngles,
   simularInstalacaoClaude,
 } from "../../../test/navegador.tsx";
 import { NO_MAC } from "../../lib/teclado.ts";
-import { montarComRevisao, ponteDaRevisao } from "./apoio-navegador.ts";
+import { escolherOPpc, montarComRevisao, ponteDaRevisao } from "./apoio-navegador.ts";
 
 const [servidor, claudeAntigo] = await Promise.all([
   iniciarServidorTeste({ atrasoLogin: 120 }),
@@ -233,9 +235,30 @@ it("Revisar um PPC sem IA pronta: a faixa pede para conectar ou, com um Claude C
   expect(faixa.getByText(/conecte uma IA/).query()).toBeNull();
   semIngles();
 
+  // Atualizado, vale na faixa assim que as Configurações o detectam por cima dela, sem sair da revisão.
   await simularInstalacaoClaude(claudeAntigo.sinalClaude);
-  await voltarDoInicio();
+  await faixa.getByRole("button", { name: "Abrir Configurações" }).click();
+  const claude = janelaConfiguracoes().getByRole("region", { name: "Claude", exact: true });
+  await expect.element(claude.getByText("Conectado")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
   await expect.element(faixa.getByRole("button", { name: "Conferir com o Claude" })).toBeEnabled();
+  expect(app.roteador.state.location.pathname).toBe("/revisao-ppc");
+});
+
+it("Revisar um PPC: a IA desligada em outra janela não é oferecida", async () => {
+  ponteDaRevisao(servidor);
+  await using app = await montarApp(servidor, "/revisao-ppc");
+  await using outra = await conectar(servidor);
+  const usarClaude = (usar: boolean) => outra.api.chamar((c) => c["preferencias.usarIa"]({ provider: "claude", usar }));
+  await usarClaude(false);
+  try {
+    await escolherOPpc(app.contexto.revisao);
+    const faixa = page.getByRole("region", { name: "Conferência com IA" });
+    await expect.element(faixa.getByText(/conecte uma IA/)).toBeVisible();
+    expect(app.contexto.revisao.obter().ia.usaveis).toEqual([]);
+  } finally {
+    await usarClaude(true);
+  }
 });
 
 it("Revisar um PPC: arquivo que não existe, com a mensagem do servidor em português", async () => {
@@ -244,11 +267,10 @@ it("Revisar um PPC: arquivo que não existe, com a mensagem do servidor em portu
   await page.getByRole("button", { name: "Escolher o PPC" }).click();
   await expect.element(page.getByText("O arquivo não foi encontrado ou não pode ser lido.")).toBeVisible();
   semIngles();
-  // Com o código do erro, "Detalhes técnicos" leva a Configurações › Diagnóstico.
+  // Com o código do erro, "Detalhes técnicos" abre Configurações › Diagnóstico por cima da revisão.
   await page.getByText("Detalhes técnicos").click();
   await expect.element(page.getByText(/^[0-9A-F]{8}$/)).toBeVisible();
-  await page.getByRole("link", { name: "Gerar diagnóstico" }).click();
-  await expect.element(page.getByRole("region", { name: "Diagnóstico" })).toBeVisible();
-  expect(app.roteador.state.location.pathname).toBe("/configuracoes");
-  expect(app.roteador.state.location.hash).toBe("diagnostico");
+  await page.getByRole("button", { name: "Gerar diagnóstico" }).click();
+  await expect.element(janelaConfiguracoes().getByRole("tabpanel", { name: "Diagnóstico" })).toBeVisible();
+  expect(app.roteador.state.location.pathname).toBe("/revisao-ppc");
 });

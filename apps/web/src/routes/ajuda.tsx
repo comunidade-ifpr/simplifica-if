@@ -3,7 +3,7 @@
  * (que fora daqui só aparecem nas dicas dos botões) e as maneiras de contribuir, da que não pede nada (apontar um erro) à que pede o GitHub (base e código). Abre pelo "?"
  * do cabeçalho. Os textos ficam em `ajuda/conteudo.ts`.
  */
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
@@ -21,7 +21,7 @@ import { abrirFora } from "../components/Markdown.tsx";
 import { Pagina } from "../components/Pagina.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { LinhaExpansivel } from "../components/ui/linha-expansivel.tsx";
-import { SECAO_DIAGNOSTICO } from "../configuracoes/Diagnostico.tsx";
+import { BotaoConfiguracoes } from "../configuracoes/abrir.tsx";
 import { classeAtalho } from "../explorar/componentes.tsx";
 import { LinkExterno } from "../leitor/pecas.tsx";
 import { ponteDesktop } from "../ponte-desktop.ts";
@@ -176,9 +176,9 @@ function ComoContribuir() {
         </Maneira>
         <Maneira titulo="Relatar uma tarefa que falhou">
           O aviso de erro traz um código em “Detalhes técnicos”. Gere o pacote em{" "}
-          <Link to="/configuracoes" hash={SECAO_DIAGNOSTICO} className="link-grifo">
+          <BotaoConfiguracoes secao="diagnostico" className="link-grifo">
             Configurações › Diagnóstico
-          </Link>{" "}
+          </BotaoConfiguracoes>{" "}
           e mande <LinkEmail assunto="problema numa tarefa">por e-mail</LinkEmail>, com o código.
         </Maneira>
         <Maneira titulo="Avisar o que falta na base">

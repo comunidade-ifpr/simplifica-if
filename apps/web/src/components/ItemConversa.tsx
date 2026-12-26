@@ -22,8 +22,7 @@ import { AnexosDaMensagem } from "../conversa/AnexosDaMensagem.tsx";
 import { FichasDaMensagem } from "../conversa/FichasContexto.tsx";
 import { useAoContinuar, useControleDaVista } from "../conversa/controleDaVista.ts";
 import { DESCRICOES } from "../providers.ts";
-import { useIasProntas } from "../tarefas/modelos.ts";
-import { usePreferencias } from "../tarefas/perfil.ts";
+import { useIasLigadas } from "../tarefas/modelos.ts";
 import { detalheWeb, type Item, rotuloAprovacao, rotuloFerramenta } from "../conversa/estado.ts";
 import { resumoMudancasPasta } from "../tarefas/textos.ts";
 import { AvisoErro, DetalhesTecnicos } from "./AvisoErro.tsx";
@@ -76,8 +75,7 @@ function CartaoLimite({ item }: { readonly item: Extract<Item, { tipo: "limite" 
   const controle = useControleDaVista();
   const estado = useEstadoConversa(controle);
   const aoContinuar = useAoContinuar();
-  const prontas = useIasProntas();
-  const desligadas = usePreferencias().preferencias?.iasDesligadas ?? [];
+  const usaveis = useIasLigadas()?.usaveis;
   const [abrindo, setAbrindo] = useState<Provider>();
   const [erro, setErro] = useState<MensagemErro>();
   const nome = DESCRICOES[item.provider].curto;
@@ -85,7 +83,7 @@ function CartaoLimite({ item }: { readonly item: Extract<Item, { tipo: "limite" 
   // seguiu com a mesma IA), e a continuação levaria outra pergunta.
   const doUltimoTurno =
     estado.itens.at(-1)?.turno === item.turno && estado.fase !== "respondendo" && estado.fase !== "interrompendo";
-  const outras = doUltimoTurno ? (prontas ?? []).filter((ia) => ia !== item.provider && !desligadas.includes(ia)) : [];
+  const outras = doUltimoTurno ? (usaveis ?? []).filter((ia) => ia !== item.provider) : [];
   const continuar = async (provider: Provider) => {
     setAbrindo(provider);
     setErro(undefined);

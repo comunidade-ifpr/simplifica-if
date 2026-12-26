@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { comandoInstalarClaude } from "./components/PassoClaude.tsx";
 import { classificarFalhaEstado } from "@simplifica-if/motor/falhas";
-import { explicarMensagemMotor } from "./providers.ts";
+import type { EstadoProvider, Provider } from "@simplifica-if/contratos-app";
+import { explicarMensagemMotor, iasLigadas } from "./providers.ts";
 
 /** A mensagem com o tipo que o motor dá a ela, como chega no estado. */
 const explicar = (mensagem: string) => explicarMensagemMotor({ mensagem, tipoFalha: classificarFalhaEstado(mensagem) });
@@ -45,5 +46,28 @@ describe("explicarMensagemMotor", () => {
     assert.deepStrictEqual(explicar("O login não terminou em 10 minutos. Tente de novo."), {
       texto: "O login não terminou em 10 minutos. Tente de novo.",
     });
+  });
+});
+
+describe("iasLigadas", () => {
+  const estado = (provider: Provider, pronta: boolean, extra: Partial<EstadoProvider> = {}): EstadoProvider => ({
+    provider,
+    instalado: pronta,
+    autenticado: pronta,
+    podeInstalar: false,
+    podeEntrar: false,
+    ...extra,
+  });
+  const claudeAntigo = estado("claude", false, { versao: "2.1.30", versaoMinima: "2.1.326" });
+
+  it("as prontas, menos as que a pessoa deixou de usar", () => {
+    const estados = [claudeAntigo, estado("codex", true), estado("antigravity", true)];
+    assert.deepStrictEqual(iasLigadas(estados, ["codex"]), { usaveis: ["antigravity"], paraAtualizar: undefined });
+  });
+
+  it("sem nenhuma pronta, a que só falta atualizar, salvo se a pessoa a desligou", () => {
+    const estados = [claudeAntigo, estado("codex", false)];
+    assert.deepStrictEqual(iasLigadas(estados), { usaveis: [], paraAtualizar: "claude" });
+    assert.deepStrictEqual(iasLigadas(estados, ["claude"]), { usaveis: [], paraAtualizar: undefined });
   });
 });

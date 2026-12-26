@@ -28,6 +28,7 @@ import { RadioCartao } from "../../components/ui/radio-cartao.tsx";
 import { Segmented } from "../../components/ui/segmented.tsx";
 import { Spinner } from "../../components/ui/spinner.tsx";
 import { useRevisao } from "./contexto.ts";
+import { BotaoConfiguracoes } from "../../configuracoes/abrir.tsx";
 import { ponteDesktop } from "../../ponte-desktop.ts";
 import { DESCRICOES } from "../../providers.ts";
 import { cn } from "~/lib/utils";
@@ -419,9 +420,12 @@ export function FaixaIa({ faltam }: { readonly faltam: number }) {
             ? "conecte uma IA (Claude, ChatGPT ou Gemini) em Configurações › Sua IA."
             : `atualize o ${DESCRICOES[ia.paraAtualizar].programa}. Veja como em Configurações › Sua IA.`}
         </p>
-        <Link to="/configuracoes" className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}>
+        <BotaoConfiguracoes
+          secao="ia"
+          className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
+        >
           Abrir Configurações
-        </Link>
+        </BotaoConfiguracoes>
       </Caixa>
     );
 

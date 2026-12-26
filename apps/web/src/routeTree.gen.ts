@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as BoasVindasRouteImport } from './routes/boas-vindas'
-import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as ConversaRouteImport } from './routes/conversa'
 import { Route as ExplorarRouteImport } from './routes/explorar'
 import { Route as RevisaoPpcRouteImport } from './routes/revisao-ppc'
@@ -42,11 +41,6 @@ const AjudaRoute = AjudaRouteImport.update({
 const BoasVindasRoute = BoasVindasRouteImport.update({
   id: '/boas-vindas',
   path: '/boas-vindas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
-  id: '/configuracoes',
-  path: '/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConversaRoute = ConversaRouteImport.update({
@@ -129,7 +123,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ajuda': typeof AjudaRoute
   '/boas-vindas': typeof BoasVindasRoute
-  '/configuracoes': typeof ConfiguracoesRoute
   '/conversa': typeof ConversaRoute
   '/explorar': typeof ExplorarRouteWithChildren
   '/revisao-ppc': typeof RevisaoPpcRoute
@@ -150,7 +143,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ajuda': typeof AjudaRoute
   '/boas-vindas': typeof BoasVindasRoute
-  '/configuracoes': typeof ConfiguracoesRoute
   '/conversa': typeof ConversaRoute
   '/revisao-ppc': typeof RevisaoPpcRoute
   '/tarefas': typeof TarefasRoute
@@ -171,7 +163,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ajuda': typeof AjudaRoute
   '/boas-vindas': typeof BoasVindasRoute
-  '/configuracoes': typeof ConfiguracoesRoute
   '/conversa': typeof ConversaRoute
   '/explorar': typeof ExplorarRouteWithChildren
   '/revisao-ppc': typeof RevisaoPpcRoute
@@ -194,7 +185,6 @@ export interface FileRouteTypes {
     | '/'
     | '/ajuda'
     | '/boas-vindas'
-    | '/configuracoes'
     | '/conversa'
     | '/explorar'
     | '/revisao-ppc'
@@ -215,7 +205,6 @@ export interface FileRouteTypes {
     | '/'
     | '/ajuda'
     | '/boas-vindas'
-    | '/configuracoes'
     | '/conversa'
     | '/revisao-ppc'
     | '/tarefas'
@@ -235,7 +224,6 @@ export interface FileRouteTypes {
     | '/'
     | '/ajuda'
     | '/boas-vindas'
-    | '/configuracoes'
     | '/conversa'
     | '/explorar'
     | '/revisao-ppc'
@@ -257,7 +245,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AjudaRoute: typeof AjudaRoute
   BoasVindasRoute: typeof BoasVindasRoute
-  ConfiguracoesRoute: typeof ConfiguracoesRoute
   ConversaRoute: typeof ConversaRoute
   ExplorarRoute: typeof ExplorarRouteWithChildren
   RevisaoPpcRoute: typeof RevisaoPpcRoute
@@ -286,13 +273,6 @@ declare module '@tanstack/react-router' {
       path: '/boas-vindas'
       fullPath: '/boas-vindas'
       preLoaderRoute: typeof BoasVindasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/configuracoes': {
-      id: '/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof ConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conversa': {
@@ -437,7 +417,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AjudaRoute: AjudaRoute,
   BoasVindasRoute: BoasVindasRoute,
-  ConfiguracoesRoute: ConfiguracoesRoute,
   ConversaRoute: ConversaRoute,
   ExplorarRoute: ExplorarRouteWithChildren,
   RevisaoPpcRoute: RevisaoPpcRoute,

@@ -5,7 +5,7 @@
 import type { AtualizacaoAppDesktop, EstadoAtualizacaoApp } from "@simplifica-if/contratos-app/ponte";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { capturar, iniciarServidorTeste, montarApp, semIngles } from "../../test/navegador.tsx";
+import { abrirConfiguracoes, capturar, iniciarServidorTeste, montarApp, semIngles } from "../../test/navegador.tsx";
 import { ponteDoServidor, ponteTeste } from "../../test/ponte.ts";
 
 /** Os canais que a política diz publicados; cada teste os muda antes de abrir a tela. */
@@ -36,9 +36,6 @@ function desktop(inicial: EstadoAtualizacaoApp, plataforma = "darwin") {
 }
 
 const cabecalho = page.getByRole("banner");
-/** A seção "Atualizações" no alto da janela, para a captura. */
-const mostrarAtualizacoes = () =>
-  page.getByRole("heading", { name: "Atualizações" }).element().scrollIntoView({ block: "start" });
 const pilula = () => document.querySelector<HTMLElement>("[data-atualizacao-app]");
 
 it("baixa sozinha com a pílula, e pronta vira o botão que reinicia, no canto direito do cabeçalho", async () => {
@@ -143,7 +140,8 @@ it("Configurações: diz onde está a atualização do app, procura agora e segu
   onTestFinished(() => void canais.pop());
   const { mudar, procurar } = desktop({ fase: "erro", detalhe: "net::ERR_FAILED" });
   await page.viewport(1100, 760);
-  await using _app = await montarApp(servidor, "/configuracoes");
+  await using _app = await montarApp(servidor);
+  await abrirConfiguracoes("Atualizações");
   const secao = page.getByRole("region", { name: "App", exact: true });
   await expect.element(secao.getByText(/Não foi possível procurar ou baixar/)).toBeVisible();
   await secao.getByRole("button", { name: "Procurar versão nova do app" }).click();
@@ -153,7 +151,6 @@ it("Configurações: diz onde está a atualização do app, procura agora e segu
   await expect.element(secao.getByRole("button", { name: "Procurar versão nova do app" })).toHaveFocus();
   mudar({ fase: "pronta", versao: "0.2.1", falha: null });
   await expect.element(secao.getByText(/A versão 0.2.1 está pronta/)).toBeVisible();
-  mostrarAtualizacoes();
   await capturar("atualizacoes-dois-canais");
   await page.getByRole("button", { name: "Estável" }).click();
   await expect.poll(() => procurar.mock.calls.length).toBe(2);
@@ -162,10 +159,10 @@ it("Configurações: diz onde está a atualização do app, procura agora e segu
 it("Configurações: com um canal só publicado, não há o que escolher", async () => {
   desktop({ fase: "em-dia", conferidaEm: null });
   await page.viewport(1100, 760);
-  await using _app = await montarApp(servidor, "/configuracoes");
+  await using _app = await montarApp(servidor);
+  await abrirConfiguracoes("Atualizações");
   const base = page.getByRole("region", { name: "Base de conhecimento e tarefas" });
   await expect.element(base.getByRole("button", { name: /Procurar/ })).toBeVisible();
   await expect.element(base.getByRole("group", { name: "Canal" })).not.toBeInTheDocument();
-  mostrarAtualizacoes();
   await capturar("atualizacoes-um-canal");
 });

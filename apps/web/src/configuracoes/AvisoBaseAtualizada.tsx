@@ -5,12 +5,12 @@
  * Configurações › Atualizações.
  */
 import type { EstadoAtualizacao } from "@simplifica-if/contratos-app";
-import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { useApi } from "../contexto.tsx";
+import { BotaoConfiguracoes } from "./abrir.tsx";
 import { rotuloNovidade, versaoComoData } from "./textos.ts";
 
 export function AvisoBaseAtualizada() {
@@ -52,9 +52,12 @@ export function AvisoBaseAtualizada() {
             ))}
           </ul>
         )}
-        <Link to="/configuracoes" hash="atualizacoes" className="text-sm underline underline-offset-2">
+        <BotaoConfiguracoes
+          secao="atualizacoes"
+          className="cursor-pointer self-start text-left text-sm underline underline-offset-2"
+        >
           Versões e canal em Configurações › Atualizações
-        </Link>
+        </BotaoConfiguracoes>
       </AlertDescription>
     </Alert>
   );

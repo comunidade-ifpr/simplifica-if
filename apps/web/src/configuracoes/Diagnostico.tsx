@@ -1,7 +1,6 @@
 /**
- * "Configurações › Diagnóstico": a seção `#diagnostico` da tela de Configurações. Quando algo não
- * funciona, a pessoa gera um pacote `.zip` com os registros do app e as versões em uso e o anexa ao
- * relato do problema.
+ * "Configurações › Diagnóstico". Quando algo não funciona, a pessoa gera um pacote `.zip` com os registros do
+ * app e as versões em uso e o anexa ao relato do problema.
  *
  * - "Ver o que vai no pacote" (`diagnostico.preparar`): a lista dos arquivos com o tamanho, o que ficou
  *   de fora (com o motivo), o fim de cada registro já saneado e o `sistema.json`, em blocos recolhidos.
@@ -26,9 +25,6 @@ import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi } from "../contexto.tsx";
 import { tamanhoArquivo } from "../lib/formato.ts";
 import { ponteDesktop } from "../ponte-desktop.ts";
-
-/** O id da seção, para o link de "Detalhes técnicos" (`/configuracoes#diagnostico`). */
-export const SECAO_DIAGNOSTICO = "diagnostico";
 
 function Previa({ previa }: { readonly previa: PreviaDiagnostico }) {
   const total = previa.itens.reduce((soma, item) => soma + item.bytes, 0);
@@ -152,10 +148,7 @@ export function Diagnostico() {
     });
 
   return (
-    <section id={SECAO_DIAGNOSTICO} aria-labelledby="titulo-diagnostico" className="flex flex-col gap-3">
-      <h2 id="titulo-diagnostico" className="text-title">
-        Diagnóstico
-      </h2>
+    <>
       <p className="max-w-prose text-sm">
         Se algo não funcionou no app, gere um diagnóstico e anexe o arquivo ao relatar o problema. Ele reúne os
         registros do app e as versões em uso, para quem mantém o Simplifica IF encontrar a causa.
@@ -196,6 +189,6 @@ export function Diagnostico() {
         {ocupado === "gerar" ? <span className="sr-only">Gerando o diagnóstico…</span> : null}
         {gerado === null ? null : <Gerado gerado={gerado} aoFalhar={setErro} />}
       </div>
-    </section>
+    </>
   );
 }
