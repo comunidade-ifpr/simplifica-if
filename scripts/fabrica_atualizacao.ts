@@ -399,6 +399,13 @@ export function comandosPublicacao(opcoes: {
 }
 
 /**
+ * Se o arquivo de `dist/pacotes` é um instalador desta versão que se publica. O pacote com a base de
+ * desenvolvimento se chama `Simplifica-IF-teste-…` (`apps/desktop/scripts/empacotar.ts`) e fica de fora.
+ */
+export const instaladorPublicavel = (nome: string, versao: string): boolean =>
+  nome.startsWith(`Simplifica-IF-${versao}-`) && /\.(dmg|zip|exe|blockmap)$/.test(nome);
+
+/**
  * Publicação do app: os instaladores no release imutável `app-v<versao>` e os `latest*.yml`, já
  * reescritos para apontar para ele, no release fixo do canal, onde o `electron-updater` procura.
  */
@@ -1242,7 +1249,7 @@ const publicar = Effect.fn("fabrica_atualizacao.publicar")(function* (
 
 /**
  * O app: os instaladores de `apps/desktop/dist/pacotes` (de `pnpm --filter @simplifica-if/desktop dist`,
- * em cada sistema) vão para o release imutável `app-v<versao>`, e os `latest*.yml`, reescritos para
+ * em cada sistema; no macOS, com `--assinar`) vão para o release imutável `app-v<versao>`, e os `latest*.yml`, reescritos para
  * apontar para ele, para o release fixo do canal, onde o `electron-updater` (feed `generic`) procura.
  */
 const publicarApp = Effect.fn("fabrica_atualizacao.publicarApp")(function* (
@@ -1269,7 +1276,7 @@ const publicarApp = Effect.fn("fabrica_atualizacao.publicarApp")(function* (
     yield* fs.writeFileString(path.join(saida, nome), reescrito);
   }
   const instaladores = (yield* fs.readDirectory(pacotes))
-    .filter((nome) => nome.includes(`-${opcoes.versao}-`) && /\.(dmg|zip|exe|blockmap)$/.test(nome))
+    .filter((nome) => instaladorPublicavel(nome, opcoes.versao))
     .sort()
     .map((nome) => path.join(pacotes, nome));
   const comandos = comandosPublicacaoApp({

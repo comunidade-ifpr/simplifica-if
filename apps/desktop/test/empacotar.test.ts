@@ -14,7 +14,12 @@ import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 import { EXTERNOS_SERVIDOR } from "../scripts/construir.ts";
-import { configuracaoBuilder, deixarSoPortugues, problemaBaseEmpacotada } from "../scripts/empacotar.ts";
+import {
+  configuracaoBuilder,
+  deixarSoPortugues,
+  problemaBaseEmpacotada,
+  problemaOpcoes,
+} from "../scripts/empacotar.ts";
 import { copiarSkills } from "../scripts/skills.ts";
 import { copiarTarefas, gravarOrigemCatalogo, origemDoCheckout } from "../scripts/tarefas.ts";
 
@@ -40,18 +45,59 @@ const arquivos = (pasta: string): Array<string> =>
 
 describe("configuração do electron-builder", () => {
   test("nome, identificador e instaladores sem assinatura", () => {
-    const config = configuracaoBuilder({ dir: false });
+    const config = configuracaoBuilder({ dir: false, assinar: false, baseDev: false });
     expect(config.appId).toBe("io.github.comunidade-ifpr.simplifica");
     expect(config.productName).toBe("Simplifica IF");
     expect(config.electronVersion).toBe("44.10.1");
     expect(config.mac).toMatchObject({ target: ["dmg", "zip"], identity: null });
     expect(config.win).toMatchObject({ target: [{ target: "nsis", arch: ["x64"] }] });
     expect(config.nsis).toMatchObject({ oneClick: true, perMachine: false });
-    expect(configuracaoBuilder({ dir: true }).mac).toMatchObject({ target: ["dir"] });
+    expect(configuracaoBuilder({ dir: true, assinar: false, baseDev: false }).mac).toMatchObject({ target: ["dir"] });
+  });
+
+  test("com --assinar, o pacote do macOS é assinado e notarizado, e a permissão é só a do JIT", () => {
+    const mac = configuracaoBuilder({ dir: false, assinar: true, baseDev: false }).mac;
+    // `identity: null` desligaria a assinatura; ausente, o electron-builder procura o certificado.
+    expect(mac).not.toHaveProperty("identity");
+    expect(mac).toMatchObject({ forceCodeSigning: true, hardenedRuntime: true, notarize: true });
+    expect(mac?.entitlementsInherit).toBe(mac?.entitlements);
+    expect(NodePath.isAbsolute(String(mac?.entitlements))).toBe(true);
+    const permissoes = NodeFS.readFileSync(String(mac?.entitlements), "utf-8");
+    expect([...permissoes.matchAll(/<key>(.+)<\/key>/g)].map((achado) => achado[1])).toEqual([
+      "com.apple.security.cs.allow-jit",
+    ]);
+  });
+
+  test("o pacote com a base de desenvolvimento leva `teste` no nome", () => {
+    const nomes = (baseDev: boolean) => {
+      const config = configuracaoBuilder({ dir: false, assinar: false, baseDev });
+      return [config.artifactName, config.nsis?.artifactName];
+    };
+    expect(nomes(false)).toEqual([
+      "Simplifica-IF-${version}-${arch}.${ext}",
+      "Simplifica-IF-${version}-${arch}-instalador.${ext}",
+    ]);
+    expect(nomes(true)).toEqual([
+      "Simplifica-IF-teste-${version}-${arch}.${ext}",
+      "Simplifica-IF-teste-${version}-${arch}-instalador.${ext}",
+    ]);
+  });
+
+  test("o instalador do macOS com a base da fábrica exige --assinar, que só vale para o macOS", () => {
+    const mac = { mac: true, win: false, dir: false, baseDev: false, assinar: false };
+    expect(problemaOpcoes(mac)).toContain("use --assinar");
+    expect(problemaOpcoes({ ...mac, win: true })).toContain("use --assinar");
+    expect(problemaOpcoes({ ...mac, assinar: true })).toBeUndefined();
+    expect(problemaOpcoes({ ...mac, baseDev: true })).toBeUndefined();
+    expect(problemaOpcoes({ ...mac, dir: true })).toBeUndefined();
+    expect(problemaOpcoes({ ...mac, mac: false, win: true })).toBeUndefined();
+    expect(problemaOpcoes({ ...mac, mac: false, win: true, assinar: true })).toContain(
+      "só vale para o pacote do macOS",
+    );
   });
 
   test("em português: o pacote do macOS e o instalador do Windows (M1.14)", () => {
-    const config = configuracaoBuilder({ dir: false });
+    const config = configuracaoBuilder({ dir: false, assinar: false, baseDev: false });
     expect(config.electronLanguages).toEqual(["pt-BR", "en-US"]);
     expect(config.mac?.extendInfo).toMatchObject({ CFBundleDevelopmentRegion: "pt-BR" });
     expect(config.nsis).toMatchObject({
@@ -90,7 +136,9 @@ describe("configuração do electron-builder", () => {
   });
 
   test("o servidor, a base, as skills, as tarefas e as licenças vão fora do asar", () => {
-    const destinos = (configuracaoBuilder({ dir: true }).extraResources as Array<{ to: string }>).map((r) => r.to);
+    const destinos = (
+      configuracaoBuilder({ dir: true, assinar: false, baseDev: false }).extraResources as Array<{ to: string }>
+    ).map((r) => r.to);
     expect(destinos).toEqual(["servidor", "base", "skills", "tarefas", "LICENCAS.md"]);
   });
 
