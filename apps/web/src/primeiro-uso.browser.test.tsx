@@ -17,14 +17,32 @@ import {
   simularInstalacaoClaude,
 } from "../test/navegador.tsx";
 import type { Api } from "./conexao/api.ts";
+import type { ContextoApp } from "./contexto.tsx";
 
-const [porFazer, comClaudeAusente] = await Promise.all([
+const [porFazer, comClaudeAusente, semClaude] = await Promise.all([
   // O primeiro uso por fazer; ninguém aceita o aviso neste servidor.
   iniciarServidorTeste({ atrasoLogin: 120, primeiroUso: true }),
   // Só do teste das boas-vindas, que as conclui: o Claude Code ausente até a pessoa "instalar"
   // (`simularInstalacaoClaude`), enquanto o app espera o "Já fiz, conferir".
   iniciarServidorTeste({ atrasoLogin: 300, primeiroUso: true, claudeAusente: true }),
+  // Só do teste das boas-vindas revistas: sem o Claude Code, com o ChatGPT que o teste conecta.
+  iniciarServidorTeste({ atrasoLogin: 120, claudeAusente: true }),
 ]);
+
+/** Das boas-vindas ao exemplo, sem mexer nas IAs do passo 1 e pulando o perfil: a pessoa não abre o cartão de nenhuma outra IA. */
+async function pularAteOExemplo(
+  claude: "Não instalado" | "Conectado" = "Não instalado",
+  // "Pular" com a IA pronta; "Pular, conecto depois" sem ela.
+  seguir: RegExp | "Continuar" = /^Pular/,
+) {
+  await page.getByRole("button", { name: "Entendi, continuar" }).click();
+  await expect.element(page.getByRole("radio", { name: /Claude/ })).toHaveAttribute("aria-checked", "true");
+  await expect.element(page.getByRole("region", { name: "Claude" }).getByText(claude)).toBeVisible();
+  await page.getByRole("button", { name: seguir }).click();
+  await expect.element(page.getByRole("heading", { name: "Conte quem você é" })).toBeVisible();
+  await page.getByRole("button", { name: "Pular", exact: true }).click();
+  return page.getByRole("region", { name: "Conferir a fundamentação normativa de um trecho" });
+}
 
 it("Boas-vindas: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa de exemplo e Configurações", async () => {
   await page.viewport(1280, 860);
@@ -160,6 +178,52 @@ it("Boas-vindas: aviso, conectar a IA (Claude guiado e Codex), perfil, tarefa de
   expect(app.roteador.state.location.pathname).toBe("/configuracoes");
   await app.roteador.navigate({ to: "/" });
   await expect.element(page.getByRole("link", { name: /Preencha seu perfil/ })).toBeVisible();
+});
+
+it("Boas-vindas revistas: o exemplo usa a IA já conectada, mesmo pulando o passo 1, menos a que a pessoa desligou", async () => {
+  await page.viewport(1280, 860);
+  {
+    await using _app = await montarApp(semClaude, "/boas-vindas");
+    await page.getByRole("button", { name: "Entendi, continuar" }).click();
+    await page.getByRole("radio", { name: /ChatGPT/ }).click();
+    const codex = page.getByRole("region", { name: "ChatGPT (Codex)" });
+    await codex.getByRole("button", { name: "Instalar" }).click();
+    await codex.getByRole("button", { name: "Entrar" }).click();
+    await expect.element(page.getByText("Pronto: ChatGPT conectado.")).toBeVisible();
+  }
+  // O app aberto de novo: o passo 1 volta a começar no Claude, que este computador não tem.
+  {
+    await using app = await montarApp(semClaude, "/boas-vindas");
+    const { api } = app.contexto;
+    await api.chamar((c) => c["preferencias.usarIa"]({ provider: "codex", usar: false }));
+    await expect.element((await pularAteOExemplo()).getByText(/^Conecte uma IA no passo 1/)).toBeVisible();
+    await api.chamar((c) => c["preferencias.usarIa"]({ provider: "codex", usar: true }));
+  }
+  {
+    await using _app = await montarApp(semClaude, "/boas-vindas");
+    const exemplo = await pularAteOExemplo();
+    await expect.element(exemplo.getByRole("button", { name: "Fazer agora" })).toBeVisible();
+    await capturar("20-boas-vindas-exemplo-chatgpt-pronto");
+  }
+  // O Claude pronto, mas desligado no app: a pré-seleção dele não conta como escolha.
+  await simularInstalacaoClaude(semClaude.sinalClaude);
+  const providers = async ({ api }: Pick<ContextoApp, "api">) =>
+    (await api.chamar((c) => c["conversa.listar"]({}))).map((conversa) => conversa.provider);
+  {
+    await using app = await montarApp(semClaude, "/boas-vindas");
+    await app.contexto.api.chamar((c) => c["preferencias.usarIa"]({ provider: "claude", usar: false }));
+    await (await pularAteOExemplo("Conectado")).getByRole("button", { name: "Fazer agora" }).click();
+    await expect
+      .element(page.getByRole("log", { name: "Mensagens" }).getByText(/Confira a fundamentação/))
+      .toBeVisible();
+    expect(await providers(app.contexto)).toEqual(["codex"]);
+  }
+  // "Continuar" com ele é escolha: o exemplo vai com o Claude.
+  await using app = await montarApp(semClaude, "/boas-vindas");
+  const exemplo = await pularAteOExemplo("Conectado", "Continuar");
+  await exemplo.getByRole("button", { name: "Fazer agora" }).click();
+  await expect.element(page.getByRole("log", { name: "Mensagens" }).getByText(/Confira a fundamentação/)).toBeVisible();
+  expect((await providers(app.contexto)).toSorted()).toEqual(["claude", "codex"]);
 });
 
 it("Primeiro uso por fazer: qualquer rota leva às boas-vindas, sem a moldura", async () => {

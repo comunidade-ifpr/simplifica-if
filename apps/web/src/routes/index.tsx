@@ -22,8 +22,8 @@ import { Alert, AlertDescription, AlertTitle } from "../components/ui/alert.tsx"
 import { buttonVariants } from "../components/ui/button.tsx";
 import { explicarErro, type MensagemErro } from "../conexao/erros.ts";
 import { useApi, useApp, useContinuidade, useEstadoConexao } from "../contexto.tsx";
-import { detectarIa } from "../deteccao.ts";
-import { DESCRICOES, iaParaAtualizar, iaPronta, PROVIDERS } from "../providers.ts";
+import { detectarIas } from "../deteccao.ts";
+import { DESCRICOES, iaParaAtualizar, iaPronta } from "../providers.ts";
 import { CartaoTarefa } from "../tarefas/CartaoTarefa.tsx";
 import { atalhosDoInicio, useCatalogo } from "../tarefas/catalogo.ts";
 import { Anexos, useAnexos } from "../tarefas/Anexos.tsx";
@@ -61,14 +61,7 @@ function AvisoSemIa() {
   useEffect(() => {
     if (!conectado) return;
     let vale = true;
-    Promise.all(
-      PROVIDERS.map((provider) =>
-        detectarIa(api, provider).then(
-          (estado) => [estado],
-          () => [],
-        ),
-      ),
-    ).then((achados) => vale && setEstados(achados.flat()));
+    void detectarIas(api).then((achados) => vale && setEstados(achados));
     return () => {
       vale = false;
     };

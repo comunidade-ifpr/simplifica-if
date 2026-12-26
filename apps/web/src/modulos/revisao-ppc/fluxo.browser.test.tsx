@@ -5,11 +5,23 @@
  */
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { abrirPaleta, iniciarServidorTeste, montarApp, painelAoLado, semIngles } from "../../../test/navegador.tsx";
+import {
+  abrirPaleta,
+  capturar,
+  iniciarServidorTeste,
+  montarApp,
+  painelAoLado,
+  semIngles,
+  simularInstalacaoClaude,
+} from "../../../test/navegador.tsx";
 import { NO_MAC } from "../../lib/teclado.ts";
-import { ponteDaRevisao } from "./apoio-navegador.ts";
+import { montarComRevisao, ponteDaRevisao } from "./apoio-navegador.ts";
 
-const servidor = await iniciarServidorTeste({ atrasoLogin: 120 });
+const [servidor, claudeAntigo] = await Promise.all([
+  iniciarServidorTeste({ atrasoLogin: 120 }),
+  // Só do teste da faixa sem IA pronta.
+  iniciarServidorTeste({ claudeAusente: true }),
+]);
 
 it("Revisar um PPC: do Início ao resultado, com a régua, o bloqueio do curso, a lista por tema e o leitor em Markdown", async () => {
   ponteDaRevisao(servidor);
@@ -201,6 +213,29 @@ it("Revisar um PPC: buscar na base (⌘K) abre a norma no painel, ao lado, e a r
   await expect.element(dialogo.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
   await expect.poll(() => app.roteador.state.location.pathname).toBe("/explorar/ver");
+});
+
+it("Revisar um PPC sem IA pronta: a faixa pede para conectar ou, com um Claude Code antigo, para atualizar", async () => {
+  ponteDaRevisao(claudeAntigo);
+  await using app = await montarComRevisao(claudeAntigo);
+  const faixa = page.getByRole("region", { name: "Conferência com IA" });
+  const voltarDoInicio = async () => {
+    await app.roteador.navigate({ to: "/" });
+    await expect.element(page.getByRole("heading", { name: "O que você precisa hoje?" })).toBeVisible();
+    app.roteador.history.back();
+  };
+  await expect.element(faixa.getByText(/conecte uma IA \(Claude, ChatGPT ou Gemini\)/)).toBeVisible();
+
+  await simularInstalacaoClaude(claudeAntigo.sinalClaude, "antigo");
+  await voltarDoInicio();
+  await expect.element(faixa.getByText(/atualize o Claude Code/)).toBeVisible();
+  await capturar("21-revisao-faixa-claude-antigo");
+  expect(faixa.getByText(/conecte uma IA/).query()).toBeNull();
+  semIngles();
+
+  await simularInstalacaoClaude(claudeAntigo.sinalClaude);
+  await voltarDoInicio();
+  await expect.element(faixa.getByRole("button", { name: "Conferir com o Claude" })).toBeEnabled();
 });
 
 it("Revisar um PPC: arquivo que não existe, com a mensagem do servidor em português", async () => {

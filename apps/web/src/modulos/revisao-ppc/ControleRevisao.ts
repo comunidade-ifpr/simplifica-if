@@ -24,9 +24,9 @@ import type {
 } from "@simplifica-if/contratos-app/modulos/revisao-ppc";
 import type { Acompanhamento, Api } from "../../conexao/api.ts";
 import { explicarErro, type MensagemErro } from "../../conexao/erros.ts";
-import { detectarIa } from "../../deteccao.ts";
+import { detectarIas } from "../../deteccao.ts";
 import { ponteDesktop } from "../../ponte-desktop.ts";
-import { DESCRICOES, iaPronta, PROVIDERS } from "../../providers.ts";
+import { DESCRICOES, iaParaAtualizar, iaPronta, PROVIDERS } from "../../providers.ts";
 import { arquivoPedido, obterArquivo, pedeArquivoDeNovo, textoMesmoArquivo } from "./arquivo.ts";
 import { blocosProntos, leiturasPorTerminar, textoConclusao } from "./ia.ts";
 import { chavesNovas, textoArquivoNovo } from "./lista.ts";
@@ -46,6 +46,8 @@ export interface EstadoIaRevisao {
   readonly providerEscolhido: Provider | undefined;
   /** As IAs prontas e não desligadas (`undefined` enquanto ainda detecta). */
   readonly usaveis: ReadonlyArray<Provider> | undefined;
+  /** Sem nenhuma usável, a que só falta atualizar no computador (`iaParaAtualizar`). */
+  readonly paraAtualizar: Provider | undefined;
   readonly modo: ModoRevisaoIa;
   /** A leitura (preparada, em andamento, pausada, concluída ou que falhou). */
   readonly estado: EstadoRevisaoIa | undefined;
@@ -94,6 +96,7 @@ export interface EstadoRevisao {
 export const estadoIaInicial = (): EstadoIaRevisao => ({
   providerEscolhido: undefined,
   usaveis: undefined,
+  paraAtualizar: undefined,
   modo: "rapido",
   estado: undefined,
   estimando: false,
@@ -705,13 +708,17 @@ export class ControleRevisao {
 
   /* ---------------------------------------------------------------- leitura com IA */
 
-  private async carregarUsaveis(): Promise<ReadonlyArray<Provider>> {
-    const [prontas, preferencias] = await Promise.all([
-      Promise.all(PROVIDERS.map((provider) => detectarIa(this.api, provider).then(iaPronta, () => false))),
+  private async carregarIas() {
+    const [estados, preferencias] = await Promise.all([
+      detectarIas(this.api),
       this.api.chamar((c) => c["preferencias.ler"]({})).catch(() => undefined),
     ]);
     const desligadas = preferencias?.iasDesligadas ?? [];
-    return PROVIDERS.filter((provider, i) => prontas[i] === true && !desligadas.includes(provider));
+    const ligadas = estados.filter((estado) => !desligadas.includes(estado.provider));
+    return {
+      usaveis: ligadas.filter(iaPronta).map((estado) => estado.provider),
+      paraAtualizar: iaParaAtualizar(ligadas)?.provider,
+    } satisfies Partial<EstadoIaRevisao>;
   }
 
   private async inicializarIa(lista: ListaPendencias): Promise<void> {
@@ -737,8 +744,8 @@ export class ControleRevisao {
       avisoPendente: false,
     });
 
-    const [usaveis, leituras] = await Promise.all([
-      this.carregarUsaveis(),
+    const [ias, leituras] = await Promise.all([
+      this.carregarIas(),
       this.api.chamar((c) => c["revisaoPpc.listarIa"]({})).catch(() => [] as ReadonlyArray<EstadoRevisaoIa>),
     ]);
     if (this.geracaoIa !== geracao || this.estado.lista?.id !== lista.id) return;
@@ -747,7 +754,7 @@ export class ControleRevisao {
     if (achada !== undefined) {
       this.blocosVistos = blocosProntos(achada);
       this.atualizarIa({
-        usaveis,
+        ...ias,
         carregando: false,
         estado: achada,
         providerEscolhido: achada.provider,
@@ -758,11 +765,12 @@ export class ControleRevisao {
       return;
     }
 
+    const { usaveis } = ias;
     const escolhido =
       this.estado.ia.providerEscolhido !== undefined && usaveis.includes(this.estado.ia.providerEscolhido)
         ? this.estado.ia.providerEscolhido
         : undefined;
-    this.atualizarIa({ usaveis, carregando: false, providerEscolhido: escolhido, estado: undefined });
+    this.atualizarIa({ ...ias, carregando: false, providerEscolhido: escolhido, estado: undefined });
     if (usaveis.length > 0) void this.prepararIa();
   }
 
@@ -777,21 +785,25 @@ export class ControleRevisao {
     const situacao = this.estado.ia.estado?.situacao;
     if (situacao === "em_andamento" || situacao === "pausada") {
       const geracao = this.geracaoIa;
-      const usaveis = await this.carregarUsaveis();
-      if (this.geracaoIa === geracao && this.estado.lista?.id === lista.id) this.atualizarIa({ usaveis });
+      const ias = await this.carregarIas();
+      if (this.geracaoIa === geracao && this.estado.lista?.id === lista.id) this.atualizarIa(ias);
       return;
     }
     const geracao = this.geracaoIa;
-    const usaveis = await this.carregarUsaveis();
+    const ias = await this.carregarIas();
+    const { usaveis, paraAtualizar } = ias;
     if (this.geracaoIa !== geracao || this.estado.lista?.id !== lista.id) return;
     const anteriores = this.estado.ia.usaveis ?? [];
-    const mudou = usaveis.length !== anteriores.length || usaveis.some((p, i) => p !== anteriores[i]);
+    const mudou =
+      usaveis.length !== anteriores.length ||
+      usaveis.some((p, i) => p !== anteriores[i]) ||
+      paraAtualizar !== this.estado.ia.paraAtualizar;
     if (!mudou && !this.estado.ia.avisoPendente) return;
     const escolhido =
       this.estado.ia.providerEscolhido !== undefined && usaveis.includes(this.estado.ia.providerEscolhido)
         ? this.estado.ia.providerEscolhido
         : undefined;
-    this.atualizarIa({ usaveis, providerEscolhido: escolhido });
+    this.atualizarIa({ ...ias, providerEscolhido: escolhido });
     if (usaveis.length > 0) void this.prepararIa();
   }
 

@@ -5,6 +5,7 @@
  */
 import type { EstadoProvider, Provider } from "@simplifica-if/contratos-app";
 import type { Api } from "./conexao/api.ts";
+import { PROVIDERS } from "./providers.ts";
 
 interface Guardada {
   readonly promessa: Promise<EstadoProvider>;
@@ -41,4 +42,10 @@ export function detectarIa(
     },
   );
   return nova.promessa;
+}
+
+/** Uma detecção nova de cada IA, na ordem de `PROVIDERS`. A que falha fica de fora: conta como não pronta. */
+export async function detectarIas(api: Api): Promise<ReadonlyArray<EstadoProvider>> {
+  const achadas = await Promise.allSettled(PROVIDERS.map((provider) => detectarIa(api, provider)));
+  return achadas.flatMap((achada) => (achada.status === "fulfilled" ? [achada.value] : []));
 }
